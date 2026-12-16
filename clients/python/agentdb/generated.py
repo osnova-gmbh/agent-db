@@ -990,6 +990,127 @@ class IntakeReceiptResource:
 
 
 @dataclass(frozen=True)
+class InvoiceReviewAttestation:
+    schema: Literal['teams.review.attestation.v1']
+    key_id: str
+    payload: str
+    signature: str
+
+
+@dataclass(frozen=True)
+class InvoiceReviewDeliveryRequest:
+    jobId: str
+    deliveryGeneration: int
+
+
+@dataclass(frozen=True)
+class InvoiceReviewDeliveryResult:
+    invocationId: str
+    receiptId: str
+    requestId: str
+    state: Literal['active', 'retry', 'failed', 'decided']
+    reviewId: str | None = None
+    disposition: Literal['applied', 'rejected'] | None = None
+    reasonCode: str | None = None
+
+
+@dataclass(frozen=True)
+class InvoiceReviewInvocation:
+    invocationId: str
+    receiptId: str
+    requestId: str
+    attestationSha256: str
+    state: Literal['pending', 'decided']
+
+
+@dataclass(frozen=True)
+class InvoiceReviewInvocationClaim:
+    invocationId: str
+    receiptId: str
+    requestId: str
+    attestationSha256: str
+    jobId: str
+    deliveryGeneration: int
+    bodyBase64: str
+
+
+@dataclass(frozen=True)
+class InvoiceReviewOutcome:
+    reviewId: str
+    requestId: str
+    disposition: Literal['applied', 'rejected']
+    reasonCode: str
+    decision: Literal['approve', 'correct', 'resume']
+    decidedAt: str
+
+
+@dataclass(frozen=True)
+class InvoiceReviewPage:
+    reviews: list[dict[str, Any]]
+
+
+@dataclass(frozen=True)
+class InvoiceReviewQueueHealth:
+    pending: int
+    active: int
+    retry: int
+    failed: int
+    oldestPendingAt: Any
+
+
+@dataclass(frozen=True)
+class InvoiceReviewQueueRoute:
+    namespace: str
+    installationId: str
+    sourceId: str
+    configurationSha256: str
+    scanGeneration: int
+
+
+@dataclass(frozen=True)
+class InvoiceReviewRedrive:
+    invocationId: str
+    receiptId: str
+    requestId: str
+    jobId: str
+    deliveryGeneration: int
+    state: Literal['pending']
+    redriveNumber: int
+
+
+@dataclass(frozen=True)
+class InvoiceReviewRedriveRequest:
+    jobId: str
+    deliveryGeneration: int
+    reasonCode: str
+
+
+@dataclass(frozen=True)
+class InvoiceReviewRequest:
+    requestId: str
+    offerEventId: str
+    nonce: str
+    expectedVersion: int
+    expiresAt: str
+    targetKind: Literal['processing', 'intake']
+    allowedVerbs: list[Literal['approve', 'correct', 'resume']]
+    context: dict[str, Any]
+
+
+@dataclass(frozen=True)
+class LocalInvoiceReview:
+    review: Any
+
+
+@dataclass(frozen=True)
+class LocalInvoiceReviewDecision:
+    expectedVersion: int
+    targetSha256: str
+    decision: Literal['correct', 'resume']
+    corrections: dict[str, Any] | None = None
+
+
+@dataclass(frozen=True)
 class LookupAgentSettingsRequest:
     installationId: str
     settingsKey: str
@@ -1010,6 +1131,11 @@ class LookupCaseIntakeRequest:
 class LookupDiscoveryCheckpointRequest:
     namespace: str
     key: str
+
+
+@dataclass(frozen=True)
+class LookupNotificationArtifactRequest:
+    sha256: str
 
 
 @dataclass(frozen=True)
@@ -1246,6 +1372,40 @@ class MutateParticipantRequest:
 
 
 @dataclass(frozen=True)
+class NotificationArtifactLookup:
+    artifact: Any
+
+
+@dataclass(frozen=True)
+class ObserveOperationalAttentionRequest:
+    namespace: str
+    installationId: str
+    sourceId: str
+    configurationSha256: str
+    scanGeneration: int
+    scanStaleSeconds: int | None = None
+    processingStaleSeconds: int | None = None
+    sourceSchemaVersion: Literal[1, 2] | None = None
+    bookingEventId: str | None = None
+
+
+@dataclass(frozen=True)
+class OperationalAttentionObservation:
+    routeKey: str
+    through: str
+    observedRecords: int
+    transitionsCreated: int
+
+
+@dataclass(frozen=True)
+class OperationalAttentionPage:
+    routeKey: str
+    through: str
+    nextAfter: Any
+    items: list[dict[str, Any]]
+
+
+@dataclass(frozen=True)
 class ParkAttemptRequest:
     generation: int
     checkpointId: str
@@ -1321,6 +1481,16 @@ class PrepareActionRequest:
     inputArtifactId: str | None = None
     inputAttachments: list[InputAttachment] | None = None
     caseId: str | None = None
+
+
+@dataclass(frozen=True)
+class PrepareInvoiceReviewRequest:
+    namespace: str
+    installationId: str
+    sourceId: str
+    configurationSha256: str
+    scanGeneration: int
+    eventId: str
 
 
 @dataclass(frozen=True)
@@ -1509,6 +1679,19 @@ class QueryAccepted:
     workItemId: str | None = None
     dispatchId: str | None = None
     links: dict[str, Any] | None = None
+
+
+@dataclass(frozen=True)
+class QueryOperationalAttentionRequest:
+    namespace: str
+    installationId: str
+    sourceId: str
+    configurationSha256: str
+    scanGeneration: int
+    credentialAccount: str | None = None
+    after: str | None = None
+    through: str | None = None
+    limit: int | None = None
 
 
 @dataclass(frozen=True)
@@ -2110,6 +2293,8 @@ ClaimWorkParents = dict[str, Any]
 
 GrantCapabilityRequest = dict[str, Any]
 
+QueryInvoiceReviewsRequest = Any
+
 RecordResolutionCandidateRequest = dict[str, Any]
 
 ResolveCaseIntakeRequest = dict[str, Any]
@@ -2221,10 +2406,25 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'InputAttachment': InputAttachment,
     'InstallationResource': InstallationResource,
     'IntakeReceiptResource': IntakeReceiptResource,
+    'InvoiceReviewAttestation': InvoiceReviewAttestation,
+    'InvoiceReviewDeliveryRequest': InvoiceReviewDeliveryRequest,
+    'InvoiceReviewDeliveryResult': InvoiceReviewDeliveryResult,
+    'InvoiceReviewInvocation': InvoiceReviewInvocation,
+    'InvoiceReviewInvocationClaim': InvoiceReviewInvocationClaim,
+    'InvoiceReviewOutcome': InvoiceReviewOutcome,
+    'InvoiceReviewPage': InvoiceReviewPage,
+    'InvoiceReviewQueueHealth': InvoiceReviewQueueHealth,
+    'InvoiceReviewQueueRoute': InvoiceReviewQueueRoute,
+    'InvoiceReviewRedrive': InvoiceReviewRedrive,
+    'InvoiceReviewRedriveRequest': InvoiceReviewRedriveRequest,
+    'InvoiceReviewRequest': InvoiceReviewRequest,
+    'LocalInvoiceReview': LocalInvoiceReview,
+    'LocalInvoiceReviewDecision': LocalInvoiceReviewDecision,
     'LookupAgentSettingsRequest': LookupAgentSettingsRequest,
     'LookupAgentSpecializationRequest': LookupAgentSpecializationRequest,
     'LookupCaseIntakeRequest': LookupCaseIntakeRequest,
     'LookupDiscoveryCheckpointRequest': LookupDiscoveryCheckpointRequest,
+    'LookupNotificationArtifactRequest': LookupNotificationArtifactRequest,
     'LookupProcessingItemRequest': LookupProcessingItemRequest,
     'LookupWorkerActionRequest': LookupWorkerActionRequest,
     'MailboxAttachmentClaim': MailboxAttachmentClaim,
@@ -2252,6 +2452,10 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'ModuleReadiness': ModuleReadiness,
     'ModuleSettingsRequest': ModuleSettingsRequest,
     'MutateParticipantRequest': MutateParticipantRequest,
+    'NotificationArtifactLookup': NotificationArtifactLookup,
+    'ObserveOperationalAttentionRequest': ObserveOperationalAttentionRequest,
+    'OperationalAttentionObservation': OperationalAttentionObservation,
+    'OperationalAttentionPage': OperationalAttentionPage,
     'ParkAttemptRequest': ParkAttemptRequest,
     'ParkAttemptResource': ParkAttemptResource,
     'ParticipantResource': ParticipantResource,
@@ -2260,6 +2464,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'PoolResource': PoolResource,
     'PoolWorkerResource': PoolWorkerResource,
     'PrepareActionRequest': PrepareActionRequest,
+    'PrepareInvoiceReviewRequest': PrepareInvoiceReviewRequest,
     'PrincipalResource': PrincipalResource,
     'ProcessingBatchItem': ProcessingBatchItem,
     'ProcessingBatchRequest': ProcessingBatchRequest,
@@ -2281,6 +2486,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'PutDiscoveryCheckpointRequest': PutDiscoveryCheckpointRequest,
     'QuarantineCaseIntakeRequest': QuarantineCaseIntakeRequest,
     'QueryAccepted': QueryAccepted,
+    'QueryOperationalAttentionRequest': QueryOperationalAttentionRequest,
     'QueueDeliveryClaim': QueueDeliveryClaim,
     'QueueItemPage': QueueItemPage,
     'QueueItemResource': QueueItemResource,
@@ -3092,3 +3298,49 @@ class AgentDbClient:
 
     def cancelMessage(self, body: CancelMessageRequest, taskId: str, options: AgentDbRequestOptions | None = None) -> MessageTask:
         return _decode(self._request('POST', self._path("/v1/messages/{taskId}/cancel", taskId=taskId), body, 'client', options), 'MessageTask')
+
+    def getLocalInvoiceReview(self, processingId: str, options: AgentDbRequestOptions | None = None) -> LocalInvoiceReview:
+        return _decode(self._request('GET', self._path("/v1/processing-items/{processingId}/invoice-review", processingId=processingId), None, 'client', options), 'LocalInvoiceReview')
+
+    def decideLocalInvoiceReview(self, body: LocalInvoiceReviewDecision, processingId: str, options: AgentDbRequestOptions | None = None) -> InvoiceReviewOutcome:
+        return _decode(self._request('POST', self._path("/v1/processing-items/{processingId}/invoice-review", processingId=processingId), body, 'client', options), 'InvoiceReviewOutcome')
+
+    def observeOperationalAttention(self, body: ObserveOperationalAttentionRequest, options: AgentDbRequestOptions | None = None) -> OperationalAttentionObservation:
+        return _decode(self._request('POST', "/v1/operational-attention/observe", body, 'client', options), 'OperationalAttentionObservation')
+
+    def queryOperationalAttention(self, body: QueryOperationalAttentionRequest, options: AgentDbRequestOptions | None = None) -> OperationalAttentionPage:
+        return _decode(self._request('POST', "/v1/operational-attention/query", body, 'client', options), 'OperationalAttentionPage')
+
+    def lookupNotificationArtifact(self, body: LookupNotificationArtifactRequest, options: AgentDbRequestOptions | None = None) -> NotificationArtifactLookup:
+        return _decode(self._request('POST', "/v1/notification-artifacts/lookup", body, 'client', options), 'NotificationArtifactLookup')
+
+    def prepareInvoiceReview(self, body: PrepareInvoiceReviewRequest, options: AgentDbRequestOptions | None = None) -> InvoiceReviewRequest:
+        return _decode(self._request('POST', "/v1/invoice-reviews/prepare", body, 'client', options), 'InvoiceReviewRequest')
+
+    def queryInvoiceReviews(self, body: QueryInvoiceReviewsRequest, options: AgentDbRequestOptions | None = None) -> InvoiceReviewPage:
+        return _decode(self._request('POST', "/v1/invoice-reviews/query", body, 'client', options), 'InvoiceReviewPage')
+
+    def decideInvoiceReview(self, body: InvoiceReviewAttestation, options: AgentDbRequestOptions | None = None) -> InvoiceReviewOutcome:
+        return _decode(self._request('POST', "/v1/invoice-reviews/decide", body, 'client', options), 'InvoiceReviewOutcome')
+
+    def submitInvoiceReviewInvocation(self, body: InvoiceReviewAttestation, options: AgentDbRequestOptions | None = None) -> InvoiceReviewInvocation:
+        return _decode(self._request('POST', "/v1/invoice-reviews/invocations", body, 'client', options), 'InvoiceReviewInvocation')
+
+    def claimInvoiceReviewInvocation(self, body: InvoiceReviewQueueRoute, options: AgentDbRequestOptions | None = None) -> InvoiceReviewInvocationClaim | None:
+        result = self._request('POST', "/v1/invoice-reviews/claims", body, 'client', options, empty_status=204)
+        return None if result is None else _decode(result, 'InvoiceReviewInvocationClaim')
+
+    def getInvoiceReviewQueueHealth(self, body: InvoiceReviewQueueRoute, options: AgentDbRequestOptions | None = None) -> InvoiceReviewQueueHealth:
+        return _decode(self._request('POST', "/v1/invoice-reviews/queue-health", body, 'client', options), 'InvoiceReviewQueueHealth')
+
+    def completeInvoiceReviewInvocation(self, body: InvoiceReviewDeliveryRequest, invocationId: str, options: AgentDbRequestOptions | None = None) -> InvoiceReviewDeliveryResult:
+        return _decode(self._request('POST', self._path("/v1/invoice-reviews/invocations/{invocationId}/complete", invocationId=invocationId), body, 'client', options), 'InvoiceReviewDeliveryResult')
+
+    def retryInvoiceReviewInvocation(self, body: InvoiceReviewDeliveryRequest, invocationId: str, options: AgentDbRequestOptions | None = None) -> InvoiceReviewDeliveryResult:
+        return _decode(self._request('POST', self._path("/v1/invoice-reviews/invocations/{invocationId}/retry", invocationId=invocationId), body, 'client', options), 'InvoiceReviewDeliveryResult')
+
+    def heartbeatInvoiceReviewInvocation(self, body: InvoiceReviewDeliveryRequest, invocationId: str, options: AgentDbRequestOptions | None = None) -> InvoiceReviewDeliveryResult:
+        return _decode(self._request('POST', self._path("/v1/invoice-reviews/invocations/{invocationId}/heartbeat", invocationId=invocationId), body, 'client', options), 'InvoiceReviewDeliveryResult')
+
+    def redriveInvoiceReviewInvocation(self, body: InvoiceReviewRedriveRequest, invocationId: str, options: AgentDbRequestOptions | None = None) -> InvoiceReviewRedrive:
+        return _decode(self._request('POST', self._path("/v1/invoice-reviews/invocations/{invocationId}/redrive", invocationId=invocationId), body, 'client', options), 'InvoiceReviewRedrive')

@@ -14,6 +14,7 @@ function patternFor(path: string): RegExp {
     .replace(/\{grantId\}/g, UUID)
     .replace(/\{attemptId\}/g, UUID)
     .replace(/\{requestId\}/g, UUID)
+    .replace(/\{invocationId\}/g, UUID)
     .replace(/\{executionId\}/g, UUID)
     .replace(/\{caseId\}/g, UUID)
     .replace(/\{intakeId\}/g, UUID)

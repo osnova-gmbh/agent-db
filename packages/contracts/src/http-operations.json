@@ -1513,5 +1513,140 @@
     "response": "MessageTask",
     "status": 200,
     "auth": "client"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/processing-items/{processingId}/invoice-review",
+    "operationId": "getLocalInvoiceReview",
+    "response": "LocalInvoiceReview",
+    "status": 200,
+    "auth": "client"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/processing-items/{processingId}/invoice-review",
+    "operationId": "decideLocalInvoiceReview",
+    "request": "LocalInvoiceReviewDecision",
+    "response": "InvoiceReviewOutcome",
+    "status": 200,
+    "auth": "client"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/operational-attention/observe",
+    "operationId": "observeOperationalAttention",
+    "request": "ObserveOperationalAttentionRequest",
+    "response": "OperationalAttentionObservation",
+    "status": 200,
+    "auth": "client"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/operational-attention/query",
+    "operationId": "queryOperationalAttention",
+    "request": "QueryOperationalAttentionRequest",
+    "response": "OperationalAttentionPage",
+    "status": 200,
+    "auth": "client"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/notification-artifacts/lookup",
+    "operationId": "lookupNotificationArtifact",
+    "request": "LookupNotificationArtifactRequest",
+    "response": "NotificationArtifactLookup",
+    "status": 200,
+    "auth": "client"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/invoice-reviews/prepare",
+    "operationId": "prepareInvoiceReview",
+    "request": "PrepareInvoiceReviewRequest",
+    "response": "InvoiceReviewRequest",
+    "status": 200,
+    "auth": "client"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/invoice-reviews/query",
+    "operationId": "queryInvoiceReviews",
+    "request": "QueryInvoiceReviewsRequest",
+    "response": "InvoiceReviewPage",
+    "status": 200,
+    "auth": "client"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/invoice-reviews/decide",
+    "operationId": "decideInvoiceReview",
+    "request": "InvoiceReviewAttestation",
+    "response": "InvoiceReviewOutcome",
+    "status": 200,
+    "auth": "client"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/invoice-reviews/invocations",
+    "operationId": "submitInvoiceReviewInvocation",
+    "request": "InvoiceReviewAttestation",
+    "response": "InvoiceReviewInvocation",
+    "status": 202,
+    "auth": "client"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/invoice-reviews/claims",
+    "operationId": "claimInvoiceReviewInvocation",
+    "request": "InvoiceReviewQueueRoute",
+    "response": "InvoiceReviewInvocationClaim",
+    "status": 200,
+    "auth": "client",
+    "emptyStatus": 204
+  },
+  {
+    "method": "POST",
+    "path": "/v1/invoice-reviews/queue-health",
+    "operationId": "getInvoiceReviewQueueHealth",
+    "request": "InvoiceReviewQueueRoute",
+    "response": "InvoiceReviewQueueHealth",
+    "status": 200,
+    "auth": "client"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/invoice-reviews/invocations/{invocationId}/complete",
+    "operationId": "completeInvoiceReviewInvocation",
+    "request": "InvoiceReviewDeliveryRequest",
+    "response": "InvoiceReviewDeliveryResult",
+    "status": 200,
+    "auth": "client"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/invoice-reviews/invocations/{invocationId}/retry",
+    "operationId": "retryInvoiceReviewInvocation",
+    "request": "InvoiceReviewDeliveryRequest",
+    "response": "InvoiceReviewDeliveryResult",
+    "status": 200,
+    "auth": "client"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/invoice-reviews/invocations/{invocationId}/heartbeat",
+    "operationId": "heartbeatInvoiceReviewInvocation",
+    "request": "InvoiceReviewDeliveryRequest",
+    "response": "InvoiceReviewDeliveryResult",
+    "status": 200,
+    "auth": "client"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/invoice-reviews/invocations/{invocationId}/redrive",
+    "operationId": "redriveInvoiceReviewInvocation",
+    "request": "InvoiceReviewRedriveRequest",
+    "response": "InvoiceReviewRedrive",
+    "status": 202,
+    "auth": "client"
   }
 ]

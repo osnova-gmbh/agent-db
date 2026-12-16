@@ -1,5 +1,11 @@
 import { dispatchMessagingHttp } from './messaging-routes.js';
 import type { ApiMessagingPort, MessageTracer } from '@agentdb/application';
+import { dispatchInvoiceReviewQueueHttp } from './invoice-review-queue-routes.js';
+import {
+  parseReviewAttestationKeys,
+  verifyInvoiceReviewAttestation,
+  type ReviewAttestationKey,
+} from './invoice-review-attestation.js';
 import { handleProviderDispatch } from './provider-dispatch.js';
 import { handleGovernanceMaterial } from './governance-material.js';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
@@ -9,6 +15,7 @@ import type {
   ApiArtifactTransferPort,
   ApiActionReviewPort,
   ApiMailboxQueuePort,
+  ApiInvoiceReviewQueuePort,
   ApiQueueDeliveryPort,
   ApiRequestUnitOfWorkPort,
   TelemetryPort,
@@ -165,6 +172,7 @@ export function parseListQuery(url: URL): {
 }
 
 export function createAdminHttpServer(options: {
+  reviewAttestationKeys?: readonly ReviewAttestationKey[];
   unitOfWork: ApiRequestUnitOfWorkPort;
   queueDelivery?: ApiQueueDeliveryPort;
   actionReview?: ApiActionReviewPort;
@@ -172,6 +180,7 @@ export function createAdminHttpServer(options: {
   messaging?: ApiMessagingPort;
   /** Server spans for message routes; without it the trace context only propagates. */
   messageTracer?: MessageTracer;
+  invoiceReviewQueue?: ApiInvoiceReviewQueuePort;
   auth: HttpAuthPorts;
   port: number;
   host?: string;
@@ -192,6 +201,9 @@ export function createAdminHttpServer(options: {
     response.writeHead(status, { ...headers, 'content-type': 'application/json; charset=utf-8' });
     response.end(json);
   }
+  const reviewKeys =
+    options.reviewAttestationKeys ??
+    parseReviewAttestationKeys(process.env['AGENTDB_REVIEW_ATTESTATION_KEYS']);
   const serverImpl = createServer((request, response) => {
     void handle(request, response);
   });
@@ -319,6 +331,36 @@ export function createAdminHttpServer(options: {
             throw new HttpCommandError('permission_denied', 'recovery freeze', 503);
           }
         });
+      }
+      const reviewQueue = await dispatchInvoiceReviewQueueHttp(
+        method,
+        path,
+        identity,
+        idempotencyKey,
+        body,
+        options.invoiceReviewQueue,
+        reviewKeys,
+      );
+      if (reviewQueue) {
+        if (reviewQueue.status === 204) {
+          response.writeHead(204);
+          response.end();
+        } else sendJson(response, reviewQueue.status, reviewQueue.body);
+        return;
+      }
+      if (method === 'POST' && path === '/v1/invoice-reviews/decide') {
+        const verified = verifyInvoiceReviewAttestation(body, reviewKeys);
+        const invoke = verified['invoke'] as Record<string, unknown>;
+        if (idempotencyKey !== invoke['receipt_id'])
+          throw new HttpCommandError('validation_failed', 'review receipt idempotency key');
+        const result = await options.unitOfWork.run(identity, (scope) =>
+          scope.commands.execute({
+            name: 'invoice.review.decide',
+            input: { ...verified, idempotencyKey },
+          }),
+        );
+        sendJson(response, 200, result);
+        return;
       }
       if (
         method === 'POST' &&

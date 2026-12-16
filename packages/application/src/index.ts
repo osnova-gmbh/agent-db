@@ -28,6 +28,7 @@ export type {
   ApiArtifactTransferPort,
   ApiActionReviewPort,
   ApiMailboxQueuePort,
+  ApiInvoiceReviewQueuePort,
   ApiCoreCommandPort,
   ApiCoreQueryPort,
   ApiQueueDeliveryPort,
