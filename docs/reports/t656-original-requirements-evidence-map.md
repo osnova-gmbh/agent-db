@@ -244,3 +244,15 @@ The fallback supplies a concrete candidate and records those questions; it does
 not supply a proven smallest correct protocol. Real ordering/race/financial
 acceptance and skipped heavy jobs are limits on future implementation claims,
 not hidden failures of the separately passed synthetic/source evidence.
+
+## Decision 2mtqnnn3: selected exact-delivery direction
+
+[Exact-delivery assessment](t656-exact-delivery-assessment.md) applies the user's
+selection of one exact existing-owner delivery, held jobs unchanged. It removes
+the hold/release design choice but exposes a separate transport blocker: current
+supported pg-boss fetch has no exact-ID predicate. Six executed synthetic vendor
+plan checks confirm unsupported selectors do not change the generated plan;
+these are not database safety tests. The document specifies one proposed exact-
+scoped single-use authority, reservation/session fences and conditional protocol,
+with each source/fixture guarantee separated from unrun implementation acceptance.
+No hold or exact-recovery implementation, prompt or permission is changed.

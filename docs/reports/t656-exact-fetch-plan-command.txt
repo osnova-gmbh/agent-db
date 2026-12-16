@@ -1,0 +1,17 @@
+import assert from 'node:assert/strict';
+import { fetchNextJob } from './node_modules/.pnpm/pg-boss@12.27.0/node_modules/pg-boss/dist/plans.js';
+const base={schema:'pgboss',table:'job',name:'agentdb.work.10000000-0000-4000-8000-000000000001',policy:'standard',limit:1,includeMetadata:true};
+const ordinary=fetchNextJob(base);
+for (const key of ['jobId','dispatchId','eligibleOnly']) {
+  assert.deepEqual(fetchNextJob({...base,[key]:'20000000-0000-4000-8000-000000000003'}),ordinary);
+  console.log(`PASS: unsupported ${key} does not change generated fetch plan`);
+}
+assert.match(ordinary.text,/FOR UPDATE OF j SKIP LOCKED/);
+console.log('PASS: PostgreSQL fetch plan locks selected rows with SKIP LOCKED');
+assert.match(ordinary.text,/j\.state < 'active'/);
+console.log('PASS: fetch candidate predicate excludes active jobs');
+const bucket=fetchNextJob({...base,minPriority:0,maxPriority:0});
+assert.match(bucket.text,/j\.priority >=/);
+assert.match(bucket.text,/j\.priority <=/);
+console.log('PASS: priority filters constrain a bucket, not an exact delivery');
+console.log('6 synthetic plan checks passed; no database, transaction or API recovery executed');
