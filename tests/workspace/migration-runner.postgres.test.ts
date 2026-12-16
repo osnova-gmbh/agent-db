@@ -321,6 +321,34 @@ describe('core migration runner', () => {
         '000223__message_recipient_admission',
         '000224__message_commands',
         '000225__message_cancellation_audit',
+      ]);
+      const prefixSql = `SELECT identity, sequence, digest, applied_at
+        FROM core.schema_migrations WHERE sequence <= 225 ORDER BY sequence;`;
+      const prefixBefore = await composeQuery(prefixSql, { paths, env });
+      const upgrade = await runCoreMigrations(repoRoot, migratorConfig(), { mode: 'up' });
+      expect(upgrade.applied.map((row) => row.identity)).toEqual([
+        '000226__messaging_client_release',
+        '000227__messaging_query_contract',
+        '000228__message_destination_pin',
+        '000229__message_trace_context',
+        '000230__module_platform_contract',
+        '000240__message_spend_budgets',
+        '000250__message_rls_per_statement',
+        '000260__message_batch_commands',
+        '000270__dead_action_attempt_release',
+        '000280__message_batch_contention',
+        '000290__request_context_plpgsql',
+        '000291__request_context_cleanup_by_key',
+        '000292__resolve_request_principal',
+        '000293__message_spend_queue_reader',
+        '000300__request_context_single_tenant',
+        '000310__tenant_purge',
+        '000320__worker_attempt_tenant_context',
+        '000321__tenant_fair_dispatch',
+        '000322__fair_priority_aging',
+        '000340__message_admission_cost',
+        '000341__message_backlog_row_triggers',
+        '000350__tenant_purge_domain_schemas',
         '000360__action_dispatch_contention_budget',
         '000361__retained_module_settings_snapshot',
         '000362__disabled_module_settings_snapshot_null',
@@ -352,34 +380,6 @@ describe('core migration runner', () => {
         '000388__local_invoice_review',
         '000390__reconcile_invoice_review_authority',
         '000391__invoice_review_release',
-      ]);
-      const prefixSql = `SELECT identity, sequence, digest, applied_at
-        FROM core.schema_migrations WHERE sequence <= 225 ORDER BY sequence;`;
-      const prefixBefore = await composeQuery(prefixSql, { paths, env });
-      const upgrade = await runCoreMigrations(repoRoot, migratorConfig(), { mode: 'up' });
-      expect(upgrade.applied.map((row) => row.identity)).toEqual([
-        '000226__messaging_client_release',
-        '000227__messaging_query_contract',
-        '000228__message_destination_pin',
-        '000229__message_trace_context',
-        '000230__module_platform_contract',
-        '000240__message_spend_budgets',
-        '000250__message_rls_per_statement',
-        '000260__message_batch_commands',
-        '000270__dead_action_attempt_release',
-        '000280__message_batch_contention',
-        '000290__request_context_plpgsql',
-        '000291__request_context_cleanup_by_key',
-        '000292__resolve_request_principal',
-        '000293__message_spend_queue_reader',
-        '000300__request_context_single_tenant',
-        '000310__tenant_purge',
-        '000320__worker_attempt_tenant_context',
-        '000321__tenant_fair_dispatch',
-        '000322__fair_priority_aging',
-        '000340__message_admission_cost',
-        '000341__message_backlog_row_triggers',
-        '000350__tenant_purge_domain_schemas',
       ]);
       expect(upgrade.pending).toEqual([]);
       const prefixAfter = await composeQuery(prefixSql, { paths, env });
