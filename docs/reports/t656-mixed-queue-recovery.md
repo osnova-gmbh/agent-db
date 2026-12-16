@@ -111,3 +111,12 @@ are supplied. No required fallback deliverable remains unfinished. Usable invoic
 recovery remains unimplemented; no production implementation or prompt change is
 claimed. This review revises the evidence once and waits only for the existing
 PR's resulting checks; it creates no follow-up or new verification task.
+
+## Real pg-boss verification constraint (decision 63phbqhc)
+
+[Harness inspection and commands](t656-pgboss-verification-constraint.md) show
+that cold/reuse/spike setup applies core/vendor migrations; the existing
+targeted-claim helper also directly defers other job rows. Both cross explicit
+task restrictions. No database experiment was run. Ordinary ordering remains
+fixture-only, and retained requeue ownership remains source-traced. These limits
+do not establish transactional safety for the unimplemented hold proposal.

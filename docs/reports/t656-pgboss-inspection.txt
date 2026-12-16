@@ -1,0 +1,194 @@
+Decision 63phbqhc: read-only source inspection at 860d87b2a272cf38b470dddc7b66875a1735a39e
+
+SOURCE tests/workspace/postgres-baseline.setup.ts
+4: export default async function setup(project: TestProject): Promise<() => Promise<void>> {
+5:   const baseline = await startPostgresBaseline();
+6:   try {
+7:     project.provide('agentdbFixtureBaseline', baseline);
+8:   } catch (error) {
+9:     await stopPostgresBaseline(baseline);
+
+SOURCE tests/workspace/postgres-baseline.bootstrap.ts
+76:   await fixturePhase('migrations', async () => {
+77:     await runCoreMigrations(repoRoot, { ...config, user: 'agentdb_migrator' }, { mode: 'up' });
+78:   });
+79:   await fixturePhase('queue-install', () =>
+80:     withPilotAdmin(baseline, 'agentdb', async (client) => {
+81:       for (const sql of queueInstallPreludeStatements()) await client.query(sql);
+82:       await installQueueSchema({ ...config, user: 'agentdb_queue_migrator' });
+83:       for (const sql of queueOwnershipAndGrantStatements()) await client.query(sql);
+101:   try {
+102:     await fixturePhase('cluster-startup', async () => {
+103:       await composeUp({ paths: composePaths(repoRoot), env: pilotComposeEnv(baseline) });
+104:     });
+105:     await installBaseline(baseline);
+106:     return baseline;
+
+SOURCE tests/workspace/query-wait-stack.helpers.ts
+346:     if (!pilot) {
+421:       if (options.historicalMigrationCeiling === undefined) {
+422:         await pilotPhase('cold-migrations', async () => {
+423:           await runCoreMigrations(repoRoot, migrationConfig, { mode: 'up' });
+424:         });
+445:       for (const sql of queueInstallPreludeStatements()) await bootstrap(sql);
+446:       await installQueueSchema({
+447:         host: '127.0.0.1',
+448:         port: options.port,
+449:         database,
+450:         user: 'agentdb_queue_migrator',
+451:         password: canary,
+452:       });
+453:       for (const sql of queueOwnershipAndGrantStatements()) await bootstrap(sql);
+633:       async withOnlyFixtureDispatch(dispatchId, claim) {
+634:         // Worker claims are deliberately untargeted. Older integration cases
+635:         // often leave other ready jobs in this same test pool; temporarily
+636:         // defer them so the case exercises its own admitted dispatch.
+657:           const updated = await queueClient.query<{ id: string; start_after: Date }>(
+658:             `WITH other_jobs AS (
+659:              SELECT id,start_after FROM pgboss.job
+660:               WHERE name=$1 AND id<>$2::uuid AND state IN ('created','retry')
+661:               FOR UPDATE
+662:            )
+663:            UPDATE pgboss.job j
+664:               SET start_after=clock_timestamp()+interval '1 day'
+665:              FROM other_jobs o WHERE j.id=o.id
+666:            RETURNING o.id,o.start_after`,
+680:           for (const job of deferred) {
+681:             await queuePool.query(
+682:               `UPDATE pgboss.job SET start_after=$3::timestamptz
+683:              WHERE name=$1 AND id=$2::uuid AND state IN ('created','retry')`,
+684:               [queueName, job.id, job.start_after],
+685:             );
+
+SOURCE tests/workspace/postgres-baseline.context.ts
+20: export async function acquirePilotDatabase(): Promise<PilotDatabase | undefined> {
+21:   const baseline = inject('agentdbFixtureBaseline');
+22:   return baseline === undefined ? undefined : createPilotDatabase(baseline);
+23: }
+
+SOURCE tests/workspace/postgres-baseline.helpers.ts
+105:   try {
+106:     await fixturePhase('clone', async () => {
+107:       await withPilotAdmin(baseline, 'postgres', async (client) => {
+108:         await assertPilotCluster(client, baseline);
+109:         await client.query(`CREATE DATABASE "${database}" TEMPLATE agentdb`);
+110:         created = true;
+111:       });
+112:       await withPilotAdmin(baseline, database, async (client) => {
+113:         for (const sql of databaseBootstrapStatements(database)) await client.query(sql);
+114:       });
+
+SOURCE tests/workspace/existing-postgres.setup.ts
+3: // Opt-in for an already provisioned disposable local PostgreSQL container.
+4: // The ordinary test path continues to own the container lifecycle.
+5: vi.mock('../../scripts/compose.mjs', async (importOriginal) => {
+6:   const original = await importOriginal<typeof import('../../scripts/compose.mjs')>();
+7:   if (process.env['AGENTDB_TEST_EXISTING_POSTGRES'] !== '1') return original;
+20:   return {
+21:     ...original,
+22:     composeReset: async () => undefined,
+23:     composeUp: async () => undefined,
+24:     composeQuery: async (sql: string, options: { env: Record<string, string> }) => {
+
+SOURCE packages/queue-boundary/src/install.ts
+46: export async function installQueueSchema(config: {
+47:   host: string;
+48:   port: number;
+49:   database: string;
+50:   user: string;
+51:   password: string;
+52: }): Promise<{ schemaVersion: number }> {
+53:   const boss = new PgBoss({
+54:     ...config,
+55:     schema: 'pgboss',
+56:     migrate: true,
+57:     createSchema: true,
+58:     supervise: false,
+59:     schedule: false,
+60:   });
+61:   await boss.start();
+
+SOURCE scripts/pgboss-proof/context.mjs
+72:   for (const sql of queueOwnershipAndGrantStatements()) await ctx.adminClient.query(sql);
+73:   return { schemaVersion };
+74: }
+75: 
+76: async function installCoreFixture(ctx) {
+77:   // Queue role can execute one protected command but has no direct core DML.
+78:   await ctx.adminClient.query(
+79:     `CREATE SCHEMA core AUTHORIZATION agentdb_owner;
+
+SOURCE scripts/pgboss-spike.mjs
+120:     const { PgBoss } = await loadPgBoss();
+121:     const owner = new PgBoss({
+122:       ...connectionOptions(values, SPIKE_OWNER_ROLE, ownerPassword),
+123:       migrate: true,
+124:       createSchema: true,
+125:     });
+126:     await owner.start();
+
+SOURCE tests/workspace/work-lineage-settlement-kind.helpers.ts
+92:   const poolId = bound.rows[0]?.['pool_id'];
+93:   if (typeof poolId !== 'string') throw new Error(`missing route pool for ${dispatchId}`);
+94:   const claim = await stack.withOnlyFixtureDispatch(dispatchId, () =>
+95:     stack.post('/v1/worker/claims', { poolId }, stack.worker('worker-1', key)),
+96:   );
+97:   if (claim.status === 201 && claim.body['dispatchId'] !== dispatchId) {
+98:     throw new Error(`claimed a different dispatch than ${dispatchId}`);
+99:   }
+100:   return claim;
+
+SOURCE packages/queue-pgboss/src/internal/adapter.ts
+7: function createBoss(connection: PgBossConnection, coordinator: boolean): PgBoss {
+8:   const boss = new PgBoss({
+9:     ...connection,
+10:     schema: 'pgboss',
+11:     migrate: false,
+12:     createSchema: false,
+13:     supervise: coordinator,
+14:     schedule: coordinator,
+160:       async fetch(queue, db) {
+161:         await ensureApiStarted();
+162:         const [job] = await apiBoss.fetch<Record<string, unknown>>(queue, {
+163:           includeMetadata: true,
+164:           db: asDb(db),
+165:         });
+166:         return job ? { id: job.id, retryCount: job.retryCount, data: job.data } : undefined;
+
+SOURCE packages/contracts/src/query-run.ts
+148: export function parseClaimWorkRequest(value: unknown): ClaimWorkRequest {
+149:   const record = asRecord(value);
+150:   rejectCallerIdentity(record);
+151:   assertExactKeys(record, ['poolId']);
+152:   return 'poolId' in record ? { poolId: requireUuid(record, 'poolId').toLowerCase() } : {};
+153: }
+
+SOURCE migrations/core/000188__resume_parent_cancellation.sql
+457:   INSERT INTO core.queue_dispatches(
+458:     tenant_id,dispatch_id,work_item_id,queue_name,job_id,generation,lifecycle,
+459:     supersedes_dispatch_id,eligible_at
+460:   ) VALUES (
+461:     p.tenant_id,v_new,p.work_item_id,v_old.queue_name,core.queue_job_id(v_new),
+462:     v_old.generation+1,'pending',p.dispatch_id,p_due
+463:   );
+464:   PERFORM core.write_outbox_dest(
+465:     p.tenant_id,'queue.publication',jsonb_build_object(
+466:       'kind','queue.publication','dispatchId',v_new,'jobId',core.queue_job_id(v_new),
+467:       'queueName',v_old.queue_name,'workItemId',p.work_item_id
+468:     )
+
+SOURCE migrations/core/000216__review_checkpoint_requeue.sql
+24:   PERFORM core.require_run_permission(v.run_id,'run.cancel');
+25:   v_previous := v;
+26:   IF v.version IS DISTINCT FROM (p->>'expectedVersion')::integer THEN
+27:     PERFORM core.fail_closed('version_conflict','processing version');
+28:   END IF;
+29:   IF v.state NOT IN ('review_required','paused') THEN
+30:     PERFORM core.fail_closed('invalid_transition','processing requeue');
+31:   END IF;
+32:   IF EXISTS(SELECT 1 FROM core.human_decision_requests request
+33:     WHERE request.tenant_id=v_tenant AND request.processing_id=v.processing_id
+34:       AND request.state<>'continued') THEN
+35:     PERFORM core.fail_closed('invalid_transition','managed decision requeue');
+
+RESULT: source reads completed; no database harness imported or invoked; no SQL executed.
