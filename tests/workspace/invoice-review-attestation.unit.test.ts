@@ -74,6 +74,23 @@ describe('signed invoice review boundary', () => {
       expect(() => verifyInvoiceReviewAttestation(e, [key])).toThrow('invalid review attestation');
     },
   );
+  it.each([
+    { verb: ['approve'] },
+    { verb: ['correct'] },
+    { verb: ['resume'] },
+    { occurred_at: '2026-02-29T12:00:00Z' },
+    { occurred_at: '2024-04-31T12:00:00.123456789Z' },
+    { occurred_at: '2024-02-29T24:00:00Z' },
+  ])('rejects a correctly signed invalid invocation %j', (patch) => {
+    const signed = envelope({ ...payload(), ...patch });
+    expect(() => verifyInvoiceReviewAttestation(signed, [key])).toThrow(
+      'invalid review attestation',
+    );
+  });
+  it('accepts a leap day and preserves submillisecond precision', () => {
+    const p = { ...payload(), occurred_at: '2024-02-29T23:59:59.123456789Z' };
+    expect(verifyInvoiceReviewAttestation(envelope(p), [key])['invoke']).toEqual(p);
+  });
   it('rejects trusted signatures for wrong destinations, receipt identities and noncanonical bytes', () => {
     const p = payload();
     for (const v of [

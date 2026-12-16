@@ -168,14 +168,15 @@ export function parseInvoiceReviewInvoke(
   const stamp = text(p, 'occurred_at', 40);
   if (
     !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/.test(stamp) ||
-    !Number.isFinite(Date.parse(stamp))
+    !Number.isFinite(Date.parse(stamp)) ||
+    new Date(stamp).toISOString().slice(0, 19) !== stamp.slice(0, 19)
   )
     throw new Error('validation_failed');
   if (
     !Number.isInteger(p['expected_version']) ||
     Number(p['expected_version']) < 1 ||
     Number(p['expected_version']) > 2147483647 ||
-    !['approve', 'correct', 'resume'].includes(String(p['verb']))
+    !['approve', 'correct', 'resume'].includes(text(p, 'verb', 7))
   )
     throw new Error('validation_failed');
   if (p['verb'] === 'correct') {
