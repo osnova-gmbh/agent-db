@@ -46,6 +46,10 @@ pool and immutable route pins, worker/session pin, expected versions, expiry,
 state (`reserved`,`consumed`,`expired`), version, reason/request hash, and nullable
 consuming attempt/receipt. Composite tenant FKs, RLS, owner-only writes, one
 outstanding reservation per pool and target; identity fields never rewritten.
+Also require a lifetime uniqueness key over tenant/grant ID/grant version/dispatch
+ID/generation, including consumed/expired records: the same authority cannot
+silently issue a second authorization after consumption or expiry. A further
+recovery requires a new explicit grant decision, never automatic renewal.
 Append attributed authorization/consumption/expiry events and idempotent receipts;
 never rewrite historical events, attempts, actions or provider evidence.
 
