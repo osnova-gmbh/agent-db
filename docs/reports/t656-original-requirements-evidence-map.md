@@ -180,7 +180,7 @@ selective acquisition of this invoice while preserving externally held work.**
 The source inspection supports that bounded conclusion; it does not prove which
 job real pg-boss would return in an unexecuted three-job scenario.
 
-The smallest necessary authority change is an explicit, exact installation/work-
+One concrete candidate authority change is an explicit, exact installation/work-
 scoped, version-checked hold transition that makes the two held dispatches
 ineligible through their existing queue owner, leaving ordinary worker claims
 unchanged. Separate place/release permissions, strict commands and fields,
@@ -226,9 +226,21 @@ paths. It also explicitly requires authorization/resource locks, a fresh queue
 transaction nonce, and the no-active-delivery check before public cancellation
 (which itself accepts active jobs). Nothing here implements those requirements.
 
-Earlier “smallest necessary authority” wording denotes a minimum missing semantic
-permission, not a proved smallest correct protocol. Existing synthetic results
+Earlier “smallest necessary authority” wording was too strong: this is one
+candidate, not a proved necessary minimum or smallest correct protocol. Existing synthetic results
 test claim/parser behavior, not holds. The unchanged process-tree failure limits
 local full-suite/cleanup claims; its same-base reproduction does not invalidate
 the source invariant or scoped results and does not diagnose the root cause.
 No new runtime safety or independent review is claimed.
+
+## Decision hxbiefxm: minimality qualification
+
+[The detailed assessment](t656-hold-contract-validation.md#decision-hxbiefxm-what-smallest-correct-change-can-establish)
+corrects the minimum-authority claim. Source proves absent selective authority,
+not that persistent hold placement/release is uniquely minimal versus one exact
+existing-owner recovery operation. Choosing that semantic contract and proving
+complete lock/gate coverage remain unresolved for a correct implementation.
+The fallback supplies a concrete candidate and records those questions; it does
+not supply a proven smallest correct protocol. Real ordering/race/financial
+acceptance and skipped heavy jobs are limits on future implementation claims,
+not hidden failures of the separately passed synthetic/source evidence.

@@ -70,9 +70,9 @@ active CI validates the hold protocol. No independent review occurred.
 
 ## Conclusion
 
-The blocked-contract fallback remains supported. The documented minimum missing
-semantic authority is scoped hold placement/release; it is not a proved minimum
-correct implementation. The concrete blocker found here is **unsupported grant
+The blocked-contract fallback remains supported. Scoped hold placement/release
+is one concrete candidate authority change; neither its unique necessity nor a
+minimum correct implementation is proved. The concrete blocker found here is **unsupported grant
 scope issuance**, now explicitly included as a required future contract change.
 A correct implementation also needs complete authorization/resource locking,
 no-active-delivery fencing and all-producer/acquisition enforcement, with race
@@ -81,3 +81,75 @@ No contradiction requiring a worker selector, authority widening or second
 booking path was found. There is no validated deployable hold transition.
 Implementation and resident acceptance remain future prerequisites; no original
 fallback deliverable is withheld for them. All prohibitions remain intact.
+
+## Decision hxbiefxm: what “smallest correct change” can establish
+
+**The evidence cannot certify this candidate as the smallest correct change.**
+The earlier evidence-map assertion that hold placement/release was the
+“smallest necessary authority change” was too strong and is corrected. The
+current source proves a narrower lower bound: an operation that preserves the
+external holds while selecting later work needs an explicit semantic authority
+not present in worker pool claim or run.cancel. It does not choose uniquely
+between authorized hold placement and an exact-target, existing-owner recovery
+operation. The original task itself permits consideration of both.
+
+The precise unresolved contract question is: **must the authorized operation
+persistently suppress held work across every dispatch producer and support its
+later release, or may it authorize only one exact eligible delivery through the
+existing owner, without changing held work?** Current claim/requeue contracts
+express neither. Separate place/release powers, hold storage and broad producer
+gates are consequences of the first design, not proof they are the minimum
+powers needed for the second. No new business authority has been approved.
+This is a documented design question, not a permission request in this task.
+
+Source lower bound and required invariants:
+
+- [Claim contract:719-723](../normative/012-agent-db/04-database-contracts-and-security.md#L719)
+  resolves authorized queues, fetches one job and begins semantic work;
+  [parser:151](../../packages/contracts/src/query-run.ts#L151) accepts only poolId.
+  [Requeue:461](../../migrations/core/000188__resume_parent_cancellation.sql#L461)
+  retains v_old.queue_name. Neither provides the missing selective authority.
+- If choosing holds, [grant validation:12-18](../../migrations/core/000215__effect_capability_issuance.sql#L12)
+  rejects the proposed scope today. Exact two-key issuance/consumption must be
+  added without weakening other scope rules. Version/revocation serialization,
+  canonical tenant/installation binding and immutable audit remain mandatory.
+- [Binding:99-109](../../migrations/core/000120__queue_transaction_capture.sql#L99)
+  requires the nonce, exact new dispatch and matching created/retry queue job.
+  A design must preserve this shared-transaction ownership, ordinary budgets,
+  committed-action/approval boundaries and worker/lease fences. Cancellation
+  must not steal an active delivery. No alternate executor or booking path.
+- A second unresolved implementation-contract obligation is to enumerate every
+  claim/publication/requeue/continuation/retry path and give a consistent lock
+  order proving no acquired or newly published delivery crosses placement.
+  The candidate lists required sites and a gate; it has no exhaustive proof of
+  coverage or deadlock freedom. Merely naming the gate is not correctness.
+
+### Evidence required for this fallback versus a future implementation
+
+The fallback needs the quoted absent-authority argument, supported-API inspection,
+a concrete proposed direction with explicit unresolved contracts, and honest
+synthetic regression evidence. Those are retained: 31 scoped passes (12 new
+claim/parser cases, 19 contracts), exact test assertions/output, source-traced
+queue ownership and the corrected candidate/invariant map. These do not prove
+minimum design choice. No assertion is silently upgraded to installed behavior.
+
+Real ordering is missing evidence **only for a real transport ordering claim**;
+the fallback instead claims fixture order and the absence of an authorized
+selector. Hold atomicity, race/token/isolation tests and financial acceptance
+would be required to claim an implemented safe recovery path. No such path is
+claimed. Four skipped database/stack jobs provide no evidence in either case;
+they do not negate the separately executed source/fixture evidence. The 21
+inventory passes prove registration only. The PostgreSQL startup refusal proves
+only its prerequisite blocker. None substitutes for future acceptance.
+
+The unexplained historical 1116-pass/1-failure result and matching head/base
+13-pass/1-failure comparison remain limitations on local-suite and process
+cleanup claims. Successful disposable-container removal is a separate narrow
+observation, not proof of process-tree or resident ownership safety. These
+findings do not refute the strict parser, absent grant scope or fixture results.
+
+The requested assessment is complete with that unresolved contract explicit.
+A demonstrated smallest correct implementation remains **unestablished**, not
+silently treated as delivered. Future authority design selection, implementation,
+review and installed acceptance remain prerequisites for resident use. No new
+migration or financial acceptance is required to state this bounded fallback.
