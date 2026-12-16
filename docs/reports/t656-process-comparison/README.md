@@ -34,7 +34,7 @@ built with the same command. No concurrent test runs or source edits occurred.
 Checkout path, revision and execution time necessarily differed; kernel
 scheduling was not controlled. Both worktrees remained clean afterward.
 
-[Recorded commands, exits and hashes](t656-process-comparison/results.json)
+[Recorded commands, exits and hashes](results.json)
 and complete command output are committed alongside this report.
 
 | Check                           | PR head                     | Original main base          |
@@ -45,8 +45,8 @@ and complete command output are committed alongside this report.
 | Failing assertion               | line 300, grandchild alive  | line 300, grandchild alive  |
 | Test duration                   | 801 ms                      | 765 ms                      |
 
-Both [head output](t656-process-comparison/head-test.txt) and
-[base output](t656-process-comparison/base-test.txt) report:
+Both [head output](head-test.txt) and
+[base output](base-test.txt) report:
 
 ```text
 killTree terminates a descendant process tree, not just the parent

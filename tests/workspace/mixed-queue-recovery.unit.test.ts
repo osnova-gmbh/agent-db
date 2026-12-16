@@ -15,7 +15,13 @@ const worker: RequestIdentity = {
 
 // Synthetic transport order only: operator holds are deliberately external
 // annotations, not invented core fields or a new invoice eligibility policy.
-function fixture(options: { member?: boolean; live?: boolean; refuseBinding?: boolean } = {}) {
+function fixture(options: { member?: boolean; live?: boolean; refuseBinding?: boolean } = {}): {
+  items: Array<{ dispatchId: string; operatorHold: boolean }>;
+  pool: Pool;
+  queue: ApiTransactionalQueuePort;
+  query: (sql: string, values?: unknown[]) => Promise<unknown>;
+  release: () => void;
+} {
   const items = [
     { dispatchId: '20000000-0000-4000-8000-000000000001', operatorHold: true },
     { dispatchId: '20000000-0000-4000-8000-000000000002', operatorHold: true },
