@@ -228,6 +228,13 @@ async function mutationRejected(
 }
 
 async function reviewBoundary(client: pg.Client): Promise<unknown> {
+  // The purge inventory fails closed if any tenant table lacks either policy.
+  const inventory = await client.query(
+    `SELECT count(*)::int AS tables FROM core.tenant_purge_tables() AS t(rel)
+     JOIN pg_class c ON c.oid = t.rel
+     WHERE c.relname LIKE 'invoice_review_%' OR c.relname = 'local_invoice_review_receipts'`,
+  );
+  expect(inventory.rows).toEqual([{ tables: 7 }]);
   const compatibility = await client.query<{ component: string; version: string }>(
     'SELECT component, version FROM core.component_versions ORDER BY component',
   );

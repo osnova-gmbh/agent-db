@@ -185,3 +185,27 @@ END; $$;
 ALTER FUNCTION core.query_invoice_reviews(jsonb) OWNER TO agentdb_owner;
 REVOKE ALL ON FUNCTION core.query_invoice_reviews(jsonb) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION core.query_invoice_reviews(jsonb) TO agentdb_api;
+
+-- On the canonical path these tables are created after migration 310.
+-- The deployed invoice path runs 310 after creating them and already has
+-- the same policies. Keep the purge scoped to the coordinator's target.
+DO $$
+DECLARE
+  relation_name text;
+BEGIN
+  FOREACH relation_name IN ARRAY ARRAY[
+    'invoice_review_requests', 'invoice_review_receipts',
+    'invoice_review_invocations', 'invoice_review_invocation_redrives',
+    'invoice_review_invocation_claims', 'invoice_review_invocation_completions',
+    'local_invoice_review_receipts'
+  ] LOOP
+    EXECUTE format(
+      'CREATE POLICY %I ON core.%I AS PERMISSIVE FOR SELECT TO agentdb_owner '
+      'USING (tenant_id = (SELECT core.tenant_purge_target()))',
+      core.tenant_purge_policy_name(relation_name, 'read'), relation_name);
+    EXECUTE format(
+      'CREATE POLICY %I ON core.%I AS PERMISSIVE FOR DELETE TO agentdb_owner '
+      'USING (tenant_id = (SELECT core.tenant_purge_target()))',
+      core.tenant_purge_policy_name(relation_name, 'delete'), relation_name);
+  END LOOP;
+END $$;
