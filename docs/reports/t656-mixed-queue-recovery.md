@@ -1,8 +1,9 @@
 # T656: blocked mixed-queue invoice recovery
 
 **Status: permitted blocked-contract fallback; usable recovery unimplemented.**
-PR #389 changes synthetic tests, their exact inventory and documentation only.
-No production implementation, API, permission, migration or prompt changed.
+PR #389 changes test code (including an unrun PostgreSQL trial), exact inventories,
+documentation and a targeted tooling-dependency override/lockfile audit repair.
+No application implementation source, API, permission, migration or prompt changed.
 No migrations, financial writes, live grants, deployments or live accounts were
 used. No merge, other thread or other agent was used.
 
@@ -96,8 +97,9 @@ Green CI does not erase the local failure or establish safe live recovery.
 The [concrete proposed hold contract](t656-operator-hold-proposal.md) specifies
 permission names and exact grant scope, commands/fields, canonical rows, lock
 order, transport cancellation, successor dispatch binding, idempotency, audit and
-regression obligations. It is an implementable design proposal, not approved
-business authority or implemented behavior. It creates no grants in this task.
+regression obligations. It is a concrete design proposal, not approved
+business authority or implemented behavior. Its minimality and transactional
+correctness are unproven; it creates no grants in this task.
 
 Approval of the proposed authority is a business decision for the user before
 any implementation proceeds under it. It is not required to complete the
@@ -106,11 +108,11 @@ PostgreSQL concurrency acceptance, compatible releases and authorized deployment
 resident reconciliation and accounting approval remain prerequisites to use.
 No new executor, arbitrary worker skip or booking path is proposed.
 
-The fallback's invariant, concrete smallest proposed change and synthetic evidence
-are supplied. No required fallback deliverable remains unfinished. Usable invoice
-recovery remains unimplemented; no production implementation or prompt change is
-claimed. This review revises the evidence once and waits only for the existing
-PR's resulting checks; it creates no follow-up or new verification task.
+The source-contract/fixture fallback is supplied. Usable invoice recovery remains
+unimplemented, and the real trial remains unrun. No independent review or prompt
+change is claimed. The [complete original-requirement map](t656-original-requirements-evidence-map.md)
+separates evidence from unsupported readings and future resident-use requirements.
+The unavailable review-work skill is not a prerequisite for this goal.
 
 ## Real pg-boss verification constraint (decision 63phbqhc)
 

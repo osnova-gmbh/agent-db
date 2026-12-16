@@ -1,6 +1,8 @@
-# Proposed operator hold: exact minimum contract for T656
+# Proposed scoped operator-hold contract for T656
 
 **Design only. Not approved authority, SQL, a migration or a usable endpoint.**
+This is a concrete narrow candidate, not a proof of minimum implementation cost,
+correctness or transactional safety. No independent review is claimed.
 The user must approve these new powers before implementation under this contract.
 No existing `run.cancel`, worker membership or accounting permission implies them.
 The current absence of this authority is the blocked-contract fallback, not an
