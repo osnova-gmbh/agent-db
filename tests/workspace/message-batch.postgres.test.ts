@@ -1005,6 +1005,30 @@ describe('batched external message commands', () => {
       ).rejects.toMatchObject({ code: '42501' });
   });
 
+  // Completed outbound jobs are queue bookkeeping (core.message_outbound is the record), so
+  // pg-boss deletes them after 15 minutes instead of 7 days; existing queues are updated.
+  it('keeps completed outbound jobs for 15 minutes, also on queues created before', async () => {
+    // pg-boss tables belong to the queue roles; the owner role has no rights on them.
+    const deletion = async (name: string) =>
+      (await pool.query('SELECT deletion_seconds FROM pgboss.queue WHERE name=$1', [name])).rows[0]
+        ?.deletion_seconds;
+    await queue().ensureQueue(queueName(cam));
+    expect(await deletion(queueName(cam))).toBe(900);
+    await pool.query('UPDATE pgboss.queue SET deletion_seconds=604800 WHERE name=$1', [
+      queueName(cam),
+    ]);
+    const fresh = createPgBossAdapters({
+      ...stack.apiConnection,
+      user: 'agentdb_queue_api',
+    } as Parameters<typeof createPgBossAdapters>[0]);
+    try {
+      await fresh.createTransactionalApiQueue().ensureQueue(queueName(cam));
+      expect(await deletion(queueName(cam))).toBe(900);
+    } finally {
+      await fresh.stop();
+    }
+  });
+
   it('pins the generic plan of the batch commands', async () => {
     const config = await stack.ownerQuery(
       "SELECT p.proname,p.proconfig FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='core' AND p.proname IN ('admit_message_batch','claim_message_batch','settle_message_batch') ORDER BY 1",
