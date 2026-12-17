@@ -1,0 +1,9 @@
+version: 0.1
+merge:
+  required_statuses:
+    - validate
+    - unit
+    - contract
+    - architecture
+    - database-integration
+    - end-to-end
