@@ -146,7 +146,7 @@ describe('verification and CI wiring contract', () => {
   it('does not suppress tests with skip, todo, or only', async () => {
     const workspace = join(repoRoot, 'tests', 'workspace');
     const sources = (await readdir(workspace)).filter((name) => name.endsWith('.test.ts')).sort();
-    expect(sources).toHaveLength(258);
+    expect(sources).toHaveLength(261);
     // Tenant isolation of shared workers and the shared queue run on every PR.
     for (const isolation of [
       'worker-tenant-binding.postgres.test.ts',
@@ -185,6 +185,9 @@ describe('verification and CI wiring contract', () => {
       expect(sources).toContain(messaging);
     expect(sources).toContain('failure-retry-hint.unit.test.ts');
     expect(sources).toContain('registration-readback.unit.test.ts');
+    expect(sources).toContain('invoice-migration-lineages.postgres.test.ts');
+    expect(sources).toContain('invoice-review.postgres.test.ts');
+    expect(sources).toContain('invoice-review-attestation.unit.test.ts');
     expect(sources).toContain('named-database-install.postgres.test.ts');
     expect(sources).toContain('effect-capability-grants.unit.test.ts');
     expect(sources).toContain('effect-capability-grants.postgres.test.ts');

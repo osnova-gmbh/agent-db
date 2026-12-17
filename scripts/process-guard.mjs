@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
 export const COMPOSE_PROJECT = 'agentdb-slice-a';
 export const SHUTDOWN_TIMEOUT_MS = 10_000;
@@ -74,7 +74,9 @@ function linuxProcessTree(pid) {
 }
 
 function posixProcessTree(pid) {
-  if (process.platform === 'linux') {
+  // Some Linux kernels omit task children files. Probe our own live task
+  // so a disappearing target cannot be mistaken for missing kernel support.
+  if (process.platform === 'linux' && existsSync('/proc/thread-self/children')) {
     return linuxProcessTree(pid);
   }
   const result = spawnSync('ps', ['-eo', 'pid=,ppid='], {

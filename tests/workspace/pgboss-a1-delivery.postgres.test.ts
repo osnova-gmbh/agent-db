@@ -344,7 +344,7 @@ describe('pg-boss API delivery boundary', () => {
       CROSS JOIN (VALUES ('agentdb_api'),('agentdb_coordinator'),
         ('agentdb_queue_api'),('agentdb_queue_coordinator')) roles(role_name)
       WHERE n.nspname='core' AND p.proname LIKE '%_before_freeze_guard'`);
-    expect(aliases.rows[0]).toMatchObject({ checked: 80, sealed: true });
+    expect(aliases.rows[0]).toMatchObject({ checked: 28 * 4, sealed: true });
   }, 120_000);
 
   it('binds a delayed timer and fires its exact wait only after fetched delivery', async () => {
@@ -1972,12 +1972,16 @@ describe('pg-boss API delivery boundary', () => {
     expect(created.status, JSON.stringify(created.body)).toBe(201);
     const actionId = String(created.body['actionId']);
     const job = await admin.query(
-      `SELECT j.id FROM pgboss.job j
+      `SELECT j.id, j.retry_limit FROM pgboss.job j
       JOIN core.action_queue_jobs q ON q.pgboss_job_id=j.id
       WHERE q.tenant_id=$1 AND q.action_id=$2 AND q.kind='dispatch'`,
       [ids.tenantA, actionId],
     );
-    await admin.query('UPDATE pgboss.job SET retry_delay=0 WHERE id=$1', [job.rows[0].id]);
+    expect(job.rows[0].retry_limit).toBe(120);
+    // Exercise exhaustion with three claims instead of waiting through the production budget.
+    await admin.query('UPDATE pgboss.job SET retry_limit=2,retry_delay=0 WHERE id=$1', [
+      job.rows[0].id,
+    ]);
     const actionQueue = createCoordinatorActionQueue(
       coordinatorPool,
       adapters.createTransactionalApiQueue(),

@@ -1,6 +1,12 @@
 import {
   parseImportProcessingItemRequest,
   parseProcessingBatchRequest,
+  parsePrepareInvoiceReviewRequest,
+  parseQueryInvoiceReviewsRequest,
+  parseLocalInvoiceReviewDecision,
+  parseLookupNotificationArtifactRequest,
+  parseObserveOperationalAttentionRequest,
+  parseQueryOperationalAttentionRequest,
   parseAdmitProcessingIntakeRequest,
   parseSettleProcessingAttemptRequest,
   parseRequeueProcessingItemRequest,
@@ -21,6 +27,21 @@ export function dispatchProcessingHttp(
   command: Command,
   query: Query,
 ): Result | undefined {
+  const review =
+    /^\/v1\/processing-items\/([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\/invoice-review$/.exec(
+      path,
+    );
+  if (review && method === 'GET')
+    return query('invoice.review.local.get', { processingId: review[1]! });
+  if (review && method === 'POST')
+    return command(
+      'invoice.review.local',
+      {
+        processingId: review[1],
+        ...parseLocalInvoiceReviewDecision(body),
+      },
+      200,
+    );
   if (method === 'POST') {
     const batch = /^\/v1\/tenants\/([0-9a-f-]{36})\/processing-items\/queries\/batch$/.exec(path);
     if (batch)
@@ -28,6 +49,20 @@ export function dispatchProcessingHttp(
         tenantId: batch[1],
         ...parseProcessingBatchRequest(body),
       });
+    if (path === '/v1/invoice-reviews/prepare')
+      return command('invoice.review.prepare', parsePrepareInvoiceReviewRequest(body), 200);
+    if (path === '/v1/invoice-reviews/query')
+      return query('invoice.review.query', parseQueryInvoiceReviewsRequest(body));
+    if (path === '/v1/notification-artifacts/lookup')
+      return query('notification.artifacts.lookup', parseLookupNotificationArtifactRequest(body));
+    if (path === '/v1/operational-attention/observe')
+      return command(
+        'operational.attention.observe',
+        parseObserveOperationalAttentionRequest(body),
+        200,
+      );
+    if (path === '/v1/operational-attention/query')
+      return query('operational.attention.query', parseQueryOperationalAttentionRequest(body));
     if (path === '/v1/processing-items/import')
       return command('processing.import', parseImportProcessingItemRequest(body), 201);
     if (path === '/v1/processing-items/admit')

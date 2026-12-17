@@ -5,6 +5,7 @@ import {
   CONTRACT_SCHEMA_REGISTRY,
   expandCatalogSchemaNames,
   getContractSchema,
+  HTTP_OPERATIONS,
   parseAcceptQueryRequest,
   parseCreateTenantRequest,
   parseFinalizeArtifactUploadRequest,
@@ -121,11 +122,18 @@ describe('contract schema registry', () => {
   });
 
   it('rejects empty or unbounded known schemas', () => {
+    const jsonRequests = new Set(
+      HTTP_OPERATIONS.filter(
+        ({ request, requestContentType }) => request && !requestContentType,
+      ).map(({ request }) => request),
+    );
+    const responses = new Set(HTTP_OPERATIONS.map(({ response }) => response));
     for (const [name, schema] of Object.entries(CONTRACT_SCHEMA_REGISTRY)) {
       expect(isEmptyObjectSchema(schema), `${name} is an empty object schema`).toBe(false);
       expect(schemaHasBounds(schema), `${name} lacks bounds`).toBe(true);
       if (
-        name.endsWith('Request') ||
+        (jsonRequests.has(name) && name !== 'ModuleInput') ||
+        (name.endsWith('Request') && !responses.has(name)) ||
         (name.endsWith('Input') && name !== 'ModuleInput') ||
         name === 'InputAttachment' ||
         name === 'AgentSpecializationContract' ||

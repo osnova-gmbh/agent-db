@@ -18,6 +18,7 @@ export interface TestRequestAuthenticatorOptions {
   readonly directory: PrincipalMembershipDirectory;
   readonly mappings: ReadonlyMap<string, TestIdentityMapping>;
   readonly platformAdminBinding?: PlatformAdminBinding;
+  readonly localInvoiceReview?: TestIdentityMapping & { readonly token: string };
 }
 
 /** Structural marker used by production composition to reject test-only adapters. */
@@ -28,12 +29,25 @@ export interface TestOnlyRequestAuthenticationPort extends RequestAuthentication
 export function createTestRequestAuthenticator(
   options: TestRequestAuthenticatorOptions,
 ): TestOnlyRequestAuthenticationPort {
+  const localReviewer = options.localInvoiceReview;
+  if (localReviewer && options.mappings.has(localReviewer.token)) {
+    throw new Error('The local invoice review credential must be distinct.');
+  }
   return {
     capability: 'request-authentication',
     testOnly: true,
     async authenticate(input): Promise<AuthenticatedRequestContext> {
       const token = parseBearerAuthorization(input.authorizationHeader);
-      const mapping = options.mappings.get(token);
+      const reviewRequest = token === localReviewer?.token;
+      if (
+        reviewRequest &&
+        !/^\/v1\/processing-items\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\/invoice-review$/i.test(
+          input.path,
+        )
+      ) {
+        throw authenticationRequired('local review credential outside its route');
+      }
+      const mapping = reviewRequest ? localReviewer : options.mappings.get(token);
       if (!mapping) {
         throw authenticationRequired('unknown test identity token');
       }

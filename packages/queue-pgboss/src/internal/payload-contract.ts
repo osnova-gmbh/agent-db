@@ -92,6 +92,10 @@ export const QUEUE_PAYLOAD_CONTRACT: readonly QueuePayloadFamily[] = Object.free
     transitionVersion: 'transition-version',
     businessKey: 'action-business-key',
   }),
+  family('invoice.review', `^agentdb\\.invoice\\.review\\.${UUID}\\.[0-9a-f]{64}$`, {
+    tenantId: 'uuid',
+    invocationId: 'uuid',
+  }),
   family('timer', '^agentdb\\.timer$', { tenantId: 'uuid', timerId: 'uuid', waitId: 'uuid' }),
   family('message.outbound', '^agentdb\\.message\\.outbound\\.[0-9a-f]{64}$', {
     deliveryId: 'uuid',

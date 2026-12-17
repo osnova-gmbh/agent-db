@@ -1,0 +1,195 @@
+-- A downstream retry must not discard a model response that was already charged.
+-- Recover only a complete, action-free model journal from this exact work lineage.
+CREATE FUNCTION core.processing_committed_model_checkpoint(p_work core.work_items)
+RETURNS core.checkpoints LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
+DECLARE
+  v_checkpoint core.checkpoints;
+  v_candidate core.work_items := p_work;
+  v_slot record;
+  v_later core.checkpoints;
+  v_intent core.model_call_intents;
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM core.actions action JOIN core.executions execution USING(tenant_id,execution_id)
+      JOIN core.work_items work USING(tenant_id,work_item_id)
+     WHERE work.tenant_id=p_work.tenant_id AND work.root_work_item_id=p_work.root_work_item_id
+  ) THEN RETURN NULL; END IF;
+  SELECT checkpoint.* INTO v_checkpoint FROM core.checkpoints checkpoint
+    JOIN core.executions execution USING(tenant_id,execution_id)
+    JOIN core.work_attempts attempt ON attempt.tenant_id=checkpoint.tenant_id
+      AND attempt.attempt_id=checkpoint.attempt_id AND attempt.attempt_id=execution.attempt_id
+   WHERE checkpoint.tenant_id=p_work.tenant_id
+     AND execution.work_item_id=p_work.work_item_id AND attempt.work_item_id=p_work.work_item_id
+     AND checkpoint.format_version=2
+     AND jsonb_typeof(checkpoint.payload #> '{runtime,model_slots}')='object'
+     AND checkpoint.payload #> '{runtime,model_slots}'<>'{}'::jsonb
+     AND NOT EXISTS(SELECT 1 FROM jsonb_each(CASE WHEN jsonb_typeof(checkpoint.payload #> '{runtime,model_slots}')='object'
+       THEN checkpoint.payload #> '{runtime,model_slots}' ELSE '{}'::jsonb END) slot
+       WHERE slot.value->>'phase' IS DISTINCT FROM 'completed')
+   ORDER BY checkpoint.created_at DESC,checkpoint.checkpoint_id DESC LIMIT 1;
+  IF v_checkpoint.checkpoint_id IS NULL
+     OR v_checkpoint.payload->>'format' IS DISTINCT FROM 'agentdb.checkpoint.v2'
+     OR v_checkpoint.payload #>> '{runtime,format}' IS DISTINCT FROM 'cogit.runtime.continuation.v1'
+     OR v_checkpoint.payload #>> '{runtime,execution_id}' IS DISTINCT FROM v_checkpoint.execution_id::text
+     OR v_checkpoint.payload #>> '{runtime,original_work_id}' IS DISTINCT FROM p_work.root_work_item_id::text
+  THEN RETURN NULL; END IF;
+  PERFORM core.validate_checkpoint_v2_payload(v_checkpoint.payload);
+  v_candidate.resume_checkpoint_id := v_checkpoint.checkpoint_id;
+  v_candidate.prior_execution_id := v_checkpoint.execution_id;
+  FOR v_slot IN SELECT key,value FROM jsonb_each(v_checkpoint.payload #> '{runtime,model_slots}') LOOP
+    IF COALESCE(v_slot.value #>> '{response,id}','')
+         !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
+    THEN RETURN NULL; END IF;
+    IF NOT core.worker_recovery_artifact_allowed(p_work.tenant_id,v_candidate,(v_slot.value #>> '{response,id}')::uuid)
+       OR NOT EXISTS(SELECT 1 FROM core.artifacts artifact
+         WHERE artifact.tenant_id=p_work.tenant_id
+           AND artifact.artifact_id::text=v_slot.value #>> '{response,id}'
+           AND artifact.media_type='application/json'
+           AND v_slot.value->'response'=jsonb_build_object('id',artifact.artifact_id,
+             'mime_type',artifact.media_type,'size',artifact.byte_length,
+             'metadata',jsonb_build_object('hash',encode(artifact.sha256,'hex'))))
+    THEN RETURN NULL; END IF;
+    SELECT intent.* INTO v_intent FROM core.model_call_intents intent
+      JOIN core.executions execution USING(tenant_id,execution_id)
+      JOIN core.model_call_resolutions resolution ON resolution.tenant_id=intent.tenant_id
+        AND resolution.run_id=intent.run_id AND resolution.call_id=intent.call_id
+     WHERE intent.tenant_id=p_work.tenant_id AND intent.run_id=p_work.run_id
+       AND execution.work_item_id=p_work.work_item_id
+       AND intent.call_id::text=v_slot.value #>> '{commitment,call_id}'
+       AND resolution.outcome='charged'
+       AND jsonb_build_object('call_id',intent.call_id,'request_id',intent.request_id,
+         'request_sha256',encode(intent.request_sha256,'hex'),'model_key',intent.model_key,
+         'max_input_tokens',intent.max_input_tokens,'max_output_tokens',intent.max_output_tokens)
+         =v_slot.value->'commitment';
+    IF v_intent.call_id IS NULL THEN RETURN NULL; END IF;
+  END LOOP;
+  -- No newer/unrepresented call may be discarded, even if it has no checkpoint.
+  IF EXISTS (
+    SELECT 1 FROM core.model_call_intents intent JOIN core.executions execution USING(tenant_id,execution_id)
+     WHERE intent.tenant_id=p_work.tenant_id AND execution.work_item_id=p_work.work_item_id
+       AND NOT EXISTS(SELECT 1 FROM jsonb_each(v_checkpoint.payload #> '{runtime,model_slots}') slot
+         WHERE slot.value #>> '{commitment,call_id}'=intent.call_id::text)
+  ) THEN RETURN NULL; END IF;
+  -- Old code could clear the pin and write an identical prepared slot on retry.
+  -- That may be superseded; a changed request or any later dispatch intent may not.
+  FOR v_later IN
+    SELECT checkpoint.* FROM core.checkpoints checkpoint
+      JOIN core.executions execution USING(tenant_id,execution_id)
+     WHERE checkpoint.tenant_id=p_work.tenant_id AND execution.work_item_id=p_work.work_item_id
+       AND checkpoint.created_at>=v_checkpoint.created_at
+  LOOP
+    IF v_later.format_version<>2
+       OR v_later.payload #>> '{runtime,execution_id}' IS DISTINCT FROM v_later.execution_id::text
+       OR v_later.payload #>> '{runtime,original_work_id}' IS DISTINCT FROM p_work.root_work_item_id::text
+       OR v_later.payload->'completedActions' IS DISTINCT FROM '[]'::jsonb
+       OR v_later.payload->'pendingActions' IS DISTINCT FROM '[]'::jsonb
+       OR v_later.payload->'pendingWaits' IS DISTINCT FROM '[]'::jsonb
+       OR jsonb_typeof(v_later.payload #> '{runtime,model_slots}') IS DISTINCT FROM 'object'
+       OR EXISTS(SELECT 1 FROM jsonb_each(v_later.payload->'runtime') field
+         WHERE field.key IN ('pipelines','loops','loop_tools','decisions') AND field.value<>'{}'::jsonb)
+    THEN RETURN NULL; END IF;
+    FOR v_slot IN SELECT key,value FROM jsonb_each(v_later.payload #> '{runtime,model_slots}') LOOP
+      IF v_slot.value->>'phase' NOT IN ('prepared','completed')
+         OR v_slot.value->>'phase' IS NULL
+         OR v_slot.value->'commitment' IS DISTINCT FROM v_checkpoint.payload #> ARRAY['runtime','model_slots',v_slot.key,'commitment']
+         OR (v_slot.value->>'phase'='completed' AND v_slot.value->'response' IS DISTINCT FROM
+           v_checkpoint.payload #> ARRAY['runtime','model_slots',v_slot.key,'response'])
+      THEN RETURN NULL; END IF;
+    END LOOP;
+  END LOOP;
+  RETURN v_checkpoint;
+END; $$;
+ALTER FUNCTION core.processing_committed_model_checkpoint(core.work_items) OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.processing_committed_model_checkpoint(core.work_items)
+  FROM PUBLIC,agentdb_api,agentdb_coordinator;
+
+CREATE OR REPLACE FUNCTION core.processing_schedule(p core.processing_items,p_due timestamptz)
+RETURNS uuid LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+DECLARE
+  v_new uuid := gen_random_uuid(); v_old core.queue_dispatches;
+  v_work core.work_items; v_checkpoint core.checkpoints;
+BEGIN
+  SELECT * INTO v_old FROM core.queue_dispatches
+   WHERE tenant_id=p.tenant_id AND dispatch_id=p.dispatch_id FOR UPDATE;
+  SELECT * INTO v_work FROM core.work_items
+   WHERE tenant_id=p.tenant_id AND work_item_id=p.work_item_id FOR UPDATE;
+  IF p.state<>'paused' THEN
+    v_checkpoint := core.processing_committed_model_checkpoint(v_work);
+    v_work.resume_checkpoint_id := v_checkpoint.checkpoint_id;
+    v_work.prior_execution_id := v_checkpoint.execution_id;
+  END IF;
+  UPDATE core.queue_dispatches SET lifecycle='obsolete'
+   WHERE tenant_id=p.tenant_id AND dispatch_id=p.dispatch_id;
+  UPDATE core.work_items work SET lifecycle='queued',settlement_kind=NULL,current_attempt_id=NULL,
+    generation=work.generation+1,resume_checkpoint_id=v_work.resume_checkpoint_id,
+    prior_execution_id=v_work.prior_execution_id,version=work.version+1,updated_at=core.now()
+   WHERE work.tenant_id=p.tenant_id AND work.work_item_id=p.work_item_id;
+  UPDATE core.runs SET lifecycle='queued',version=version+1,updated_at=core.now()
+   WHERE tenant_id=p.tenant_id AND run_id=p.run_id;
+  INSERT INTO core.queue_dispatches(tenant_id,dispatch_id,work_item_id,queue_name,job_id,generation,
+    lifecycle,supersedes_dispatch_id,eligible_at)
+  VALUES(p.tenant_id,v_new,p.work_item_id,v_old.queue_name,core.queue_job_id(v_new),
+    v_old.generation+1,'pending',p.dispatch_id,p_due);
+  PERFORM core.write_outbox_dest(p.tenant_id,'queue.publication',jsonb_build_object(
+    'kind','queue.publication','dispatchId',v_new,'jobId',core.queue_job_id(v_new),
+    'queueName',v_old.queue_name,'workItemId',p.work_item_id));
+  RETURN v_new;
+END; $$;
+ALTER FUNCTION core.processing_schedule(core.processing_items,timestamptz) OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.processing_schedule(core.processing_items,timestamptz)
+  FROM PUBLIC,agentdb_api,agentdb_coordinator;
+
+CREATE OR REPLACE FUNCTION core.cmd_requeue_processing_item(p jsonb,p_key text,p_hash bytea)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
+DECLARE
+  v core.processing_items; v_previous core.processing_items; v_work core.work_items;
+  v_checkpoint core.checkpoints; v_result jsonb; v_new uuid;
+  v_resume boolean := p->>'reasonCode'='resume_committed_model';
+  v_tenant uuid := core.current_tenant_id(); v_actor uuid := core.current_principal_id();
+BEGIN
+  PERFORM core.require_scope('tenant'); PERFORM core.require_active_tenant(v_tenant);
+  v_result := core.claim_idempotency(v_tenant,v_actor,'processing.requeue',p_key,p_hash);
+  IF v_result IS NOT NULL THEN RETURN v_result; END IF;
+  SELECT * INTO v FROM core.processing_items
+   WHERE tenant_id=v_tenant AND processing_id=(p->>'processingId')::uuid FOR UPDATE;
+  IF v.processing_id IS NULL THEN PERFORM core.fail_closed('not_found','processing item'); END IF;
+  PERFORM core.require_run_permission(v.run_id,'run.cancel');
+  v_previous := v;
+  IF v.version IS DISTINCT FROM (p->>'expectedVersion')::integer THEN
+    PERFORM core.fail_closed('version_conflict','processing version'); END IF;
+  IF v.state NOT IN ('review_required','paused') THEN
+    PERFORM core.fail_closed('invalid_transition','processing requeue'); END IF;
+  IF EXISTS(SELECT 1 FROM core.human_decision_requests request
+    WHERE request.tenant_id=v_tenant AND request.processing_id=v.processing_id AND request.state<>'continued') THEN
+    PERFORM core.fail_closed('invalid_transition','managed decision requeue'); END IF;
+  IF p->>'reasonCode' IS NULL OR length(p->>'reasonCode') NOT BETWEEN 1 AND 128 THEN
+    PERFORM core.fail_closed('validation_failed','reason code'); END IF;
+  SELECT * INTO v_work FROM core.work_items
+   WHERE tenant_id=v_tenant AND work_item_id=v.work_item_id FOR UPDATE;
+  IF v_resume THEN
+    IF v.state<>'review_required' OR v.awaited_action_id IS NOT NULL THEN
+      PERFORM core.fail_closed('invalid_transition','committed model recovery state'); END IF;
+    v_checkpoint := core.processing_committed_model_checkpoint(v_work);
+    IF v_checkpoint.checkpoint_id IS NULL THEN
+      PERFORM core.fail_closed('validation_failed','complete action-free model checkpoint required'); END IF;
+  END IF;
+  v_new := core.processing_schedule(v,core.now());
+  UPDATE core.processing_items
+     SET state='queued',attempts=CASE WHEN v.state='paused' THEN attempts ELSE 0 END,
+       retry_at=NULL,dispatch_id=v_new,awaited_action_id=NULL,reason_code=p->>'reasonCode',version=version+1
+   WHERE tenant_id=v_tenant AND processing_id=v.processing_id RETURNING * INTO v;
+  SELECT * INTO v_work FROM core.work_items WHERE tenant_id=v_tenant AND work_item_id=v.work_item_id;
+  PERFORM core.append_work_shape_attributed_event(v_tenant,gen_random_uuid(),'processing.requeued',
+    jsonb_build_object('actorPrincipalId',v_actor,'previous',core.processing_item_json(v_previous),
+      'current',core.processing_item_json(v)) || CASE WHEN v_work.resume_checkpoint_id IS NOT NULL
+        THEN jsonb_build_object('resumeCheckpointId',v_work.resume_checkpoint_id) ELSE '{}'::jsonb END,
+    v_work.parent_shape,v_work.run_id,v_work.case_id,v_work.task_id,NULL,NULL,NULL,NULL);
+  v_result := core.processing_item_json(v);
+  PERFORM core.finish_idempotency(v_tenant,v_actor,'processing.requeue',p_key,202,v_result,'processing',v.processing_id);
+  RETURN v_result;
+END; $$;
+ALTER FUNCTION core.cmd_requeue_processing_item(jsonb,text,bytea) OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.cmd_requeue_processing_item(jsonb,text,bytea) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION core.cmd_requeue_processing_item(jsonb,text,bytea) TO agentdb_api;
+
+-- SQL-only correction; the published schema-194 API contract is unchanged.
