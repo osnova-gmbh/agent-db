@@ -1,5 +1,4 @@
 import { createPublicKey, verify as cryptoVerify } from 'node:crypto';
-import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
 import type { JwkPublicKey } from './types.js';
 import { base64UrlDecode } from './crypto-utils.js';
 import { authenticationRequired } from './errors.js';
@@ -110,7 +109,10 @@ export function assertJwtPolicy(
   },
 ): VerifiedJwtClaims {
   const algorithm = header.alg;
-  if (!algorithm || !policy.algorithms.includes(algorithm)) {
+  if (algorithm !== 'ML-DSA-65' && algorithm !== 'ML-DSA-87') {
+    throw authenticationRequired('unsupported_algorithm');
+  }
+  if (!policy.algorithms.includes(algorithm)) {
     throw authenticationRequired('jwt algorithm not allowed');
   }
   const issuer = payload.iss;
@@ -138,50 +140,37 @@ function normalizeAudience(aud: string | readonly string[] | undefined): readonl
   return [...aud];
 }
 
-const ML_DSA_65_PUBLIC_KEY_BYTES = 1952;
-const ML_DSA_65_SIGNATURE_BYTES = 3309;
-
+// RFC 9964 AKP public keys use the raw FIPS 204 encoding. OpenSSL accepts
+// these keys as SubjectPublicKeyInfo (NIST OIDs 2.16.840.1.101.3.4.3.18/19).
 export function verifyJwtSignature(
   algorithm: string,
   signingInput: string,
   signature: Buffer,
   jwk: JwkPublicKey,
 ): void {
-  if (algorithm === 'ML-DSA-65') {
-    // Post-quantum path (FIPS 204, ML-DSA-65, empty context). Node 22's crypto cannot
-    // verify ML-DSA, so this uses @noble/post-quantum.
-    if (jwk.kty !== 'AKP' || jwk.alg !== 'ML-DSA-65') {
-      throw authenticationRequired('jwt signing key algorithm mismatch');
-    }
-    const publicKey = base64UrlDecode(jwk.pub);
-    if (
-      publicKey.length !== ML_DSA_65_PUBLIC_KEY_BYTES ||
-      signature.length !== ML_DSA_65_SIGNATURE_BYTES
-    ) {
-      throw authenticationRequired('jwt signature invalid');
-    }
-    let valid = false;
-    try {
-      valid = ml_dsa65.verify(signature, Buffer.from(signingInput, 'utf8'), publicKey);
-    } catch {
-      valid = false;
-    }
-    if (!valid) {
-      throw authenticationRequired('jwt signature invalid');
-    }
-    return;
+  if (algorithm !== 'ML-DSA-65' && algorithm !== 'ML-DSA-87') {
+    throw authenticationRequired('unsupported_algorithm');
   }
-  if (algorithm !== 'RS256') {
-    throw authenticationRequired('jwt algorithm not supported');
-  }
-  if (jwk.kty !== 'RSA' || (jwk.alg !== undefined && jwk.alg !== algorithm)) {
+  if (jwk.kty !== 'AKP' || jwk.alg !== algorithm) {
     throw authenticationRequired('jwt signing key algorithm mismatch');
   }
-  const key = createPublicKey({
-    key: { kty: jwk.kty, n: jwk.n, e: jwk.e },
-    format: 'jwk',
-  });
-  const valid = cryptoVerify('RSA-SHA256', Buffer.from(signingInput, 'utf8'), key, signature);
+  const publicKey = base64UrlDecode(jwk.pub);
+  const is65 = algorithm === 'ML-DSA-65';
+  if (publicKey.length !== (is65 ? 1952 : 2592) || signature.length !== (is65 ? 3309 : 4627)) {
+    throw authenticationRequired('jwt signature invalid');
+  }
+  const prefix = Buffer.from(
+    is65 ? '308207b2300b0609608648016503040312038207a100'
+         : '30820a32300b060960864801650304031303820a2100',
+    'hex',
+  );
+  let valid = false;
+  try {
+    const key = createPublicKey({ key: Buffer.concat([prefix, publicKey]), format: 'der', type: 'spki' });
+    valid = cryptoVerify(null, Buffer.from(signingInput, 'utf8'), key, signature);
+  } catch {
+    valid = false;
+  }
   if (!valid) {
     throw authenticationRequired('jwt signature invalid');
   }

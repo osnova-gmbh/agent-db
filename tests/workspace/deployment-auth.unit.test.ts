@@ -1,4 +1,4 @@
-import { createSign, generateKeyPairSync, type KeyObject } from 'node:crypto';
+import { sign, generateKeyPairSync, type KeyObject } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 import {
   AuthError,
@@ -35,20 +35,17 @@ function signJwt(
   const encodedHeader = base64UrlEncode(JSON.stringify(header));
   const encodedPayload = base64UrlEncode(JSON.stringify(payload));
   const signingInput = `${encodedHeader}.${encodedPayload}`;
-  const signature = createSign('RSA-SHA256').update(signingInput).sign(privateKey);
+  const signature = sign(null, Buffer.from(signingInput), privateKey);
   return `${signingInput}.${base64UrlEncode(signature)}`;
 }
 
 function exportPublicJwk(publicKey: KeyObject, kid: string) {
-  const jwk = publicKey.export({ format: 'jwk' }) as {
-    n: string;
-    e: string;
-  };
-  return { kty: 'RSA' as const, kid, alg: 'RS256', n: jwk.n, e: jwk.e };
+  const der = publicKey.export({ format: 'der', type: 'spki' });
+  return { kty: 'AKP' as const, kid, alg: 'ML-DSA-65' as const, pub: der.subarray(-1952).toString('base64url') };
 }
 
 function createKeyMaterial() {
-  const pair = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const pair = generateKeyPairSync('ml-dsa-65');
   const publicJwk = exportPublicJwk(pair.publicKey, KID);
   return { ...pair, publicJwk };
 }
@@ -91,7 +88,7 @@ function createAuthenticator(options: {
       mode: 'test',
       issuer: options.issuer ?? ISSUER,
       audiences: options.audiences ?? [AUDIENCE],
-      algorithms: options.algorithms ?? ['RS256'],
+      algorithms: options.algorithms ?? ['ML-DSA-65'],
       jwksUri,
       clockSkewSeconds: 30,
       jwksCacheTtlMs: 60_000,
@@ -128,7 +125,7 @@ function validEnv(overrides: Record<string, string | undefined> = {}): NodeJS.Pr
     AGENTDB_COORDINATOR_PROBE_PORT: '18083',
     AGENTDB_OIDC_ISSUER: ISSUER,
     AGENTDB_OIDC_AUDIENCE: AUDIENCE,
-    AGENTDB_OIDC_ALGORITHMS: 'RS256',
+    AGENTDB_OIDC_ALGORITHMS: 'ML-DSA-65',
     AGENTDB_OIDC_JWKS_URI: 'https://idp.example/.well-known/jwks.json',
     AGENTDB_OIDC_CLOCK_SKEW_SECONDS: '30',
     AGENTDB_WORKER_CREDENTIAL: 'worker-secret',
@@ -156,7 +153,7 @@ describe('deployment auth adapters', () => {
     const now = 1_700_000_000;
     const { authenticator, keys } = createAuthenticator({ now: () => now });
     const token = signJwt(keys.privateKey, validPayload(now), {
-      alg: 'RS256',
+      alg: 'ML-DSA-65',
       kid: KID,
       typ: 'JWT',
     });
@@ -178,7 +175,7 @@ describe('deployment auth adapters', () => {
   it('rejects wrong issuer, audience, algorithm, signature, and key', async () => {
     const now = 1_700_000_000;
     const { authenticator, keys } = createAuthenticator({ now: () => now });
-    const baseHeader = { alg: 'RS256', kid: KID, typ: 'JWT' };
+    const baseHeader = { alg: 'ML-DSA-65', kid: KID, typ: 'JWT' };
     await expect(
       authenticator.authenticate({
         authorizationHeader: `Bearer ${signJwt(keys.privateKey, { ...validPayload(now), iss: 'https://evil.example' }, baseHeader)}`,
@@ -217,7 +214,7 @@ describe('deployment auth adapters', () => {
   it('rejects expired, not-yet-valid, and future iat tokens with clock skew', async () => {
     const now = 1_700_000_000;
     const { authenticator, keys } = createAuthenticator({ now: () => now });
-    const header = { alg: 'RS256', kid: KID, typ: 'JWT' };
+    const header = { alg: 'ML-DSA-65', kid: KID, typ: 'JWT' };
     const missingExpiry = validPayload(now);
     delete missingExpiry['exp'];
     await expect(
@@ -293,7 +290,7 @@ describe('deployment auth adapters', () => {
         mode: 'test',
         issuer: ISSUER,
         audiences: [AUDIENCE],
-        algorithms: ['RS256'],
+        algorithms: ['ML-DSA-65'],
         jwksUri: 'https://idp.example/jwks',
         clockSkewSeconds: 30,
         jwksCacheTtlMs: 60_000,
@@ -304,7 +301,7 @@ describe('deployment auth adapters', () => {
       now: () => now,
     });
     const token = signJwt(keys.privateKey, validPayload(now), {
-      alg: 'RS256',
+      alg: 'ML-DSA-65',
       kid: KID,
       typ: 'JWT',
     });
@@ -349,7 +346,7 @@ describe('deployment auth adapters', () => {
         mode: 'test',
         issuer: ISSUER,
         audiences: [AUDIENCE],
-        algorithms: ['RS256'],
+        algorithms: ['ML-DSA-65'],
         jwksUri: 'https://idp.example/jwks',
         clockSkewSeconds: 30,
         jwksCacheTtlMs: 60_000,
@@ -360,7 +357,7 @@ describe('deployment auth adapters', () => {
       now: () => now,
     });
     const token = signJwt(keys.privateKey, validPayload(now), {
-      alg: 'RS256',
+      alg: 'ML-DSA-65',
       kid: KID,
       typ: 'JWT',
     });
@@ -376,7 +373,7 @@ describe('deployment auth adapters', () => {
 
   it('rejects revoked identity, missing membership, and ambiguous tenant membership', async () => {
     const now = 1_700_000_000;
-    const header = { alg: 'RS256', kid: KID, typ: 'JWT' };
+    const header = { alg: 'ML-DSA-65', kid: KID, typ: 'JWT' };
     const revoked = createAuthenticator({
       now: () => now,
       directory: mockDirectory({
@@ -430,7 +427,7 @@ describe('deployment auth adapters', () => {
 
   it('resolves principal and memberships in one directory call per request, never cached', async () => {
     const now = 1_700_000_000;
-    const header = { alg: 'RS256', kid: KID, typ: 'JWT' };
+    const header = { alg: 'ML-DSA-65', kid: KID, typ: 'JWT' };
     let answer: Awaited<ReturnType<NonNullable<PrincipalMembershipDirectory['resolvePrincipal']>>> =
       {
         identity: { principalId: PRINCIPAL_ID, kind: 'user', status: 'active' },
@@ -474,7 +471,7 @@ describe('deployment auth adapters', () => {
 
   it('enforces platform admin binding and admin route scope', async () => {
     const now = 1_700_000_000;
-    const header = { alg: 'RS256', kid: KID, typ: 'JWT' };
+    const header = { alg: 'ML-DSA-65', kid: KID, typ: 'JWT' };
     const adminDirectory = mockDirectory({
       lookupIdentity: async () => ({
         principalId: PRINCIPAL_ID,
@@ -631,7 +628,7 @@ describe('deployment auth adapters', () => {
     expect(readiness.providerCallback.configured).toBe(true);
     const now = Math.floor(Date.now() / 1000);
     const token = signJwt(keys.privateKey, validPayload(now), {
-      alg: 'RS256',
+      alg: 'ML-DSA-65',
       kid: KID,
       typ: 'JWT',
     });
