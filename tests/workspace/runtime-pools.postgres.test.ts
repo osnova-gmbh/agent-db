@@ -118,8 +118,8 @@ async function waitForProbeStatus(url: string, expected: number, timeoutMs = 15_
 describe('runtime pools on PostgreSQL 17', () => {
   it('runs both services with isolated pools and secret-safe shutdown', async () => {
     const env = {
-      AGENTDB_DEPLOYMENT_MODE: 'test',
       ...process.env,
+      AGENTDB_DEPLOYMENT_MODE: 'test',
       AGENTDB_COMPOSE_PROJECT: 'agentdb-runtime-pools',
       AGENTDB_PG_VOLUME: 'agentdb_runtime_pools_pg',
       AGENTDB_PG_NETWORK: 'agentdb_runtime_pools_net',

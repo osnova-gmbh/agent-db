@@ -24,8 +24,9 @@ For production PostgreSQL, combine `infra/compose/standalone.yaml` with
 certificate and key. Private keys must satisfy PostgreSQL's ownership/mode rules
 and be readable only by the intended service. Never commit operator key material.
 The HBA profile rejects every non-TLS TCP connection and uses SCRAM over TLS.
-The migrator overlay enables verified TLS with the enrolled root through
-`PGSSLMODE=verify-full` and `NODE_EXTRA_CA_CERTS`.
+Migration, runtime pg-boss clients, queue installation and verification use the same strict client policy
+and enrolled root through `AGENTDB_PG_TLS_CA_FILE`; system-root or classical
+transport fallback is not used.
 
 The exported Node server helper `pqServerTls(env)` validates the API certificate
 and key and returns TLS 1.3/X25519MLKEM768 options. The packaged API runtime passes

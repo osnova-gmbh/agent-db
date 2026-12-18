@@ -1,3 +1,4 @@
+import { installQueueSchema } from '../../packages/queue-boundary/dist/install.js';
 // Run after pnpm build, under Node 24.23.0; requires local Docker.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -108,6 +109,16 @@ try {
       await client.end().catch(() => {});
     }
   }
+  const queue = await installQueueSchema({
+    host: config.host,
+    port: config.port,
+    database: config.database,
+    user: config.user,
+    password: 'unused-local-pq-fixture',
+    ssl: config.ssl,
+  });
+  assert.ok(queue.schemaVersion > 0);
+  console.log('PASS pg-boss installation over mandatory PostgreSQL PQ TLS');
   console.log(
     'PASS PostgreSQL 17: verified ML-DSA TLS1.3/X25519MLKEM768; plaintext, TLS1.2 and classical exchange refused',
   );

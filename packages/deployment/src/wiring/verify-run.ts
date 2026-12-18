@@ -10,7 +10,7 @@ import {
   assertSecurityInvariants,
   normalizeSecuritySnapshot,
 } from '@agentdb/db-core';
-import { RELEASE_MANIFEST } from '@agentdb/platform-runtime';
+import { RELEASE_MANIFEST, pqPostgresTls } from '@agentdb/platform-runtime';
 import type { AgentDbDeploymentConfig } from '../config/types.js';
 import { artifactStoreSettingsFromConfig, assertArtifactStoreReady } from './artifact-store.js';
 import { runtimeEnvFromConfig, secretValue } from './env.js';
@@ -21,7 +21,9 @@ function repoRoot(): string {
 
 export async function runDeploymentVerify(config: AgentDbDeploymentConfig): Promise<void> {
   const env = runtimeEnvFromConfig(config);
+  const ssl = pqPostgresTls(env);
   const client = new pg.Client({
+    ...(ssl ? { ssl } : {}),
     host: config.core.host,
     port: config.core.port,
     database: config.core.database,
@@ -34,6 +36,7 @@ export async function runDeploymentVerify(config: AgentDbDeploymentConfig): Prom
     const state = await runCoreMigrations(
       repoRoot(),
       {
+        ...(ssl ? { ssl } : {}),
         host: config.core.host,
         port: config.core.port,
         database: config.core.database,

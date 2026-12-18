@@ -1,3 +1,4 @@
+import type { ConnectionOptions } from 'node:tls';
 import type {
   ApiTransactionalQueuePort,
   CoordinatorMaintenanceQueuePort,
@@ -10,6 +11,7 @@ export interface PgBossConnection {
   database: string;
   user: string;
   password: string;
+  ssl?: ConnectionOptions;
 }
 
 export interface PgBossAdapterFactories {

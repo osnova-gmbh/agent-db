@@ -15,7 +15,12 @@ import {
 } from '@agentdb/database';
 import { createApi } from '@agentdb/api';
 import { createPgBossAdapters } from '@agentdb/queue-pgboss';
-import { createRuntimePools, createProbeServer, pqServerTls } from '@agentdb/platform-runtime';
+import {
+  createRuntimePools,
+  createProbeServer,
+  pqServerTls,
+  pqPostgresTls,
+} from '@agentdb/platform-runtime';
 import type { AgentDbDeploymentConfig } from '@agentdb/deployment';
 import {
   createProductionAuthAdapters,
@@ -77,7 +82,9 @@ export function buildApiRuntime(
   const env = runtimeEnvFromConfig(config, process.env, 'api');
   const telemetryRuntime = buildServiceTelemetry(config, 'agentdb-api');
   const pools = createRuntimePools({ service: 'api', env });
+  const pgTls = pqPostgresTls(env);
   const queueAdapters = createPgBossAdapters({
+    ...(pgTls ? { ssl: pgTls } : {}),
     host: config.core.host,
     port: config.core.port,
     database: config.core.database,
