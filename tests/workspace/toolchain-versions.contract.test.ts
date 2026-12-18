@@ -101,9 +101,9 @@ describe('local and CI version contract', () => {
     expect(compose).toContain(
       'postgres:17-trixie@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49',
     );
-    expect(workflow).toMatch(/node-version: ['"]24['"]/);
+    expect(workflow).toMatch(/node-version: ['"]24\.23\.0['"]/);
     expect(workflow).toContain('pnpm check:versions');
-    expect(workflow.match(/node-version: ['"]24['"]/g)).toHaveLength(8);
+    expect(workflow.match(/node-version: ['"]24\.23\.0['"]/g)).toHaveLength(8);
     expect(workflow.match(/version: 10\.28\.0/g)).toHaveLength(7);
     expect(workflow.match(/pnpm install --frozen-lockfile/g)).toHaveLength(7);
   });

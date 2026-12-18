@@ -30,7 +30,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: '24.23.0'
       - name: Audit the locked dependencies without host credentials
         env:
           VALIDATION_IMAGE: node:24.23.0-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f
@@ -96,7 +96,7 @@ jobs:
           version: 10.28.0
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: '24.23.0'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm clean
@@ -123,7 +123,7 @@ jobs:
           version: 10.28.0
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: '24.23.0'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm check:roles
@@ -145,7 +145,7 @@ jobs:
           version: 10.28.0
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: '24.23.0'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm test:architecture
@@ -162,7 +162,7 @@ jobs:
           version: 10.28.0
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: '24.23.0'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Reserve database fixture ports from ephemeral client allocation
@@ -171,6 +171,8 @@ jobs:
           reserved=$(sysctl -n net.ipv4.ip_local_reserved_ports)
           sudo sysctl -w "net.ipv4.ip_local_reserved_ports=${reserved:+$reserved,}55432-55799"
       - uses: ./.github/actions/s3-test-server
+      - name: Build the pinned PostgreSQL 17 image before timed fixture startup
+        run: docker build -t agentdb-postgres:17 infra/postgres
       - run: pnpm test:postgres
       - name: Verify native PostgreSQL and API post-quantum transport
         run: node tests/transport/pq.integration.mjs
@@ -190,7 +192,7 @@ jobs:
           version: 10.28.0
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: '24.23.0'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - uses: ./.github/actions/s3-test-server
@@ -216,7 +218,7 @@ jobs:
           version: 10.28.0
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: '24.23.0'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - run: pnpm build
@@ -247,7 +249,7 @@ jobs:
           version: 10.28.0
       - uses: actions/setup-node@v4
         with:
-          node-version: '24'
+          node-version: '24.23.0'
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: End-to-end with the filesystem artifact store
