@@ -135,6 +135,8 @@ importers:
         specifier: ^8.23.1
         version: 8.23.1
 
+  packages/hook-compiler: {}
+
   packages/module-kit:
     dependencies:
       '@agentdb/contracts':
