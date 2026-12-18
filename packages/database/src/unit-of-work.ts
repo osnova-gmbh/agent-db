@@ -1,16 +1,127 @@
 import type { Pool, PoolClient } from 'pg';
 import { randomUUID } from 'node:crypto';
-import type { ApiTransactionalQueuePort } from '@agentdb/application';
-import type { ApiRequestScope, ApiRequestUnitOfWorkPort } from '@agentdb/application';
-import type { RequestIdentity, TelemetryPort } from '@agentdb/application';
+import type {
+  ApiCoreQueryPort,
+  ApiRequestScope,
+  ApiRequestUnitOfWorkPort,
+  ApiTransactionalQueuePort,
+  TelemetryPort,
+} from '@agentdb/application';
 import { checkoutTimed } from './request-timing.js';
-import { beginRequest, bindWorkerAttempt } from './commands/begin-request.js';
 import { createCommandPort, createQueryPort } from './commands/dispatch.js';
-import { CommandError, postgresRequestFailure } from './sql.js';
-import { queryOne } from './sql.js';
-import { assertOriginalDeadline, type QueueDeadline } from './queue-delivery/transaction.js';
-import { bindNewQueueDispatches } from './queue-delivery/bind-new.js';
+import {
+  buildTransactionContextQuery,
+  CommandError,
+  pipelineTransactionContext,
+  postgresRequestFailure,
+  type SqlClient,
+  type TransactionContextIdentity,
+} from './sql.js';
+import {
+  assertVerifiedAttemptRow,
+  buildVerifyAttemptTokenQuery,
+  type VerifiedAttemptRow,
+} from './attempt-credential.js';
+import {
+  bindNewQueueDispatchesIfNeeded,
+  countCreatedDispatches,
+} from './queue-delivery/bind-new.js';
 import { rollbackForReuse } from './connection-recovery.js';
+
+export interface ReadOnlyRequestScope {
+  readonly client: SqlClient;
+  readonly queries: ApiCoreQueryPort;
+  authorize(permission: string): Promise<void>;
+}
+
+export interface ReadOnlyUnitOfWorkOptions {
+  readonly telemetry?: TelemetryPort;
+  readonly statementTimeoutMs?: number;
+}
+
+export interface ReadOnlyUnitOfWorkPort {
+  readonly capability: 'api-read-only-unit-of-work';
+  run<T>(
+    identity: TransactionContextIdentity,
+    work: (scope: ReadOnlyRequestScope) => Promise<T>,
+  ): Promise<T>;
+}
+
+export interface ApiRequestUnitOfWork extends ApiRequestUnitOfWorkPort {
+  run<T>(
+    identity: TransactionContextIdentity,
+    work: (scope: ApiRequestScope) => Promise<T>,
+  ): Promise<T>;
+  runReadOnly<T>(
+    identity: TransactionContextIdentity,
+    work: (scope: ReadOnlyRequestScope) => Promise<T>,
+  ): Promise<T>;
+}
+
+/**
+ * Zero-WAL, zero-XID read-only unit of work for GET queries.
+ * Pipelines BEGIN TRANSACTION READ ONLY with transaction-local GUC context
+ * without touching core.request_contexts or allocating a write transaction ID.
+ */
+export async function readOnlyUnitOfWork<T>(
+  pool: Pool,
+  identity: TransactionContextIdentity,
+  work: (scope: ReadOnlyRequestScope) => Promise<T>,
+  options: ReadOnlyUnitOfWorkOptions = {},
+): Promise<T> {
+  if (identity.scope === 'tenant' && !identity.tenantId) {
+    throw new CommandError('authentication_required', 'tenant context requires tenant');
+  }
+  const client: PoolClient = await checkoutTimed(pool, options.telemetry, 'request');
+  let discard = false;
+  try {
+    const failpoint = process.env['AGENTDB_FAILPOINT'];
+    await pipelineTransactionContext(client, identity, {
+      readOnly: true,
+      ...(options.statementTimeoutMs !== undefined
+        ? { statementTimeoutMs: options.statementTimeoutMs }
+        : {}),
+      ...(failpoint ? { extraGucs: [['agentdb.failpoint', failpoint]] as const } : {}),
+    });
+    const queryPort = createQueryPort(client);
+    const scope: ReadOnlyRequestScope = {
+      client,
+      queries: {
+        capability: queryPort.capability,
+        execute: async (query) => {
+          if (query.name === 'provider.dispatch.consume') {
+            throw new CommandError('permission_denied', 'read-only transaction');
+          }
+          return queryPort.execute(query);
+        },
+      },
+      authorize: async () => undefined,
+    };
+    const result = await work(scope);
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    discard = !(await rollbackForReuse(client, error));
+    throw postgresRequestFailure(error) ?? error;
+  } finally {
+    client.release(discard);
+  }
+}
+
+export function createReadOnlyUnitOfWork(
+  pool: Pool,
+  options: ReadOnlyUnitOfWorkOptions = {},
+): ReadOnlyUnitOfWorkPort {
+  return {
+    capability: 'api-read-only-unit-of-work',
+    run<T>(
+      identity: TransactionContextIdentity,
+      work: (scope: ReadOnlyRequestScope) => Promise<T>,
+    ): Promise<T> {
+      return readOnlyUnitOfWork(pool, identity, work, options);
+    },
+  };
+}
 
 export function createApiRequestUnitOfWork(
   pool: Pool,
@@ -18,76 +129,121 @@ export function createApiRequestUnitOfWork(
     fenceQueueAttempts?: boolean;
     queue?: ApiTransactionalQueuePort;
     telemetry?: TelemetryPort;
+    statementTimeoutMs?: number;
   } = {},
-): ApiRequestUnitOfWorkPort {
+): ApiRequestUnitOfWork {
   return {
     capability: 'api-request-unit-of-work',
+    runReadOnly<T>(
+      identity: TransactionContextIdentity,
+      work: (scope: ReadOnlyRequestScope) => Promise<T>,
+    ): Promise<T> {
+      return readOnlyUnitOfWork(pool, identity, work, {
+        ...(options.telemetry ? { telemetry: options.telemetry } : {}),
+        ...(options.statementTimeoutMs !== undefined
+          ? { statementTimeoutMs: options.statementTimeoutMs }
+          : {}),
+      });
+    },
     async run<T>(
-      identity: RequestIdentity,
+      identity: TransactionContextIdentity,
       work: (scope: ApiRequestScope) => Promise<T>,
     ): Promise<T> {
+      if (identity.scope === 'tenant' && !identity.tenantId) {
+        throw new CommandError('authentication_required', 'tenant context requires tenant');
+      }
+      const workerAttemptId = identity.scope === 'worker' ? identity.attemptId : undefined;
+      const workerAttemptToken = identity.attemptToken?.trim();
+      if (workerAttemptId && !workerAttemptToken) {
+        throw new CommandError('authentication_required', 'attempt token');
+      }
+
       const client: PoolClient = await checkoutTimed(pool, options.telemetry, 'request');
       let discard = false;
       try {
-        await client.query('BEGIN');
-        if (identity.scope === 'tenant' && !identity.tenantId) {
-          throw new CommandError('authentication_required', 'tenant context requires tenant');
-        }
-        await beginRequest(client, identity);
-        await bindWorkerAttempt(client, identity);
+        const extraGucs: Array<readonly [string, string]> = [];
         if (options.queue) {
-          await client.query('SELECT set_config($1,$2,true)', [
-            'agentdb.queue_transaction_nonce',
-            randomUUID(),
-          ]);
-        }
-        let queueDeadline: QueueDeadline | undefined;
-        if (options.fenceQueueAttempts && identity.scope === 'worker' && identity.attemptId) {
-          if (!identity.attemptToken)
-            throw new CommandError('authentication_required', 'attempt token');
-          const bound = await queryOne<{ target: QueueDeadline }>(
-            client,
-            'SELECT core.queue_delivery_target($1::uuid,$2::uuid,$3) AS target',
-            [identity.attemptId, identity.principalId, identity.attemptToken],
-          );
-          if (!bound?.target) throw new CommandError('stale_attempt', 'queue delivery');
-          await queryOne(client, 'SELECT core.bind_module_attempt_token($1::uuid,$2)', [
-            identity.attemptId,
-            identity.attemptToken,
-          ]);
-          queueDeadline = bound.target;
+          extraGucs.push(['agentdb.queue_transaction_nonce', randomUUID()]);
         }
         const failpoint = process.env['AGENTDB_FAILPOINT'];
         if (failpoint) {
-          await client.query('SELECT set_config($1, $2, true)', ['agentdb.failpoint', failpoint]);
+          extraGucs.push(['agentdb.failpoint', failpoint]);
         }
-        let mutationIssued = false;
+
+        if (workerAttemptId && workerAttemptToken) {
+          const bindTenantContext = !identity.tenantId;
+          const { beginSql, gucSql, gucValues } = buildTransactionContextQuery(identity, {
+            ...(options.statementTimeoutMs !== undefined
+              ? { statementTimeoutMs: options.statementTimeoutMs }
+              : {}),
+            ...(extraGucs.length > 0 ? { extraGucs } : {}),
+            ...(bindTenantContext ? { scopeOverride: 'platform' } : {}),
+          });
+          const verifyQuery = buildVerifyAttemptTokenQuery({
+            attemptId: workerAttemptId,
+            attemptToken: workerAttemptToken,
+            workerPrincipalId: identity.principalId,
+            bindTenantContext,
+          });
+          // Pipeline BEGIN + GUC context + single in-transaction attempt verification
+          // on one wire flush (zero to_regprocedure, zero duplicate verification queries).
+          const results = await Promise.allSettled([
+            client.query(beginSql),
+            client.query(gucSql, gucValues),
+            client.query<VerifiedAttemptRow>(verifyQuery.text, verifyQuery.values),
+          ]);
+          for (const res of results) {
+            if (res.status === 'rejected') {
+              throw postgresRequestFailure(res.reason) ?? res.reason;
+            }
+          }
+          const verifyResult = results[2];
+          const row =
+            verifyResult && verifyResult.status === 'fulfilled'
+              ? (verifyResult.value as { rows: VerifiedAttemptRow[] }).rows[0]
+              : undefined;
+          assertVerifiedAttemptRow(row);
+        } else {
+          await pipelineTransactionContext(client, identity, {
+            ...(options.statementTimeoutMs !== undefined
+              ? { statementTimeoutMs: options.statementTimeoutMs }
+              : {}),
+            ...(extraGucs.length > 0 ? { extraGucs } : {}),
+          });
+        }
+
+        let dispatchesCreated = 0;
         const commandPort = createCommandPort(client);
         const queryPort = createQueryPort(client);
         const scope: ApiRequestScope = {
           commands: {
             capability: commandPort.capability,
             execute: async (command) => {
-              mutationIssued = true;
-              return commandPort.execute(command);
+              const commandResult = await commandPort.execute(command);
+              dispatchesCreated += countCreatedDispatches(commandResult);
+              return commandResult;
             },
           },
           queries: {
             capability: queryPort.capability,
             execute: async (query) => {
-              // Provider consumption is exposed through the query port for its
-              // response shape, but it commits authority for an external write.
-              if (query.name === 'provider.dispatch.consume') mutationIssued = true;
-              return queryPort.execute(query);
+              const queryResult = await queryPort.execute(query);
+              if (query.name === 'provider.dispatch.consume') {
+                dispatchesCreated += Math.max(1, countCreatedDispatches(queryResult));
+              }
+              return queryResult;
             },
           },
           authorize: async () => undefined,
         };
         const result = await work(scope);
-        if (queueDeadline) await assertOriginalDeadline(client, queueDeadline);
-        if (options.queue && mutationIssued) {
-          await bindNewQueueDispatches(client, options.queue, 'agentdb_queue_api');
-          if (queueDeadline) await assertOriginalDeadline(client, queueDeadline);
+        if (options.queue && dispatchesCreated > 0) {
+          await bindNewQueueDispatchesIfNeeded(
+            client,
+            options.queue,
+            'agentdb_queue_api',
+            dispatchesCreated,
+          );
         }
         await client.query('COMMIT');
         return result;
