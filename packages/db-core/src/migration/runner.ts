@@ -7,9 +7,12 @@ import { acquireCoreMigrationLock, type LockSession } from './lock.js';
 export const LEDGER_TABLE = 'core.schema_migrations';
 
 export type AppliedMigration = {
+  version: string;
+  slug: string;
+  sha256: string;
   identity: string;
-  sequence: number;
   digest: string;
+  appliedAt?: Date;
 };
 
 export type RunnerResult = {
@@ -31,16 +34,16 @@ export type RunCoreMigrationsOptions = {
 const ENSURE_LEDGER_SQL = `
 CREATE SCHEMA IF NOT EXISTS core AUTHORIZATION agentdb_owner;
 CREATE TABLE IF NOT EXISTS core.schema_migrations (
-  identity text PRIMARY KEY,
-  sequence integer NOT NULL UNIQUE,
-  digest text NOT NULL CHECK (digest ~ '^[0-9a-f]{64}$'),
+  version text PRIMARY KEY CHECK (version ~ '^[0-9]{14}$'),
+  slug text NOT NULL CHECK (slug ~ '^[a-z][a-z0-9]*(?:_[a-z0-9]+)*$'),
+  sha256 text NOT NULL CHECK (sha256 ~ '^[0-9a-f]{64}$'),
   applied_at timestamptz NOT NULL DEFAULT now()
 );
 ALTER TABLE core.schema_migrations OWNER TO agentdb_owner;
 REVOKE ALL ON TABLE core.schema_migrations FROM PUBLIC;
 `;
 
-export async function withMigratorSession<T>(
+export async function withMigratorClient<T>(
   config: pg.ClientConfig,
   fn: (client: pg.Client) => Promise<T>,
 ): Promise<T> {
@@ -54,41 +57,68 @@ export async function withMigratorSession<T>(
   }
 }
 
+export const withMigratorSession = withMigratorClient;
+
 export async function ensureLedger(client: pg.Client): Promise<void> {
   await client.query(ENSURE_LEDGER_SQL);
 }
 
 export async function loadApplied(client: pg.Client): Promise<AppliedMigration[]> {
   const result = await client.query(
-    'SELECT identity, sequence, digest FROM core.schema_migrations ORDER BY sequence',
+    'SELECT version, slug, sha256, applied_at FROM core.schema_migrations ORDER BY version',
   );
-  return result.rows.map((row) => ({
-    identity: String(row.identity),
-    sequence: Number(row.sequence),
-    digest: String(row.digest),
-  }));
+  return result.rows.map((row) => {
+    const version = String(row.version);
+    const slug = String(row.slug);
+    const sha256 = String(row.sha256);
+    return {
+      version,
+      slug,
+      sha256,
+      identity: `${version}__${slug}`,
+      digest: sha256,
+      ...(row.applied_at instanceof Date ? { appliedAt: row.applied_at } : {}),
+    };
+  });
 }
 
-export function verifyAppliedPrefix(
+/**
+ * Set-based (version, sha256) verification:
+ * Every applied (version, slug, sha256) row in core.schema_migrations must
+ * match a discovered migration file. Unapplied discovered versions are
+ * returned in ascending UTC timestamp order regardless of merge interleaving.
+ */
+export function verifyAppliedSet(
   discovered: DiscoveredMigration[],
   applied: AppliedMigration[],
 ): DiscoveredMigration[] {
-  for (let i = 0; i < applied.length; i += 1) {
-    const have = applied[i];
-    const want = discovered[i];
-    if (!have || !want || have.identity !== want.identity || have.digest !== want.digest) {
+  const byVersion = new Map<string, DiscoveredMigration>();
+  for (const migration of discovered) {
+    byVersion.set(migration.version, migration);
+  }
+
+  const appliedVersions = new Set<string>();
+  for (const have of applied) {
+    const want = byVersion.get(have.version);
+    if (!want || want.slug !== have.slug || want.sha256 !== have.sha256) {
       throw new MigrationInputError(
         'CHECKSUM',
-        `applied migration prefix diverged at ${have?.identity ?? 'missing'}`,
+        `applied migration mismatch at ${have.version}__${have.slug}`,
         {
-          ...(have?.identity ? { identity: have.identity } : {}),
-          ...(have?.digest ? { digest: have.digest } : {}),
+          identity: `${have.version}__${have.slug}`,
+          digest: have.sha256,
         },
       );
     }
+    appliedVersions.add(have.version);
   }
-  return discovered.slice(applied.length);
+
+  return discovered
+    .filter((migration) => !appliedVersions.has(migration.version))
+    .sort((a, b) => a.version.localeCompare(b.version) || a.filename.localeCompare(b.filename));
 }
+
+export const verifyAppliedPrefix = verifyAppliedSet;
 
 export async function applyPending(
   client: pg.Client,
@@ -101,8 +131,8 @@ export async function applyPending(
     try {
       await client.query(sql);
       await client.query(
-        'INSERT INTO core.schema_migrations (identity, sequence, digest) VALUES ($1, $2, $3)',
-        [migration.identity, migration.sequence, migration.digest],
+        'INSERT INTO core.schema_migrations (version, slug, sha256) VALUES ($1, $2, $3)',
+        [migration.version, migration.slug, migration.sha256],
       );
       await client.query('COMMIT');
       applied.push(migration);
@@ -116,7 +146,7 @@ export async function applyPending(
         `migration ${migration.identity} failed and was rolled back: ${
           err instanceof Error ? err.message : String(err)
         }`,
-        { identity: migration.identity, digest: migration.digest },
+        { identity: migration.identity, digest: migration.sha256 },
       );
     }
   }
@@ -138,7 +168,7 @@ export async function runCoreMigrations(
     }
     await ensureLedger(lock.client);
     const applied = await loadApplied(lock.client);
-    const pending = verifyAppliedPrefix(discovered, applied);
+    const pending = verifyAppliedSet(discovered, applied);
     if (mode === 'up') {
       const newly = await applyPending(lock.client, pending);
       return { applied: newly, verified: applied, pending: pending.slice(newly.length) };

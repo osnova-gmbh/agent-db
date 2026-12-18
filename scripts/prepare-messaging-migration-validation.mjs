@@ -104,9 +104,9 @@ export async function prepareSnapshot() {
       .toString('utf8')
       .replace(/^\uFEFF/, '')
       .replace(/\r\n?/g, '\n');
-    const sequence = Number(file.slice(0, 6));
-    migrations.push({ identity: file.slice(0, -4), sequence, digest: hash(normalized) });
-    for (const directory of sequence <= 225 ? ['baseline', 'current'] : ['current']) {
+    const version = file.slice(0, 14);
+    migrations.push({ identity: file.slice(0, -4), version, sha256: hash(normalized) });
+    for (const directory of version <= '20261218000700' ? ['baseline', 'current'] : ['current']) {
       const destination = join(output, directory, 'migrations/core');
       mkdirSync(destination, { recursive: true });
       copyFileSync(join(root, 'migrations/core', file), join(destination, file));

@@ -1,11 +1,11 @@
 export {
   COMPONENT_KEYS,
-  evaluateComponentCompatibility,
-  loadComponentCompatibility,
-  type ComponentCompatibilityFailure,
-  type ComponentCompatibilityResult,
+  SCHEMA_VERSION_PATTERN,
+  evaluateSchemaCompatibility,
+  loadSchemaCompatibility,
   type ComponentKey,
   type ComponentManifest,
-  type ComponentVersionQuery,
-  type ComponentVersionRow,
+  type SchemaCompatibilityFailure,
+  type SchemaCompatibilityResult,
+  type SchemaVersionQuery,
 } from './evaluate.js';

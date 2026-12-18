@@ -33,12 +33,17 @@ describe('isolated messaging migration preparation', () => {
     expect(proof.migrations.map((migration: { identity: string }) => migration.identity)).toEqual(
       RELEASE_MANIFEST.core.migrations,
     );
-    expect(proof.migrations.at(-1).identity).toBe('000351__tenant_purge_resume');
+    expect(proof.migrations.at(-1).identity).toBe(
+      '20261218000900__event_envelopes_signals_and_evolution',
+    );
     execFileSync(process.execPath, ['--check', join(snapshot, 'validate.cjs')]);
   });
 
   it('rejects altered baseline SQL before database execution', () => {
-    const file = join(snapshot, 'baseline/migrations/core/000225__message_cancellation_audit.sql');
+    const file = join(
+      snapshot,
+      'baseline/migrations/core/20261218000700__hierarchical_token_and_spend_budgets.sql',
+    );
     const original = readFileSync(file);
     try {
       writeFileSync(file, Buffer.concat([original, Buffer.from('\n-- altered\n')]));

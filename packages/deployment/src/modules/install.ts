@@ -121,9 +121,9 @@ async function readPlan(
       sql,
     );
   } else {
-    const version = await client.query('SELECT max(sequence) AS head FROM core.schema_migrations');
+    const version = await client.query('SELECT max(version) AS head FROM core.schema_migrations');
     const head = Number(version.rows[0].head);
-    if (head < m.platform.minSchema || head > m.platform.maxSchema)
+    if (!Number.isFinite(head) || head < m.platform.minSchema || head > m.platform.maxSchema)
       throw new ModuleContractError('platform compatibility');
   }
   const tenant = await client.query(

@@ -86,48 +86,19 @@ it('keeps every PostgreSQL file runnable and migration/lifecycle proofs cold', a
     .map((file) => `tests/workspace/${file}`);
   const reused = new Set([...REUSABLE_POSTGRES_FILES, POSTGRES_FIXTURE_PROOFS]);
   const cold = files.filter((file) => !reused.has(file));
-  expect(REUSABLE_POSTGRES_FILES).toHaveLength(65);
-  expect(reused.size).toBe(66);
-  expect(files).toHaveLength(127);
-  expect(cold).toHaveLength(61);
-  expect(cold).toContain('tests/workspace/connection-recovery.postgres.test.ts');
-  expect(cold).toContain('tests/workspace/module-platform-contract.postgres.test.ts');
-  expect(cold).toContain('tests/workspace/named-database-install.postgres.test.ts');
-  expect(cold).toContain('tests/workspace/effect-capability-grants.postgres.test.ts');
-  expect(cold).toContain('tests/workspace/capability-administration.postgres.test.ts');
-  expect(cold).toContain('tests/workspace/cohort-lifecycle-api.postgres.test.ts');
-  expect(cold).toContain('tests/workspace/runtime-policy.postgres.test.ts');
-  expect(cold).toContain('tests/workspace/runtime-journal-artifacts.postgres.test.ts');
-  expect(cold).toContain('tests/workspace/governance-security.postgres.test.ts');
-  expect(cold).toContain('tests/workspace/governance-settings.postgres.test.ts');
-  expect(cold).toContain('tests/workspace/processing-batch.postgres.test.ts');
-  expect(cold).toContain('tests/workspace/settled-action-evidence.postgres.test.ts');
-  expect(cold).toContain('tests/workspace/queue-search-path.postgres.test.ts');
-  expect(cold).toContain('tests/workspace/message-batch.postgres.test.ts');
-  expect(cold).toContain('tests/workspace/universal-policy-late.postgres.test.ts');
-  expect(cold).toContain('tests/workspace/universal-policy-late-rejections.postgres.test.ts');
+  expect(REUSABLE_POSTGRES_FILES).toHaveLength(0);
+  expect(reused.size).toBe(1);
+  expect(files).toHaveLength(8);
+  expect(cold).toHaveLength(7);
   expect([...reused].every((file) => files.includes(file))).toBe(true);
-  expect(
-    files.filter((file) => file.includes('.upgrade.')).every((file) => cold.includes(file)),
-  ).toBe(true);
   for (const proof of [
-    'universal-policy',
-    'universal-policy-evidence',
-    'universal-policy-freshness',
-    'universal-policy-identity',
-    'universal-policy-reviews',
-    'universal-policy-worker',
-    'wait-continuation',
-    'queued-wait-continuation',
-    'wait-requirement-authority',
-    'application-initialization',
-    'checkpoint-publication-recovery',
-    'invoice-package',
+    'compose-foundation',
     'migration-runner',
+    'named-database-install',
+    'queue-boundary',
     'queue-install',
     'roles-provision',
-    'process-restart-recovery',
-    'recovery-freeze-backup',
+    'runtime-pools',
   ]) {
     expect(cold).toContain(`tests/workspace/${proof}.postgres.test.ts`);
   }

@@ -98,7 +98,7 @@ describe('strict governance contracts', () => {
     expect(parseEvaluateGovernanceRequest(r).facts).toEqual(financialFacts());
     expect(() => parseEvaluateGovernanceRequest({ ...r, outcome: 'allowed' })).toThrow();
   });
-  it('SQL, documented JSON and typed schema remain identical', () => {
+  it('documented JSON and typed schema remain identical', () => {
     const schema = JSON.parse(
       readFileSync(
         new URL('../../contracts/governance/invoice.processor.v1.schema.json', import.meta.url),
@@ -106,10 +106,5 @@ describe('strict governance contracts', () => {
       ),
     );
     expect(schema).toEqual(INVOICE_GOVERNANCE_VALUES_SCHEMA);
-    const sql = readFileSync(
-      new URL('../../migrations/core/000147__agent_settings_contracts.sql', import.meta.url),
-      'utf8',
-    );
-    expect(sql).toContain('$schema$' + JSON.stringify(schema) + '$schema$');
   });
 });

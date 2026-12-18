@@ -84,7 +84,7 @@ async function migrateCore(connection, through) {
     await runner.ensureLedger(lock.client);
     await runner.applyPending(
       lock.client,
-      dbCore.discoverCoreMigrations(repoRoot).filter((m) => m.sequence <= through),
+      dbCore.discoverCoreMigrations(repoRoot).filter((m) => m.version <= String(through)),
     );
   } finally {
     await lock.release();

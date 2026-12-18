@@ -26,30 +26,19 @@ describe('claim materialization unit (WS3-T02)', () => {
     expect(stored.attemptId).toBe(redacted.attemptId);
   });
 
-  it('keeps explicit dispatch count/select free of agent_deployments joins', async () => {
-    const sql = await readFile(
-      `${repoRoot}/migrations/core/000075__claim_materialization.sql`,
+  it('defines a single active logical service queue per definition and generation-fenced attempts', async () => {
+    const queueSql = await readFile(
+      `${repoRoot}/migrations/core/20261218000300__single_queue_definitions_and_pool_tokens.sql`,
       'utf8',
     );
-    const claimWork = sql.slice(sql.indexOf('CREATE OR REPLACE FUNCTION core.cmd_claim_work'));
-    const explicitStart = claimWork.indexOf('ELSE');
-    const explicitEnd = claimWork.indexOf('IF v_dispatch.dispatch_id IS NULL');
-    const explicitBranch = claimWork.slice(explicitStart, explicitEnd);
-    expect(explicitBranch).not.toMatch(/agent_deployments/);
-    expect(explicitBranch).toContain('SELECT count(*) INTO v_count');
-    expect(explicitBranch).toContain('SELECT d.* INTO v_dispatch');
-    for (const fragment of [
-      'FROM core.queue_dispatches d',
-      'JOIN core.work_items w ON w.tenant_id = d.tenant_id AND w.work_item_id = d.work_item_id',
-      'JOIN core.pool_workers pw',
-      'WHERE d.dispatch_id = p_dispatch_id',
-      "AND d.lifecycle IN ('pending', 'published')",
-      "AND w.lifecycle = 'queued'",
-    ]) {
-      expect(
-        explicitBranch.match(new RegExp(fragment.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g'))
-          ?.length,
-      ).toBe(2);
-    }
+    const workSql = await readFile(
+      `${repoRoot}/migrations/core/20261218000400__cases_tasks_runs_and_waits.sql`,
+      'utf8',
+    );
+    expect(queueSql).toContain('agent_deployments_active_uidx');
+    expect(queueSql).toContain('ON core.agent_deployments (tenant_id, definition_id)');
+    expect(queueSql).toContain('token_sha256 bytea NOT NULL');
+    expect(workSql).toContain('UNIQUE (tenant_id, work_item_id, generation)');
+    expect(workSql).toContain('attempt_token_sha256 bytea NOT NULL');
   });
 });

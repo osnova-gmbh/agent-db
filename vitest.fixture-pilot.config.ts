@@ -15,9 +15,7 @@ export default defineConfig({
     provide: { agentdbFixtureTimings: true },
     globalSetup: reuse ? ['./tests/workspace/postgres-baseline.setup.ts'] : [],
     include: [
-      'tests/workspace/claim-materialization.concurrency.postgres.test.ts',
-      'tests/workspace/principal-directory.postgres.test.ts',
-      'tests/workspace/compiled-context-exact.storage.postgres.test.ts',
+      'tests/workspace/migration-runner.postgres.test.ts',
       ...(reuse ? ['tests/workspace/postgres-baseline.postgres.test.ts'] : []),
     ],
   },
