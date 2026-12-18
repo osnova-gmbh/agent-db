@@ -361,44 +361,80 @@ Embedded SHA-256 self-verification protects the compiled policy payload and
 hook_spec_digest. All integrity, malformed-input, and wall failures fail closed.
 """
 import json
-import os
 import re
 import sys
 
 try:
-    from _hashlib import openssl_sha256 as _sha256
+    from _sha2 import sha256 as _sha256
 except Exception:
-    import hashlib as _hashlib_mod
+    try:
+        from _sha256 import sha256 as _sha256
+    except Exception:
+        try:
+            from _hashlib import openssl_sha256 as _sha256
+        except Exception:
+            import hashlib as _hashlib_mod
 
-    _sha256 = _hashlib_mod.sha256
+            _sha256 = _hashlib_mod.sha256
 
 SCHEMA_VERSION = 1
 HOOK_SPEC_DIGEST = ${renderPythonStringLiteral(hookSpecDigest)}
 POLICY_PAYLOAD_SHA256 = ${renderPythonStringLiteral(policyPayloadSha256)}
 POLICY_PAYLOAD_JSON = ${renderPythonStringLiteral(policyPayloadJson)}
 
-_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
-_IS_WIN = os.name == "nt"
+_IS_WIN = sys.platform == "win32"
 _PATH_FLAGS = re.IGNORECASE if _IS_WIN else 0
-_GIT_PROGRAM_RE = re.compile(
-    r"(?:^|/)\\.git(?:/worktrees/[^/]+)?/(?:hooks(?:/|$)|config$|config\\.worktree$)",
-    _PATH_FLAGS,
-)
-_PCT_RE = re.compile(r"%([0-9a-fA-F]{2})")
-_URL_HOST_RE = re.compile(
+_HEX_CHARS = frozenset("0123456789abcdef")
+_RX_CACHE = {}
+
+try:
+    import nt as _sys_os
+except Exception:
+    try:
+        import posix as _sys_os
+    except Exception:
+        import os as _sys_os
+
+
+def _getenv(name):
+    env = _sys_os.environ
+    if _IS_WIN:
+        val = env.get(name)
+        return val if isinstance(val, str) else ""
+    val = env.get(name.encode("utf-8"))
+    if isinstance(val, bytes):
+        return val.decode("utf-8", "surrogateescape")
+    val_str = env.get(name)
+    return val_str if isinstance(val_str, str) else ""
+
+
+def _is_sha256(value):
+    return isinstance(value, str) and len(value) == 64 and not (set(value) - _HEX_CHARS)
+
+
+def _rx(pattern, flags=0):
+    key = (pattern, flags)
+    compiled = _RX_CACHE.get(key)
+    if compiled is None:
+        compiled = re.compile(pattern, flags)
+        _RX_CACHE[key] = compiled
+    return compiled
+
+
+_GIT_PROGRAM_PAT = r"(?:^|/)\\.git(?:/worktrees/[^/]+)?/(?:hooks(?:/|$)|config$|config\\.worktree$)"
+_PCT_PAT = r"%([0-9a-fA-F]{2})"
+_URL_HOST_PAT = (
     r"(?i)\\b(?:https?|wss?|ftp)://(?:[^/@\\s]+@)?(\\[[0-9a-f:]+\\]|[a-z0-9._-]+)(?::\\d+)?"
 )
-_SSH_HOST_RE = re.compile(
-    r"(?i)\\b(?:ssh|scp|sftp|rsync)\\b[^;|&]*?\\b[a-z0-9._-]+@([a-z0-9._-]+)"
-)
-_SQL_BLOCK_COMMENT_RE = re.compile(r"/\\*.*?\\*/", re.DOTALL)
-_SQL_LINE_COMMENT_RE = re.compile(r"--[^\\r\\n]*")
-_WRITE_CMD_RE = re.compile(
+_SSH_HOST_PAT = r"(?i)\\b(?:ssh|scp|sftp|rsync)\\b[^;|&]*?\\b[a-z0-9._-]+@([a-z0-9._-]+)"
+_SQL_BLOCK_COMMENT_PAT = r"/\\*.*?\\*/"
+_SQL_LINE_COMMENT_PAT = r"--[^\\r\\n]*"
+_WRITE_CMD_PAT = (
     r"(?i)(?:>>?|\\b(?:rm|mv|cp|tee|touch|chmod|chown|truncate|dd|install|sed\\s+-i|perl\\s+-i|"
     r"set-content|add-content|out-file|remove-item|move-item|copy-item|new-item|rename-item)\\b)"
 )
-_TOKEN_SPLIT_RE = re.compile(r"""\\s+|(?=[;|&])|(?<=[;|&])""")
-_REDIRECT_PREFIX_RE = re.compile(r"^(?:\\d*>>?|&>>?)")
+_TOKEN_SPLIT_PAT = r"""\\s+|(?=[;|&])|(?<=[;|&])"""
+_REDIRECT_PREFIX_PAT = r"^(?:\\d*>>?|&>>?)"
 
 _TIER_TO_DECISION = {
     "agent": "allow",
@@ -557,9 +593,9 @@ def _make_verdict(
 
 
 def verify_integrity(expect_digest="", expect_script_sha256=""):
-    if not isinstance(HOOK_SPEC_DIGEST, str) or not _SHA256_RE.match(HOOK_SPEC_DIGEST):
+    if not _is_sha256(HOOK_SPEC_DIGEST):
         raise PermissionError("missing or malformed embedded hook_spec_digest")
-    if not isinstance(POLICY_PAYLOAD_SHA256, str) or not _SHA256_RE.match(POLICY_PAYLOAD_SHA256):
+    if not _is_sha256(POLICY_PAYLOAD_SHA256):
         raise PermissionError("missing or malformed embedded policy payload sha256")
     if not isinstance(POLICY_PAYLOAD_JSON, str) or not POLICY_PAYLOAD_JSON:
         raise PermissionError("missing embedded policy payload")
@@ -571,25 +607,30 @@ def verify_integrity(expect_digest="", expect_script_sha256=""):
         raise PermissionError("compiled policy payload must be a JSON object")
     if payload.get("hook_spec_digest") != HOOK_SPEC_DIGEST:
         raise PermissionError("embedded hook_spec_digest mismatch inside policy payload")
-    pinned_digest = expect_digest or os.environ.get("AGENTDB_HOOK_SPEC_DIGEST", "")
+    pinned_digest = expect_digest or _getenv("AGENTDB_HOOK_SPEC_DIGEST")
     if pinned_digest:
-        if not _SHA256_RE.match(pinned_digest) or pinned_digest != HOOK_SPEC_DIGEST:
+        if not _is_sha256(pinned_digest) or pinned_digest != HOOK_SPEC_DIGEST:
             raise PermissionError("hook_spec_digest does not match expected digest")
     if expect_script_sha256:
-        if not _SHA256_RE.match(expect_script_sha256):
+        if not _is_sha256(expect_script_sha256):
             raise PermissionError("expected script SHA-256 must be 64 lowercase hex characters")
         script_file = globals().get("__file__")
-        if not script_file or not os.path.isfile(script_file):
+        if not script_file:
             raise PermissionError("cannot verify gate script integrity without __file__")
-        with open(script_file, "rb") as fh:
-            actual_script_sha = _sha256(fh.read()).hexdigest()
+        try:
+            with open(script_file, "rb") as fh:
+                actual_script_sha = _sha256(fh.read()).hexdigest()
+        except OSError:
+            raise PermissionError("cannot verify gate script integrity without readable __file__")
         if actual_script_sha != expect_script_sha256:
             raise PermissionError("gate file SHA-256 does not match expected digest")
     return payload
 
 
 def _unquote_pct(text):
-    return _PCT_RE.sub(lambda m: chr(int(m.group(1), 16)), text)
+    if "%" not in text:
+        return text
+    return _rx(_PCT_PAT).sub(lambda m: chr(int(m.group(1), 16)), text)
 
 
 def _clean_file_uri(raw):
@@ -623,6 +664,8 @@ def _path_candidates(raw, cwd):
         return None
     if not cleaned:
         return []
+    import os
+
     expanded = os.path.expanduser(cleaned)
     cands = []
     if not os.path.isabs(expanded):
@@ -664,7 +707,7 @@ def _path_candidates(raw, cwd):
 
 
 def _matches_any_path(candidates, regex_str):
-    rx = re.compile(regex_str, _PATH_FLAGS)
+    rx = _rx(regex_str, _PATH_FLAGS)
     for c in candidates:
         if rx.match(c):
             return True
@@ -700,14 +743,20 @@ def _extract_command_paths(command):
     out = []
     if not command:
         return out
-    for raw_tok in _TOKEN_SPLIT_RE.split(command):
+    has_meta = ";" in command or "|" in command or "&" in command
+    tokens = _rx(_TOKEN_SPLIT_PAT).split(command) if has_meta else command.split()
+    redir_rx = _rx(_REDIRECT_PREFIX_PAT) if ">" in command else None
+    for raw_tok in tokens:
         candidates = [raw_tok]
         if ">" in raw_tok and not raw_tok.startswith(">"):
             after = raw_tok.rsplit(">", 1)[-1]
             if after:
                 candidates.append(after)
         for item in candidates:
-            tok = _REDIRECT_PREFIX_RE.sub("", item.strip()).strip('"').strip("'")
+            s = item.strip()
+            if redir_rx is not None and ">" in s:
+                s = redir_rx.sub("", s)
+            tok = s.strip('"').strip("'")
             if not tok or tok.startswith("-"):
                 continue
             if "://" in tok:
@@ -738,16 +787,20 @@ def _extract_hosts(event, texts):
     if isinstance(event.get("host"), str):
         add_host(event["host"])
     for text in texts:
-        for m in _URL_HOST_RE.finditer(text):
-            add_host(m.group(1))
-        for m in _SSH_HOST_RE.finditer(text):
-            add_host(m.group(1))
+        if "://" in text:
+            for m in _rx(_URL_HOST_PAT).finditer(text):
+                add_host(m.group(1))
+        if "@" in text:
+            for m in _rx(_SSH_HOST_PAT).finditer(text):
+                add_host(m.group(1))
     return hosts
 
 
 def _strip_sql_comments(text):
-    no_block = _SQL_BLOCK_COMMENT_RE.sub(" ", text)
-    return _SQL_LINE_COMMENT_RE.sub(" ", no_block)
+    if "/*" not in text and "--" not in text:
+        return text
+    no_block = _rx(_SQL_BLOCK_COMMENT_PAT, re.DOTALL).sub(" ", text) if "/*" in text else text
+    return _rx(_SQL_LINE_COMMENT_PAT).sub(" ", no_block) if "--" in no_block else no_block
 
 
 def _infer_operation(event, tool_low, command, sql_text, explicit_paths, hosts):
@@ -963,8 +1016,8 @@ def evaluate(event, payload):
     operation = _infer_operation(event, tool_low, command, sql_text, raw_paths, hosts)
 
     is_write_op = operation == "write"
-    cmd_is_write = bool(command and _WRITE_CMD_RE.search(command))
     cmd_paths = _extract_command_paths(command)
+    cmd_is_write = bool(cmd_paths and command and _rx(_WRITE_CMD_PAT).search(command))
 
     all_path_cands = []
     write_path_cands = []
@@ -1067,9 +1120,10 @@ def evaluate(event, payload):
                     )
 
     # 2. Built-in Git hooks & config wall.
-    if payload.get("protect_git_hooks_and_config", True):
+    if payload.get("protect_git_hooks_and_config", True) and write_path_cands:
+        git_rx = _rx(_GIT_PROGRAM_PAT, _PATH_FLAGS)
         for cands in write_path_cands:
-            if any(_GIT_PROGRAM_RE.search(c) for c in cands):
+            if any(git_rx.search(c) for c in cands):
                 return _make_verdict(
                     "deny",
                     "wall.git_hooks_and_config",
@@ -1385,9 +1439,11 @@ def _emit_local_signals(verdict, adapter_flag, signal_log_path=""):
         json.dumps(rec, separators=(",", ":"), sort_keys=True) + "\\n"
         for rec in records
     )
-    log_target = (signal_log_path or os.environ.get("AGENTDB_HOOK_SIGNAL_LOG", "")).strip()
+    log_target = (signal_log_path or _getenv("AGENTDB_HOOK_SIGNAL_LOG")).strip()
     if log_target:
         try:
+            import os
+
             parent = os.path.dirname(os.path.abspath(log_target))
             if parent and not os.path.isdir(parent):
                 os.makedirs(parent, exist_ok=True)
@@ -1449,7 +1505,7 @@ def _emit(out_stream, text):
             sys.stderr.write(f"agentdb hook gate stdout failure ({type(exc).__name__}): blocked\\n")
             sys.stderr.flush()
         finally:
-            os._exit(2)
+            _sys_os._exit(2)
 
 
 def main(argv=None):
@@ -1617,7 +1673,7 @@ export function precompilePythonBytecode(
       '-I',
       '-S',
       '-c',
-      'import py_compile, sys; py_compile.compile(sys.argv[1], cfile=sys.argv[2], doraise=True, optimize=1)',
+      'import py_compile, sys; py_compile.compile(sys.argv[1], cfile=sys.argv[2], doraise=True, optimize=2)',
       scriptPath,
       bytecodePath,
     ],

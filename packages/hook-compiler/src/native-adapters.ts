@@ -111,7 +111,7 @@ _CODEX_WRITE_TOOLS = frozenset({
 _CODEX_READ_TOOLS = frozenset({"read", "read_file", "grep", "find", "ls", "view_file"})
 _CODEX_SQL_TOOLS = frozenset({"sql", "psql", "query", "execute_sql", "db_query"})
 _CODEX_NETWORK_TOOLS = frozenset({"fetch", "web_fetch", "http", "curl", "wget"})
-_CODEX_PATCH_FILE_RE = re.compile(
+_CODEX_PATCH_FILE_PAT = (
     r"(?m)^\\*\\*\\* (?:Add File|Update File|Delete File|Move to):[ \\t]*(.+?)[ \\t]*$"
 )
 
@@ -165,8 +165,8 @@ def _decode_codex(raw_event, _payload):
         paths = []
         for patch_key in ("command", "input", "patch"):
             patch_val = data.get(patch_key)
-            if isinstance(patch_val, str):
-                paths.extend(m.group(1) for m in _CODEX_PATCH_FILE_RE.finditer(patch_val))
+            if isinstance(patch_val, str) and "*** " in patch_val:
+                paths.extend(m.group(1) for m in _rx(_CODEX_PATCH_FILE_PAT).finditer(patch_val))
         raw_paths = data.get("paths")
         if isinstance(raw_paths, list):
             for item in raw_paths:
