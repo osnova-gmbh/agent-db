@@ -33,6 +33,8 @@ import {
   type TenantPurgeReceiptSigner,
   type TenantPurgeRunOptions,
 } from './tenant-purge.js';
+import type { AsyncMerkleSealer } from './merkle-sealer.js';
+import type { SignalContinuationController } from './signal-continuation.js';
 
 export const COORDINATOR_SERVICE_KIND: RuntimeServiceKind = 'coordinator';
 export const COORDINATOR_RUNTIME_ROLES = [COORDINATOR_CORE_ROLE, COORDINATOR_QUEUE_ROLE] as const;
@@ -52,6 +54,8 @@ export interface CoordinatorFactoryOptions {
    * clears queue jobs, rows and objects but leaves tenants in phase `finishing`.
    */
   tenantPurgeSigner?: TenantPurgeReceiptSigner;
+  merkleSealer?: AsyncMerkleSealer;
+  signalContinuation?: SignalContinuationController;
 }
 export interface Coordinator {
   readonly kind: 'agentdb-coordinator';
@@ -160,7 +164,11 @@ export function createCoordinator(options: CoordinatorFactoryOptions): Coordinat
         await options.maintenance?.startTenantPurge?.(async () => {
           await coordinator.purgeDeletingTenants();
         });
+        await options.merkleSealer?.start();
+        await options.signalContinuation?.start();
       } catch (error) {
+        await options.signalContinuation?.stop().catch(() => undefined);
+        await options.merkleSealer?.stop().catch(() => undefined);
         await options.maintenance?.stop().catch(() => undefined);
         await scheduler.stop();
         scheduler = undefined;
@@ -171,6 +179,8 @@ export function createCoordinator(options: CoordinatorFactoryOptions): Coordinat
     async stop() {
       coordinator.running = false;
       try {
+        await options.signalContinuation?.stop();
+        await options.merkleSealer?.stop();
         await options.maintenance?.stop();
       } finally {
         await scheduler?.stop();
@@ -202,10 +212,38 @@ export {
 } from './scheduler/index.js';
 export {
   mapRecoverability,
+  resolveRecoverabilityDisposition,
   RECOVERABILITY_CONTROLLER_VERSION,
+  RECOVERABILITY_DISPOSITIONS_V1,
   type RecoverabilityControllerAction,
+  type RecoverabilityDisposition,
   type SignalRecoverability,
 } from './scheduler/recoverability.js';
+export {
+  createAsyncMerkleSealer,
+  DEFAULT_MERKLE_MAX_EVENTS_PER_TENANT,
+  DEFAULT_MERKLE_MAX_TENANTS,
+  DEFAULT_MERKLE_SEAL_INTERVAL_MS,
+  type AsyncMerkleSealer,
+  type AsyncMerkleSealerOptions,
+  type AsyncMerkleSealerStats,
+  type MerkleSealerBackend,
+  type SealedMerkleBatchSummary,
+} from './merkle-sealer.js';
+export {
+  createSignalContinuationController,
+  DEFAULT_SIGNAL_SWEEP_INTERVAL_MS,
+  DEFAULT_SIGNAL_SWEEP_LIMIT,
+  SIGNAL_NOTIFY_CHANNEL,
+  WAIT_CONTINUATION_KEY,
+  type SignalContinuationController,
+  type SignalContinuationControllerOptions,
+  type SignalContinuationStats,
+  type SignalNotificationEvent,
+  type SignalNotificationSubscriber,
+  type SignalWaitContinuationBackend,
+  type WaitContinuationRecord,
+} from './signal-continuation.js';
 
 export async function bootCoordinatorShell(options: { hold?: boolean } = {}): Promise<() => void> {
   const probePort = parseProbePort(
