@@ -44,12 +44,51 @@ interface NewTimer extends Record<string, unknown> {
   startAfter: string;
 }
 
+/** Extracts a non-negative created-dispatch count from a command or step result. */
+export function countCreatedDispatches(result: unknown): number {
+  if (typeof result !== 'object' || result === null) return 0;
+  const record = result as Record<string, unknown>;
+  const count = record['dispatchesCreated'];
+  if (typeof count === 'number' && Number.isFinite(count) && count > 0) {
+    return Math.trunc(count);
+  }
+  const dispatches = record['dispatches'];
+  if (Array.isArray(dispatches) && dispatches.length > 0) {
+    return dispatches.length;
+  }
+  const createdDispatches = record['createdDispatches'];
+  if (Array.isArray(createdDispatches) && createdDispatches.length > 0) {
+    return createdDispatches.length;
+  }
+  return 0;
+}
+
+/** Invoke only when the transaction actually created one or more new dispatches. */
+export async function bindNewQueueDispatchesIfNeeded(
+  client: PoolClient,
+  queue: ApiTransactionalQueuePort,
+  role: QueueRuntimeRole,
+  dispatchesCreated: number,
+): Promise<number> {
+  if (!Number.isFinite(dispatchesCreated) || dispatchesCreated <= 0) {
+    return 0;
+  }
+  return bindNewQueueDispatches(client, queue, role);
+}
+
 /** Invoke only after a core command tagged its new dispatches in this transaction. */
 export async function bindNewQueueDispatches(
   client: PoolClient,
   queue: ApiTransactionalQueuePort,
   role: QueueRuntimeRole,
+  dispatchesCreated?: number,
 ): Promise<number> {
+  if (
+    dispatchesCreated !== undefined &&
+    (!Number.isFinite(dispatchesCreated) || dispatchesCreated <= 0)
+  ) {
+    return 0;
+  }
   await assumeQueueRole(client, role);
   const db: QueueSqlExecutor = {
     executeSql: async (sql, values) => ({ rows: (await client.query(sql, values)).rows }),

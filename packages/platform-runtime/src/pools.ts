@@ -58,6 +58,10 @@ function validateRoles(service: RuntimeServiceKind, roles: DualPoolRoles): void 
   }
 }
 
+export const DEFAULT_PG_POOL_MAX = 48;
+export const MIN_PG_POOL_MAX = 1;
+export const MAX_PG_POOL_MAX = 1024;
+
 function parsePort(value: string | undefined): number {
   const raw = value ?? '55432';
   if (!/^\d+$/.test(raw)) {
@@ -70,6 +74,39 @@ function parsePort(value: string | undefined): number {
   return port;
 }
 
+export function parsePoolMax(
+  value: number | string | undefined,
+  label = 'AGENTDB_PG_POOL_MAX',
+): number {
+  if (value === undefined || value === '') {
+    return DEFAULT_PG_POOL_MAX;
+  }
+  if (typeof value === 'string' && !/^\d+$/.test(value)) {
+    throw new Error(`${label} must be an integer from ${MIN_PG_POOL_MAX} to ${MAX_PG_POOL_MAX}`);
+  }
+  const parsed = typeof value === 'number' ? value : Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < MIN_PG_POOL_MAX || parsed > MAX_PG_POOL_MAX) {
+    throw new Error(`${label} must be an integer from ${MIN_PG_POOL_MAX} to ${MAX_PG_POOL_MAX}`);
+  }
+  return parsed;
+}
+
+function resolvePoolMax(
+  env: NodeJS.ProcessEnv,
+  schema: RuntimeSchema,
+  explicitMax?: number,
+): number {
+  if (explicitMax !== undefined) {
+    return parsePoolMax(explicitMax, schema === 'core' ? 'coreMax' : 'queueMax');
+  }
+  const schemaEnvKey = schema === 'core' ? 'AGENTDB_PG_CORE_POOL_MAX' : 'AGENTDB_PG_QUEUE_POOL_MAX';
+  const schemaValue = env[schemaEnvKey];
+  if (schemaValue !== undefined && schemaValue !== '') {
+    return parsePoolMax(schemaValue, schemaEnvKey);
+  }
+  return parsePoolMax(env['AGENTDB_PG_POOL_MAX'], 'AGENTDB_PG_POOL_MAX');
+}
+
 function passwordFor(env: NodeJS.ProcessEnv, role: RuntimeRole): string {
   const key = `AGENTDB_PASSWORD_${role}`;
   const password = env[key];
@@ -79,9 +116,15 @@ function passwordFor(env: NodeJS.ProcessEnv, role: RuntimeRole): string {
   return password;
 }
 
-function poolConfig(env: NodeJS.ProcessEnv, role: RuntimeRole, schema: RuntimeSchema): PoolConfig {
+function poolConfig(
+  env: NodeJS.ProcessEnv,
+  role: RuntimeRole,
+  schema: RuntimeSchema,
+  explicitMax?: number,
+): PoolConfig {
   const password = passwordFor(env, role);
   const ssl = pqPostgresTls(env);
+  const max = resolvePoolMax(env, schema, explicitMax);
   return {
     ...(ssl ? { ssl } : {}),
     host: env['AGENTDB_PG_HOST'] ?? '127.0.0.1',
@@ -89,6 +132,7 @@ function poolConfig(env: NodeJS.ProcessEnv, role: RuntimeRole, schema: RuntimeSc
     database: env['POSTGRES_DB'] ?? 'agentdb',
     user: role,
     password,
+    max,
     options: `-c search_path=${schema},pg_catalog`,
     connectionTimeoutMillis: 5_000,
     query_timeout: 2_000,
@@ -100,6 +144,9 @@ export function createRuntimePools(options: {
   service: RuntimeServiceKind;
   env?: NodeJS.ProcessEnv;
   roles?: DualPoolRoles;
+  max?: number;
+  coreMax?: number;
+  queueMax?: number;
   PoolClass?: PoolConstructor;
   onError?: () => void;
 }): RuntimePools {
@@ -108,8 +155,8 @@ export function createRuntimePools(options: {
   validateRoles(options.service, roles);
 
   // Parse and validate all configuration before allocating either pool.
-  const coreConfig = poolConfig(env, roles.core, 'core');
-  const queueConfig = poolConfig(env, roles.queue, 'pgboss');
+  const coreConfig = poolConfig(env, roles.core, 'core', options.coreMax ?? options.max);
+  const queueConfig = poolConfig(env, roles.queue, 'pgboss', options.queueMax ?? options.max);
   const PoolClass = options.PoolClass ?? Pool;
   const core = new PoolClass(coreConfig);
   const queue = new PoolClass(queueConfig);
