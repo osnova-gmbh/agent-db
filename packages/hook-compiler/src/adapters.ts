@@ -11,6 +11,14 @@ export interface AdapterEmitOptions {
   readonly pinDigest?: boolean;
   /** Optional SHA-256 of the gate script/bytecode file to pass via `--expect-script-sha256`. */
   readonly expectScriptSha256?: string;
+  /** Optional local JSONL file path passed via `--signal-log` for `coding.hook_feedback` signals. */
+  readonly signalLogPath?: string;
+  /** Optional hook timeout override in seconds (defaults to HookSpec lifecycle binding timeout). */
+  readonly timeoutSeconds?: number;
+  /** Whether to emit PostToolUse hook entries when PostTool is enabled in HookSpec (defaults to true). */
+  readonly includePostToolUse?: boolean;
+  /** Target platform formatting for shell-invoked hook commands (defaults to `'posix'`). */
+  readonly platform?: 'posix' | 'win32';
   /** Additional host-specific arguments appended to the hook command. */
   readonly extraArgs?: readonly string[];
 }
@@ -56,6 +64,7 @@ export class HookAdapterRegistryError extends Error {
 export const RESERVED_ADAPTER_FLAGS: ReadonlySet<string> = new Set([
   '--expect-digest',
   '--expect-script-sha256',
+  '--signal-log',
   '--self-check',
   '--help',
   '--version',

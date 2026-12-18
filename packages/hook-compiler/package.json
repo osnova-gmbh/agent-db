@@ -8,6 +8,9 @@
       "import": "./dist/index.js"
     }
   },
+  "bin": {
+    "agentdb-hook-compiler": "./dist/cli.js"
+  },
   "files": [
     "dist"
   ],

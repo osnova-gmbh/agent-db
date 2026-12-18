@@ -411,7 +411,7 @@ export function createDefaultCoreDmlSqlRules(): readonly BlockedSqlPatternRule[]
       isWall: true,
       rationale:
         'Direct SQL mutations against core schema tables bypass invariants and audit trails.',
-      hint: 'Use the AgentDB HTTP API or registered module command exports instead of direct core schema DML.',
+      hint: 'Use the AgentDB HTTP API (/v1/admin/tenants/{tenantId}/modules/apply, /v1/governance/decisions, /v1/signals) or registered module command exports / `cogit deploy` instead of direct core schema DML.',
       emitSignals: [
         {
           code: 'coding.hook_feedback',
