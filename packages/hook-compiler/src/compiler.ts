@@ -449,8 +449,36 @@ _SQL_TOOL_NAMES = {"sql", "psql", "query", "execute_sql", "db_query"}
 _NETWORK_TOOL_NAMES = {"fetch", "web_fetch", "http", "curl", "wget", "read_url_content"}
 
 
+_CONTROL_PLANE_HINT_TOKENS = (
+    "/v1/",
+    "http api",
+    "control-plane",
+    "control plane",
+    "cogit deploy",
+)
+_CONSTRUCTIVE_CONTROL_PLANE_HINT = (
+    "Use AgentDB HTTP control-plane APIs (/v1/admin/*, /v1/governance/*, /v1/signals) "
+    "or \`cogit deploy\` instead of directly modifying protected paths, immutable walls, "
+    "or core schema tables."
+)
+
+
 def _reject_json_constant(token):
     raise ValueError("non-standard JSON constant: " + str(token))
+
+
+def _format_adapter_reason(verdict):
+    parts = []
+    reason = verdict.get("reason")
+    if isinstance(reason, str) and reason.strip():
+        parts.append(reason.strip())
+    hints = verdict.get("hints") or ()
+    if hints:
+        parts.append("Hint: " + " ".join(h for h in hints if isinstance(h, str) and h.strip()))
+    rule_id = verdict.get("rule_id") or "unknown"
+    digest = verdict.get("hook_spec_digest") or HOOK_SPEC_DIGEST
+    parts.append(f"[rule_id={rule_id} hook_spec_digest={digest}]")
+    return " | ".join(parts)
 
 
 def _make_verdict(
@@ -473,6 +501,13 @@ def _make_verdict(
             if s and s not in seen_hints:
                 seen_hints.add(s)
                 dedup_hints.append(s)
+    if decision == "deny" and (is_wall or str(rule_id).startswith("wall.")):
+        has_cp_hint = any(
+            tok in h.lower() for h in dedup_hints for tok in _CONTROL_PLANE_HINT_TOKENS
+        )
+        if not has_cp_hint and _CONSTRUCTIVE_CONTROL_PLANE_HINT not in seen_hints:
+            seen_hints.add(_CONSTRUCTIVE_CONTROL_PLANE_HINT)
+            dedup_hints.append(_CONSTRUCTIVE_CONTROL_PLANE_HINT)
     dedup_signals = []
     seen_sigs = set()
     for sig in signals or ():
@@ -488,6 +523,23 @@ def _make_verdict(
         if key not in seen_sigs:
             seen_sigs.add(key)
             dedup_signals.append(sig)
+    if decision == "deny" and not any(
+        s.get("code") == "coding.hook_feedback" for s in dedup_signals
+    ):
+        dedup_signals.insert(
+            0,
+            {
+                "code": "coding.hook_feedback",
+                "severity": "critical" if is_wall else "error",
+                "recoverability": "requires_operator" if is_wall else "agent_replan",
+                "rule_id": rule_id,
+                "hook_spec_digest": HOOK_SPEC_DIGEST,
+                "details": {
+                    "is_wall": bool(is_wall),
+                    "lifecycle_hook": lifecycle_hook,
+                },
+            },
+        )
     return {
         "schema_version": SCHEMA_VERSION,
         "decision": decision,
@@ -950,10 +1002,15 @@ def evaluate(event, payload):
 
     sql_texts = []
     for t in extra_texts:
-        sql_texts.append(t)
-        stripped = _strip_sql_comments(t)
-        if stripped != t:
-            sql_texts.append(stripped)
+        variants = [t]
+        unescaped = t.replace('\\\\"', '"').replace("\\\\'", "'")
+        if unescaped != t:
+            variants.append(unescaped)
+        for v in variants:
+            sql_texts.append(v)
+            stripped = _strip_sql_comments(v)
+            if stripped != v:
+                sql_texts.append(stripped)
 
     sem_hints, sem_signals = _match_semantic_contracts(payload, all_path_cands, sql_texts, command)
 
@@ -1275,10 +1332,82 @@ def register_adapter(flag, decode_fn, encode_fn):
     ADAPTERS[flag] = (decode_fn, encode_fn)
 ${embeddedAdaptersBlock}
 
+def _build_local_signal_records(verdict, adapter_flag):
+    sigs = verdict.get("signals") or ()
+    if not sigs:
+        return []
+    adapter_name = (
+        adapter_flag[2:]
+        if isinstance(adapter_flag, str) and adapter_flag.startswith("--")
+        else (adapter_flag or "canonical")
+    )
+    records = []
+    for sig in sigs:
+        if not isinstance(sig, dict):
+            continue
+        rec = {
+            "schema_version": "agentdb.signal-instance.v2",
+            "code": sig.get("code") or "coding.hook_feedback",
+            "severity": sig.get("severity", "info"),
+            "rule_id": sig.get("rule_id") or verdict.get("rule_id") or "",
+            "hook_spec_digest": sig.get("hook_spec_digest") or HOOK_SPEC_DIGEST,
+            "config_fingerprint": {
+                "hook_spec_digest": HOOK_SPEC_DIGEST,
+            },
+            "adapter": adapter_name,
+            "lifecycle_hook": verdict.get("lifecycle_hook", "PreTool"),
+            "decision": verdict.get("decision", "deny"),
+            "is_wall": bool(verdict.get("is_wall", False)),
+            "reason": verdict.get("reason", ""),
+            "hint": verdict.get("hint", ""),
+            "hints": list(verdict.get("hints") or ()),
+            "details": dict(sig.get("details") or {}),
+        }
+        if sig.get("recoverability") is not None:
+            rec["recoverability"] = sig["recoverability"]
+        for extra_k in (
+            "module_key",
+            "constraint_id",
+            "enforcement_export_key",
+            "validation_query_export_key",
+        ):
+            if extra_k in sig:
+                rec[extra_k] = sig[extra_k]
+        records.append(rec)
+    return records
+
+
+def _emit_local_signals(verdict, adapter_flag, signal_log_path=""):
+    records = _build_local_signal_records(verdict, adapter_flag)
+    if not records:
+        return
+    lines = "".join(
+        json.dumps(rec, separators=(",", ":"), sort_keys=True) + "\\n"
+        for rec in records
+    )
+    log_target = (signal_log_path or os.environ.get("AGENTDB_HOOK_SIGNAL_LOG", "")).strip()
+    if log_target:
+        try:
+            parent = os.path.dirname(os.path.abspath(log_target))
+            if parent and not os.path.isdir(parent):
+                os.makedirs(parent, exist_ok=True)
+            with open(log_target, "a", encoding="utf-8", newline="\\n") as fh:
+                fh.write(lines)
+        except BaseException:
+            pass
+    elif adapter_flag:
+        try:
+            sys.stderr.write(lines)
+            sys.stderr.flush()
+        except BaseException:
+            pass
+
+
 def _parse_cli(argv):
     adapter_flag = ""
     expect_digest = ""
     expect_script_sha256 = ""
+    signal_log_path = ""
     self_check = False
     i = 0
     while i < len(argv):
@@ -1296,6 +1425,11 @@ def _parse_cli(argv):
                 raise ValueError("--expect-script-sha256 requires a value")
             expect_script_sha256 = argv[i + 1]
             i += 2
+        elif arg == "--signal-log":
+            if i + 1 >= len(argv):
+                raise ValueError("--signal-log requires a value")
+            signal_log_path = argv[i + 1]
+            i += 2
         elif arg in ADAPTERS:
             if adapter_flag:
                 raise ValueError("multiple adapter flags specified")
@@ -1303,7 +1437,7 @@ def _parse_cli(argv):
             i += 1
         else:
             raise KeyError(arg)
-    return adapter_flag, expect_digest, expect_script_sha256, self_check
+    return adapter_flag, expect_digest, expect_script_sha256, signal_log_path, self_check
 
 
 def _emit(out_stream, text):
@@ -1322,10 +1456,24 @@ def main(argv=None):
     real_stdout = sys.stdout
     sys.stdout = sys.stderr
     args = sys.argv[1:] if argv is None else argv
+    adapter_flag = ""
+    signal_log_path = ""
     encode_fn = _encode_canonical
     raw_event = None
+    for idx, tok in enumerate(args):
+        if tok in ADAPTERS and not adapter_flag:
+            adapter_flag = tok
+            encode_fn = ADAPTERS[tok][1]
+        elif tok == "--signal-log" and idx + 1 < len(args) and not signal_log_path:
+            signal_log_path = args[idx + 1]
     try:
-        adapter_flag, expect_digest, expect_script_sha256, self_check = _parse_cli(args)
+        (
+            adapter_flag,
+            expect_digest,
+            expect_script_sha256,
+            signal_log_path,
+            self_check,
+        ) = _parse_cli(args)
         decode_fn, encode_fn = ADAPTERS[adapter_flag]
         payload = verify_integrity(expect_digest, expect_script_sha256)
         if self_check:
@@ -1390,12 +1538,15 @@ def main(argv=None):
             hints=["Recompile the hook gate from the authoritative HookSpec and verify its digest."],
         )
     except ValueError as exc:
+        detail = str(exc).strip()[:240]
         verdict = _make_verdict(
             "deny",
             "wall.malformed_input",
-            f"Malformed hook input ({type(exc).__name__}).",
+            f"Malformed hook input ({type(exc).__name__}): {detail}"
+            if detail
+            else f"Malformed hook input ({type(exc).__name__}).",
             is_wall=True,
-            hints=["Ensure stdin contains valid standard JSON without NaN or Infinity."],
+            hints=["Ensure stdin contains valid standard JSON matching the native hook schema."],
         )
     except BaseException as exc:
         verdict = _make_verdict(
@@ -1406,6 +1557,7 @@ def main(argv=None):
             hints=["Inspect the compiled hook gate configuration and recompile if needed."],
         )
 
+    _emit_local_signals(verdict, adapter_flag, signal_log_path)
     _emit(real_stdout, encode_fn(verdict, raw_event))
     return 0
 
