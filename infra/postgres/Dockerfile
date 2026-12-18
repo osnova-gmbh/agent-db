@@ -1,4 +1,26 @@
-# PostgreSQL 17.12 on Debian trixie with OpenSSL 3.5.10 for X25519MLKEM768.
+# syntax=docker/dockerfile:1
+# PG17's legacy EC_KEY parser cannot name ML-KEM groups. Rebuild the same PG17
+# server against OpenSSL 3.5 using the named-group API; retain the official runtime.
+FROM postgres:17-trixie@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49 AS build
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential bison flex pkg-config curl ca-certificates patch \
+    libssl-dev libreadline-dev zlib1g-dev libicu-dev liblz4-dev libzstd-dev \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+RUN --mount=type=secret,id=proxy_ca \
+    if [ -f /run/secrets/proxy_ca ]; then export CURL_CA_BUNDLE=/run/secrets/proxy_ca; fi; \
+    curl -fsSL https://codeload.github.com/postgres/postgres/tar.gz/refs/tags/REL_17_12 -o postgres.tar.gz \
+    && echo 'fdd6056ff16a5ef679d160d5339465c8ab48036b29fe63b9fb1c40254dc8e555  postgres.tar.gz' | sha256sum -c - \
+    && tar -xzf postgres.tar.gz --strip-components=1
+COPY pq-groups.patch /src/pq-groups.patch
+RUN patch -p1 < pq-groups.patch \
+    && ./configure --prefix=/usr --bindir=/usr/lib/postgresql/17/bin \
+       --datadir=/usr/share/postgresql/17 --libdir=/usr/lib/x86_64-linux-gnu \
+       --with-openssl --with-icu --with-lz4 --with-zstd --with-system-tzdata=/usr/share/zoneinfo \
+    && make -j4 \
+    && strip src/backend/postgres
+
 FROM postgres:17-trixie@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49
+COPY --from=build /src/src/backend/postgres /usr/lib/postgresql/17/bin/postgres
 COPY postgresql-pq.conf pg_hba-pq.conf /etc/postgresql/
 # Database state, certificates and private keys are supplied only at runtime.

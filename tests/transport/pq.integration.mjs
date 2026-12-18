@@ -9,7 +9,7 @@ import { setTimeout } from 'node:timers/promises';
 import pg from 'pg';
 import { pqPostgresTls, pqServerTls } from '../../packages/platform-runtime/dist/pq-tls.js';
 
-const image = 'postgres:17-trixie@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49';
+const image = process.env.AGENTDB_PQ_TEST_IMAGE ?? 'agentdb-postgres:pq-t1019';
 const dir = mkdtempSync(resolve('.pq-transport-'));
 const name = `t1019-pq-${process.pid}`;
 const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
