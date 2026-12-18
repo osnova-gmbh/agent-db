@@ -12,8 +12,12 @@ export {
   type ShutdownHandler,
 } from './lifecycle.js';
 export {
+  DEFAULT_PG_POOL_MAX,
+  MAX_PG_POOL_MAX,
+  MIN_PG_POOL_MAX,
   SERVICE_POOL_ROLES,
   createRuntimePools,
+  parsePoolMax,
   type DualPoolRoles,
   type PoolConstructor,
   type PoolHandle,

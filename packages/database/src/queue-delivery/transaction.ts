@@ -1,41 +1,103 @@
 import type { Pool, PoolClient } from 'pg';
 import type { QueueSqlExecutor } from '@agentdb/application';
-import type { RequestIdentity } from '@agentdb/application';
-import { beginRequest, bindWorkerAttempt } from '../commands/begin-request.js';
-import { CommandError, postgresRequestFailure, queryOne, throwIfPostgres } from '../sql.js';
+import {
+  buildTransactionContextQuery,
+  CommandError,
+  pipelineTransactionContext,
+  postgresRequestFailure,
+  queryOne,
+  type TransactionContextIdentity,
+} from '../sql.js';
+import {
+  assertVerifiedAttemptRow,
+  buildVerifyAttemptTokenQuery,
+  type VerifiedAttemptRow,
+} from '../attempt-credential.js';
 import { rollbackForReuse } from '../connection-recovery.js';
 
 export interface QueueTransaction {
   readonly client: PoolClient;
   readonly db: QueueSqlExecutor;
+  readonly verifiedAttempt?: VerifiedAttemptRow;
+}
+
+export interface QueueTransactionOptions {
+  readonly timeoutMs?: number;
+  readonly extraGucs?: ReadonlyArray<readonly [string, string]>;
+  readonly expectedGeneration?: number;
 }
 
 export async function withQueueTransaction<T>(
   pool: Pool,
-  identity: RequestIdentity,
+  identity: TransactionContextIdentity,
   work: (tx: QueueTransaction) => Promise<T>,
-  options?: { timeoutMs: number },
+  options?: QueueTransactionOptions,
 ): Promise<T> {
+  if (
+    options?.timeoutMs !== undefined &&
+    (!Number.isSafeInteger(options.timeoutMs) || options.timeoutMs < 1)
+  ) {
+    throw new CommandError('validation_failed', 'transaction deadline');
+  }
+  const workerAttemptId = identity.scope === 'worker' ? identity.attemptId : undefined;
+  const workerAttemptToken = identity.attemptToken?.trim();
+  if (workerAttemptId && !workerAttemptToken) {
+    throw new CommandError('authentication_required', 'attempt token');
+  }
+
   const client = await pool.connect();
   let discard = false;
   try {
-    await client.query('BEGIN');
-    if (options) {
-      if (!Number.isSafeInteger(options.timeoutMs) || options.timeoutMs < 1)
-        throw new CommandError('validation_failed', 'transaction deadline');
-      await client.query("SELECT set_config('statement_timeout',$1,true)", [
-        String(options.timeoutMs),
+    let verifiedAttempt: VerifiedAttemptRow | undefined;
+    if (workerAttemptId && workerAttemptToken) {
+      const bindTenantContext = !identity.tenantId;
+      const { beginSql, gucSql, gucValues } = buildTransactionContextQuery(identity, {
+        ...(options?.timeoutMs !== undefined ? { statementTimeoutMs: options.timeoutMs } : {}),
+        ...(options?.extraGucs ? { extraGucs: options.extraGucs } : {}),
+        ...(bindTenantContext ? { scopeOverride: 'platform' } : {}),
+      });
+      const verifyQuery = buildVerifyAttemptTokenQuery({
+        attemptId: workerAttemptId,
+        attemptToken: workerAttemptToken,
+        workerPrincipalId: identity.principalId,
+        ...(options?.expectedGeneration !== undefined
+          ? { expectedGeneration: options.expectedGeneration }
+          : {}),
+        bindTenantContext,
+      });
+      // Round trip 1: pipeline BEGIN + transaction-local GUC context + single
+      // in-transaction SHA-256 attempt-token verification on the same wire flush.
+      const results = await Promise.allSettled([
+        client.query(beginSql),
+        client.query(gucSql, gucValues),
+        client.query<VerifiedAttemptRow>(verifyQuery.text, verifyQuery.values),
       ]);
+      for (const res of results) {
+        if (res.status === 'rejected') {
+          throw postgresRequestFailure(res.reason) ?? res.reason;
+        }
+      }
+      const verifyResult = results[2];
+      const row =
+        verifyResult && verifyResult.status === 'fulfilled'
+          ? (verifyResult.value as { rows: VerifiedAttemptRow[] }).rows[0]
+          : undefined;
+      verifiedAttempt = assertVerifiedAttemptRow(row, options?.expectedGeneration);
+    } else {
+      await pipelineTransactionContext(client, identity, {
+        ...(options?.timeoutMs !== undefined ? { statementTimeoutMs: options.timeoutMs } : {}),
+        ...(options?.extraGucs ? { extraGucs: options.extraGucs } : {}),
+      });
     }
-    await beginRequest(client, identity);
-    await bindWorkerAttempt(client, identity);
-    // Hold a shared lock on recovery_state until commit. Freeze takes the
-    // conflicting update lock, so no queue mutation can straddle the switch.
-    await client.query('SELECT core.queue_require_recovery_active()');
+
     const db: QueueSqlExecutor = {
       executeSql: async (sql, values) => ({ rows: (await client.query(sql, values)).rows }),
     };
-    const result = await work({ client, db });
+    const result = await work({
+      client,
+      db,
+      ...(verifiedAttempt ? { verifiedAttempt } : {}),
+    });
     await client.query('COMMIT');
     return result;
   } catch (error) {
@@ -76,22 +138,14 @@ export function preparedQueueStatement(client: PoolClient, text: string): string
   return name;
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-function uuidLiteral(value: string | undefined | null): string {
-  if (value === undefined || value === null) return 'NULL';
-  if (!UUID.test(value)) throw new CommandError('validation_failed', 'request identity');
-  return `'${value.toLowerCase()}'::uuid`;
-}
-
 /**
- * withQueueTransaction with its frame in one round trip: BEGIN, the statement deadline,
- * the request context and the shared recovery lock go to PostgreSQL as one simple-query
- * message. Every interpolated value is validated first (scope from a closed set, UUIDs by
- * pattern, the deadline as a bounded integer); nothing else is interpolated.
+ * withQueueTransaction with its frame pipelined in one round trip: BEGIN,
+ * statement_timeout, and transaction-local GUC context go to PostgreSQL on one
+ * wire flush with parameterized bindings.
  */
 export async function withBatchTransaction<T>(
   pool: Pool,
-  identity: RequestIdentity,
+  identity: TransactionContextIdentity,
   work: (tx: QueueTransaction) => Promise<T>,
   options: { timeoutMs: number },
 ): Promise<T> {
@@ -99,24 +153,18 @@ export async function withBatchTransaction<T>(
     !Number.isSafeInteger(options.timeoutMs) ||
     options.timeoutMs < 1 ||
     options.timeoutMs > 600_000
-  )
+  ) {
     throw new CommandError('validation_failed', 'transaction deadline');
-  if (identity.scope !== 'tenant' && identity.scope !== 'platform')
+  }
+  if (identity.scope !== 'tenant' && identity.scope !== 'platform') {
     throw new CommandError('validation_failed', 'request identity');
-  const frame =
-    `BEGIN; SET LOCAL statement_timeout = ${options.timeoutMs}; ` +
-    `SELECT core.begin_request('${identity.scope}', ${uuidLiteral(identity.tenantId)}, ` +
-    `${uuidLiteral(identity.principalId)}, ${uuidLiteral(identity.requestId)}, ` +
-    `${uuidLiteral(identity.correlationId)}, ${uuidLiteral(identity.attemptId)}); ` +
-    'SELECT core.queue_require_recovery_active()';
+  }
   const client = await pool.connect();
   let discard = false;
   try {
-    try {
-      await client.query(frame);
-    } catch (error) {
-      throwIfPostgres(error);
-    }
+    await pipelineTransactionContext(client, identity, {
+      statementTimeoutMs: options.timeoutMs,
+    });
     const db: QueueSqlExecutor = {
       executeSql: async (sql, values) => {
         const name = preparedQueueStatement(client, sql);

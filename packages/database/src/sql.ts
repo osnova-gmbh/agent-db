@@ -1,4 +1,4 @@
-import { isErrorCode } from '@agentdb/application';
+import { isErrorCode, type RequestIdentity } from '@agentdb/application';
 
 export interface SqlClient {
   query<T extends Record<string, unknown> = Record<string, unknown>>(
@@ -62,6 +62,10 @@ export function postgresRequestFailure(error: unknown): CommandError | undefined
   ) {
     return new CommandError('invalid_transition', 'active route must be retained first');
   }
+  // Read-only transaction violation (e.g., attempted DML inside readOnlyUnitOfWork).
+  if (record.code === '25006') {
+    return new CommandError('permission_denied', 'read-only transaction');
+  }
   // A new tenant request (new idempotency key) reusing a live slug is a caller
   // conflict, not a server failure. Retries with the original key replay first.
   if (record.code === '23505' && record.constraint === 'tenants_slug_live_uidx') {
@@ -107,5 +111,123 @@ export async function queryRows<T extends Record<string, unknown>>(
     return result.rows;
   } catch (error) {
     throwIfPostgres(error);
+  }
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const GUC_NAME_PATTERN = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)?$/;
+const VALID_SCOPES = new Set(['platform', 'tenant', 'worker']);
+
+export interface TransactionContextIdentity extends RequestIdentity {
+  readonly groupIds?: readonly string[];
+}
+
+export interface PipelineTransactionOptions {
+  readonly readOnly?: boolean;
+  readonly statementTimeoutMs?: number;
+  readonly extraGucs?: ReadonlyArray<readonly [string, string]>;
+  readonly scopeOverride?: RequestIdentity['scope'];
+}
+
+export const SET_TRANSACTION_CONTEXT_SQL =
+  `SELECT set_config('agentdb.scope', $1, true), ` +
+  `set_config('agentdb.tenant_id', $2, true), ` +
+  `set_config('agentdb.principal_id', $3, true), ` +
+  `set_config('agentdb.group_ids', $4, true)`;
+
+export function formatGroupIdsGuc(groupIds?: readonly string[]): string {
+  if (!groupIds || groupIds.length === 0) return '';
+  const normalized: string[] = [];
+  for (const id of groupIds) {
+    if (typeof id !== 'string' || !UUID_PATTERN.test(id)) {
+      throw new CommandError('validation_failed', 'groupIds');
+    }
+    normalized.push(id.toLowerCase());
+  }
+  return `{${normalized.join(',')}}`;
+}
+
+export function transactionContextParams(
+  identity: TransactionContextIdentity,
+  scopeOverride?: RequestIdentity['scope'],
+): [string, string, string, string] {
+  const scope = scopeOverride ?? identity.scope;
+  if (!VALID_SCOPES.has(scope)) {
+    throw new CommandError('validation_failed', 'request scope');
+  }
+  if (identity.scope === 'tenant' && !identity.tenantId) {
+    throw new CommandError('authentication_required', 'tenant context requires tenant');
+  }
+  return [
+    scope,
+    identity.tenantId ?? '',
+    identity.principalId,
+    formatGroupIdsGuc(identity.groupIds),
+  ];
+}
+
+export function buildTransactionContextQuery(
+  identity: TransactionContextIdentity,
+  options: PipelineTransactionOptions = {},
+): {
+  readonly beginSql: string;
+  readonly gucSql: string;
+  readonly gucValues: unknown[];
+} {
+  const baseValues = transactionContextParams(identity, options.scopeOverride);
+  const clauses: string[] = [
+    "set_config('agentdb.scope', $1, true)",
+    "set_config('agentdb.tenant_id', $2, true)",
+    "set_config('agentdb.principal_id', $3, true)",
+    "set_config('agentdb.group_ids', $4, true)",
+  ];
+  const gucValues: unknown[] = [...baseValues];
+
+  if (options.statementTimeoutMs !== undefined) {
+    if (
+      !Number.isSafeInteger(options.statementTimeoutMs) ||
+      options.statementTimeoutMs < 1 ||
+      options.statementTimeoutMs > 600_000
+    ) {
+      throw new CommandError('validation_failed', 'transaction deadline');
+    }
+    gucValues.push(String(options.statementTimeoutMs));
+    clauses.push(`set_config('statement_timeout', $${gucValues.length}, true)`);
+  }
+
+  for (const [name, value] of options.extraGucs ?? []) {
+    if (!GUC_NAME_PATTERN.test(name)) {
+      throw new CommandError('validation_failed', 'transaction setting');
+    }
+    gucValues.push(value);
+    clauses.push(`set_config('${name}', $${gucValues.length}, true)`);
+  }
+
+  return {
+    beginSql: options.readOnly ? 'BEGIN TRANSACTION READ ONLY' : 'BEGIN',
+    gucSql: `SELECT ${clauses.join(', ')}`,
+    gucValues,
+  };
+}
+
+/**
+ * Pipelines BEGIN (or BEGIN TRANSACTION READ ONLY) with the transaction-local
+ * GUC context statement on the same wire flush so transaction setup takes one
+ * round trip without touching core.request_contexts.
+ */
+export async function pipelineTransactionContext(
+  client: SqlClient,
+  identity: TransactionContextIdentity,
+  options: PipelineTransactionOptions = {},
+): Promise<void> {
+  const { beginSql, gucSql, gucValues } = buildTransactionContextQuery(identity, options);
+  const results = await Promise.allSettled([
+    client.query(beginSql),
+    client.query(gucSql, gucValues),
+  ]);
+  for (const result of results) {
+    if (result.status === 'rejected') {
+      throw postgresRequestFailure(result.reason) ?? result.reason;
+    }
   }
 }
