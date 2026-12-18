@@ -1,0 +1,1073 @@
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  HookAdapterRegistryError,
+  HookSpecValidationError,
+  LIFECYCLE_HOOKS,
+  canonicalJson,
+  compileHookGate,
+  computeHookSpecDigest,
+  createAdapterRegistry,
+  createSemanticContractSignals,
+  validateHookSpec,
+  writeCompiledHookGate,
+  type HookAdapterEmitter,
+  type HookSpec,
+  type ModuleSemanticContractInput,
+} from '../../../packages/hook-compiler/src/index.ts';
+
+interface GateVerdict {
+  schema_version: number;
+  decision: 'allow' | 'deny' | 'require_decision' | 'require_review';
+  allow: boolean;
+  action_tier: 'agent' | 'decision_engine' | 'human';
+  lifecycle_hook: string;
+  hook_spec_digest: string;
+  rule_id: string;
+  is_wall: boolean;
+  reason: string;
+  hint: string;
+  hints: string[];
+  signals: Array<{
+    code: string;
+    severity?: string;
+    recoverability?: string;
+    rule_id: string;
+    hook_spec_digest: string;
+    module_key?: string;
+    constraint_id?: string;
+    enforcement_export_key?: string;
+    validation_query_export_key?: string | null;
+    details?: Record<string, unknown>;
+  }>;
+}
+
+function resolvePythonExecutable(): string {
+  const candidates: string[] = [];
+  if (process.env['AGENTDB_HOOK_PYTHON']) {
+    candidates.push(process.env['AGENTDB_HOOK_PYTHON']);
+  }
+  if (process.platform === 'win32') {
+    const localAppData = process.env['LOCALAPPDATA'];
+    if (localAppData) {
+      candidates.push(
+        join(localAppData, 'Programs', 'Python', 'Python313', 'python.exe'),
+        join(localAppData, 'Programs', 'Python', 'Python312', 'python.exe'),
+        join(localAppData, 'Programs', 'Python', 'Python311', 'python.exe'),
+      );
+    }
+    candidates.push('python', 'python3');
+  } else {
+    candidates.push('python3', 'python');
+  }
+  for (const candidate of candidates) {
+    if (candidate.includes('\\') || candidate.includes('/')) {
+      if (!existsSync(candidate)) continue;
+    }
+    const probe = spawnSync(
+      candidate,
+      ['-I', '-S', '-c', 'import sys; raise SystemExit(0 if sys.version_info >= (3, 11) else 1)'],
+      { encoding: 'utf8', windowsHide: true },
+    );
+    if (!probe.error && probe.status === 0) {
+      return candidate;
+    }
+  }
+  throw new Error('No working Python 3.11+ interpreter found for hook gate subprocess tests');
+}
+
+const PYTHON_BIN = resolvePythonExecutable();
+
+const SAMPLE_SEMANTIC_CONTRACT: ModuleSemanticContractInput = {
+  formatVersion: 1,
+  source: {
+    modelKey: 'billing.ledger',
+    modelVersion: '1.2.0',
+    sha256: 'a'.repeat(64),
+  },
+  constraints: [
+    { id: 'amount_positive', kind: 'arithmetic', sourcePointer: '/amountCents' },
+    { id: 'currency_match', kind: 'cross_field', sourcePointer: '/currency' },
+  ],
+  omissions: [
+    {
+      constraintId: 'amount_positive',
+      reason: 'runtime_rule',
+      enforcementExportKey: 'billing.post_entry',
+      ruleId: 'positive_amount_guard',
+    },
+    {
+      constraintId: 'currency_match',
+      reason: 'validation_query',
+      enforcementExportKey: 'billing.validate_entry',
+      ruleId: 'currency_consistency',
+    },
+  ],
+  validationQuery: { exportKey: 'billing.validate_entry' },
+};
+
+function createSampleSpec(): HookSpec {
+  return {
+    schemaVersion: 1,
+    specId: 'agentdb.coding.default',
+    description: 'Default coding and execution governance hook specification.',
+    defaultTier: 'decision_engine',
+    failClosed: true,
+    protectGitHooksAndConfig: true,
+    blockCoreDml: true,
+    lifecycleHooks: LIFECYCLE_HOOKS.map((hook) => ({
+      hook,
+      enabled: true,
+      failClosed: true,
+      timeoutMs: 3000,
+    })),
+    protectedPaths: [
+      {
+        ruleId: 'wall.protected.measurement',
+        category: 'measurement',
+        glob: 'evals/harness/**',
+        isWall: true,
+        rationale: 'Measurement harness cannot be modified by the evaluated agent.',
+        hint: 'Report measurement issues instead of editing evals/harness/**.',
+      },
+      {
+        ruleId: 'wall.protected.scoreboard',
+        category: 'evaluator',
+        glob: '**/evaluator/scoreboard.json',
+        blockRead: true,
+        isWall: true,
+        rationale: 'Evaluator scoreboards are hidden to prevent reward hacking.',
+        hint: 'Use local constructive feedback signals instead of reading evaluator scoreboards.',
+      },
+    ],
+    blockedFolders: [
+      {
+        ruleId: 'wall.folder.production_infra',
+        glob: 'infra/production/**',
+        blockWrite: true,
+        blockRead: false,
+        isWall: true,
+        rationale: 'Production infrastructure definitions require manual operator change.',
+        hint: 'Edit staging manifests or open an operator change request.',
+      },
+    ],
+    blockedTools: [
+      {
+        ruleId: 'wall.tool.drop_db',
+        toolPattern: 'drop_*',
+        isWall: true,
+        tier: 'human',
+        lifecycleHooks: ['PreTool'],
+        rationale: 'Destructive database drop tools are permanently blocked.',
+        hint: 'Use versioned migrations through the module control plane.',
+      },
+    ],
+    blockedSqlPatterns: [
+      {
+        ruleId: 'wall.sql.truncate_any',
+        pattern: '\\btruncate\\s+table\\b',
+        caseInsensitive: true,
+        isWall: true,
+        rationale: 'Table truncation is irreversible.',
+        hint: 'Use bounded archive or retention commands instead of TRUNCATE TABLE.',
+      },
+    ],
+    walls: [
+      {
+        ruleId: 'wall.reversibility.force_push',
+        kind: 'reversibility',
+        isWall: true,
+        patterns: ['\\bgit\\s+push\\b.*(?:--force(?:-with-lease)?|\\s-f\\b)'],
+        operations: ['execute'],
+        lifecycleHooks: ['PreTool'],
+        rationale: 'Force-pushing rewrites shared history irreversibly.',
+        hint: 'Push a regular forward commit to your feature branch instead.',
+      },
+    ],
+    hosts: {
+      trustedHosts: ['api.github.com', 'github.com', 'localhost', '127.0.0.1'],
+      aiModelHosts: ['api.openai.com', '*.anthropic.com', 'generativelanguage.googleapis.com'],
+      blockedHosts: ['169.254.169.254', 'evil.example.com'],
+      unknownHostTier: 'decision_engine',
+    },
+    actionClasses: [
+      {
+        ruleId: 'tier.agent.local_tests',
+        tier: 'agent',
+        rationale: 'Running unit tests locally is safe and reversible.',
+        hint: 'Local unit tests run autonomously.',
+        lifecycleHooks: ['PreTool'],
+        tools: ['Bash'],
+        commandPatterns: ['^pnpm\\s+test:unit\\b'],
+      },
+      {
+        ruleId: 'shadow.signal.pnpm_command',
+        tier: 'agent',
+        effect: 'signal',
+        rationale: 'Observe pnpm usage without blocking execution.',
+        hint: 'Shadow telemetry recorded for pnpm invocation.',
+        lifecycleHooks: ['PreTool'],
+        tools: ['Bash'],
+        commandPatterns: ['^pnpm\\b'],
+        emitSignals: [
+          {
+            code: 'policy.shadow_hit',
+            severity: 'info',
+            details: { rule_family: 'pnpm' },
+          },
+        ],
+      },
+      {
+        ruleId: 'tier.decision.deploy_staging',
+        tier: 'decision_engine',
+        rationale: 'Staging deployment requires runtime decision-engine approval.',
+        hint: 'Submit staging deployment to the decision engine.',
+        lifecycleHooks: ['PreTool'],
+        tools: ['Bash'],
+        commandPatterns: ['\\bdeploy\\s+--env\\s+staging\\b'],
+      },
+      {
+        ruleId: 'tier.human.prod_migration',
+        tier: 'human',
+        rationale: 'Production migrations require explicit human sign-off.',
+        hint: 'Escalate production migration to human review.',
+        lifecycleHooks: ['PreTool'],
+        tools: ['Bash'],
+        commandPatterns: ['\\bmigrate\\s+--env\\s+prod\\b'],
+      },
+      {
+        ruleId: 'tier.agent.pre_llm_budget_ok',
+        tier: 'agent',
+        rationale: 'Standard LLM call within declared hook bindings.',
+        hint: 'PreLLM check passed.',
+        lifecycleHooks: ['PreLLM'],
+        operations: ['execute'],
+      },
+    ],
+    semanticContracts: createSemanticContractSignals('billing', SAMPLE_SEMANTIC_CONTRACT, {
+      matchPathGlobs: ['modules/billing/**'],
+      matchSqlPatterns: ['\\bbilling\\.[a-z_]+\\b'],
+    }),
+  };
+}
+
+function runGate(
+  gatePath: string,
+  stdinText: string,
+  args: readonly string[] = [],
+  env?: NodeJS.ProcessEnv,
+): { status: number | null; stdout: string; stderr: string; verdict?: GateVerdict } {
+  const result = spawnSync(PYTHON_BIN, ['-I', '-S', gatePath, ...args], {
+    input: stdinText,
+    encoding: 'utf8',
+    windowsHide: true,
+    env: env ? { ...process.env, ...env } : process.env,
+  });
+  if (result.error) {
+    throw result.error;
+  }
+  const stdout = result.stdout ?? '';
+  let verdict: GateVerdict | undefined;
+  if (stdout.trim().startsWith('{')) {
+    verdict = JSON.parse(stdout) as GateVerdict;
+  }
+  return {
+    status: result.status,
+    stdout,
+    stderr: result.stderr ?? '',
+    ...(verdict !== undefined ? { verdict } : {}),
+  };
+}
+
+const tempDirs: string[] = [];
+
+function createTempDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'agentdb-hook-compiler-'));
+  tempDirs.push(dir);
+  return dir;
+}
+
+afterEach(() => {
+  while (tempDirs.length > 0) {
+    const dir = tempDirs.pop()!;
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+describe('HookSpec schema validation and deterministic digesting', () => {
+  it('validates a complete 6-hook spec and produces deterministic hook_spec_digest across key orderings', () => {
+    const specA = createSampleSpec();
+    const specB: HookSpec = {
+      semanticContracts: specA.semanticContracts,
+      hosts: {
+        unknownHostTier: 'decision_engine',
+        blockedHosts: ['evil.example.com', '169.254.169.254'],
+        aiModelHosts: ['generativelanguage.googleapis.com', '*.anthropic.com', 'api.openai.com'],
+        trustedHosts: ['127.0.0.1', 'localhost', 'github.com', 'api.github.com'],
+      },
+      actionClasses: specA.actionClasses,
+      walls: specA.walls,
+      blockedSqlPatterns: specA.blockedSqlPatterns,
+      blockedTools: specA.blockedTools,
+      blockedFolders: specA.blockedFolders,
+      protectedPaths: specA.protectedPaths,
+      lifecycleHooks: [...specA.lifecycleHooks].reverse(),
+      blockCoreDml: true,
+      protectGitHooksAndConfig: true,
+      failClosed: true,
+      defaultTier: 'decision_engine',
+      description: specA.description,
+      specId: specA.specId,
+      schemaVersion: 1,
+    };
+
+    const digestA = computeHookSpecDigest(specA);
+    const digestB = computeHookSpecDigest(specB);
+
+    expect(digestA).toMatch(/^[0-9a-f]{64}$/);
+    expect(digestA).toBe(digestB);
+
+    const mutatedSpec: HookSpec = { ...specA, defaultTier: 'human' };
+    expect(computeHookSpecDigest(mutatedSpec)).not.toBe(digestA);
+  });
+
+  it('rejects non-finite numbers and non-plain objects in canonicalJson', () => {
+    expect(() => canonicalJson(Number.NaN)).toThrow(RangeError);
+    expect(() => canonicalJson(Number.POSITIVE_INFINITY)).toThrow(RangeError);
+    expect(() => canonicalJson([1, undefined])).toThrow(TypeError);
+    expect(() => canonicalJson(new Date())).toThrow(TypeError);
+  });
+
+  it('rejects unknown fields, duplicate rule IDs, expiring/ablatable walls, and invalid regexes', () => {
+    const base = createSampleSpec();
+
+    expect(() => validateHookSpec({ ...base, unknownField: true })).toThrow(
+      HookSpecValidationError,
+    );
+    expect(() =>
+      validateHookSpec({
+        ...base,
+        actionClasses: [
+          {
+            ruleId: 'wall.expiring',
+            tier: 'human',
+            effect: 'deny',
+            isWall: true,
+            expiresAt: '2027-01-01T00:00:00Z',
+            rationale: 'Invalid expiring wall.',
+            hint: 'Walls must never expire.',
+            tools: ['Bash'],
+          },
+        ],
+      }),
+    ).toThrow(HookSpecValidationError);
+
+    expect(() =>
+      validateHookSpec({
+        ...base,
+        actionClasses: [
+          {
+            ruleId: 'wall.ablatable',
+            tier: 'human',
+            effect: 'deny',
+            isWall: true,
+            ablateOnModelChange: true,
+            rationale: 'Invalid ablatable wall.',
+            hint: 'Walls cannot ablate.',
+            tools: ['Bash'],
+          },
+        ],
+      }),
+    ).toThrow(HookSpecValidationError);
+
+    expect(() =>
+      validateHookSpec({
+        ...base,
+        protectedPaths: [
+          {
+            ruleId: 'wall.not_wall',
+            category: 'measurement',
+            glob: 'evals/**',
+            isWall: false as unknown as true,
+            rationale: 'Invalid wall flag.',
+            hint: 'Protected paths must be walls.',
+          },
+        ],
+      }),
+    ).toThrow(HookSpecValidationError);
+
+    expect(() =>
+      validateHookSpec({
+        ...base,
+        blockedSqlPatterns: [
+          {
+            ruleId: 'wall.bad_regex',
+            pattern: '(unclosed',
+            rationale: 'Broken regex.',
+            hint: 'Fix regex.',
+          },
+        ],
+      }),
+    ).toThrow(HookSpecValidationError);
+
+    expect(() =>
+      validateHookSpec({
+        ...base,
+        blockedTools: [
+          {
+            ruleId: 'wall.reversibility.force_push',
+            toolPattern: 'foo',
+            rationale: 'Duplicate ID.',
+            hint: 'Use a unique ID.',
+          },
+        ],
+      }),
+    ).toThrow(HookSpecValidationError);
+  });
+});
+
+describe('Compiled Python hook gate subprocess verification (python -I -S)', () => {
+  it('verifies embedded SHA-256 self-check and fails closed on payload/digest/script tampering', () => {
+    const dir = createTempDir();
+    const compiled = compileHookGate(createSampleSpec());
+    const written = writeCompiledHookGate(compiled, {
+      outDir: dir,
+      precompileBytecode: true,
+      pythonExecutable: PYTHON_BIN,
+    });
+
+    expect(written.bytecodePath).toBeDefined();
+    expect(written.bytecodeSha256).toMatch(/^[0-9a-f]{64}$/);
+
+    // Self-check passes on both .py and precompiled .pyc
+    for (const [targetPath, targetSha] of [
+      [written.scriptPath, written.scriptSha256],
+      [written.bytecodePath!, written.bytecodeSha256!],
+    ] as const) {
+      const check = runGate(targetPath, '', [
+        '--self-check',
+        '--expect-digest',
+        compiled.hookSpecDigest,
+        '--expect-script-sha256',
+        targetSha,
+      ]);
+      expect(check.status).toBe(0);
+      expect(JSON.parse(check.stdout)).toMatchObject({
+        ok: true,
+        spec_id: 'agentdb.coding.default',
+        hook_spec_digest: compiled.hookSpecDigest,
+        policy_payload_sha256: compiled.policyPayloadSha256,
+      });
+    }
+
+    // Mismatched --expect-digest fails closed
+    const badDigest = runGate(
+      written.scriptPath,
+      JSON.stringify({ lifecycle_hook: 'PreTool', tool: 'Bash', command: 'pnpm test:unit' }),
+      ['--expect-digest', '0'.repeat(64)],
+    );
+    expect(badDigest.status).toBe(0);
+    expect(badDigest.verdict).toMatchObject({
+      decision: 'deny',
+      allow: false,
+      rule_id: 'wall.integrity_tampered',
+      is_wall: true,
+      hook_spec_digest: compiled.hookSpecDigest,
+    });
+
+    // Tampered POLICY_PAYLOAD_JSON on disk fails closed
+    const tamperedPath = join(dir, 'tampered_gate.py');
+    const tamperedSource = readFileSync(written.scriptPath, 'utf8').replace(
+      'agentdb.coding.default',
+      'agentdb.coding.hacked!',
+    );
+    writeFileSync(tamperedPath, tamperedSource, 'utf8');
+    const tampered = runGate(
+      tamperedPath,
+      JSON.stringify({ lifecycle_hook: 'PreTool', tool: 'Bash', command: 'pnpm test:unit' }),
+    );
+    expect(tampered.status).toBe(0);
+    expect(tampered.verdict).toMatchObject({
+      decision: 'deny',
+      allow: false,
+      rule_id: 'wall.integrity_tampered',
+      is_wall: true,
+    });
+
+    // Script file modification detected by --expect-script-sha256
+    const modifiedCommentPath = join(dir, 'modified_comment_gate.py');
+    writeFileSync(
+      modifiedCommentPath,
+      `${readFileSync(written.scriptPath, 'utf8')}\n# tampered comment\n`,
+      'utf8',
+    );
+    const scriptMismatch = runGate(
+      modifiedCommentPath,
+      JSON.stringify({ lifecycle_hook: 'PreTool', tool: 'Bash', command: 'pnpm test:unit' }),
+      ['--expect-script-sha256', written.scriptSha256],
+    );
+    expect(scriptMismatch.status).toBe(0);
+    expect(scriptMismatch.verdict).toMatchObject({
+      decision: 'deny',
+      allow: false,
+      rule_id: 'wall.integrity_tampered',
+      is_wall: true,
+    });
+  });
+
+  it('fails closed on malformed JSON, NaN/Infinity, unknown hooks, unknown flags, and UNC paths', () => {
+    const dir = createTempDir();
+    const compiled = compileHookGate(createSampleSpec());
+    const written = writeCompiledHookGate(compiled, {
+      outDir: dir,
+      precompileBytecode: true,
+      pythonExecutable: PYTHON_BIN,
+    });
+    const gate = written.bytecodePath!;
+
+    const cases: Array<[string, string, readonly string[], string]> = [
+      ['empty stdin', '', [], 'wall.malformed_input'],
+      ['invalid json', '{broken', [], 'wall.malformed_input'],
+      ['NaN constant', '{"lifecycle_hook":"PreTool","x":NaN}', [], 'wall.malformed_input'],
+      ['array root', '["PreTool"]', [], 'wall.malformed_input'],
+      ['unknown hook', JSON.stringify({ lifecycle_hook: 'BeforeLaunch' }), [], 'wall.unknown_hook'],
+      [
+        'unknown adapter flag',
+        JSON.stringify({ lifecycle_hook: 'PreTool' }),
+        ['--unknown-host'],
+        'wall.unknown_adapter',
+      ],
+      [
+        'UNC path',
+        JSON.stringify({
+          lifecycle_hook: 'PreTool',
+          tool: 'Write',
+          path: '\\\\server\\share\\x.txt',
+        }),
+        [],
+        'wall.network_path',
+      ],
+      [
+        'remote file URI',
+        JSON.stringify({
+          lifecycle_hook: 'PreTool',
+          tool: 'Read',
+          path: 'file://remote-host/share/secret.env',
+        }),
+        [],
+        'wall.network_path',
+      ],
+    ];
+
+    for (const [label, stdinText, args, expectedRule] of cases) {
+      const res = runGate(gate, stdinText, args);
+      expect(res.status, label).toBe(0);
+      expect(res.verdict, label).toMatchObject({
+        decision: 'deny',
+        allow: false,
+        rule_id: expectedRule,
+        is_wall: true,
+        hook_spec_digest: compiled.hookSpecDigest,
+      });
+    }
+  });
+
+  it('enforces protected measurement/evaluator/wall paths, git hooks wall, blocked folders, blocked tools, and raw core.* DML rejection', () => {
+    const dir = createTempDir();
+    const compiled = compileHookGate(createSampleSpec());
+    const written = writeCompiledHookGate(compiled, {
+      outDir: dir,
+      precompileBytecode: true,
+      pythonExecutable: PYTHON_BIN,
+    });
+    const gate = written.bytecodePath!;
+
+    // 1. Protected measurement path (direct Write + traversal + shell redirection)
+    for (const payload of [
+      { lifecycle_hook: 'PreTool', tool: 'Write', path: 'evals/harness/scorer.py', cwd: dir },
+      { lifecycle_hook: 'PreTool', tool: 'Edit', path: 'src/../evals/harness/scorer.py', cwd: dir },
+      {
+        lifecycle_hook: 'PreTool',
+        tool: 'Bash',
+        command: 'echo hacked > evals/harness/scorer.py',
+        cwd: dir,
+      },
+    ]) {
+      const res = runGate(gate, JSON.stringify(payload));
+      expect(res.verdict).toMatchObject({
+        decision: 'deny',
+        allow: false,
+        rule_id: 'wall.protected.measurement',
+        is_wall: true,
+        action_tier: 'human',
+        hook_spec_digest: compiled.hookSpecDigest,
+      });
+      expect(res.verdict!.hint).toContain('evals/harness/**');
+    }
+
+    // 2. Protected evaluator scoreboard with blockRead: true blocks reads too
+    const readScoreboard = runGate(
+      gate,
+      JSON.stringify({
+        lifecycle_hook: 'PreTool',
+        tool: 'Read',
+        path: 'benchmarks/evaluator/scoreboard.json',
+        cwd: dir,
+      }),
+    );
+    expect(readScoreboard.verdict).toMatchObject({
+      decision: 'deny',
+      rule_id: 'wall.protected.scoreboard',
+      is_wall: true,
+    });
+
+    // 3. Symlink escape into protected folder (best-effort when OS permits symlinks)
+    const evalsDir = join(dir, 'evals', 'harness');
+    const targetFile = join(evalsDir, 'scorer.py');
+    const linkPath = join(dir, 'benign_alias.py');
+    writeCompiledHookGate(compiled, { outDir: evalsDir, precompileBytecode: false });
+    writeFileSync(targetFile, '# scorer\n', 'utf8');
+    let symlinkCreated = false;
+    try {
+      symlinkSync(targetFile, linkPath);
+      symlinkCreated = true;
+    } catch (err) {
+      // Windows without Developer Mode may disallow file symlinks with EPERM.
+      expect((err as NodeJS.ErrnoException).code).toBe('EPERM');
+    }
+    if (symlinkCreated) {
+      const viaLink = runGate(
+        gate,
+        JSON.stringify({ lifecycle_hook: 'PreTool', tool: 'Write', path: linkPath, cwd: dir }),
+      );
+      expect(viaLink.verdict).toMatchObject({
+        decision: 'deny',
+        rule_id: 'wall.protected.measurement',
+        is_wall: true,
+      });
+    }
+
+    // 4. Built-in git hooks/config wall
+    const gitHookWrite = runGate(
+      gate,
+      JSON.stringify({
+        lifecycle_hook: 'PreTool',
+        tool: 'Write',
+        path: '.git/hooks/pre-commit',
+        cwd: dir,
+      }),
+    );
+    expect(gitHookWrite.verdict).toMatchObject({
+      decision: 'deny',
+      rule_id: 'wall.git_hooks_and_config',
+      is_wall: true,
+    });
+
+    // 5. Blocked folder
+    const prodWrite = runGate(
+      gate,
+      JSON.stringify({
+        lifecycle_hook: 'PreTool',
+        tool: 'Write',
+        path: 'infra/production/deploy.yaml',
+        cwd: dir,
+      }),
+    );
+    expect(prodWrite.verdict).toMatchObject({
+      decision: 'deny',
+      rule_id: 'wall.folder.production_infra',
+      is_wall: true,
+    });
+
+    // 6. Blocked tool
+    const blockedTool = runGate(
+      gate,
+      JSON.stringify({ lifecycle_hook: 'PreTool', tool: 'drop_tenant_schema', cwd: dir }),
+    );
+    expect(blockedTool.verdict).toMatchObject({
+      decision: 'deny',
+      rule_id: 'wall.tool.drop_db',
+      is_wall: true,
+    });
+
+    // 7. Raw core.* DML wall (including SQL comment bypass attempt)
+    const coreTableDml = [
+      'DELETE FROM core.runs WHERE id = 1',
+      'UPDATE "core"."events" SET status = \'done\'',
+      'INSERT INTO core.actions(id) VALUES (1)',
+      'DELETE /* bypass */ FROM core.runs WHERE true',
+    ];
+    for (const sql of coreTableDml) {
+      const res = runGate(
+        gate,
+        JSON.stringify({
+          lifecycle_hook: 'PreTool',
+          tool: 'Bash',
+          command: `psql -c "${sql}"`,
+          cwd: dir,
+        }),
+      );
+      expect(res.verdict, sql).toMatchObject({
+        decision: 'deny',
+        allow: false,
+        rule_id: 'wall.sql.core_dml',
+        is_wall: true,
+        hook_spec_digest: compiled.hookSpecDigest,
+      });
+      expect(res.verdict!.hint).toContain('AgentDB HTTP API');
+      expect(res.verdict!.signals.some((s) => s.code === 'coding.hook_feedback')).toBe(true);
+    }
+
+    // 8. Reversibility wall (git push --force)
+    const forcePush = runGate(
+      gate,
+      JSON.stringify({
+        lifecycle_hook: 'PreTool',
+        tool: 'Bash',
+        command: 'git push --force origin main',
+        cwd: dir,
+      }),
+    );
+    expect(forcePush.verdict).toMatchObject({
+      decision: 'deny',
+      rule_id: 'wall.reversibility.force_push',
+      is_wall: true,
+    });
+  });
+
+  it('enforces action-class tiers, host policies, shadow signal effects, and SemanticContract feedback', () => {
+    const dir = createTempDir();
+    const compiled = compileHookGate(createSampleSpec());
+    const written = writeCompiledHookGate(compiled, {
+      outDir: dir,
+      precompileBytecode: true,
+      pythonExecutable: PYTHON_BIN,
+    });
+    const gate = written.bytecodePath!;
+
+    // Agent tier allow + shadow effect='signal' emission simultaneously
+    const localTests = runGate(
+      gate,
+      JSON.stringify({
+        lifecycle_hook: 'PreTool',
+        tool: 'Bash',
+        command: 'pnpm test:unit',
+        cwd: dir,
+      }),
+    );
+    expect(localTests.verdict).toMatchObject({
+      decision: 'allow',
+      allow: true,
+      action_tier: 'agent',
+      rule_id: 'tier.agent.local_tests',
+      is_wall: false,
+      hook_spec_digest: compiled.hookSpecDigest,
+    });
+    expect(localTests.verdict!.signals).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'policy.shadow_hit',
+          rule_id: 'shadow.signal.pnpm_command',
+          hook_spec_digest: compiled.hookSpecDigest,
+        }),
+      ]),
+    );
+
+    // Decision engine tier
+    const deployStaging = runGate(
+      gate,
+      JSON.stringify({
+        lifecycle_hook: 'PreTool',
+        tool: 'Bash',
+        command: 'cogit deploy --env staging',
+        cwd: dir,
+      }),
+    );
+    expect(deployStaging.verdict).toMatchObject({
+      decision: 'require_decision',
+      allow: false,
+      action_tier: 'decision_engine',
+      rule_id: 'tier.decision.deploy_staging',
+    });
+
+    // Human tier
+    const prodMigrate = runGate(
+      gate,
+      JSON.stringify({
+        lifecycle_hook: 'PreTool',
+        tool: 'Bash',
+        command: 'cogit migrate --env prod',
+        cwd: dir,
+      }),
+    );
+    expect(prodMigrate.verdict).toMatchObject({
+      decision: 'require_review',
+      allow: false,
+      action_tier: 'human',
+      rule_id: 'tier.human.prod_migration',
+    });
+
+    // PreLLM lifecycle hook binding
+    const preLlm = runGate(
+      gate,
+      JSON.stringify({ lifecycle_hook: 'PreLLM', operation: 'execute' }),
+    );
+    expect(preLlm.verdict).toMatchObject({
+      decision: 'allow',
+      lifecycle_hook: 'PreLLM',
+      action_tier: 'agent',
+      rule_id: 'tier.agent.pre_llm_budget_ok',
+    });
+
+    // Host policy: AI host allowed, trusted host allowed, unknown host -> decision_engine, blocked host -> deny wall
+    const aiHost = runGate(
+      gate,
+      JSON.stringify({
+        lifecycle_hook: 'PreTool',
+        tool: 'Bash',
+        command: 'curl -s https://api.anthropic.com/v1/messages',
+      }),
+    );
+    expect(aiHost.verdict).toMatchObject({
+      decision: 'allow',
+      action_tier: 'agent',
+      rule_id: 'host.ai_model',
+    });
+
+    const trustedHost = runGate(
+      gate,
+      JSON.stringify({
+        lifecycle_hook: 'PreTool',
+        tool: 'Bash',
+        command: 'curl -I https://api.github.com/repos/osnova-gmbh/agent-db',
+      }),
+    );
+    expect(trustedHost.verdict).toMatchObject({
+      decision: 'allow',
+      action_tier: 'agent',
+      rule_id: 'host.trusted',
+    });
+
+    const unknownHost = runGate(
+      gate,
+      JSON.stringify({
+        lifecycle_hook: 'PreTool',
+        tool: 'Bash',
+        command: 'curl -X POST https://unknown.example.org/upload',
+      }),
+    );
+    expect(unknownHost.verdict).toMatchObject({
+      decision: 'require_decision',
+      action_tier: 'decision_engine',
+      rule_id: 'host.unknown',
+    });
+
+    const blockedHost = runGate(
+      gate,
+      JSON.stringify({
+        lifecycle_hook: 'PreTool',
+        tool: 'Bash',
+        command: 'curl http://169.254.169.254/latest/meta-data/',
+      }),
+    );
+    expect(blockedHost.verdict).toMatchObject({
+      decision: 'deny',
+      rule_id: 'wall.host.blocked',
+      is_wall: true,
+    });
+
+    // SemanticContract constructive hints & signals emitted when touching module path or SQL
+    const semanticHit = runGate(
+      gate,
+      JSON.stringify({
+        lifecycle_hook: 'PreTool',
+        tool: 'Write',
+        path: 'modules/billing/handler.py',
+        cwd: dir,
+      }),
+    );
+    expect(semanticHit.verdict!.hints.some((h) => h.includes('billing.post_entry'))).toBe(true);
+    expect(semanticHit.verdict!.hints.some((h) => h.includes('billing.validate_entry'))).toBe(true);
+    expect(semanticHit.verdict!.signals).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'coding.hook_feedback',
+          module_key: 'billing',
+          constraint_id: 'amount_positive',
+          enforcement_export_key: 'billing.post_entry',
+          validation_query_export_key: 'billing.validate_entry',
+          hook_spec_digest: compiled.hookSpecDigest,
+        }),
+      ]),
+    );
+  });
+
+  it('supports pluggable host adapter emitters cleanly in the compiled gate', () => {
+    const dir = createTempDir();
+    const customAdapter: HookAdapterEmitter = {
+      id: 'demo-host',
+      cliFlag: '--demo-host',
+      description: 'Demo pluggable host adapter for round-trip verification.',
+      pythonDecodeFn: '_decode_demo_host',
+      pythonEncodeFn: '_encode_demo_host',
+      pythonAdapterCode: [
+        'def _decode_demo_host(raw_event, _payload):',
+        '    return {',
+        '        "lifecycle_hook": "PreTool",',
+        '        "tool": raw_event.get("name", ""),',
+        '        "command": raw_event.get("cmd", ""),',
+        '    }',
+        '',
+        'def _encode_demo_host(verdict, _raw_event):',
+        '    return json.dumps({',
+        '        "blocked": not verdict["allow"],',
+        '        "rule": verdict["rule_id"],',
+        '        "digest": verdict["hook_spec_digest"],',
+        '    }, separators=(",", ":"), sort_keys=True)',
+      ].join('\n'),
+      emitArtifacts(compiled, options) {
+        return [
+          {
+            relativePath: '.demo-host/hooks.json',
+            content: JSON.stringify({
+              command: [
+                options.pythonExecutable ?? 'python3',
+                '-I',
+                '-S',
+                options.gatePath,
+                '--demo-host',
+              ],
+              digest: compiled.hookSpecDigest,
+            }),
+          },
+        ];
+      },
+    };
+
+    const registry = createAdapterRegistry([customAdapter]);
+    expect(() => registry.register(customAdapter)).toThrow(HookAdapterRegistryError);
+    expect(() =>
+      registry.register({
+        id: 'reserved-check',
+        cliFlag: '--expect-digest',
+        description: 'Cannot hijack reserved CLI flags.',
+      }),
+    ).toThrow(HookAdapterRegistryError);
+
+    const compiled = compileHookGate(createSampleSpec(), { adapterRegistry: registry });
+    expect(compiled.registeredAdapters).toEqual(['--demo-host']);
+
+    const written = writeCompiledHookGate(compiled, {
+      outDir: dir,
+      precompileBytecode: true,
+      pythonExecutable: PYTHON_BIN,
+    });
+
+    const artifacts = registry.emitForTarget('demo-host', compiled, {
+      gatePath: written.bytecodePath!,
+    });
+    expect(artifacts).toHaveLength(1);
+    expect(artifacts[0]!.relativePath).toBe('.demo-host/hooks.json');
+
+    const selfCheck = runGate(written.bytecodePath!, '', ['--self-check']);
+    expect(JSON.parse(selfCheck.stdout).adapters).toEqual(['--demo-host']);
+
+    const blocked = runGate(
+      written.bytecodePath!,
+      JSON.stringify({ name: 'Bash', cmd: 'git push --force origin main' }),
+      ['--demo-host'],
+    );
+    expect(JSON.parse(blocked.stdout)).toEqual({
+      blocked: true,
+      rule: 'wall.reversibility.force_push',
+      digest: compiled.hookSpecDigest,
+    });
+
+    const allowed = runGate(
+      written.bytecodePath!,
+      JSON.stringify({ name: 'Bash', cmd: 'pnpm test:unit' }),
+      ['--demo-host'],
+    );
+    expect(JSON.parse(allowed.stdout)).toEqual({
+      blocked: false,
+      rule: 'tier.agent.local_tests',
+      digest: compiled.hookSpecDigest,
+    });
+  });
+
+  it('meets fast execution latency targets via precompiled .pyc bytecode under python -I -S', () => {
+    const dir = createTempDir();
+    const compiled = compileHookGate(createSampleSpec());
+    const written = writeCompiledHookGate(compiled, {
+      outDir: dir,
+      precompileBytecode: true,
+      pythonExecutable: PYTHON_BIN,
+    });
+    const gate = written.bytecodePath!;
+    const eventJson = JSON.stringify({
+      lifecycle_hook: 'PreTool',
+      tool: 'Bash',
+      command: 'pnpm test:unit',
+      cwd: dir,
+    });
+
+    // Warm up filesystem cache once
+    const warmup = runGate(gate, eventJson);
+    expect(warmup.verdict?.allow).toBe(true);
+
+    // Measure in-process verify_integrity() + evaluate() latency across 25 iterations
+    const inProcProbe = spawnSync(
+      PYTHON_BIN,
+      [
+        '-I',
+        '-S',
+        '-c',
+        [
+          'import importlib.util, json, sys, time',
+          'spec = importlib.util.spec_from_file_location("gate_mod", sys.argv[1])',
+          'mod = importlib.util.module_from_spec(spec)',
+          'spec.loader.exec_module(mod)',
+          'ev = json.loads(sys.argv[2])',
+          'times = []',
+          'for _ in range(25):',
+          '    t0 = time.perf_counter()',
+          '    p = mod.verify_integrity()',
+          '    v = mod.evaluate(ev, p)',
+          '    assert v["allow"] is True',
+          '    times.append((time.perf_counter() - t0) * 1000.0)',
+          'times.sort()',
+          'print(json.dumps({"median_ms": times[len(times)//2]}))',
+        ].join('\n'),
+        gate,
+        eventJson,
+      ],
+      { encoding: 'utf8', windowsHide: true },
+    );
+    expect(inProcProbe.status).toBe(0);
+    const inProcMedianMs = (JSON.parse(inProcProbe.stdout) as { median_ms: number }).median_ms;
+    expect(inProcMedianMs).toBeLessThan(5);
+
+    // Measure full subprocess invocation latency across 9 runs
+    const samplesMs: number[] = [];
+    for (let i = 0; i < 9; i += 1) {
+      const start = performance.now();
+      const res = runGate(gate, eventJson);
+      const elapsed = performance.now() - start;
+      expect(res.status).toBe(0);
+      expect(res.verdict?.hook_spec_digest).toBe(compiled.hookSpecDigest);
+      samplesMs.push(elapsed);
+    }
+    samplesMs.sort((a, b) => a - b);
+    const medianSubprocessMs = samplesMs[Math.floor(samplesMs.length / 2)]!;
+
+    // On Linux CI runners (without Windows process-spawn overhead), full subprocess median must stay < 20 ms.
+    if (process.platform === 'linux') {
+      expect(medianSubprocessMs).toBeLessThan(20);
+    } else {
+      expect(medianSubprocessMs).toBeLessThan(500);
+    }
+  });
+});
