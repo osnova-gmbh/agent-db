@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import https from 'node:https';
+import { createAdminHttpServer } from '../../services/api/dist/http.js';
 import tls from 'node:tls';
 import { setTimeout } from 'node:timers/promises';
 import pg from 'pg';
@@ -119,9 +120,26 @@ try {
     { mode: 0o600 },
   );
   env.AGENTDB_TLS_KEY_FILE = nodeKey;
-  server = https.createServer(pqServerTls(env), (_req, res) => res.end('ok'));
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const options = { ...pqPostgresTls(env), host: '127.0.0.1', port: server.address().port };
+  server = createAdminHttpServer({
+    unitOfWork: {},
+    auth: {},
+    port: 0,
+    host: '127.0.0.1',
+    tls: pqServerTls(env),
+  });
+  await server.listen();
+  const address = new URL(server.address());
+  assert.equal(address.protocol, 'https:');
+  const options = { ...pqPostgresTls(env), host: '127.0.0.1', port: Number(address.port) };
+  const status = await new Promise((resolve, reject) => {
+    https
+      .get({ ...options, path: '/health' }, (response) => {
+        response.resume();
+        response.on('end', () => resolve(response.statusCode));
+      })
+      .on('error', reject);
+  });
+  assert.equal(status, 200);
   const connect = (overrides = {}) =>
     new Promise((resolve, reject) => {
       const socket = tls.connect({ ...options, ...overrides }, () => {
@@ -135,7 +153,7 @@ try {
   await assert.rejects(connect({ ecdhCurve: 'X25519' }));
   await assert.rejects(connect({ minVersion: 'TLSv1.2', maxVersion: 'TLSv1.2' }));
   console.log(
-    'PASS Node HTTPS policy helper: verified ML-DSA TLS1.3/X25519MLKEM768; classical exchange and TLS1.2 refused',
+    'PASS Node API HTTPS server: verified ML-DSA TLS1.3/X25519MLKEM768; classical exchange and TLS1.2 refused',
   );
 } catch (error) {
   try {
@@ -145,7 +163,7 @@ try {
   }
   throw error;
 } finally {
-  if (server) await new Promise((resolve) => server.close(resolve));
+  if (server) await server.close();
   try {
     docker('rm', '-f', name);
   } catch (cleanupError) {

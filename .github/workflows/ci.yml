@@ -172,6 +172,10 @@ jobs:
           sudo sysctl -w "net.ipv4.ip_local_reserved_ports=${reserved:+$reserved,}55432-55799"
       - uses: ./.github/actions/s3-test-server
       - run: pnpm test:postgres
+      - name: Verify native PostgreSQL and API post-quantum transport
+        run: node tests/transport/pq.integration.mjs
+        env:
+          AGENTDB_PQ_TEST_IMAGE: agentdb-postgres:17
       - if: always()
         run: pnpm compose reset
 

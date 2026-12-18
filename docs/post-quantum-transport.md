@@ -24,12 +24,13 @@ For production PostgreSQL, combine `infra/compose/standalone.yaml` with
 certificate and key. Private keys must satisfy PostgreSQL's ownership/mode rules
 and be readable only by the intended service. Never commit operator key material.
 The HBA profile rejects every non-TLS TCP connection and uses SCRAM over TLS.
+The migrator overlay enables verified TLS with the enrolled root through
+`PGSSLMODE=verify-full` and `NODE_EXTRA_CA_CERTS`.
 
 The exported Node server helper `pqServerTls(env)` validates the API certificate
-and key and returns TLS 1.3/X25519MLKEM768 options. **API HTTP server wiring remains
-pending coordinator file ownership for `services/api/src/http.ts`.** Until that
-is authorized and implemented, this PR is a draft and must not be deployed as a
-complete API transport upgrade.
+and key and returns TLS 1.3/X25519MLKEM768 options. The packaged API runtime passes
+these options through `createApi` to the native HTTPS server. Missing production
+certificate/key files fail startup. Explicit test mode retains local HTTP fixtures.
 
 Live transport verification:
 
@@ -40,7 +41,7 @@ node tests/transport/pq.integration.mjs
 ```
 
 The integration check creates temporary test keys, verifies PostgreSQL 17's
-`pg_stat_ssl` and the negotiated group, exercises the Node HTTPS helper, and
+`pg_stat_ssl` and the negotiated group, exercises the actual Node API health endpoint, and
 requires plaintext/TLS 1.2/classical-group attempts to fail. It removes its
 container and certificate directory. This is installed transport evidence;
 it does not exercise AgentDb schema migrations, tenant operations or live models.

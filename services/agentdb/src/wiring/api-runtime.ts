@@ -15,7 +15,7 @@ import {
 } from '@agentdb/database';
 import { createApi } from '@agentdb/api';
 import { createPgBossAdapters } from '@agentdb/queue-pgboss';
-import { createRuntimePools, createProbeServer } from '@agentdb/platform-runtime';
+import { createRuntimePools, createProbeServer, pqServerTls } from '@agentdb/platform-runtime';
 import type { AgentDbDeploymentConfig } from '@agentdb/deployment';
 import {
   createProductionAuthAdapters,
@@ -137,7 +137,9 @@ export function buildApiRuntime(
         port: config.api.probePort,
       });
       await probes.listen();
+      const tls = pqServerTls(env);
       apiServer = createApi({
+        ...(tls ? { tls } : {}),
         ...(options.messagingFactory
           ? { messaging: options.messagingFactory(pools.queue as Pool, queue) }
           : {}),

@@ -17,3 +17,9 @@ services:
       AGENTDB_PG_TLS_CA_FILE: /run/agentdb-pg-tls/ca.crt
     volumes:
       - ${AGENTDB_PG_TLS_DIR:?ML-DSA PostgreSQL certificate directory required}:/run/agentdb-pg-tls:ro
+  migrator:
+    environment:
+      PGSSLMODE: verify-full
+      NODE_EXTRA_CA_CERTS: /run/agentdb-pg-tls/ca.crt
+    volumes:
+      - ${AGENTDB_PG_TLS_DIR:?ML-DSA PostgreSQL certificate directory required}:/run/agentdb-pg-tls:ro

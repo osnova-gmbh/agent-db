@@ -1,3 +1,4 @@
+import type { TlsOptions } from 'node:tls';
 import type { ApiMessagingPort, MessageTracer } from '@agentdb/application';
 import type {
   ApiArtifactTransferPort,
@@ -34,6 +35,7 @@ export interface ApiFactoryOptions {
   telemetry: TelemetryPort;
   auth: HttpAuthPorts;
   adminPort: number;
+  tls?: TlsOptions;
   host?: string;
   logging?: StructuredLoggingPort;
   readiness?: () => Promise<{ dispatchFrozen: boolean }>;
@@ -57,6 +59,7 @@ export function createApi(options: ApiFactoryOptions): ApiServer {
     ...(options.messageTracer ? { messageTracer: options.messageTracer } : {}),
     auth: options.auth,
     port: options.adminPort,
+    ...(options.tls ? { tls: options.tls } : {}),
     artifacts: options.artifacts,
     telemetry: options.telemetry,
   };
