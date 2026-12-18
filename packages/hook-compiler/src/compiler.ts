@@ -361,44 +361,80 @@ Embedded SHA-256 self-verification protects the compiled policy payload and
 hook_spec_digest. All integrity, malformed-input, and wall failures fail closed.
 """
 import json
-import os
 import re
 import sys
 
 try:
-    from _hashlib import openssl_sha256 as _sha256
+    from _sha2 import sha256 as _sha256
 except Exception:
-    import hashlib as _hashlib_mod
+    try:
+        from _sha256 import sha256 as _sha256
+    except Exception:
+        try:
+            from _hashlib import openssl_sha256 as _sha256
+        except Exception:
+            import hashlib as _hashlib_mod
 
-    _sha256 = _hashlib_mod.sha256
+            _sha256 = _hashlib_mod.sha256
 
 SCHEMA_VERSION = 1
 HOOK_SPEC_DIGEST = ${renderPythonStringLiteral(hookSpecDigest)}
 POLICY_PAYLOAD_SHA256 = ${renderPythonStringLiteral(policyPayloadSha256)}
 POLICY_PAYLOAD_JSON = ${renderPythonStringLiteral(policyPayloadJson)}
 
-_SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
-_IS_WIN = os.name == "nt"
+_IS_WIN = sys.platform == "win32"
 _PATH_FLAGS = re.IGNORECASE if _IS_WIN else 0
-_GIT_PROGRAM_RE = re.compile(
-    r"(?:^|/)\\.git(?:/worktrees/[^/]+)?/(?:hooks(?:/|$)|config$|config\\.worktree$)",
-    _PATH_FLAGS,
-)
-_PCT_RE = re.compile(r"%([0-9a-fA-F]{2})")
-_URL_HOST_RE = re.compile(
+_HEX_CHARS = frozenset("0123456789abcdef")
+_RX_CACHE = {}
+
+try:
+    import nt as _sys_os
+except Exception:
+    try:
+        import posix as _sys_os
+    except Exception:
+        import os as _sys_os
+
+
+def _getenv(name):
+    env = _sys_os.environ
+    if _IS_WIN:
+        val = env.get(name)
+        return val if isinstance(val, str) else ""
+    val = env.get(name.encode("utf-8"))
+    if isinstance(val, bytes):
+        return val.decode("utf-8", "surrogateescape")
+    val_str = env.get(name)
+    return val_str if isinstance(val_str, str) else ""
+
+
+def _is_sha256(value):
+    return isinstance(value, str) and len(value) == 64 and not (set(value) - _HEX_CHARS)
+
+
+def _rx(pattern, flags=0):
+    key = (pattern, flags)
+    compiled = _RX_CACHE.get(key)
+    if compiled is None:
+        compiled = re.compile(pattern, flags)
+        _RX_CACHE[key] = compiled
+    return compiled
+
+
+_GIT_PROGRAM_PAT = r"(?:^|/)\\.git(?:/worktrees/[^/]+)?/(?:hooks(?:/|$)|config$|config\\.worktree$)"
+_PCT_PAT = r"%([0-9a-fA-F]{2})"
+_URL_HOST_PAT = (
     r"(?i)\\b(?:https?|wss?|ftp)://(?:[^/@\\s]+@)?(\\[[0-9a-f:]+\\]|[a-z0-9._-]+)(?::\\d+)?"
 )
-_SSH_HOST_RE = re.compile(
-    r"(?i)\\b(?:ssh|scp|sftp|rsync)\\b[^;|&]*?\\b[a-z0-9._-]+@([a-z0-9._-]+)"
-)
-_SQL_BLOCK_COMMENT_RE = re.compile(r"/\\*.*?\\*/", re.DOTALL)
-_SQL_LINE_COMMENT_RE = re.compile(r"--[^\\r\\n]*")
-_WRITE_CMD_RE = re.compile(
+_SSH_HOST_PAT = r"(?i)\\b(?:ssh|scp|sftp|rsync)\\b[^;|&]*?\\b[a-z0-9._-]+@([a-z0-9._-]+)"
+_SQL_BLOCK_COMMENT_PAT = r"/\\*.*?\\*/"
+_SQL_LINE_COMMENT_PAT = r"--[^\\r\\n]*"
+_WRITE_CMD_PAT = (
     r"(?i)(?:>>?|\\b(?:rm|mv|cp|tee|touch|chmod|chown|truncate|dd|install|sed\\s+-i|perl\\s+-i|"
     r"set-content|add-content|out-file|remove-item|move-item|copy-item|new-item|rename-item)\\b)"
 )
-_TOKEN_SPLIT_RE = re.compile(r"""\\s+|(?=[;|&])|(?<=[;|&])""")
-_REDIRECT_PREFIX_RE = re.compile(r"^(?:\\d*>>?|&>>?)")
+_TOKEN_SPLIT_PAT = r"""\\s+|(?=[;|&])|(?<=[;|&])"""
+_REDIRECT_PREFIX_PAT = r"^(?:\\d*>>?|&>>?)"
 
 _TIER_TO_DECISION = {
     "agent": "allow",
@@ -449,8 +485,36 @@ _SQL_TOOL_NAMES = {"sql", "psql", "query", "execute_sql", "db_query"}
 _NETWORK_TOOL_NAMES = {"fetch", "web_fetch", "http", "curl", "wget", "read_url_content"}
 
 
+_CONTROL_PLANE_HINT_TOKENS = (
+    "/v1/",
+    "http api",
+    "control-plane",
+    "control plane",
+    "cogit deploy",
+)
+_CONSTRUCTIVE_CONTROL_PLANE_HINT = (
+    "Use AgentDB HTTP control-plane APIs (/v1/admin/*, /v1/governance/*, /v1/signals) "
+    "or \`cogit deploy\` instead of directly modifying protected paths, immutable walls, "
+    "or core schema tables."
+)
+
+
 def _reject_json_constant(token):
     raise ValueError("non-standard JSON constant: " + str(token))
+
+
+def _format_adapter_reason(verdict):
+    parts = []
+    reason = verdict.get("reason")
+    if isinstance(reason, str) and reason.strip():
+        parts.append(reason.strip())
+    hints = verdict.get("hints") or ()
+    if hints:
+        parts.append("Hint: " + " ".join(h for h in hints if isinstance(h, str) and h.strip()))
+    rule_id = verdict.get("rule_id") or "unknown"
+    digest = verdict.get("hook_spec_digest") or HOOK_SPEC_DIGEST
+    parts.append(f"[rule_id={rule_id} hook_spec_digest={digest}]")
+    return " | ".join(parts)
 
 
 def _make_verdict(
@@ -473,6 +537,13 @@ def _make_verdict(
             if s and s not in seen_hints:
                 seen_hints.add(s)
                 dedup_hints.append(s)
+    if decision == "deny" and (is_wall or str(rule_id).startswith("wall.")):
+        has_cp_hint = any(
+            tok in h.lower() for h in dedup_hints for tok in _CONTROL_PLANE_HINT_TOKENS
+        )
+        if not has_cp_hint and _CONSTRUCTIVE_CONTROL_PLANE_HINT not in seen_hints:
+            seen_hints.add(_CONSTRUCTIVE_CONTROL_PLANE_HINT)
+            dedup_hints.append(_CONSTRUCTIVE_CONTROL_PLANE_HINT)
     dedup_signals = []
     seen_sigs = set()
     for sig in signals or ():
@@ -488,6 +559,23 @@ def _make_verdict(
         if key not in seen_sigs:
             seen_sigs.add(key)
             dedup_signals.append(sig)
+    if decision == "deny" and not any(
+        s.get("code") == "coding.hook_feedback" for s in dedup_signals
+    ):
+        dedup_signals.insert(
+            0,
+            {
+                "code": "coding.hook_feedback",
+                "severity": "critical" if is_wall else "error",
+                "recoverability": "requires_operator" if is_wall else "agent_replan",
+                "rule_id": rule_id,
+                "hook_spec_digest": HOOK_SPEC_DIGEST,
+                "details": {
+                    "is_wall": bool(is_wall),
+                    "lifecycle_hook": lifecycle_hook,
+                },
+            },
+        )
     return {
         "schema_version": SCHEMA_VERSION,
         "decision": decision,
@@ -505,9 +593,9 @@ def _make_verdict(
 
 
 def verify_integrity(expect_digest="", expect_script_sha256=""):
-    if not isinstance(HOOK_SPEC_DIGEST, str) or not _SHA256_RE.match(HOOK_SPEC_DIGEST):
+    if not _is_sha256(HOOK_SPEC_DIGEST):
         raise PermissionError("missing or malformed embedded hook_spec_digest")
-    if not isinstance(POLICY_PAYLOAD_SHA256, str) or not _SHA256_RE.match(POLICY_PAYLOAD_SHA256):
+    if not _is_sha256(POLICY_PAYLOAD_SHA256):
         raise PermissionError("missing or malformed embedded policy payload sha256")
     if not isinstance(POLICY_PAYLOAD_JSON, str) or not POLICY_PAYLOAD_JSON:
         raise PermissionError("missing embedded policy payload")
@@ -519,25 +607,30 @@ def verify_integrity(expect_digest="", expect_script_sha256=""):
         raise PermissionError("compiled policy payload must be a JSON object")
     if payload.get("hook_spec_digest") != HOOK_SPEC_DIGEST:
         raise PermissionError("embedded hook_spec_digest mismatch inside policy payload")
-    pinned_digest = expect_digest or os.environ.get("AGENTDB_HOOK_SPEC_DIGEST", "")
+    pinned_digest = expect_digest or _getenv("AGENTDB_HOOK_SPEC_DIGEST")
     if pinned_digest:
-        if not _SHA256_RE.match(pinned_digest) or pinned_digest != HOOK_SPEC_DIGEST:
+        if not _is_sha256(pinned_digest) or pinned_digest != HOOK_SPEC_DIGEST:
             raise PermissionError("hook_spec_digest does not match expected digest")
     if expect_script_sha256:
-        if not _SHA256_RE.match(expect_script_sha256):
+        if not _is_sha256(expect_script_sha256):
             raise PermissionError("expected script SHA-256 must be 64 lowercase hex characters")
         script_file = globals().get("__file__")
-        if not script_file or not os.path.isfile(script_file):
+        if not script_file:
             raise PermissionError("cannot verify gate script integrity without __file__")
-        with open(script_file, "rb") as fh:
-            actual_script_sha = _sha256(fh.read()).hexdigest()
+        try:
+            with open(script_file, "rb") as fh:
+                actual_script_sha = _sha256(fh.read()).hexdigest()
+        except OSError:
+            raise PermissionError("cannot verify gate script integrity without readable __file__")
         if actual_script_sha != expect_script_sha256:
             raise PermissionError("gate file SHA-256 does not match expected digest")
     return payload
 
 
 def _unquote_pct(text):
-    return _PCT_RE.sub(lambda m: chr(int(m.group(1), 16)), text)
+    if "%" not in text:
+        return text
+    return _rx(_PCT_PAT).sub(lambda m: chr(int(m.group(1), 16)), text)
 
 
 def _clean_file_uri(raw):
@@ -571,6 +664,8 @@ def _path_candidates(raw, cwd):
         return None
     if not cleaned:
         return []
+    import os
+
     expanded = os.path.expanduser(cleaned)
     cands = []
     if not os.path.isabs(expanded):
@@ -612,7 +707,7 @@ def _path_candidates(raw, cwd):
 
 
 def _matches_any_path(candidates, regex_str):
-    rx = re.compile(regex_str, _PATH_FLAGS)
+    rx = _rx(regex_str, _PATH_FLAGS)
     for c in candidates:
         if rx.match(c):
             return True
@@ -648,14 +743,20 @@ def _extract_command_paths(command):
     out = []
     if not command:
         return out
-    for raw_tok in _TOKEN_SPLIT_RE.split(command):
+    has_meta = ";" in command or "|" in command or "&" in command
+    tokens = _rx(_TOKEN_SPLIT_PAT).split(command) if has_meta else command.split()
+    redir_rx = _rx(_REDIRECT_PREFIX_PAT) if ">" in command else None
+    for raw_tok in tokens:
         candidates = [raw_tok]
         if ">" in raw_tok and not raw_tok.startswith(">"):
             after = raw_tok.rsplit(">", 1)[-1]
             if after:
                 candidates.append(after)
         for item in candidates:
-            tok = _REDIRECT_PREFIX_RE.sub("", item.strip()).strip('"').strip("'")
+            s = item.strip()
+            if redir_rx is not None and ">" in s:
+                s = redir_rx.sub("", s)
+            tok = s.strip('"').strip("'")
             if not tok or tok.startswith("-"):
                 continue
             if "://" in tok:
@@ -686,16 +787,20 @@ def _extract_hosts(event, texts):
     if isinstance(event.get("host"), str):
         add_host(event["host"])
     for text in texts:
-        for m in _URL_HOST_RE.finditer(text):
-            add_host(m.group(1))
-        for m in _SSH_HOST_RE.finditer(text):
-            add_host(m.group(1))
+        if "://" in text:
+            for m in _rx(_URL_HOST_PAT).finditer(text):
+                add_host(m.group(1))
+        if "@" in text:
+            for m in _rx(_SSH_HOST_PAT).finditer(text):
+                add_host(m.group(1))
     return hosts
 
 
 def _strip_sql_comments(text):
-    no_block = _SQL_BLOCK_COMMENT_RE.sub(" ", text)
-    return _SQL_LINE_COMMENT_RE.sub(" ", no_block)
+    if "/*" not in text and "--" not in text:
+        return text
+    no_block = _rx(_SQL_BLOCK_COMMENT_PAT, re.DOTALL).sub(" ", text) if "/*" in text else text
+    return _rx(_SQL_LINE_COMMENT_PAT).sub(" ", no_block) if "--" in no_block else no_block
 
 
 def _infer_operation(event, tool_low, command, sql_text, explicit_paths, hosts):
@@ -911,8 +1016,8 @@ def evaluate(event, payload):
     operation = _infer_operation(event, tool_low, command, sql_text, raw_paths, hosts)
 
     is_write_op = operation == "write"
-    cmd_is_write = bool(command and _WRITE_CMD_RE.search(command))
     cmd_paths = _extract_command_paths(command)
+    cmd_is_write = bool(cmd_paths and command and _rx(_WRITE_CMD_PAT).search(command))
 
     all_path_cands = []
     write_path_cands = []
@@ -950,10 +1055,15 @@ def evaluate(event, payload):
 
     sql_texts = []
     for t in extra_texts:
-        sql_texts.append(t)
-        stripped = _strip_sql_comments(t)
-        if stripped != t:
-            sql_texts.append(stripped)
+        variants = [t]
+        unescaped = t.replace('\\\\"', '"').replace("\\\\'", "'")
+        if unescaped != t:
+            variants.append(unescaped)
+        for v in variants:
+            sql_texts.append(v)
+            stripped = _strip_sql_comments(v)
+            if stripped != v:
+                sql_texts.append(stripped)
 
     sem_hints, sem_signals = _match_semantic_contracts(payload, all_path_cands, sql_texts, command)
 
@@ -1010,9 +1120,10 @@ def evaluate(event, payload):
                     )
 
     # 2. Built-in Git hooks & config wall.
-    if payload.get("protect_git_hooks_and_config", True):
+    if payload.get("protect_git_hooks_and_config", True) and write_path_cands:
+        git_rx = _rx(_GIT_PROGRAM_PAT, _PATH_FLAGS)
         for cands in write_path_cands:
-            if any(_GIT_PROGRAM_RE.search(c) for c in cands):
+            if any(git_rx.search(c) for c in cands):
                 return _make_verdict(
                     "deny",
                     "wall.git_hooks_and_config",
@@ -1275,10 +1386,84 @@ def register_adapter(flag, decode_fn, encode_fn):
     ADAPTERS[flag] = (decode_fn, encode_fn)
 ${embeddedAdaptersBlock}
 
+def _build_local_signal_records(verdict, adapter_flag):
+    sigs = verdict.get("signals") or ()
+    if not sigs:
+        return []
+    adapter_name = (
+        adapter_flag[2:]
+        if isinstance(adapter_flag, str) and adapter_flag.startswith("--")
+        else (adapter_flag or "canonical")
+    )
+    records = []
+    for sig in sigs:
+        if not isinstance(sig, dict):
+            continue
+        rec = {
+            "schema_version": "agentdb.signal-instance.v2",
+            "code": sig.get("code") or "coding.hook_feedback",
+            "severity": sig.get("severity", "info"),
+            "rule_id": sig.get("rule_id") or verdict.get("rule_id") or "",
+            "hook_spec_digest": sig.get("hook_spec_digest") or HOOK_SPEC_DIGEST,
+            "config_fingerprint": {
+                "hook_spec_digest": HOOK_SPEC_DIGEST,
+            },
+            "adapter": adapter_name,
+            "lifecycle_hook": verdict.get("lifecycle_hook", "PreTool"),
+            "decision": verdict.get("decision", "deny"),
+            "is_wall": bool(verdict.get("is_wall", False)),
+            "reason": verdict.get("reason", ""),
+            "hint": verdict.get("hint", ""),
+            "hints": list(verdict.get("hints") or ()),
+            "details": dict(sig.get("details") or {}),
+        }
+        if sig.get("recoverability") is not None:
+            rec["recoverability"] = sig["recoverability"]
+        for extra_k in (
+            "module_key",
+            "constraint_id",
+            "enforcement_export_key",
+            "validation_query_export_key",
+        ):
+            if extra_k in sig:
+                rec[extra_k] = sig[extra_k]
+        records.append(rec)
+    return records
+
+
+def _emit_local_signals(verdict, adapter_flag, signal_log_path=""):
+    records = _build_local_signal_records(verdict, adapter_flag)
+    if not records:
+        return
+    lines = "".join(
+        json.dumps(rec, separators=(",", ":"), sort_keys=True) + "\\n"
+        for rec in records
+    )
+    log_target = (signal_log_path or _getenv("AGENTDB_HOOK_SIGNAL_LOG")).strip()
+    if log_target:
+        try:
+            import os
+
+            parent = os.path.dirname(os.path.abspath(log_target))
+            if parent and not os.path.isdir(parent):
+                os.makedirs(parent, exist_ok=True)
+            with open(log_target, "a", encoding="utf-8", newline="\\n") as fh:
+                fh.write(lines)
+        except BaseException:
+            pass
+    elif adapter_flag:
+        try:
+            sys.stderr.write(lines)
+            sys.stderr.flush()
+        except BaseException:
+            pass
+
+
 def _parse_cli(argv):
     adapter_flag = ""
     expect_digest = ""
     expect_script_sha256 = ""
+    signal_log_path = ""
     self_check = False
     i = 0
     while i < len(argv):
@@ -1296,6 +1481,11 @@ def _parse_cli(argv):
                 raise ValueError("--expect-script-sha256 requires a value")
             expect_script_sha256 = argv[i + 1]
             i += 2
+        elif arg == "--signal-log":
+            if i + 1 >= len(argv):
+                raise ValueError("--signal-log requires a value")
+            signal_log_path = argv[i + 1]
+            i += 2
         elif arg in ADAPTERS:
             if adapter_flag:
                 raise ValueError("multiple adapter flags specified")
@@ -1303,7 +1493,7 @@ def _parse_cli(argv):
             i += 1
         else:
             raise KeyError(arg)
-    return adapter_flag, expect_digest, expect_script_sha256, self_check
+    return adapter_flag, expect_digest, expect_script_sha256, signal_log_path, self_check
 
 
 def _emit(out_stream, text):
@@ -1315,17 +1505,31 @@ def _emit(out_stream, text):
             sys.stderr.write(f"agentdb hook gate stdout failure ({type(exc).__name__}): blocked\\n")
             sys.stderr.flush()
         finally:
-            os._exit(2)
+            _sys_os._exit(2)
 
 
 def main(argv=None):
     real_stdout = sys.stdout
     sys.stdout = sys.stderr
     args = sys.argv[1:] if argv is None else argv
+    adapter_flag = ""
+    signal_log_path = ""
     encode_fn = _encode_canonical
     raw_event = None
+    for idx, tok in enumerate(args):
+        if tok in ADAPTERS and not adapter_flag:
+            adapter_flag = tok
+            encode_fn = ADAPTERS[tok][1]
+        elif tok == "--signal-log" and idx + 1 < len(args) and not signal_log_path:
+            signal_log_path = args[idx + 1]
     try:
-        adapter_flag, expect_digest, expect_script_sha256, self_check = _parse_cli(args)
+        (
+            adapter_flag,
+            expect_digest,
+            expect_script_sha256,
+            signal_log_path,
+            self_check,
+        ) = _parse_cli(args)
         decode_fn, encode_fn = ADAPTERS[adapter_flag]
         payload = verify_integrity(expect_digest, expect_script_sha256)
         if self_check:
@@ -1390,12 +1594,15 @@ def main(argv=None):
             hints=["Recompile the hook gate from the authoritative HookSpec and verify its digest."],
         )
     except ValueError as exc:
+        detail = str(exc).strip()[:240]
         verdict = _make_verdict(
             "deny",
             "wall.malformed_input",
-            f"Malformed hook input ({type(exc).__name__}).",
+            f"Malformed hook input ({type(exc).__name__}): {detail}"
+            if detail
+            else f"Malformed hook input ({type(exc).__name__}).",
             is_wall=True,
-            hints=["Ensure stdin contains valid standard JSON without NaN or Infinity."],
+            hints=["Ensure stdin contains valid standard JSON matching the native hook schema."],
         )
     except BaseException as exc:
         verdict = _make_verdict(
@@ -1406,6 +1613,7 @@ def main(argv=None):
             hints=["Inspect the compiled hook gate configuration and recompile if needed."],
         )
 
+    _emit_local_signals(verdict, adapter_flag, signal_log_path)
     _emit(real_stdout, encode_fn(verdict, raw_event))
     return 0
 
@@ -1465,7 +1673,7 @@ export function precompilePythonBytecode(
       '-I',
       '-S',
       '-c',
-      'import py_compile, sys; py_compile.compile(sys.argv[1], cfile=sys.argv[2], doraise=True, optimize=1)',
+      'import py_compile, sys; py_compile.compile(sys.argv[1], cfile=sys.argv[2], doraise=True, optimize=2)',
       scriptPath,
       bytecodePath,
     ],
