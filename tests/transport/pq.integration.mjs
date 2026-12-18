@@ -176,7 +176,7 @@ try {
 } finally {
   if (server) await server.close();
   try {
-    docker('rm', '-f', name);
+    docker('rm', '-f', '-v', name);
   } catch (cleanupError) {
     console.error('Container cleanup:', cleanupError.message);
   }

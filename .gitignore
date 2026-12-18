@@ -46,3 +46,6 @@ scripts/tmp-*.mjs
 .nuxt/
 .turbo/
 .message-load/
+
+# Ephemeral certificates from the native PQ transport integration check.
+/.pq-transport-*/
