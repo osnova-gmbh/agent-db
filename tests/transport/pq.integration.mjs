@@ -129,7 +129,7 @@ try {
   );
 } catch (error) {
   try {
-    console.error(docker('logs', name));
+    execFileSync('docker', ['logs', name], { stdio: 'inherit' });
   } catch (diagnosticError) {
     console.error('Could not read container logs:', diagnosticError.message);
   }
