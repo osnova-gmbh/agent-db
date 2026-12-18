@@ -49,24 +49,32 @@ describe('compose profile contract', () => {
     expect(yaml).not.toMatch(/agentdb_deploy|CREATE ROLE|CREATE TABLE/i);
   });
 
-  it('pins an empty, deny-by-default PostgreSQL 17 build context', async () => {
+  it('pins a deny-by-default post-quantum PostgreSQL 17 build context', async () => {
     const dockerfile = await readFile(join(imageDir, 'Dockerfile'), 'utf8');
     const dockerignore = await readFile(join(imageDir, '.dockerignore'), 'utf8');
+    const pinnedBase =
+      'postgres:17-trixie@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49';
+    expect(dockerfile).toMatch(new RegExp(`^FROM ${pinnedBase} AS build$`, 'm'));
+    expect(dockerfile).toMatch(new RegExp(`^FROM ${pinnedBase}$`, 'm'));
+    expect(dockerfile).toMatch(/^COPY pq-groups\.patch \/src\/pq-groups\.patch$/m);
     expect(dockerfile).toMatch(
-      /^FROM postgres@sha256:e38411452a464af89e5adadb8d223bf53b898d47d6ef918b2d58c08707350449$/m,
+      /^COPY --chmod=0644 postgresql-pq\.conf pg_hba-pq\.conf \/etc\/postgresql\/$/m,
     );
-    const instructions = dockerfile
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter((line) => line && !line.startsWith('#'));
-    expect(instructions).toEqual([
-      'FROM postgres@sha256:e38411452a464af89e5adadb8d223bf53b898d47d6ef918b2d58c08707350449',
-    ]);
-    expect(dockerfile).not.toMatch(/\b(?:ADD|COPY)\b|AgentDb|CREATE\s+(?:ROLE|TABLE)/i);
+    expect(dockerfile).not.toMatch(/AgentDb|CREATE\s+(?:ROLE|TABLE)|BEGIN .*PRIVATE KEY/i);
     expect(dockerignore).toMatch(/^\*\*$/m);
+    expect(dockerignore).toMatch(/^!Dockerfile$/m);
+    expect(dockerignore).toMatch(/^!pq-groups\.patch$/m);
+    expect(dockerignore).toMatch(/^!postgresql-pq\.conf$/m);
+    expect(dockerignore).toMatch(/^!pg_hba-pq\.conf$/m);
 
     const entries = await readdir(imageDir);
-    expect(entries.sort()).toEqual(['.dockerignore', 'Dockerfile']);
+    expect(entries.sort()).toEqual([
+      '.dockerignore',
+      'Dockerfile',
+      'pg_hba-pq.conf',
+      'postgresql-pq.conf',
+      'pq-groups.patch',
+    ]);
   });
 
   it('keeps only placeholders in .env.example', async () => {

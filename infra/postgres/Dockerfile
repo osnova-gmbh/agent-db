@@ -27,8 +27,11 @@ RUN patch -p1 < pq-groups.patch \
        --with-libxml --with-libxslt --with-gssapi --with-ldap --with-pam \
        --with-uuid=e2fs --with-perl --with-python --with-tcl \
        --with-llvm LLVM_CONFIG=/usr/bin/llvm-config-19 CLANG=/usr/bin/clang-19 \
-       --with-systemd --with-selinux --enable-nls --enable-debug --disable-rpath --enable-dtrace \
-    && make -j4 \
+       --with-systemd --with-selinux --enable-nls --disable-rpath --enable-dtrace \
+    && make -C src/backend generated-headers \
+    && make -j"$(nproc)" -C src/port \
+    && make -j"$(nproc)" -C src/common \
+    && make -j"$(nproc)" -C src/backend postgres \
     && strip src/backend/postgres
 
 FROM postgres:17-trixie@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49
