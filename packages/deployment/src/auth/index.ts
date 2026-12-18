@@ -34,7 +34,6 @@ export type {
   AuthAdapterSecrets,
   JwkMlDsaPublicKey,
   JwkPublicKey,
-  JwkRsaPublicKey,
   JwksDocument,
   JwksFetcher,
   OidcAuthRuntimeConfig,

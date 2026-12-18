@@ -120,7 +120,7 @@ export class JwksCache {
     }
     const keys = new Map<string, JwkPublicKey>();
     for (const key of document.keys) {
-      if ((key.kty === 'RSA' || (key.kty === 'AKP' && key.alg === 'ML-DSA-65')) && key.kid) {
+      if (key.kty === 'AKP' && (key.alg === 'ML-DSA-65' || key.alg === 'ML-DSA-87') && key.kid) {
         keys.set(key.kid, key);
       }
     }

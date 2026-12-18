@@ -1,2 +1,5 @@
-# This image intentionally inherits PostgreSQL without adding repository files.
 **
+!Dockerfile
+!pq-groups.patch
+!postgresql-pq.conf
+!pg_hba-pq.conf

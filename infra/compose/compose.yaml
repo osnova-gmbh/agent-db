@@ -1,7 +1,7 @@
 name: agentdb-slice-a
 
 # Repository-owned image derived from the official postgres:17 index digest
-# postgres@sha256:e38411452a464af89e5adadb8d223bf53b898d47d6ef918b2d58c08707350449
+# postgres:17-trixie@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49
 # (docker.io/library/postgres:17, pulled 2026-08-21). Do not float the base tag.
 
 services:

@@ -1,3 +1,4 @@
+import { pqPostgresTls } from './pq-tls.js';
 import { Pool, type PoolConfig } from 'pg';
 import {
   API_CORE_ROLE,
@@ -79,12 +80,15 @@ function passwordFor(env: NodeJS.ProcessEnv, role: RuntimeRole): string {
 }
 
 function poolConfig(env: NodeJS.ProcessEnv, role: RuntimeRole, schema: RuntimeSchema): PoolConfig {
+  const password = passwordFor(env, role);
+  const ssl = pqPostgresTls(env);
   return {
+    ...(ssl ? { ssl } : {}),
     host: env['AGENTDB_PG_HOST'] ?? '127.0.0.1',
     port: parsePort(env['POSTGRES_HOST_PORT']),
     database: env['POSTGRES_DB'] ?? 'agentdb',
     user: role,
-    password: passwordFor(env, role),
+    password,
     options: `-c search_path=${schema},pg_catalog`,
     connectionTimeoutMillis: 5_000,
     query_timeout: 2_000,
