@@ -3,71 +3,77 @@ export const COMPONENT_KEYS = ['product', 'schema', 'api', 'queue', 'openapi', '
 export type ComponentKey = (typeof COMPONENT_KEYS)[number];
 export type ComponentManifest = Record<ComponentKey, string>;
 
-export type ComponentVersionRow = {
-  component: string;
-  version: string;
-  metadata?: unknown;
+export const SCHEMA_VERSION_PATTERN = /^\d{14}$/;
+
+export type SchemaCompatibilityFailure = {
+  reason: 'missing' | 'invalid_version' | 'behind';
+  minRequiredVersion: string;
+  actualVersion?: string;
 };
 
-export type ComponentCompatibilityFailure = {
-  component: string;
-  reason: 'missing' | 'duplicate' | 'unsupported' | 'blank' | 'mismatch';
-  expected?: string;
-  actual?: string;
+export type SchemaCompatibilityResult =
+  | { compatible: true; currentVersion: string; minRequiredVersion: string; failures: [] }
+  | {
+      compatible: false;
+      currentVersion: string | null;
+      minRequiredVersion: string;
+      failures: SchemaCompatibilityFailure[];
+    };
+
+export type SchemaVersionQuery = {
+  query: (text: string) => Promise<{ rows: Array<{ max_version?: string | null }> }>;
 };
 
-export type ComponentCompatibilityResult =
-  | { compatible: true; failures: [] }
-  | { compatible: false; failures: ComponentCompatibilityFailure[] };
-
-export type ComponentVersionQuery = {
-  query: (text: string) => Promise<{ rows: ComponentVersionRow[] }>;
-};
-
-export function evaluateComponentCompatibility(
-  manifest: ComponentManifest,
-  rows: ComponentVersionRow[],
-): ComponentCompatibilityResult {
-  const required = new Set<string>(COMPONENT_KEYS);
-  const grouped = new Map<string, ComponentVersionRow[]>();
-  for (const row of rows) {
-    const group = grouped.get(row.component) ?? [];
-    group.push(row);
-    grouped.set(row.component, group);
+export function evaluateSchemaCompatibility(
+  minRequiredVersion: string,
+  currentVersion: string | null | undefined,
+): SchemaCompatibilityResult {
+  if (!SCHEMA_VERSION_PATTERN.test(minRequiredVersion)) {
+    throw new RangeError(`invalid minRequiredVersion: ${minRequiredVersion}`);
   }
-
-  const failures: ComponentCompatibilityFailure[] = [];
-  for (const component of [...grouped.keys()].filter((key) => !required.has(key)).sort()) {
-    failures.push({ component, reason: 'unsupported' });
+  const actual = typeof currentVersion === 'string' ? currentVersion.trim() : '';
+  if (actual.length === 0) {
+    return {
+      compatible: false,
+      currentVersion: null,
+      minRequiredVersion,
+      failures: [{ reason: 'missing', minRequiredVersion }],
+    };
   }
-  for (const component of COMPONENT_KEYS) {
-    const matches = grouped.get(component) ?? [];
-    if (matches.length === 0) {
-      failures.push({ component, reason: 'missing', expected: manifest[component] });
-      continue;
-    }
-    if (matches.length > 1) {
-      failures.push({ component, reason: 'duplicate', expected: manifest[component] });
-      continue;
-    }
-    const actual = matches[0]?.version ?? '';
-    if (actual.trim().length === 0) {
-      failures.push({ component, reason: 'blank', expected: manifest[component], actual });
-    } else if (actual !== manifest[component]) {
-      failures.push({ component, reason: 'mismatch', expected: manifest[component], actual });
-    }
+  if (!SCHEMA_VERSION_PATTERN.test(actual)) {
+    return {
+      compatible: false,
+      currentVersion: actual,
+      minRequiredVersion,
+      failures: [{ reason: 'invalid_version', minRequiredVersion, actualVersion: actual }],
+    };
   }
-  return failures.length === 0
-    ? { compatible: true, failures: [] }
-    : { compatible: false, failures };
+  if (actual < minRequiredVersion) {
+    return {
+      compatible: false,
+      currentVersion: actual,
+      minRequiredVersion,
+      failures: [{ reason: 'behind', minRequiredVersion, actualVersion: actual }],
+    };
+  }
+  return {
+    compatible: true,
+    currentVersion: actual,
+    minRequiredVersion,
+    failures: [],
+  };
 }
 
-export async function loadComponentCompatibility(
-  client: ComponentVersionQuery,
-  manifest: ComponentManifest,
-): Promise<ComponentCompatibilityResult> {
+export async function loadSchemaCompatibility(
+  client: SchemaVersionQuery,
+  minRequiredVersion: string,
+): Promise<SchemaCompatibilityResult> {
   const result = await client.query(
-    'SELECT component, version, metadata FROM core.component_versions ORDER BY component',
+    'SELECT max(version) AS max_version FROM core.schema_migrations',
   );
-  return evaluateComponentCompatibility(manifest, result.rows);
+  const maxVersion = result.rows[0]?.max_version ?? null;
+  return evaluateSchemaCompatibility(
+    minRequiredVersion,
+    typeof maxVersion === 'string' ? maxVersion : null,
+  );
 }

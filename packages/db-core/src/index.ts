@@ -16,14 +16,14 @@ export const EXTENSION_OWNER_ROLE = 'agentdb_extension_owner' as const;
 
 export {
   COMPONENT_KEYS,
-  evaluateComponentCompatibility,
-  loadComponentCompatibility,
-  type ComponentCompatibilityFailure,
-  type ComponentCompatibilityResult,
+  SCHEMA_VERSION_PATTERN,
+  evaluateSchemaCompatibility,
+  loadSchemaCompatibility,
   type ComponentKey,
   type ComponentManifest,
-  type ComponentVersionQuery,
-  type ComponentVersionRow,
+  type SchemaCompatibilityFailure,
+  type SchemaCompatibilityResult,
+  type SchemaVersionQuery,
 } from './compatibility/index.js';
 
 export {
@@ -44,7 +44,13 @@ export {
   acquireCoreMigrationLock,
   waitForAdvisoryLock,
   runCoreMigrations,
+  verifyAppliedPrefix,
+  verifyAppliedSet,
+  withMigratorClient,
+  withMigratorSession,
+  type AppliedMigration,
   type LockSession,
+  type RunnerResult,
   type RunCoreMigrationsOptions,
 } from './migration/index.js';
 

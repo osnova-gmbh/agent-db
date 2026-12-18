@@ -9,7 +9,7 @@ const MANIFEST_PATHS = [
 
 export function migrationIdentities(root) {
   return readdirSync(join(root, 'migrations/core'))
-    .filter((name) => /^\d{6}__[a-z][a-z0-9]*(?:_[a-z0-9]+)*\.sql$/.test(name))
+    .filter((name) => /^\d{14}__[a-z][a-z0-9]*(?:_[a-z0-9]+)*\.sql$/.test(name))
     .sort()
     .map((name) => name.slice(0, -4));
 }
@@ -35,7 +35,12 @@ export async function updateReleaseManifests(
   const docsPath = join(root, MANIFEST_PATHS[0]);
   const prettierConfig = (await resolveConfig(join(root, '.prettierrc.json'))) ?? {};
   const manifest = JSON.parse(readFileSync(docsPath, 'utf8'));
-  manifest.core.migrations = migrationIdentities(root);
+  const migrations = migrationIdentities(root);
+  manifest.core.migrations = migrations;
+  const latest = migrations.at(-1);
+  if (latest) {
+    manifest.core.minRequiredVersion = latest.slice(0, 14);
+  }
   manifest.components = {
     product: catalog.product,
     schema: catalog.schema,

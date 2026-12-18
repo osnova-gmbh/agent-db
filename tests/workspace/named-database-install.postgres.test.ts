@@ -106,7 +106,7 @@ async function assertInstalled(admin: pg.ClientConfig): Promise<void> {
     const { rows } = await client.query(
       `SELECT current_database() AS name,
               current_setting('search_path') AS search_path,
-              to_regclass('core.component_versions') IS NOT NULL AS core_installed,
+              to_regclass('core.schema_migrations') IS NOT NULL AS core_installed,
               to_regclass('pgboss.job') IS NOT NULL AS queue_installed,
               has_database_privilege('agentdb_api', current_database(), 'CONNECT') AS core_connect,
               has_database_privilege('agentdb_queue_api', current_database(), 'CONNECT') AS queue_connect,
@@ -125,11 +125,11 @@ async function assertInstalled(admin: pg.ClientConfig): Promise<void> {
         queue_read: true,
       },
     ]);
-    const applied = await client.query<{ sequence: number; digest: string }>(
-      'SELECT sequence, digest FROM core.schema_migrations ORDER BY sequence',
+    const applied = await client.query<{ version: string; sha256: string }>(
+      'SELECT version, sha256 FROM core.schema_migrations ORDER BY version',
     );
     expect(applied.rows).toEqual(
-      discoverCoreMigrations(root).map(({ sequence, digest }) => ({ sequence, digest })),
+      discoverCoreMigrations(root).map(({ version, sha256 }) => ({ version, sha256 })),
     );
   } finally {
     await client.end();

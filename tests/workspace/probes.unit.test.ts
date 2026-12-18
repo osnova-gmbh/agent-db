@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
-import { COMPONENT_KEYS, type ComponentVersionRow } from '../../packages/db-core/src/index.ts';
+import { COMPONENT_KEYS } from '../../packages/db-core/src/index.ts';
 import {
   RELEASE_MANIFEST,
   createProbeServer,
@@ -20,12 +20,8 @@ async function freePort(): Promise<number> {
   return address.port;
 }
 
-function matchingComponentRows(): ComponentVersionRow[] {
-  return COMPONENT_KEYS.map((component) => ({
-    component,
-    version: RELEASE_MANIFEST.components[component],
-    metadata: {},
-  }));
+function matchingSchemaRows(): Array<{ max_version: string }> {
+  return [{ max_version: RELEASE_MANIFEST.core.minRequiredVersion }];
 }
 
 describe('HTTP probes', () => {
@@ -48,8 +44,8 @@ describe('HTTP probes', () => {
     const port = await freePort();
     const core = {
       query: vi.fn(async (sql: string) => ({
-        rows: sql.includes('component_versions')
-          ? matchingComponentRows()
+        rows: sql.includes('schema_migrations')
+          ? matchingSchemaRows()
           : sql.includes('recovery_state')
             ? [{ mode: 'active' }]
             : [{ secret: 'never returned' }],
@@ -73,7 +69,7 @@ describe('HTTP probes', () => {
       expect(await ready.json()).toEqual({ status: 'ready', dispatchFrozen: false });
       expect(core.query).toHaveBeenCalledWith('SELECT 1');
       expect(core.query).toHaveBeenCalledWith(
-        'SELECT component, version, metadata FROM core.component_versions ORDER BY component',
+        'SELECT max(version) AS max_version FROM core.schema_migrations',
       );
       expect(queue.query).toHaveBeenCalledWith('SELECT 1');
 
@@ -113,39 +109,34 @@ describe('HTTP probes', () => {
   it.each([
     {
       service: 'api' as const,
-      rows: matchingComponentRows().filter(({ component }) => component !== 'sdk'),
+      rows: [{ max_version: null }],
     },
     {
       service: 'coordinator' as const,
-      rows: matchingComponentRows().map((row) =>
-        row.component === 'queue' ? { ...row, version: 'incompatible' } : row,
-      ),
+      rows: [{ max_version: '20261218000100' }],
     },
-  ])(
-    'fails $service readiness on missing or mismatched release surfaces',
-    async ({ service, rows }) => {
-      const port = await freePort();
-      const core = {
-        query: vi.fn(async (sql: string) => ({
-          rows: sql.includes('component_versions') ? rows : [],
-        })),
-      };
-      const queue = { query: vi.fn().mockResolvedValue({ rows: [] }) };
-      const probes = createProbeServer({
-        service,
-        pools: { core, queue } as never,
-        port,
-      });
-      await probes.listen();
-      try {
-        const response = await fetch(`http://127.0.0.1:${port}/ready`);
-        expect(response.status).toBe(503);
-        expect(await response.json()).toEqual({ status: 'unavailable', dispatchFrozen: false });
-      } finally {
-        await probes.close();
-      }
-    },
-  );
+  ])('fails $service readiness on missing or behind schema versions', async ({ service, rows }) => {
+    const port = await freePort();
+    const core = {
+      query: vi.fn(async (sql: string) => ({
+        rows: sql.includes('schema_migrations') ? rows : [],
+      })),
+    };
+    const queue = { query: vi.fn().mockResolvedValue({ rows: [] }) };
+    const probes = createProbeServer({
+      service,
+      pools: { core, queue } as never,
+      port,
+    });
+    await probes.listen();
+    try {
+      const response = await fetch(`http://127.0.0.1:${port}/ready`);
+      expect(response.status).toBe(503);
+      expect(await response.json()).toEqual({ status: 'unavailable', dispatchFrozen: false });
+    } finally {
+      await probes.close();
+    }
+  });
 
   it('checks both pools and remains available when either check fails', async () => {
     const port = await freePort();

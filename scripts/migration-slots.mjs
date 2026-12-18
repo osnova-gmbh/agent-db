@@ -91,7 +91,7 @@ export function nextFreeBlock(registry) {
 
 export function coreMigrationSlots(directory = CORE_MIGRATIONS_DIRECTORY) {
   return readdirSync(directory)
-    .filter((name) => name.endsWith('.sql'))
+    .filter((name) => /^\d{6}__[a-z][a-z0-9]*(?:_[a-z0-9]+)*\.sql$/.test(name))
     .map((name) => Number(name.slice(0, 6)));
 }
 

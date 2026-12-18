@@ -3,6 +3,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import pg from 'pg';
+import { loadSchemaCompatibility } from '../../packages/db-core/src/compatibility/index.ts';
 import {
   discoverCoreMigrations,
   runCoreMigrations,
@@ -22,11 +23,11 @@ function verifyInputs() {
   assert.equal(hash(join(root, 'release-manifest.json')), proof.manifestSha256);
   for (const [directory, expected] of [
     ['current', proof.migrations],
-    ['baseline', proof.migrations.filter((item) => item.sequence <= 225)],
+    ['baseline', proof.migrations.filter((item) => item.version <= '20261218000700')],
   ]) {
     const actual = discoverCoreMigrations(join(root, directory));
     assert.deepEqual(
-      actual.map(({ identity, sequence, digest }) => ({ identity, sequence, digest })),
+      actual.map(({ identity, version, sha256 }) => ({ identity, version, sha256 })),
       expected,
     );
   }
@@ -72,39 +73,37 @@ async function execute(manifest) {
       await admin.query(sql);
     await admin.query('GRANT CREATE ON DATABASE agentdb TO agentdb_owner');
     const migrator = { ...base, user: 'agentdb_migrator', password: rolePassword };
-    phase = 'baseline through 225';
+    phase = 'baseline through 20261218000700';
     const baseline = await runCoreMigrations(join(root, 'baseline'), migrator, { mode: 'up' });
-    assert.equal(baseline.applied.at(-1)?.identity, '000225__message_cancellation_audit');
+    assert.equal(
+      baseline.applied.at(-1)?.identity,
+      '20261218000700__hierarchical_token_and_spend_budgets',
+    );
     const ledgerSql =
-      'SELECT identity, sequence, digest, applied_at FROM core.schema_migrations ORDER BY sequence';
+      'SELECT version, slug, sha256, applied_at FROM core.schema_migrations ORDER BY version';
     const prefix = (await admin.query(ledgerSql)).rows;
-    phase = 'upgrade 226 and 227';
+    phase = 'upgrade through 20261218000900';
     const upgrade = await runCoreMigrations(join(root, 'current'), migrator, { mode: 'up' });
     assert.deepEqual(
       upgrade.applied.map((item) => item.identity),
-      ['000226__messaging_client_release', '000227__messaging_query_contract'],
+      [
+        '20261218000800__shared_outbox_messaging',
+        '20261218000900__event_envelopes_signals_and_evolution',
+      ],
     );
     assert.deepEqual(upgrade.pending, []);
     const after = (await admin.query(ledgerSql)).rows;
     assert.deepEqual(
-      after.filter((item) => item.sequence <= 225),
+      after.filter((item) => item.version <= '20261218000700'),
       prefix,
     );
     assert.deepEqual(
-      after.map((item) => item.identity),
+      after.map((item) => `${item.version}__${item.slug}`),
       manifest.core.migrations,
     );
     phase = 'readiness and replay';
-    const components = Object.fromEntries(
-      (await admin.query('SELECT component, version FROM core.component_versions')).rows.map(
-        (row) => [row.component, row.version],
-      ),
-    );
-    assert.deepEqual(components, manifest.components);
-    const compatibility = (await admin.query('SELECT core.claim_release_compatibility() AS value'))
-      .rows[0].value;
-    assert.equal(compatibility.sdkSurface, manifest.components.sdk);
-    assert.equal(compatibility.schemaSurface, manifest.components.schema);
+    const compatibility = await loadSchemaCompatibility(admin, manifest.core.minRequiredVersion);
+    assert.equal(compatibility.compatible, true);
     const replay = await runCoreMigrations(join(root, 'current'), migrator, { mode: 'up' });
     assert.deepEqual(replay.applied, []);
     assert.deepEqual(replay.pending, []);
@@ -122,14 +121,14 @@ async function execute(manifest) {
       await admin.query(`SELECT
       c.relowner = (SELECT oid FROM pg_roles WHERE rolname='agentdb_owner') AS owner_ok,
       NOT EXISTS (SELECT 1 FROM aclexplode(c.relacl) a WHERE a.grantee=0) AS no_public,
-      has_table_privilege('agentdb_api','core.component_versions','SELECT') AS api_read,
-      NOT has_table_privilege('agentdb_api','core.component_versions','INSERT,UPDATE,DELETE') AS api_no_write,
-      has_table_privilege('agentdb_coordinator','core.component_versions','SELECT') AS coordinator_read,
-      NOT has_table_privilege('agentdb_coordinator','core.component_versions','INSERT,UPDATE,DELETE') AS coordinator_no_write,
-      NOT has_table_privilege('agentdb_queue_api','core.component_versions','SELECT,INSERT,UPDATE,DELETE') AS queue_api_none,
-      NOT has_table_privilege('agentdb_queue_coordinator','core.component_versions','SELECT,INSERT,UPDATE,DELETE') AS queue_coordinator_none
+      has_table_privilege('agentdb_api','core.schema_migrations','SELECT') AS api_read,
+      NOT has_table_privilege('agentdb_api','core.schema_migrations','INSERT,UPDATE,DELETE') AS api_no_write,
+      has_table_privilege('agentdb_coordinator','core.schema_migrations','SELECT') AS coordinator_read,
+      NOT has_table_privilege('agentdb_coordinator','core.schema_migrations','INSERT,UPDATE,DELETE') AS coordinator_no_write,
+      NOT has_table_privilege('agentdb_queue_api','core.schema_migrations','SELECT,INSERT,UPDATE,DELETE') AS queue_api_none,
+      NOT has_table_privilege('agentdb_queue_coordinator','core.schema_migrations','SELECT,INSERT,UPDATE,DELETE') AS queue_coordinator_none
       FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
-      WHERE n.nspname='core' AND c.relname='component_versions'`)
+      WHERE n.nspname='core' AND c.relname='schema_migrations'`)
     ).rows;
     assert.equal(privileges.length, 1);
     assert(Object.values(privileges[0]).every((value) => value === true));
@@ -139,14 +138,14 @@ async function execute(manifest) {
         upgraded: upgrade.applied.map((item) => item.identity),
         ledgerPreserved: true,
         replayNoop: true,
-        readiness: components,
+        readiness: compatibility,
         permissionGuards: true,
       }),
     );
   } catch (error) {
     // Never echo provisioning SQL, connection options or raw driver errors.
     const identity =
-      typeof error.identity === 'string' && /^\d{6}__[a-z0-9_]+$/.test(error.identity)
+      typeof error.identity === 'string' && /^\d{14}__[a-z0-9_]+$/.test(error.identity)
         ? `; migration=${error.identity}`
         : '';
     const code =

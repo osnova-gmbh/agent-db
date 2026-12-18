@@ -189,11 +189,11 @@ describe('runtime pools on PostgreSQL 17', () => {
                 search_path: `${schema},pg_catalog`,
               });
               if (name === 'core') {
-                await client.query('SELECT 1 FROM core.component_versions');
+                await client.query('SELECT 1 FROM core.schema_migrations');
                 await expectQueryDenied(client.query('SELECT 1 FROM pgboss.job'));
               } else {
                 await client.query('SELECT 1 FROM pgboss.job');
-                await expectQueryDenied(client.query('SELECT 1 FROM core.component_versions'));
+                await expectQueryDenied(client.query('SELECT 1 FROM core.schema_migrations'));
               }
             } finally {
               client.release();

@@ -26,6 +26,8 @@ export {
   loadApplied,
   runCoreMigrations,
   verifyAppliedPrefix,
+  verifyAppliedSet,
+  withMigratorClient,
   withMigratorSession,
   type AppliedMigration,
   type RunnerResult,
