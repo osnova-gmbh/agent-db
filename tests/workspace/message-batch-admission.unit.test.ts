@@ -1,5 +1,13 @@
+import type { Pool } from 'pg';
 import { describe, expect, it, vi } from 'vitest';
+import type { ApiTransactionalQueuePort, RequestIdentity } from '@agentdb/application';
 import { createCoalescer } from '../../packages/database/src/messaging/coalescer.ts';
+import {
+  createExternalMessageBackend,
+  DEFAULT_SHARED_OUTBOX_ADMIT_BATCH,
+  DEFAULT_SHARED_OUTBOX_ADMIT_WINDOW_MS,
+  SHARED_OUTBOX_COALESCER_KEY,
+} from '../../packages/database/src/messaging/external.ts';
 import {
   entryScopedFailure,
   type Settled,
@@ -176,5 +184,128 @@ describe('per-caller admission coalescer', () => {
       { windowMs: 1, maxBatch: 257 },
     ])
       expect(() => createCoalescer({ ...bad, run, retryAlone: () => false })).toThrow(/bounded/);
+  });
+});
+
+describe('cross-caller shared outbox coalescing defaults', () => {
+  it('defaults to a 2 ms window and 128-message batch across all callers with zero pg-boss or FOR SHARE SQL', async () => {
+    expect(DEFAULT_SHARED_OUTBOX_ADMIT_WINDOW_MS).toBe(2);
+    expect(DEFAULT_SHARED_OUTBOX_ADMIT_BATCH).toBe(128);
+    expect(SHARED_OUTBOX_COALESCER_KEY).toBe('shared-outbox');
+
+    const sqlLog: string[] = [];
+    const insertBatchSizes: number[] = [];
+    let sequence = 0;
+
+    const fakePool = {
+      options: { connectionTimeoutMillis: 1000 },
+      async connect() {
+        return {
+          async query(text: string, values?: unknown[]) {
+            sqlLog.push(text);
+            if (text.includes('AS pending')) {
+              const tenants = (values?.[0] as string[]) ?? [];
+              const principals = (values?.[1] as string[]) ?? [];
+              return {
+                rows: tenants.map((tenantId, i) => ({
+                  now_ms: Date.now(),
+                  tenant_id: tenantId,
+                  principal_id: principals[i]!,
+                  pending: 0,
+                })),
+              };
+            }
+            if (text.includes('INSERT INTO core.message_outbound')) {
+              const tenants = (values?.[0] as string[]) ?? [];
+              const principals = (values?.[1] as string[]) ?? [];
+              const recipients = (values?.[2] as string[]) ?? [];
+              const messageIds = (values?.[3] as string[]) ?? [];
+              const traceparents = (values?.[7] as (string | null)[]) ?? [];
+              insertBatchSizes.push(tenants.length);
+              return {
+                rows: tenants.map((tenantId, i) => ({
+                  tenant_id: tenantId,
+                  principal_id: principals[i]!,
+                  recipient_id: recipients[i]!,
+                  message_id: messageIds[i]!,
+                  delivery_id: `00000000-0000-4000-8000-${String(++sequence).padStart(12, '0')}`,
+                  outcome: 'pending',
+                  receipt: null,
+                  traceparent: traceparents[i] ?? null,
+                })),
+              };
+            }
+            return { rows: [] };
+          },
+          release() {},
+        };
+      },
+    } as unknown as Pool;
+
+    const forbiddenQueue = new Proxy(
+      {},
+      {
+        get(_target, prop) {
+          throw new Error(`pg-boss must not be called for shared outbox: ${String(prop)}`);
+        },
+      },
+    ) as ApiTransactionalQueuePort;
+
+    const backend = createExternalMessageBackend(
+      fakePool,
+      forbiddenQueue,
+      [
+        {
+          id: 'peer-a',
+          destinationId: 'a'.repeat(64),
+          operations: ['op.v1'],
+          validate: (input) => input,
+          acceptOrInspect: async () => ({ state: 'completed' }),
+        },
+      ],
+      {
+        maxConcurrentAdmissions: 256,
+        admissionTimeoutMs: 5000,
+        retryLimit: 2,
+        retryDelaySeconds: 1,
+        timeoutMs: 1000,
+        maxTtlSeconds: 300,
+        retentionSeconds: 600,
+        maxPayloadBytes: 65536,
+        maxPending: 100,
+      },
+    );
+
+    const expiresAt = new Date(Date.now() + 60_000).toISOString();
+    const callers: RequestIdentity[] = Array.from({ length: 50 }, (_, i) => ({
+      scope: 'tenant',
+      tenantId: '00000000-0000-4000-8000-000000000001',
+      principalId: `00000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`,
+      requestId: `10000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`,
+      correlationId: `20000000-0000-4000-8000-${String(i + 1).padStart(12, '0')}`,
+    }));
+
+    // 50 concurrent callers x 4 messages = 200 messages -> coalesced into 128 + 72.
+    const tasks = await Promise.all(
+      callers.flatMap((caller, c) =>
+        Array.from({ length: 4 }, (_, m) =>
+          backend.accept(caller, {
+            recipientId: 'peer-a',
+            messageId: `msg-${c}-${m}`,
+            operation: 'op.v1',
+            input: { caller: c, msg: m },
+            expiresAt,
+          }),
+        ),
+      ),
+    );
+    await backend.drain();
+
+    expect(tasks).toHaveLength(200);
+    expect(new Set(tasks.map((t) => t.taskId)).size).toBe(200);
+    expect(insertBatchSizes).toEqual([128, 72]);
+    expect(sqlLog.some((sql) => /\bFOR\s+SHARE\b/i.test(sql))).toBe(false);
+    expect(sqlLog.some((sql) => sql.includes('queue_require_recovery_active'))).toBe(false);
+    expect(sqlLog.some((sql) => sql.includes('begin_request'))).toBe(false);
   });
 });

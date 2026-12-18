@@ -24,10 +24,11 @@ interface Lane<E, R> {
 }
 
 /**
- * Groups concurrent submissions per key (one caller) into batches: a batch goes when it is
- * full or when its first entry has waited `windowMs`, and at most one batch per key is in
- * flight. Entries that arrive meanwhile form the next batch, which goes as soon as the
- * previous one settles. The caller bounds how many submissions are queued or in flight.
+ * Groups concurrent submissions per lane key (shared across callers for the shared outbox,
+ * or partitioned by caller when a caller-specific key is passed) into batches: a batch goes
+ * when it is full or when its first entry has waited `windowMs`, and at most one batch per
+ * key is in flight. Entries that arrive meanwhile form the next batch, which goes as soon as
+ * the previous one settles. The caller bounds how many submissions are queued or in flight.
  */
 export function createCoalescer<E, R>(options: CoalescerOptions<E, R>) {
   if (
