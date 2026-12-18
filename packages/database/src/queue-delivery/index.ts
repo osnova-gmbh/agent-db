@@ -22,3 +22,24 @@ export function createApiQueueDelivery(
       mutateQueueDelivery(pool, queue, identity, action, attemptId, input, key),
   };
 }
+
+export {
+  bindNewQueueDispatches,
+  bindNewQueueDispatchesIfNeeded,
+  countCreatedDispatches,
+  type QueueRuntimeRole,
+} from './bind-new.js';
+export {
+  executeWorkerStep,
+  mutateQueueDelivery,
+  type WorkerStepContext,
+  type WorkerStepExecutionResult,
+  type WorkerStepOptions,
+  type WorkerStepOutput,
+} from './mutate.js';
+export {
+  withBatchTransaction,
+  withQueueTransaction,
+  type QueueTransaction,
+  type QueueTransactionOptions,
+} from './transaction.js';
