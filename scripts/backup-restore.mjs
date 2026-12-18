@@ -562,13 +562,11 @@ export async function captureCommitmentSnapshot(ownerQuery) {
        (SELECT count(*)::int FROM core.runs) AS runs,
        (SELECT count(*)::int FROM core.events) AS events,
        (SELECT count(*)::int FROM core.artifacts) AS artifacts,
-       (SELECT count(*)::int FROM core.outbox_messages) AS outbox,
-       (SELECT count(*)::int FROM core.queue_dispatches) AS dispatches,
+       (SELECT count(*)::int FROM core.message_outbound) AS outbox,
+       (SELECT count(*)::int FROM core.work_items) AS dispatches,
        (SELECT count(*)::int FROM core.actions) AS actions,
-       (SELECT coalesce(max(accepted_at)::text, '') FROM core.events) AS event_head,
-       (SELECT md5(string_agg(component || ':' || version, ',' ORDER BY component))
-          FROM core.component_versions) AS component_versions_digest,
-       (SELECT md5(string_agg(identity || ':' || digest, ',' ORDER BY sequence))
+       (SELECT coalesce(max(recorded_at)::text, '') FROM core.events) AS event_head,
+       (SELECT md5(string_agg(version || ':' || sha256, ',' ORDER BY version))
           FROM core.schema_migrations) AS migration_digest`,
   );
   return rows.rows[0] ?? {};
@@ -576,14 +574,13 @@ export async function captureCommitmentSnapshot(ownerQuery) {
 
 export async function verifyArtifactCommitments(ownerQuery, store) {
   const rows = await ownerQuery(
-    `SELECT DISTINCT ON (au.handle)
-            au.handle,
-            encode(a.sha256, 'hex') AS sha256,
-            a.byte_length::bigint AS byte_length
-       FROM core.artifact_uploads au
-       JOIN core.artifacts a ON a.artifact_id = au.artifact_id
-      WHERE au.lifecycle = 'finalized'
-      ORDER BY au.handle, au.created_at DESC`,
+    `SELECT storage_handle AS handle,
+            encode(content_sha256, 'hex') AS sha256,
+            byte_size::bigint AS byte_length
+       FROM core.artifacts
+      WHERE status = 'finalized'
+        AND storage_backend IN ('filesystem', 's3')
+      ORDER BY storage_handle`,
   );
   for (const row of rows.rows) {
     const handle = String(row.handle);
