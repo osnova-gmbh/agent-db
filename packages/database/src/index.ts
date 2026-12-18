@@ -21,8 +21,31 @@ export function createDatabaseAdapters(pool: Pool): DatabaseAdapterFactories {
   });
 }
 
-export { createApiRequestUnitOfWork } from './unit-of-work.js';
-export { createApiQueueDelivery } from './queue-delivery/index.js';
+export {
+  createApiRequestUnitOfWork,
+  createReadOnlyUnitOfWork,
+  readOnlyUnitOfWork,
+  type ApiRequestUnitOfWork,
+  type ReadOnlyRequestScope,
+  type ReadOnlyUnitOfWorkOptions,
+  type ReadOnlyUnitOfWorkPort,
+} from './unit-of-work.js';
+export {
+  bindNewQueueDispatches,
+  bindNewQueueDispatchesIfNeeded,
+  countCreatedDispatches,
+  createApiQueueDelivery,
+  executeWorkerStep,
+  withBatchTransaction,
+  withQueueTransaction,
+  type QueueRuntimeRole,
+  type QueueTransaction,
+  type QueueTransactionOptions,
+  type WorkerStepContext,
+  type WorkerStepExecutionResult,
+  type WorkerStepOptions,
+  type WorkerStepOutput,
+} from './queue-delivery/index.js';
 export { createCoordinatorActionQueue } from './action-queue.js';
 export { createCoordinatorTimerQueue } from './timer-queue.js';
 export { createQueueCutover, type CutoverInventory } from './commands/cutover/index.js';
@@ -48,13 +71,28 @@ export {
   readRecoveryMode,
 } from './commands/recovery.js';
 export {
+  AUTH_REVOCATION_CHANNEL,
+  DEFAULT_AUTH_CACHE_MAX_ENTRIES,
+  DEFAULT_AUTH_CACHE_TTL_MS,
   createPrincipalMembershipDirectory,
   lookupPrincipalMemberships,
+  type AuthRevocationNotification,
+  type DirectoryGrant,
   type DirectoryMembership,
   type DirectoryPrincipal,
+  type PrincipalDirectoryOptions,
   type PrincipalMembershipDirectoryAdapter,
+  type ResolvedPrincipalContext,
+  type RevocationListenerClient,
 } from './principal-directory.js';
-export { createAttemptCredentialVerifier } from './attempt-credential.js';
+export {
+  buildVerifyAttemptTokenQuery,
+  createAttemptCredentialVerifier,
+  hashAttemptToken,
+  verifyAttemptTokenInTransaction,
+  type VerifiedAttemptRow,
+  type VerifyAttemptTokenInput,
+} from './attempt-credential.js';
 export { appendEventAttributed } from './commands/events.js';
 export {
   acceptCaseIntake,
@@ -75,8 +113,15 @@ export type {
   EventStreamMembershipInput,
 } from './commands/events.js';
 export { recordCompiledContext } from './commands/compiled-context-exact.js';
-export { CommandError } from './sql.js';
-export type { SqlClient } from './sql.js';
+export {
+  CommandError,
+  SET_TRANSACTION_CONTEXT_SQL,
+  buildTransactionContextQuery,
+  formatGroupIdsGuc,
+  pipelineTransactionContext,
+  transactionContextParams,
+} from './sql.js';
+export type { PipelineTransactionOptions, SqlClient, TransactionContextIdentity } from './sql.js';
 
 export { createProviderDispatchCredentialVerifier } from './provider-dispatch-credential.js';
 

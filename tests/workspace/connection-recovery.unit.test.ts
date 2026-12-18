@@ -31,13 +31,18 @@ const identity = {
 };
 const queue = {} as ApiTransactionalQueuePort;
 
-type Boundary = { name: string; run: (pool: Pool) => Promise<unknown> };
+type Boundary = { name: string; run: (pool: Pool) => Promise<unknown>; pipelinedQueries?: number };
 const transactions: Boundary[] = [
   {
     name: 'API request',
     run: (pool) => createApiRequestUnitOfWork(pool).run(identity, async () => 1),
+    pipelinedQueries: 2,
   },
-  { name: 'worker delivery', run: (pool) => withQueueTransaction(pool, identity, async () => 1) },
+  {
+    name: 'worker delivery',
+    run: (pool) => withQueueTransaction(pool, identity, async () => 1),
+    pipelinedQueries: 2,
+  },
   {
     name: 'action queue',
     run: (pool) => createCoordinatorActionQueue(pool, queue).claim('dispatch'),
@@ -60,11 +65,12 @@ const reads: Boundary[] = [
     run: (pool) =>
       createAttemptCredentialVerifier(pool).verify({
         workerPrincipalId: identity.principalId,
-        attemptId: identity.requestId,
+        executionId: identity.requestId,
         attemptTokenHeader: 'test-token',
         requestId: identity.requestId,
         correlationId: identity.correlationId,
       }),
+    pipelinedQueries: 3,
   },
   {
     name: 'principal identity',
@@ -108,7 +114,7 @@ describe('uncertain PostgreSQL connection disposal', () => {
     expect(hasUnknownQueryOutcome(undefined)).toBe(false);
   });
 
-  for (const { name, run } of [...transactions, ...reads]) {
+  for (const { name, run, pipelinedQueries = 1 } of [...transactions, ...reads]) {
     it.each([
       ['raw', new Error('Query read timeout')],
       ['translated', new CommandError('database_response_timeout')],
@@ -118,7 +124,7 @@ describe('uncertain PostgreSQL connection disposal', () => {
         const fixture = failingConnection(error as Error);
         await expect(run(fixture.pool)).rejects.toThrow();
         expect(fixture.release).toHaveBeenCalledExactlyOnceWith(true);
-        expect(fixture.query).toHaveBeenCalledTimes(1);
+        expect(fixture.query).toHaveBeenCalledTimes(pipelinedQueries);
         expect(fixture.query).not.toHaveBeenCalledWith('ROLLBACK');
       },
     );
