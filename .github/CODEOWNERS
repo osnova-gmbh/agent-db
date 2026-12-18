@@ -1,16 +1,21 @@
+# Default owners: every change to main needs one approval from a code owner (ruleset "main: code-owner review").
+# Two owners so an agent PR opened as one of them can be approved by the other (GitHub forbids self-approval).
+# The last matching line wins, so every rule below names both owners too.
+*                                                                        @dhosno @ai-enterpriseai
+
 # Canonical authority and continuous integration
-/docs/normative/                                                          @dhosno
-/docs/normative-manifest.json                                             @dhosno
-/docs/sprints/001-agent-db-canonical-implementation/sprint-manifest.json  @dhosno
-/docs/sprints/001-agent-db-canonical-implementation/state.json            @dhosno
-/.github/workflows/                                                       @dhosno
+/docs/normative/                                                          @dhosno @ai-enterpriseai
+/docs/normative-manifest.json                                             @dhosno @ai-enterpriseai
+/docs/sprints/001-agent-db-canonical-implementation/sprint-manifest.json  @dhosno @ai-enterpriseai
+/docs/sprints/001-agent-db-canonical-implementation/state.json            @dhosno @ai-enterpriseai
+/.github/workflows/                                                       @dhosno @ai-enterpriseai
 
 # Migrations, contracts, schemas, and canonical fixtures
-/migrations/                                                              @dhosno
-/contracts/                                                               @dhosno
-/packages/*/contracts/                                                    @dhosno
-/packages/*/src/generated/                                                @dhosno
-/packages/*/openapi/                                                      @dhosno
-/packages/*/schemas/                                                      @dhosno
-/fixtures/                                                                @dhosno
-/packages/*/fixtures/                                                     @dhosno
+/migrations/                                                              @dhosno @ai-enterpriseai
+/contracts/                                                               @dhosno @ai-enterpriseai
+/packages/*/contracts/                                                    @dhosno @ai-enterpriseai
+/packages/*/src/generated/                                                @dhosno @ai-enterpriseai
+/packages/*/openapi/                                                      @dhosno @ai-enterpriseai
+/packages/*/schemas/                                                      @dhosno @ai-enterpriseai
+/fixtures/                                                                @dhosno @ai-enterpriseai
+/packages/*/fixtures/                                                     @dhosno @ai-enterpriseai
