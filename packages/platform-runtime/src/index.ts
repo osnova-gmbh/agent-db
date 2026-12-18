@@ -33,3 +33,5 @@ export {
 } from './roles.js';
 
 export const PLATFORM_RUNTIME_PACKAGE = '@agentdb/platform-runtime' as const;
+
+export { PQ_TLS_POLICY, pqPostgresTls, pqServerTls } from './pq-tls.js';

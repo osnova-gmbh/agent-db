@@ -1,0 +1,19 @@
+# Required production transport overlay; operator-owned PEM keys are never baked in.
+services:
+  postgres:
+    command: ['postgres', '-c', 'config_file=/etc/postgresql/postgresql-pq.conf']
+    volumes:
+      - ${AGENTDB_PG_TLS_DIR:?ML-DSA PostgreSQL certificate directory required}:/run/agentdb-tls:ro
+  api:
+    environment:
+      AGENTDB_TLS_CERT_FILE: /run/agentdb-tls/server.crt
+      AGENTDB_TLS_KEY_FILE: /run/agentdb-tls/server.key
+      AGENTDB_PG_TLS_CA_FILE: /run/agentdb-pg-tls/ca.crt
+    volumes:
+      - ${AGENTDB_API_TLS_DIR:?ML-DSA API certificate directory required}:/run/agentdb-tls:ro
+      - ${AGENTDB_PG_TLS_DIR:?ML-DSA PostgreSQL certificate directory required}:/run/agentdb-pg-tls:ro
+  coordinator:
+    environment:
+      AGENTDB_PG_TLS_CA_FILE: /run/agentdb-pg-tls/ca.crt
+    volumes:
+      - ${AGENTDB_PG_TLS_DIR:?ML-DSA PostgreSQL certificate directory required}:/run/agentdb-pg-tls:ro

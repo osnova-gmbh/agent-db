@@ -99,7 +99,7 @@ describe('local and CI version contract', () => {
     expect(manifest.packageManager).toBe('pnpm@10.28.0');
     expect(manifest.scripts['check:versions']).toBe('node scripts/check-toolchain-versions.mjs');
     expect(compose).toContain(
-      'postgres@sha256:e38411452a464af89e5adadb8d223bf53b898d47d6ef918b2d58c08707350449',
+      'postgres:17-trixie@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49',
     );
     expect(workflow).toMatch(/node-version: ['"]24['"]/);
     expect(workflow).toContain('pnpm check:versions');
