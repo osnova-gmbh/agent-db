@@ -15,7 +15,7 @@ RUN --mount=type=secret,id=proxy_ca \
 COPY pq-groups.patch /src/pq-groups.patch
 RUN patch -p1 < pq-groups.patch \
     && ./configure --prefix=/usr --bindir=/usr/lib/postgresql/17/bin \
-       --datadir=/usr/share/postgresql/17 --libdir=/usr/lib/x86_64-linux-gnu \
+       --datadir=/usr/share/postgresql/17 --libdir=/usr/lib/postgresql/17/lib \
        --with-extra-version=' (Debian 17.12-1.pgdg13+1)' \
        --with-openssl --with-icu --with-lz4 --with-zstd --with-system-tzdata=/usr/share/zoneinfo \
     && make -j4 \
