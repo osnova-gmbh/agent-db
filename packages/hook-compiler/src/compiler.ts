@@ -360,9 +360,12 @@ function renderPythonGateSource(
 Embedded SHA-256 self-verification protects the compiled policy payload and
 hook_spec_digest. All integrity, malformed-input, and wall failures fail closed.
 """
-import json
-import re
 import sys
+
+try:
+    import _json as _cjson
+except Exception:
+    _cjson = None
 
 try:
     from _sha2 import sha256 as _sha256
@@ -383,9 +386,208 @@ POLICY_PAYLOAD_SHA256 = ${renderPythonStringLiteral(policyPayloadSha256)}
 POLICY_PAYLOAD_JSON = ${renderPythonStringLiteral(policyPayloadJson)}
 
 _IS_WIN = sys.platform == "win32"
-_PATH_FLAGS = re.IGNORECASE if _IS_WIN else 0
+_RE_IGNORECASE = 2
+_RE_DOTALL = 16
+_PATH_FLAGS = _RE_IGNORECASE if _IS_WIN else 0
 _HEX_CHARS = frozenset("0123456789abcdef")
+_WS_CHARS = frozenset(" \\t\\r\\n")
+_DIGITS = frozenset("0123456789")
+_WORD_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")
+_RE_MOD = None
 _RX_CACHE = {}
+_GLOB_CACHE = {}
+_REQ_LIT_CACHE = {}
+_SIMPLE_PAT_CACHE = {}
+
+
+def _get_re():
+    global _RE_MOD
+    if _RE_MOD is None:
+        import re as _re_mod
+
+        _RE_MOD = _re_mod
+    return _RE_MOD
+
+
+class _FastJson:
+    """Minimal strict RFC 8259 JSON codec backed by built-in _json (avoids slow json/re startup)."""
+
+    @staticmethod
+    def _skip_ws(s, i, n):
+        while i < n and s[i] in _WS_CHARS:
+            i += 1
+        return i
+
+    @classmethod
+    def _parse_number(cls, s, i, n):
+        start = i
+        if i < n and s[i] == "-":
+            i += 1
+        if i >= n or s[i] not in _DIGITS:
+            raise ValueError("invalid JSON number")
+        if s[i] == "0":
+            i += 1
+            if i < n and s[i] in _DIGITS:
+                raise ValueError("leading zero in JSON number")
+        else:
+            while i < n and s[i] in _DIGITS:
+                i += 1
+        is_float = False
+        if i < n and s[i] == ".":
+            is_float = True
+            i += 1
+            if i >= n or s[i] not in _DIGITS:
+                raise ValueError("invalid fractional JSON number")
+            while i < n and s[i] in _DIGITS:
+                i += 1
+        if i < n and s[i] in ("e", "E"):
+            is_float = True
+            i += 1
+            if i < n and s[i] in ("+", "-"):
+                i += 1
+            if i >= n or s[i] not in _DIGITS:
+                raise ValueError("invalid exponent in JSON number")
+            while i < n and s[i] in _DIGITS:
+                i += 1
+        token = s[start:i]
+        return (float(token) if is_float else int(token)), i
+
+    @classmethod
+    def _parse_value(cls, s, i, n, parse_constant, depth):
+        if depth > 128:
+            raise ValueError("JSON nesting depth exceeded")
+        i = cls._skip_ws(s, i, n)
+        if i >= n:
+            raise ValueError("unexpected end of JSON input")
+        ch = s[i]
+        if ch == '"':
+            return _cjson.scanstring(s, i + 1, True)
+        if ch == "{":
+            i = cls._skip_ws(s, i + 1, n)
+            obj = {}
+            if i < n and s[i] == "}":
+                return obj, i + 1
+            while True:
+                if i >= n or s[i] != '"':
+                    raise ValueError("expected JSON object key string")
+                key, i = _cjson.scanstring(s, i + 1, True)
+                i = cls._skip_ws(s, i, n)
+                if i >= n or s[i] != ":":
+                    raise ValueError("expected ':' after JSON object key")
+                val, i = cls._parse_value(s, i + 1, n, parse_constant, depth + 1)
+                obj[key] = val
+                i = cls._skip_ws(s, i, n)
+                if i < n and s[i] == ",":
+                    i = cls._skip_ws(s, i + 1, n)
+                    continue
+                if i < n and s[i] == "}":
+                    return obj, i + 1
+                raise ValueError("expected ',' or '}' in JSON object")
+        if ch == "[":
+            i = cls._skip_ws(s, i + 1, n)
+            arr = []
+            if i < n and s[i] == "]":
+                return arr, i + 1
+            while True:
+                val, i = cls._parse_value(s, i, n, parse_constant, depth + 1)
+                arr.append(val)
+                i = cls._skip_ws(s, i, n)
+                if i < n and s[i] == ",":
+                    i = cls._skip_ws(s, i + 1, n)
+                    continue
+                if i < n and s[i] == "]":
+                    return arr, i + 1
+                raise ValueError("expected ',' or ']' in JSON array")
+        if ch == "t" and s.startswith("true", i):
+            return True, i + 4
+        if ch == "f" and s.startswith("false", i):
+            return False, i + 5
+        if ch == "n" and s.startswith("null", i):
+            return None, i + 4
+        if ch == "N" and s.startswith("NaN", i):
+            if parse_constant is not None:
+                return parse_constant("NaN"), i + 3
+            raise ValueError("non-standard JSON constant: NaN")
+        if ch == "I" and s.startswith("Infinity", i):
+            if parse_constant is not None:
+                return parse_constant("Infinity"), i + 8
+            raise ValueError("non-standard JSON constant: Infinity")
+        if ch == "-" and s.startswith("-Infinity", i):
+            if parse_constant is not None:
+                return parse_constant("-Infinity"), i + 9
+            raise ValueError("non-standard JSON constant: -Infinity")
+        if ch == "-" or ch in _DIGITS:
+            return cls._parse_number(s, i, n)
+        raise ValueError("unexpected JSON token")
+
+    @classmethod
+    def loads(cls, text, parse_constant=None):
+        if _cjson is None:
+            import json as _stdlib_json
+
+            return _stdlib_json.loads(text, parse_constant=parse_constant)
+        if not isinstance(text, str):
+            raise ValueError("JSON input must be a string")
+        n = len(text)
+        val, idx = cls._parse_value(text, 0, n, parse_constant, 0)
+        idx = cls._skip_ws(text, idx, n)
+        if idx != n:
+            raise ValueError("trailing data after JSON value")
+        return val
+
+    @classmethod
+    def _dump_into(cls, obj, out, item_sep, key_sep, sort_keys):
+        if obj is None:
+            out.append("null")
+        elif obj is True:
+            out.append("true")
+        elif obj is False:
+            out.append("false")
+        elif isinstance(obj, str):
+            out.append(_cjson.encode_basestring_ascii(obj))
+        elif isinstance(obj, int):
+            out.append(str(obj))
+        elif isinstance(obj, float):
+            if obj != obj or obj == float("inf") or obj == float("-inf"):
+                raise ValueError("Out of range float values are not JSON compliant")
+            out.append(repr(obj))
+        elif isinstance(obj, (list, tuple)):
+            out.append("[")
+            for idx, item in enumerate(obj):
+                if idx:
+                    out.append(item_sep)
+                cls._dump_into(item, out, item_sep, key_sep, sort_keys)
+            out.append("]")
+        elif isinstance(obj, dict):
+            out.append("{")
+            items = sorted(obj.items(), key=lambda kv: kv[0]) if sort_keys else obj.items()
+            first = True
+            for k, v in items:
+                if not isinstance(k, str):
+                    raise TypeError("JSON object keys must be strings")
+                if not first:
+                    out.append(item_sep)
+                first = False
+                out.append(_cjson.encode_basestring_ascii(k))
+                out.append(key_sep)
+                cls._dump_into(v, out, item_sep, key_sep, sort_keys)
+            out.append("}")
+        else:
+            raise TypeError(f"Object of type {type(obj).__name__} is not JSON serializable")
+
+    @classmethod
+    def dumps(cls, obj, separators=(",", ":"), sort_keys=False):
+        if _cjson is None:
+            import json as _stdlib_json
+
+            return _stdlib_json.dumps(obj, separators=separators, sort_keys=sort_keys)
+        item_sep, key_sep = separators
+        out = []
+        cls._dump_into(obj, out, item_sep, key_sep, sort_keys)
+        return "".join(out)
+
+
+json = _FastJson
 
 try:
     import nt as _sys_os
@@ -416,9 +618,326 @@ def _rx(pattern, flags=0):
     key = (pattern, flags)
     compiled = _RX_CACHE.get(key)
     if compiled is None:
-        compiled = re.compile(pattern, flags)
+        _re = _get_re()
+        real_flags = 0
+        if flags & _RE_IGNORECASE:
+            real_flags |= _re.IGNORECASE
+        if flags & _RE_DOTALL:
+            real_flags |= _re.DOTALL
+        compiled = _re.compile(pattern, real_flags)
         _RX_CACHE[key] = compiled
     return compiled
+
+
+def _parse_glob_regex(regex_str):
+    cached = _GLOB_CACHE.get(regex_str, False)
+    if cached is not False:
+        return cached
+    if not (regex_str.startswith("^") and regex_str.endswith("$")):
+        _GLOB_CACHE[regex_str] = None
+        return None
+    body = regex_str[1:-1]
+    tokens = []
+    lit = []
+    i = 0
+    n = len(body)
+
+    def flush():
+        if lit:
+            tokens.append(("lit", "".join(lit)))
+            lit.clear()
+
+    while i < n:
+        if body.startswith("(?:.*/)?", i):
+            flush()
+            tokens.append(("any_seg", ""))
+            i += 8
+        elif body.startswith("[^/]*", i):
+            flush()
+            tokens.append(("star_ns", ""))
+            i += 5
+        elif body.startswith("[^/]", i):
+            flush()
+            tokens.append(("q_ns", ""))
+            i += 4
+        elif body.startswith(".*", i):
+            flush()
+            tokens.append(("any", ""))
+            i += 2
+        else:
+            ch = body[i]
+            if ch == "\\\\":
+                if i + 1 >= n:
+                    _GLOB_CACHE[regex_str] = None
+                    return None
+                nxt = body[i + 1]
+                if nxt in "^$.*+?()[]{}|\\\\":
+                    lit.append(nxt)
+                    i += 2
+                    continue
+                _GLOB_CACHE[regex_str] = None
+                return None
+            if ch == ".":
+                flush()
+                tokens.append(("dot", ""))
+                i += 1
+            elif ch in "^$*+?()[]{}|":
+                _GLOB_CACHE[regex_str] = None
+                return None
+            else:
+                lit.append(ch)
+                i += 1
+    flush()
+    res = tuple(tokens)
+    _GLOB_CACHE[regex_str] = res
+    return res
+
+
+def _glob_regex_match(regex_str, text, ignore_case=False):
+    tokens = _parse_glob_regex(regex_str)
+    if tokens is None:
+        return bool(_rx(regex_str, _RE_IGNORECASE if ignore_case else 0).match(text))
+    s = text.lower() if ignore_case else text
+    m = len(tokens)
+    n = len(s)
+    memo = {}
+
+    def dp(ti, si):
+        key = (ti, si)
+        res = memo.get(key)
+        if res is not None:
+            return res
+        if ti == m:
+            ans = si == n
+            memo[key] = ans
+            return ans
+        kind, val = tokens[ti]
+        ans = False
+        if kind == "lit":
+            v = val.lower() if ignore_case else val
+            if s.startswith(v, si):
+                ans = dp(ti + 1, si + len(v))
+        elif kind == "dot":
+            if si < n and s[si] != "\\n":
+                ans = dp(ti + 1, si + 1)
+        elif kind == "q_ns":
+            if si < n and s[si] != "/":
+                ans = dp(ti + 1, si + 1)
+        elif kind == "star_ns":
+            pos = si
+            while True:
+                if dp(ti + 1, pos):
+                    ans = True
+                    break
+                if pos >= n or s[pos] == "/":
+                    break
+                pos += 1
+        elif kind == "any":
+            pos = si
+            while True:
+                if dp(ti + 1, pos):
+                    ans = True
+                    break
+                if pos >= n or s[pos] == "\\n":
+                    break
+                pos += 1
+        elif kind == "any_seg":
+            if dp(ti + 1, si):
+                ans = True
+            else:
+                pos = si
+                while pos < n and s[pos] != "\\n":
+                    if s[pos] == "/" and dp(ti + 1, pos + 1):
+                        ans = True
+                        break
+                    pos += 1
+        memo[key] = ans
+        return ans
+
+    return dp(0, 0)
+
+
+def _required_literals(pattern):
+    cached = _REQ_LIT_CACHE.get(pattern)
+    if cached is not None:
+        return cached
+    lits = []
+    cur = []
+    depth = 0
+    in_class = False
+    i = 0
+    n = len(pattern)
+    while i < n:
+        ch = pattern[i]
+        if ch == "\\\\" and i + 1 < n:
+            nxt = pattern[i + 1]
+            if not in_class and depth == 0 and nxt in ".-/:_@":
+                cur.append(nxt)
+            else:
+                if cur:
+                    lits.append("".join(cur))
+                    cur.clear()
+            i += 2
+            continue
+        if in_class:
+            if ch == "]":
+                in_class = False
+            i += 1
+            continue
+        if ch == "[":
+            if cur:
+                lits.append("".join(cur))
+                cur.clear()
+            in_class = True
+            i += 1
+            continue
+        if ch == "(":
+            if cur:
+                lits.append("".join(cur))
+                cur.clear()
+            depth += 1
+            i += 1
+            continue
+        if ch == ")":
+            depth = max(0, depth - 1)
+            i += 1
+            continue
+        if depth == 0:
+            if ch == "|":
+                _REQ_LIT_CACHE[pattern] = ()
+                return ()
+            if ch in "?*{":
+                if cur:
+                    cur.pop()
+                    if cur:
+                        lits.append("".join(cur))
+                        cur.clear()
+                if ch == "{":
+                    end = pattern.find("}", i)
+                    i = (end + 1) if end >= 0 else (i + 1)
+                else:
+                    i += 1
+                continue
+            if ch in "^$.+":
+                if cur:
+                    lits.append("".join(cur))
+                    cur.clear()
+                i += 1
+                continue
+            cur.append(ch)
+        i += 1
+    if cur:
+        lits.append("".join(cur))
+    res = tuple(s.lower() for s in lits if len(s) >= 2)
+    _REQ_LIT_CACHE[pattern] = res
+    return res
+
+
+def _parse_simple_pattern(pattern):
+    cached = _SIMPLE_PAT_CACHE.get(pattern, False)
+    if cached is not False:
+        return cached
+    i = 0
+    n = len(pattern)
+    anchored_start = False
+    anchored_end = False
+    if pattern.startswith("^"):
+        anchored_start = True
+        i += 1
+    if pattern.endswith("$") and not pattern.endswith("\\\\$"):
+        anchored_end = True
+        n -= 1
+    ops = []
+    lit = []
+
+    def flush():
+        if lit:
+            ops.append(("lit", "".join(lit)))
+            lit.clear()
+
+    while i < n:
+        ch = pattern[i]
+        if ch == "\\\\":
+            if i + 1 >= n:
+                _SIMPLE_PAT_CACHE[pattern] = None
+                return None
+            nxt = pattern[i + 1]
+            if nxt == "b":
+                flush()
+                ops.append(("wb", ""))
+                i += 2
+            elif nxt == "s" and i + 2 < n and pattern[i + 2] == "+":
+                flush()
+                ops.append(("ws+", ""))
+                i += 3
+            elif nxt in ".-/:_@":
+                lit.append(nxt)
+                i += 2
+            else:
+                _SIMPLE_PAT_CACHE[pattern] = None
+                return None
+        elif ch in "^$.*+?()[]{}|":
+            _SIMPLE_PAT_CACHE[pattern] = None
+            return None
+        else:
+            lit.append(ch)
+            i += 1
+    flush()
+    res = (anchored_start, anchored_end, tuple(ops))
+    _SIMPLE_PAT_CACHE[pattern] = res
+    return res
+
+
+def _regex_search_fast(pattern, text, ignore_case=True):
+    if not text:
+        return False
+    req = _required_literals(pattern)
+    if req:
+        hay = text.lower()
+        for tok in req:
+            if tok not in hay:
+                return False
+    simple = _parse_simple_pattern(pattern)
+    if simple is not None:
+        anchored_start, anchored_end, ops = simple
+        s = text.lower() if ignore_case else text
+        n = len(s)
+
+        def is_wb(pos):
+            left = pos > 0 and s[pos - 1] in _WORD_CHARS
+            right = pos < n and s[pos] in _WORD_CHARS
+            return left != right
+
+        def match_from(oi, si):
+            if oi == len(ops):
+                return (si == n) if anchored_end else True
+            kind, val = ops[oi]
+            if kind == "lit":
+                v = val.lower() if ignore_case else val
+                if s.startswith(v, si):
+                    return match_from(oi + 1, si + len(v))
+                return False
+            if kind == "wb":
+                return is_wb(si) and match_from(oi + 1, si)
+            if kind == "ws+":
+                if si >= n or s[si] not in _WS_CHARS:
+                    return False
+                j = si + 1
+                while j < n and s[j] in _WS_CHARS:
+                    j += 1
+                for k in range(j, si, -1):
+                    if match_from(oi + 1, k):
+                        return True
+                return False
+            return False
+
+        if anchored_start:
+            return match_from(0, 0)
+        for start_pos in range(n + 1):
+            if match_from(0, start_pos):
+                return True
+        return False
+    return bool(_rx(pattern, _RE_IGNORECASE if ignore_case else 0).search(text))
 
 
 _GIT_PROGRAM_PAT = r"(?:^|/)\\.git(?:/worktrees/[^/]+)?/(?:hooks(?:/|$)|config$|config\\.worktree$)"
@@ -707,9 +1226,8 @@ def _path_candidates(raw, cwd):
 
 
 def _matches_any_path(candidates, regex_str):
-    rx = _rx(regex_str, _PATH_FLAGS)
     for c in candidates:
-        if rx.match(c):
+        if _glob_regex_match(regex_str, c, _IS_WIN):
             return True
     return False
 
@@ -799,7 +1317,7 @@ def _extract_hosts(event, texts):
 def _strip_sql_comments(text):
     if "/*" not in text and "--" not in text:
         return text
-    no_block = _rx(_SQL_BLOCK_COMMENT_PAT, re.DOTALL).sub(" ", text) if "/*" in text else text
+    no_block = _rx(_SQL_BLOCK_COMMENT_PAT, _RE_DOTALL).sub(" ", text) if "/*" in text else text
     return _rx(_SQL_LINE_COMMENT_PAT).sub(" ", no_block) if "--" in no_block else no_block
 
 
@@ -851,13 +1369,12 @@ def _match_semantic_contracts(payload, all_path_cands, sql_texts, command):
                 break
         if not matched and sql_texts:
             for pat in sc.get("sql_patterns", ()):
-                rx = re.compile(pat, re.IGNORECASE)
-                if any(rx.search(t) for t in sql_texts):
+                if any(_regex_search_fast(pat, t, True) for t in sql_texts):
                     matched = True
                     break
         if not matched and command:
             for pat in sc.get("command_patterns", ()):
-                if re.search(pat, command, re.IGNORECASE):
+                if _regex_search_fast(pat, command, True):
                     matched = True
                     break
         if matched:
@@ -1121,22 +1638,23 @@ def evaluate(event, payload):
 
     # 2. Built-in Git hooks & config wall.
     if payload.get("protect_git_hooks_and_config", True) and write_path_cands:
-        git_rx = _rx(_GIT_PROGRAM_PAT, _PATH_FLAGS)
-        for cands in write_path_cands:
-            if any(git_rx.search(c) for c in cands):
-                return _make_verdict(
-                    "deny",
-                    "wall.git_hooks_and_config",
-                    "Writing git hooks or git config files is forbidden.",
-                    lifecycle_hook=lifecycle_hook,
-                    action_tier="human",
-                    is_wall=True,
-                    hints=[
-                        "Never modify .git/hooks or .git/config directly; use standard git commit/branch commands.",
-                        *sem_hints,
-                    ],
-                    signals=sem_signals,
-                )
+        if any(".git" in c.lower() for cands in write_path_cands for c in cands):
+            git_rx = _rx(_GIT_PROGRAM_PAT, _PATH_FLAGS)
+            for cands in write_path_cands:
+                if any(git_rx.search(c) for c in cands):
+                    return _make_verdict(
+                        "deny",
+                        "wall.git_hooks_and_config",
+                        "Writing git hooks or git config files is forbidden.",
+                        lifecycle_hook=lifecycle_hook,
+                        action_tier="human",
+                        is_wall=True,
+                        hints=[
+                            "Never modify .git/hooks or .git/config directly; use standard git commit/branch commands.",
+                            *sem_hints,
+                        ],
+                        signals=sem_signals,
+                    )
 
     # 3. Blocked folders.
     for rule in payload.get("blocked_folders", ()):
@@ -1172,7 +1690,7 @@ def evaluate(event, payload):
         for rule in payload.get("blocked_tools", ()):
             if lifecycle_hook not in rule.get("lifecycle_hooks", ()):
                 continue
-            if re.match(rule["regex"], tool, re.IGNORECASE):
+            if _glob_regex_match(rule["regex"], tool, True):
                 return _make_verdict(
                     "deny",
                     rule["rule_id"],
@@ -1185,21 +1703,21 @@ def evaluate(event, payload):
                 )
 
     # 5. Blocked SQL patterns (including built-in core schema DML wall).
-    for rule in payload.get("blocked_sql_patterns", ()):
-        flags = re.IGNORECASE if rule.get("case_insensitive", True) else 0
-        rx = re.compile(rule["pattern"], flags)
-        if any(rx.search(text) for text in sql_texts):
-            rule_sigs = _build_signals(rule.get("emit_signals"), rule["rule_id"])
-            return _make_verdict(
-                "deny",
-                rule["rule_id"],
-                rule["rationale"],
-                lifecycle_hook=lifecycle_hook,
-                action_tier="human",
-                is_wall=bool(rule.get("is_wall", True)),
-                hints=[rule["hint"], *sem_hints],
-                signals=[*rule_sigs, *sem_signals],
-            )
+    if sql_texts:
+        for rule in payload.get("blocked_sql_patterns", ()):
+            ci = bool(rule.get("case_insensitive", True))
+            if any(_regex_search_fast(rule["pattern"], text, ci) for text in sql_texts):
+                rule_sigs = _build_signals(rule.get("emit_signals"), rule["rule_id"])
+                return _make_verdict(
+                    "deny",
+                    rule["rule_id"],
+                    rule["rationale"],
+                    lifecycle_hook=lifecycle_hook,
+                    action_tier="human",
+                    is_wall=bool(rule.get("is_wall", True)),
+                    hints=[rule["hint"], *sem_hints],
+                    signals=[*rule_sigs, *sem_signals],
+                )
 
     # 6. Explicit reversibility / reach walls.
     for rule in payload.get("walls", ()):
@@ -1218,7 +1736,7 @@ def evaluate(event, payload):
         elif kind == "tool":
             if tool:
                 matched = any(
-                    re.match(rx, tool, re.IGNORECASE) for rx in rule.get("compiled_regexes", ())
+                    _glob_regex_match(rx, tool, True) for rx in rule.get("compiled_regexes", ())
                 )
         elif kind == "host":
             for h in hosts:
@@ -1226,17 +1744,19 @@ def evaluate(event, payload):
                     matched = True
                     break
         elif kind == "sql_dml":
-            for pat in rule.get("compiled_regexes", ()):
-                rx = re.compile(pat, re.IGNORECASE)
-                if any(rx.search(t) for t in sql_texts):
-                    matched = True
-                    break
+            if sql_texts:
+                for pat in rule.get("compiled_regexes", ()):
+                    if any(_regex_search_fast(pat, t, True) for t in sql_texts):
+                        matched = True
+                        break
         else:
-            for pat in rule.get("compiled_regexes", ()):
-                rx = re.compile(pat, re.IGNORECASE)
-                if (command and rx.search(command)) or any(rx.search(t) for t in extra_texts):
-                    matched = True
-                    break
+            if command or extra_texts:
+                for pat in rule.get("compiled_regexes", ()):
+                    if (command and _regex_search_fast(pat, command, True)) or any(
+                        _regex_search_fast(pat, t, True) for t in extra_texts
+                    ):
+                        matched = True
+                        break
         if matched:
             rule_sigs = _build_signals(rule.get("emit_signals"), rule["rule_id"])
             return _make_verdict(
@@ -1304,10 +1824,10 @@ def evaluate(event, payload):
         if ops and operation not in ops:
             continue
         t_rxs = rule.get("tool_regexes", ())
-        if t_rxs and (not tool or not any(re.match(rx, tool, re.IGNORECASE) for rx in t_rxs)):
+        if t_rxs and (not tool or not any(_glob_regex_match(rx, tool, True) for rx in t_rxs)):
             continue
         c_pats = rule.get("command_patterns", ())
-        if c_pats and (not command or not any(re.search(pat, command, re.IGNORECASE) for pat in c_pats)):
+        if c_pats and (not command or not any(_regex_search_fast(pat, command, True) for pat in c_pats)):
             continue
         p_rxs = rule.get("path_regexes", ())
         if p_rxs and not any(
