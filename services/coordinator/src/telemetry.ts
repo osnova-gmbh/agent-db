@@ -6,6 +6,8 @@ export const COORDINATOR_METRICS = {
   unknownAction: 'action.unknown',
   actionReconciliation: 'action.reconciliation',
   componentDrift: 'compatibility.component_drift',
+  merkleBatchSealed: 'events.merkle_batch_sealed',
+  waitContinued: 'waits.continued',
 } as const;
 
 function record(
