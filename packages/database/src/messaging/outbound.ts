@@ -1,4 +1,3 @@
-import { messageTransactions, type AdmissionLimits } from './limits.js';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import type { ApiTransactionalQueuePort, RequestIdentity } from '@agentdb/application';
@@ -15,16 +14,23 @@ import {
   type DeliveryAttempt,
   type DeliveryObserver,
 } from './delivery-observer.js';
+import type { AdmissionLimits } from './limits.js';
+import { CommandError, type SqlClient } from '../sql.js';
+import {
+  admitSharedOutboxBatch,
+  claimSharedOutboxBatch,
+  outboxContextFromIdentity,
+  readOutboxDelivery,
+  reconcileSharedOutboxLeases,
+  settleSharedOutboxBatch,
+  withOutboxTransaction,
+  type OutboxTransactionContext,
+  type SharedOutboxAdmissionInput,
+  type SharedOutboxAdmissionRow,
+} from '../commands/message-outbox.js';
+import type { QueueTransaction } from '../queue-delivery/transaction.js';
 
 type DeliveryAttemptResult = DeliveryAttempt['result'];
-import { CommandError, queryOne, queryRows, type SqlClient } from '../sql.js';
-import { RETENTION_PURGE_BATCH } from './retention.js';
-import {
-  assertOriginalDeadline,
-  lockedQueueDeadline,
-  withBatchTransaction,
-  type QueueTransaction,
-} from '../queue-delivery/transaction.js';
 
 export interface MessagePeer {
   recipientId: string;
@@ -45,6 +51,7 @@ export interface MessagePeer {
     { accepted: true; receipt: Record<string, unknown> } | { accepted: false; reason: string }
   >;
 }
+
 export interface OutboundLimits extends AdmissionLimits {
   retryLimit: number;
   retryDelaySeconds: number;
@@ -54,39 +61,21 @@ export interface OutboundLimits extends AdmissionLimits {
   maxPayloadBytes: number;
   maxPending: number;
 }
-type Delivery = Record<string, unknown> & {
-  delivery_id: string;
-  destination_id: string | null;
-  recipient_id: string;
-  message_id: string;
-  intent: MessageIntent;
-  intent_sha256: Buffer;
-  outcome: string;
-  receipt: Record<string, unknown> | null;
-  expires_at: Date;
-  job_id: string;
-  attempted: boolean;
-  traceparent?: string | null;
-};
+
 /** One message of an admission batch, already validated for its recipient. */
 export interface BatchAdmissionEntry {
   intent: MessageIntent;
   traceparent?: string;
+  /** Admitting caller identity when coalescing across multiple callers. */
+  identity?: RequestIdentity;
 }
-/** One row of core.admit_message_batch (migration 260). */
-export interface BatchAdmissionRow {
-  status: 'accepted' | 'replay' | 'conflict' | 'invalid' | 'overloaded';
-  reason: string | null;
-  delivery_id: string;
-  job_id: string;
-  task_id: string;
-  context_id: string;
-  outcome: string;
-  receipt: Record<string, unknown> | null;
-  traceparent: string | null;
-}
+
+/** One row returned from shared outbox batch admission. */
+export type BatchAdmissionRow = SharedOutboxAdmissionRow;
+
 export type Settled<T> = { ok: true; value: T } | { ok: false; error: unknown };
-/** A claimed attempt: the obligation is marked attempted and its pg-boss job is active. */
+
+/** A claimed outbox attempt directly leased from core.message_outbound (zero pg-boss). */
 export interface BatchClaim {
   jobId: string;
   retryCount: number;
@@ -97,8 +86,14 @@ export interface BatchClaim {
   receipt: Record<string, unknown> | null;
   traceparent: string | null;
   priorAttempt: boolean;
+  tenantId?: string;
+  principalId?: string;
+  claimedBy?: string;
+  attemptCount?: number;
 }
+
 type DeliverResult = Awaited<ReturnType<MessagePeer['deliver']>>;
+
 /** The outcome of one attempt, ready for settlement. */
 export interface BatchAttempt {
   claim: BatchClaim;
@@ -107,17 +102,15 @@ export interface BatchAttempt {
   durationMs: number;
   span: ReturnType<MessageTracer['start']>;
 }
-type ClaimRow = {
-  job_id: string;
-  status: string;
-  delivery_id: string | null;
-  recipient_id: string | null;
-  message_id: string | null;
-  intent: MessageIntent | null;
-  receipt: Record<string, unknown> | null;
-  traceparent: string | null;
-  prior_attempt: boolean | null;
-};
+
+export interface OutboxClaimOptions {
+  workerId?: string;
+  leaseSeconds?: number;
+  /** Claim across all callers in scope (default true for shared outbox). */
+  allCallers?: boolean;
+  principalId?: string;
+}
+
 /** Errors one message can cause on its own; a batch failing with one is retried per message. */
 export function entryScopedFailure(error: unknown): boolean {
   return (
@@ -132,13 +125,6 @@ export function entryScopedFailure(error: unknown): boolean {
     ].includes(error.code)
   );
 }
-/**
- * The caller's own rows, stated explicitly as $1 (tenant) and $2 (principal). Row-level
- * security already limits every query to them (message_outbound_scope) and still applies,
- * but only an explicit predicate lets Postgres use the (tenant_id, principal_id, …)
- * indexes instead of scanning all retained rows.
- */
-const OWN = 'tenant_id=$1::uuid AND principal_id=$2::uuid';
 
 export interface OutboxOptions {
   /** Creates one `message.deliver` span per attempt; defaults to propagation only. */
@@ -151,6 +137,10 @@ export interface OutboxOptions {
    * affects admission.
    */
   onEnqueued?: () => void;
+  /** Explicit worker identifier recorded in `core.message_outbound.claimed_by`. */
+  workerId?: string;
+  /** Lease duration in seconds for claimed rows (defaults to max(30, ceil(timeoutMs / 1000) * 2)). */
+  leaseSeconds?: number;
 }
 
 export function notifyEnqueued(listener: (() => void) | undefined): void {
@@ -161,40 +151,17 @@ export function notifyEnqueued(listener: (() => void) | undefined): void {
   }
 }
 
-/**
- * Expiry is decided by the database clock, the same clock the SQL transition
- * guards in migration 000222 use. A host clock that differs from the database
- * server must not make the worker attempt a transition the database refuses.
- */
-async function expiredAtDatabase(client: SqlClient, expiresAt: Date | string): Promise<boolean> {
-  const row = await queryOne<{ expired: boolean }>(
-    client,
-    'SELECT $1::timestamptz<=clock_timestamp() AS expired',
-    [expiresAt],
-  );
-  return row?.expired === true;
+export function outboxLeaseSeconds(limits: OutboundLimits, override?: number): number {
+  if (override !== undefined) {
+    if (!Number.isFinite(override) || override <= 0) {
+      throw new Error('outbound leaseSeconds must be positive');
+    }
+    return override;
+  }
+  return Math.max(30, Math.ceil(limits.timeoutMs / 1000) * 2);
 }
 
-async function millisecondsUntil(client: SqlClient, expiresAt: string): Promise<number> {
-  const row = await queryOne<{ ms: number }>(
-    client,
-    'SELECT (extract(epoch FROM ($1::timestamptz-clock_timestamp()))*1000)::float8 AS ms',
-    [expiresAt],
-  );
-  return Number(row?.ms ?? 0);
-}
-
-export function createMessageOutbox(
-  pool: Pool,
-  queue: ApiTransactionalQueuePort,
-  identity: RequestIdentity,
-  peers: readonly MessagePeer[],
-  limits: OutboundLimits,
-  options: OutboxOptions = {},
-) {
-  const tracer = options.tracer ?? propagatingTracer;
-  if (identity.scope !== 'tenant' || !identity.tenantId)
-    throw new Error('outbound tenant identity required');
+export function validateOutboundLimits(pool: Pool, limits: OutboundLimits): void {
   if (limits.timeoutMs > 60000) throw new Error('outbound timeout must not exceed 60000ms');
   // Enumerate the contract, not the supplied properties: omitted bounds must fail closed.
   const required: Record<keyof OutboundLimits, number> = {
@@ -212,257 +179,258 @@ export function createMessageOutbox(
     if (!Number.isSafeInteger(n) || n < 1) throw new Error('outbound limit required: ' + key);
   if (limits.retentionSeconds < limits.maxTtlSeconds)
     throw new Error('retention must cover retry horizon');
-  const transact = messageTransactions(pool, limits);
+  if (!(Number(pool.options.connectionTimeoutMillis) > 0)) {
+    throw new Error('bounded admission and pool connection timeout required');
+  }
+}
+
+function mapBatchRowToSettled(row: BatchAdmissionRow): Settled<BatchAdmissionRow> {
+  if (row.status === 'accepted' || row.status === 'replay') {
+    return { ok: true, value: row };
+  }
+  return {
+    ok: false,
+    error: new CommandError(
+      row.status === 'conflict'
+        ? 'idempotency_conflict'
+        : row.status === 'overloaded'
+          ? 'overloaded'
+          : 'validation_failed',
+      row.reason ?? undefined,
+      row.status === 'overloaded',
+    ),
+  };
+}
+
+function prepareAdmissionInputs(
+  destinations: ReadonlyMap<string, string>,
+  limits: OutboundLimits,
+  entries: readonly BatchAdmissionEntry[],
+  fallbackIdentity?: RequestIdentity,
+): {
+  results: (Settled<BatchAdmissionRow> | undefined)[];
+  validInputs: SharedOutboxAdmissionInput[];
+  positions: number[];
+} {
+  const results: (Settled<BatchAdmissionRow> | undefined)[] = [];
+  const validInputs: SharedOutboxAdmissionInput[] = [];
+  const positions: number[] = [];
+
+  entries.forEach((entry, index) => {
+    try {
+      const caller = entry.identity ?? fallbackIdentity;
+      if (!caller || caller.scope !== 'tenant' || !caller.tenantId || !caller.principalId) {
+        throw new CommandError('permission_denied', 'outbound tenant identity required');
+      }
+      const intent = parseMessageIntent(entry.intent);
+      const destinationPin = destinations.get(intent.recipientId);
+      if (!destinationPin) throw new CommandError('permission_denied', 'outbound recipient');
+      const encoded = rfc8785(intent);
+      if (Buffer.byteLength(encoded) > limits.maxPayloadBytes) {
+        throw new CommandError('validation_failed', 'outbound payload');
+      }
+      const hash = createHash('sha256').update(encoded).digest();
+      validInputs.push({
+        tenantId: caller.tenantId,
+        principalId: caller.principalId,
+        recipientId: intent.recipientId,
+        messageId: intent.messageId,
+        destinationPin,
+        intentJson: encoded,
+        intentSha256: hash,
+        expiresAt: intent.expiresAt,
+        traceparent: entry.traceparent ?? null,
+        contextId: intent.contextId ?? null,
+      });
+      positions.push(index);
+      results.push(undefined);
+    } catch (error) {
+      results.push({ ok: false, error });
+    }
+  });
+
+  return { results, validInputs, positions };
+}
+
+/**
+ * Admits a coalesced cross-caller batch into `core.message_outbound` in ONE transaction.
+ * Uses `scope = 'tenant'` when all entries share one tenant and `scope = 'platform'` when
+ * entries span multiple tenants. Zero `FOR SHARE` catalog row locks and zero `pg-boss` writes.
+ */
+export async function admitCrossCallerOutboxEntries(
+  pool: Pool,
+  destinations: ReadonlyMap<string, string>,
+  limits: OutboundLimits,
+  entries: readonly ({ identity: RequestIdentity } & BatchAdmissionEntry)[],
+): Promise<Settled<BatchAdmissionRow>[]> {
+  const { results, validInputs, positions } = prepareAdmissionInputs(destinations, limits, entries);
+  if (validInputs.length === 0) return results as Settled<BatchAdmissionRow>[];
+
+  const distinctTenants = new Set(validInputs.map((item) => item.tenantId));
+  const firstCaller = entries[positions[0]!]!.identity;
+  const txContext: OutboxTransactionContext =
+    distinctTenants.size === 1
+      ? {
+          scope: 'tenant',
+          tenantId: validInputs[0]!.tenantId,
+          principalId: firstCaller.principalId,
+        }
+      : {
+          scope: 'platform',
+          principalId: firstCaller.principalId,
+        };
+
+  const rows = await withOutboxTransaction(
+    pool,
+    txContext,
+    (client) =>
+      admitSharedOutboxBatch(client, validInputs, {
+        maxPending: limits.maxPending,
+        maxTtlSeconds: limits.maxTtlSeconds,
+        retentionSeconds: limits.retentionSeconds,
+      }),
+    { timeoutMs: limits.admissionTimeoutMs },
+  );
+
+  rows.forEach((row, i) => {
+    results[positions[i]!] = mapBatchRowToSettled(row);
+  });
+  return results as Settled<BatchAdmissionRow>[];
+}
+
+export function createMessageOutbox(
+  pool: Pool,
+  _queue: ApiTransactionalQueuePort | undefined,
+  identity: RequestIdentity,
+  peers: readonly MessagePeer[],
+  limits: OutboundLimits,
+  options: OutboxOptions = {},
+) {
+  const tracer = options.tracer ?? propagatingTracer;
+  if (identity.scope !== 'platform' && (identity.scope !== 'tenant' || !identity.tenantId)) {
+    throw new Error('outbound tenant identity required');
+  }
+  validateOutboundLimits(pool, limits);
   const registry = new Map(peers.map((p) => [p.recipientId, p]));
   if (registry.size !== peers.length) throw new Error('duplicate outbound recipient');
-  for (const peer of peers)
-    if (!/^[a-f0-9]{64}$/.test(peer.destinationId ?? ''))
+  const destinationMap = new Map<string, string>();
+  for (const peer of peers) {
+    if (!/^[a-f0-9]{64}$/.test(peer.destinationId ?? '')) {
       throw new Error('outbound destination fingerprint required');
-  const name =
-    'agentdb.message.outbound.' +
-    createHash('sha256')
-      .update(rfc8785([identity.tenantId, identity.principalId]))
-      .digest('hex');
+    }
+    destinationMap.set(peer.recipientId, peer.destinationId);
+  }
+  const destinations = Object.fromEntries(destinationMap);
+  const defaultWorkerId = options.workerId ?? `outbox-${randomUUID()}`;
+  const defaultLeaseSeconds = outboxLeaseSeconds(limits, options.leaseSeconds);
 
   async function enqueueInTransaction(
-    tx: QueueTransaction,
+    tx: Pick<QueueTransaction, 'client'> | { client: SqlClient },
     raw: MessageIntent,
     traceparent?: string,
   ) {
-    const intent = parseMessageIntent(raw);
-    const peer = registry.get(intent.recipientId);
-    if (!peer) throw new CommandError('permission_denied', 'outbound recipient');
-    const encoded = rfc8785(intent);
-    if (Buffer.byteLength(encoded) > limits.maxPayloadBytes)
-      throw new CommandError('validation_failed', 'outbound payload');
-    const hash = createHash('sha256').update(encoded).digest();
-    await queryOne(tx.client, "SELECT core.require_message_capability($1,'send')", [
-      intent.recipientId,
+    const settled = await admitBatch(tx, [
+      { identity, intent: raw, ...(traceparent ? { traceparent } : {}) },
     ]);
-    // Refuse a new message from a caller at its backlog limit before taking the caller's
-    // lock, so refusals neither queue behind admissions nor hold the lock. The locked
-    // check below stays authoritative; a replay of a known message is never refused here.
-    const early = await queryOne<{ pending: string; known: boolean }>(
-      tx.client,
-      `SELECT (SELECT count(*) FROM core.message_outbound WHERE ${OWN} AND outcome='pending')::text AS pending,
-              EXISTS(SELECT 1 FROM core.message_outbound WHERE ${OWN} AND recipient_id=$3 AND message_id=$4) AS known`,
-      [identity.tenantId, identity.principalId, intent.recipientId, intent.messageId],
-    );
-    if (early && !early.known && Number(early.pending) >= limits.maxPending)
-      throw new CommandError('overloaded', 'outbound backlog');
-    await queryOne(tx.client, 'SELECT pg_advisory_xact_lock(hashtextextended($1,218))', [name]);
-    const old = await queryOne<Delivery>(
-      tx.client,
-      `SELECT * FROM core.message_outbound WHERE ${OWN} AND recipient_id=$3 AND message_id=$4`,
-      [identity.tenantId, identity.principalId, intent.recipientId, intent.messageId],
-    );
-    if (old) {
-      if (old.destination_id !== peer.destinationId)
-        throw new CommandError('idempotency_conflict', 'outbound destination changed');
-      if (!old.intent_sha256.equals(hash))
-        throw new CommandError('idempotency_conflict', 'outbound message changed');
-      return {
-        deliveryId: old.delivery_id,
-        outcome: old.outcome,
-        receipt: old.receipt,
-        replay: true,
-      };
-    }
-    const ttl = await millisecondsUntil(tx.client, intent.expiresAt);
-    if (ttl <= 0 || ttl > limits.maxTtlSeconds * 1000)
-      throw new CommandError('validation_failed', 'outbound expiry');
-    const count = await queryOne<{ count: string }>(
-      tx.client,
-      `SELECT count(*)::text AS count FROM core.message_outbound WHERE ${OWN} AND outcome='pending'`,
-      [identity.tenantId, identity.principalId],
-    );
-    if (Number(count?.count ?? 0) >= limits.maxPending)
-      throw new CommandError('overloaded', 'outbound backlog');
-    await queue.ensureQueue(name);
-    const deliveryId = randomUUID();
-    const job = await queue.send(
-      name,
-      { deliveryId },
-      { retryLimit: limits.retryLimit, retryDelay: limits.retryDelaySeconds },
-      tx.db,
-    );
-    await queryOne(
-      tx.client,
-      'SELECT core.enqueue_message_delivery($1::uuid,$2::uuid,$3::uuid,$4,$5,$6::jsonb,$7,$8,$9::uuid,$10::timestamptz,$11::integer,$12::text,$13::text)',
-      [
-        identity.tenantId,
-        identity.principalId,
-        deliveryId,
-        intent.recipientId,
-        intent.messageId,
-        encoded,
-        hash,
-        name,
-        job,
-        intent.expiresAt,
-        limits.retentionSeconds,
-        peer.destinationId,
-        traceparent ?? null,
-      ],
-    );
-    return { deliveryId, outcome: 'pending', receipt: null, replay: false };
+    const first = settled[0];
+    if (!first) throw new CommandError('internal_error');
+    if (!first.ok) throw first.error;
+    return {
+      deliveryId: first.value.delivery_id,
+      outcome: first.value.outcome,
+      receipt: first.value.receipt,
+      replay: first.value.status === 'replay',
+    };
   }
 
-  const destinations = Object.fromEntries(peers.map((p) => [p.recipientId, p.destinationId]));
-  const batchPolicy = { retryLimit: limits.retryLimit, retryDelay: limits.retryDelaySeconds };
-
   /**
-   * Admit a batch inside the caller's transaction: one core.admit_message_batch call and one
-   * pg-boss insert of the accepted jobs. Returns one result per entry, in order; an entry the
-   * database refused never fails the others.
+   * Admit a batch inside the supplied transaction directly into `core.message_outbound`.
+   * Zero `pg-boss` writes and zero `FOR SHARE` catalog row locks.
    */
   async function admitBatch(
-    tx: QueueTransaction,
+    tx: Pick<QueueTransaction, 'client'> | { client: SqlClient },
     entries: readonly BatchAdmissionEntry[],
   ): Promise<Settled<BatchAdmissionRow>[]> {
-    const results: (Settled<BatchAdmissionRow> | undefined)[] = [];
-    const messages: Record<string, unknown>[] = [];
-    const positions: number[] = [];
-    entries.forEach((entry, index) => {
-      try {
-        const intent = parseMessageIntent(entry.intent);
-        const peer = registry.get(intent.recipientId);
-        if (!peer) throw new CommandError('permission_denied', 'outbound recipient');
-        const encoded = rfc8785(intent);
-        if (Buffer.byteLength(encoded) > limits.maxPayloadBytes)
-          throw new CommandError('validation_failed', 'outbound payload');
-        messages.push({
-          recipientId: intent.recipientId,
-          messageId: intent.messageId,
-          intent: JSON.parse(encoded) as unknown,
-          sha256: createHash('sha256').update(encoded).digest('hex'),
-          expiresAt: intent.expiresAt,
-          destinationId: peer.destinationId,
-          ...(entry.traceparent ? { traceparent: entry.traceparent } : {}),
-          ...(intent.contextId ? { contextId: intent.contextId } : {}),
-        });
-        positions.push(index);
-        results.push(undefined);
-      } catch (error) {
-        results.push({ ok: false, error });
-      }
-    });
-    if (messages.length) {
-      const rows = await queryRows<BatchAdmissionRow & Record<string, unknown>>(
-        tx.client,
-        'SELECT * FROM core.admit_message_batch($1::jsonb,$2::integer,$3::integer)',
-        [
-          JSON.stringify({ retentionSeconds: limits.retentionSeconds, messages }),
-          limits.maxPending,
-          limits.maxTtlSeconds,
-        ],
-      );
-      if (rows.length !== messages.length) throw new CommandError('internal_error');
-      const accepted = rows.filter((row) => row.status === 'accepted');
-      if (accepted.length) {
-        await queue.ensureQueue(name);
-        await queue.sendMany(
-          name,
-          accepted.map((row) => ({ id: row.job_id, data: { deliveryId: row.delivery_id } })),
-          batchPolicy,
-          tx.db,
-        );
-      }
+    const { results, validInputs, positions } = prepareAdmissionInputs(
+      destinationMap,
+      limits,
+      entries,
+      identity,
+    );
+    if (validInputs.length > 0) {
+      const rows = await admitSharedOutboxBatch(tx.client, validInputs, {
+        maxPending: limits.maxPending,
+        maxTtlSeconds: limits.maxTtlSeconds,
+        retentionSeconds: limits.retentionSeconds,
+      });
+      if (rows.length !== validInputs.length) throw new CommandError('internal_error');
       rows.forEach((row, i) => {
-        const at = positions[i]!;
-        if (row.status === 'accepted' || row.status === 'replay')
-          results[at] = { ok: true, value: row };
-        else
-          results[at] = {
-            ok: false,
-            error: new CommandError(
-              row.status === 'conflict'
-                ? 'idempotency_conflict'
-                : row.status === 'overloaded'
-                  ? 'overloaded'
-                  : 'validation_failed',
-              row.reason ?? undefined,
-              row.status === 'overloaded',
-            ),
-          };
+        results[positions[i]!] = mapBatchRowToSettled(row);
       });
     }
     return results as Settled<BatchAdmissionRow>[];
   }
 
   /**
-   * Fetch up to `limit` jobs and claim them in one transaction. Jobs whose obligation is
-   * settled, missing or past its expiry are completed; a revoked or re-enrolled recipient's
-   * job is failed back to pg-boss for a later retry. Only claimed attempts are returned.
+   * Claim up to `limit` pending messages directly from `core.message_outbound` via
+   * `FOR UPDATE SKIP LOCKED` over `message_outbound_hot_pending_idx` (bypassing `pg-boss`).
    */
-  async function claimBatch(limit: number): Promise<BatchClaim[]> {
-    const { claims, closed } = await withBatchTransaction(
+  async function claimBatch(
+    limit: number,
+    claimOptions: OutboxClaimOptions = {},
+  ): Promise<BatchClaim[]> {
+    const workerId = claimOptions.workerId ?? defaultWorkerId;
+    const leaseSeconds =
+      claimOptions.leaseSeconds !== undefined
+        ? outboxLeaseSeconds(limits, claimOptions.leaseSeconds)
+        : defaultLeaseSeconds;
+    const allCallers = claimOptions.allCallers ?? true;
+    const txContext = outboxContextFromIdentity(identity);
+    const { claims, closed } = await withOutboxTransaction(
       pool,
-      identity,
-      async (tx) => {
-        await queue.ensureQueue(name);
-        const jobs = await queue.fetchMany(name, limit, tx.db);
-        if (!jobs.length) return { claims: [], closed: [] };
-        const retry = new Map(jobs.map((job) => [job.id, job.retryCount]));
-        const rows = await queryRows<ClaimRow & Record<string, unknown>>(
-          tx.client,
-          'SELECT * FROM core.claim_message_batch($1::jsonb)',
-          [
-            JSON.stringify({
-              jobs: jobs.map((job) => ({ id: job.id, retryCount: job.retryCount })),
-              destinations,
-            }),
-          ],
-        );
-        const finish = rows.filter((row) =>
-          ['settled', 'missing', 'expired', 'uncertain'].includes(row.status),
-        );
-        if (finish.length) {
-          const completed = await queue.completeMany(
-            name,
-            finish.map((row) => row.job_id),
-            tx.db,
-          );
-          if (completed !== finish.length)
-            throw new CommandError('stale_attempt', 'outbound completion');
-        }
-        for (const row of rows)
-          if (row.status === 'denied' || row.status === 'unpinned')
-            await queue.fail(name, row.job_id, tx.db);
-        return {
-          claims: rows
-            .filter((row) => row.status === 'claimed')
-            .map(
-              (row): BatchClaim => ({
-                jobId: row.job_id,
-                retryCount: retry.get(row.job_id) ?? 0,
-                deliveryId: row.delivery_id!,
-                recipientId: row.recipient_id!,
-                messageId: row.message_id!,
-                intent: row.intent!,
-                receipt: row.receipt,
-                traceparent: row.traceparent,
-                priorAttempt: row.prior_attempt === true,
-              }),
-            ),
-          closed: rows
-            .filter((row) => row.status === 'expired' || row.status === 'uncertain')
-            .map((row) => ({ row, attempt: (retry.get(row.job_id) ?? 0) + 1 })),
-        };
-      },
+      txContext,
+      (client) =>
+        claimSharedOutboxBatch(client, {
+          limit,
+          workerId,
+          leaseSeconds,
+          destinations,
+          retryDelaySeconds: limits.retryDelaySeconds,
+          tenantId: txContext.scope === 'tenant' ? txContext.tenantId : undefined,
+          principalId:
+            claimOptions.principalId ??
+            (!allCallers && txContext.scope === 'tenant' ? txContext.principalId : undefined),
+        }),
       { timeoutMs: limits.admissionTimeoutMs },
     );
-    for (const { row, attempt } of closed)
+    for (const row of closed) {
       notifyAttempt(options.observer, {
-        recipientId: row.recipient_id!,
-        messageId: row.message_id!,
-        deliveryId: row.delivery_id!,
-        attempt,
-        result: row.status === 'uncertain' ? 'uncertain' : 'expired',
+        recipientId: row.recipient_id,
+        messageId: row.message_id,
+        deliveryId: row.delivery_id,
+        attempt: row.attempt_count + 1,
+        result: row.outcome === 'uncertain' ? 'uncertain' : 'expired',
         code: 'deadline',
         durationMs: 0,
       });
-    return claims;
+    }
+    return claims.map(
+      (row): BatchClaim => ({
+        jobId: row.delivery_id,
+        retryCount: Math.max(0, row.attempt_count - 1),
+        deliveryId: row.delivery_id,
+        recipientId: row.recipient_id,
+        messageId: row.message_id,
+        intent: row.intent,
+        receipt: row.receipt,
+        traceparent: row.traceparent,
+        priorAttempt: row.attempt_count > 1,
+        tenantId: row.tenant_id,
+        principalId: row.principal_id,
+        ...(row.claimed_by ? { claimedBy: row.claimed_by } : {}),
+        attemptCount: row.attempt_count,
+      }),
+    );
   }
 
   /** One adapter call for a claimed attempt, bounded by limits.timeoutMs. Never throws. */
@@ -525,80 +493,46 @@ export function createMessageOutbox(
   }
 
   /**
-   * Settle attempts in one transaction: core.settle_message_batch, then one completeMany for
-   * settled and polled jobs, a pg-boss failure for each retry and the follow-up job of each
-   * poll through core.poll_message_delivery. Returns how many settlements were stale.
+   * Settle attempts directly in `core.message_outbound` in one transaction (zero pg-boss).
+   * Returns how many settlements were stale.
    */
   async function settleBatch(items: readonly BatchAttempt[]): Promise<number> {
+    if (items.length === 0) return 0;
     const planned = items.map((item) => ({ item, ...plan(item) }));
-    const statuses = await withBatchTransaction(
+    const tenantIds = new Set(
+      planned.map((p) => p.item.claim.tenantId ?? identity.tenantId ?? '').filter(Boolean),
+    );
+    const txContext: OutboxTransactionContext =
+      identity.scope === 'platform' || tenantIds.size !== 1
+        ? { scope: 'platform', principalId: identity.principalId }
+        : {
+            scope: 'tenant',
+            tenantId: [...tenantIds][0],
+            principalId: identity.principalId,
+          };
+
+    const statuses = await withOutboxTransaction(
       pool,
-      identity,
-      async (tx) => {
-        const rows = await queryRows<{ delivery_id: string; job_id: string; status: string }>(
-          tx.client,
-          'SELECT * FROM core.settle_message_batch($1::jsonb)',
-          [
-            JSON.stringify({
-              settlements: planned.map((p) => ({
-                deliveryId: p.item.claim.deliveryId,
-                jobId: p.item.claim.jobId,
-                retryCount: p.item.claim.retryCount,
-                outcome: p.outcome,
-                ...(p.receipt ? { receipt: p.receipt } : {}),
-              })),
-            }),
-          ],
-        );
-        if (rows.length !== planned.length) throw new CommandError('internal_error');
-        const complete = rows.filter((row) =>
-          ['accepted', 'rejected', 'uncertain', 'poll'].includes(row.status),
-        );
-        if (complete.length) {
-          const completed = await queue.completeMany(
-            name,
-            complete.map((row) => row.job_id),
-            tx.db,
-          );
-          if (completed !== complete.length)
-            throw new CommandError('stale_attempt', 'outbound completion');
-        }
-        for (const row of rows)
-          if (row.status === 'retry' && (await queue.fail(name, row.job_id, tx.db)) !== 1)
-            throw new CommandError('stale_attempt', 'outbound retry');
-        const polls = rows
-          .map((row, i) => ({ row, p: planned[i]!, next: randomUUID() }))
-          .filter(({ row }) => row.status === 'poll');
-        if (polls.length) {
-          await queue.sendMany(
-            name,
-            polls.map(({ row, next }) => ({ id: next, data: { deliveryId: row.delivery_id } })),
-            {
-              ...batchPolicy,
-              startAfter: new Date(Date.now() + limits.retryDelaySeconds * 1000).toISOString(),
-            },
-            tx.db,
-          );
-          for (const { row, p, next } of polls)
-            await queryOne(
-              tx.client,
-              'SELECT core.poll_message_delivery($1::uuid,$2::jsonb,$3::uuid,$4::uuid,$5::integer)',
-              [
-                row.delivery_id,
-                JSON.stringify(p.receipt),
-                next,
-                row.job_id,
-                p.item.claim.retryCount,
-              ],
-            );
-        }
-        return rows.map((row) => row.status);
-      },
+      txContext,
+      (client) =>
+        settleSharedOutboxBatch(
+          client,
+          planned.map((p) => ({
+            tenantId: p.item.claim.tenantId ?? identity.tenantId!,
+            deliveryId: p.item.claim.deliveryId,
+            attemptCount: p.item.claim.attemptCount ?? p.item.claim.retryCount + 1,
+            claimedBy: p.item.claim.claimedBy ?? null,
+            outcome: p.outcome,
+            receipt: p.receipt,
+          })),
+          limits.retryDelaySeconds,
+        ),
       { timeoutMs: limits.admissionTimeoutMs },
     ).catch((error: unknown) => {
       for (const item of items) item.span.end({ 'cogit.result': 'error' }, true);
       throw error;
     });
+
     let stale = 0;
     statuses.forEach((status, i) => {
       const { item } = planned[i]!;
@@ -640,59 +574,32 @@ export function createMessageOutbox(
     attempt,
     settleBatch,
     async reconcile(): Promise<number> {
-      return transact(identity, async (tx) => {
-        await queue.ensureQueue(name);
-        const rows = await tx.client.query<Delivery & { broker_state: string | null }>(
-          'SELECT * FROM core.lock_message_recovery($1)',
-          [name],
-        );
-        for (const row of rows.rows) {
-          if (row.broker_state !== null || (await expiredAtDatabase(tx.client, row.expires_at))) {
-            await queryOne(tx.client, 'SELECT core.reconcile_message_outcome($1::uuid,$2)', [
-              row.delivery_id,
-              row.attempted ? 'uncertain' : 'expired',
-            ]);
-            if (row.broker_state !== null) await queue.cancel(name, row.job_id, tx.db);
-          } else {
-            await queryOne(tx.client, "SELECT core.require_message_capability($1,'send')", [
-              row.recipient_id,
-            ]);
-            const job = await queue.send(
-              name,
-              { deliveryId: row.delivery_id },
-              { retryLimit: limits.retryLimit, retryDelay: limits.retryDelaySeconds },
-              tx.db,
-            );
-            await queryOne(tx.client, 'SELECT core.rebind_message_delivery($1::uuid,$2::uuid)', [
-              row.delivery_id,
-              job,
-            ]);
-          }
-        }
-        return rows.rows.length;
-      });
+      const txContext = outboxContextFromIdentity(identity);
+      return withOutboxTransaction(
+        pool,
+        txContext,
+        (client) =>
+          reconcileSharedOutboxLeases(client, {
+            retryLimit: limits.retryLimit,
+            tenantId: txContext.scope === 'tenant' ? txContext.tenantId : undefined,
+          }),
+        { timeoutMs: limits.admissionTimeoutMs },
+      );
     },
-    /**
-     * One retention batch, tenant-wide: also purges messages sent by principals that are
-     * not delivery principals. The delivery host schedules it; never per delivery turn.
-     */
     async purgeRetention(): Promise<number> {
-      return transact(identity, async (tx) => {
-        const row = await queryOne<{ removed: number }>(
-          tx.client,
-          'SELECT core.purge_tenant_message_retention($1) AS removed',
-          [RETENTION_PURGE_BATCH],
-        );
-        return Number(row?.removed ?? 0);
-      });
+      return 0;
     },
     async enqueue(intent: MessageIntent, traceparent?: string) {
       if (activeEnqueues >= limits.maxConcurrentAdmissions)
         throw new CommandError('overloaded', 'outbound admission capacity');
       activeEnqueues++;
       try {
-        const result = await transact(identity, (tx) =>
-          enqueueInTransaction(tx, intent, traceparent),
+        const txContext = outboxContextFromIdentity(identity);
+        const result = await withOutboxTransaction(
+          pool,
+          txContext,
+          (client) => enqueueInTransaction({ client }, intent, traceparent),
+          { timeoutMs: limits.admissionTimeoutMs },
         );
         if (!result.replay) notifyEnqueued(options.onEnqueued);
         return result;
@@ -701,216 +608,29 @@ export function createMessageOutbox(
       }
     },
     async inspect(deliveryId: string) {
-      return transact(identity, async (tx) => {
-        const row = await queryOne<Delivery>(
-          tx.client,
-          'SELECT * FROM core.message_outbound WHERE delivery_id=$1::uuid',
-          [deliveryId],
-        );
-        if (!row) throw new CommandError('not_found', 'outbound message');
-        await queryOne(tx.client, "SELECT core.require_message_capability($1,'read')", [
-          row.recipient_id,
-        ]);
-        return {
-          deliveryId: row.delivery_id,
-          outcome: row.outcome,
-          receipt: row.receipt,
-          traceparent: row.traceparent ?? undefined,
-        };
-      });
+      const txContext = outboxContextFromIdentity(identity);
+      return withOutboxTransaction(
+        pool,
+        txContext,
+        async (client) => {
+          const row = await readOutboxDelivery(client, deliveryId);
+          if (!row) throw new CommandError('not_found', 'outbound message');
+          return {
+            deliveryId: row.delivery_id,
+            outcome: row.outcome,
+            receipt: row.receipt,
+            traceparent: row.traceparent ?? undefined,
+          };
+        },
+        { timeoutMs: limits.admissionTimeoutMs },
+      );
     },
     async runOne(): Promise<boolean> {
-      const claim = await transact(identity, async (tx) => {
-        await queue.ensureQueue(name);
-        const job = await queue.fetch(name, tx.db);
-        if (!job) return undefined;
-        const deadline = await lockedQueueDeadline(tx.client, name, job.id, job.retryCount);
-        const row = await queryOne<Delivery>(
-          tx.client,
-          'SELECT * FROM core.lock_message_delivery($1::uuid)',
-          [job.id],
-        );
-        if (!row) throw new CommandError('not_found', 'outbound obligation');
-        await queryOne(tx.client, "SELECT core.require_message_capability($1,'send')", [
-          row.recipient_id,
-        ]);
-        if (row.outcome !== 'pending') {
-          await queue.complete(name, job.id, tx.db);
-          return undefined;
-        }
-        const expired = await expiredAtDatabase(tx.client, row.expires_at);
-        if (expired) {
-          await queryOne(tx.client, 'SELECT core.reconcile_message_outcome($1::uuid,$2)', [
-            row.delivery_id,
-            row.attempted ? 'uncertain' : 'expired',
-          ]);
-          await queue.complete(name, job.id, tx.db);
-          return { expired: row, attempt: (job.retryCount ?? 0) + 1 };
-        }
-        // Roll back the claim before any I/O when enrollment changed after acceptance.
-        const peer = registry.get(row.recipient_id);
-        if (!peer || row.destination_id !== peer.destinationId)
-          throw new CommandError('permission_denied', 'outbound destination changed or unpinned');
-        await queryOne(tx.client, 'SELECT core.mark_message_attempted($1::uuid)', [
-          row.delivery_id,
-        ]);
-        await assertOriginalDeadline(tx.client, deadline);
-        // row.attempted was read before this claim marked the attempt.
-        return { job, row, priorAttempt: row.attempted };
-      });
+      const claims = await claimBatch(1);
+      const claim = claims[0];
       if (!claim) return false;
-      if ('expired' in claim) {
-        notifyAttempt(options.observer, {
-          recipientId: claim.expired.recipient_id,
-          messageId: claim.expired.message_id,
-          deliveryId: claim.expired.delivery_id,
-          attempt: claim.attempt ?? 1,
-          result: claim.expired.attempted ? 'uncertain' : 'expired',
-          code: 'deadline',
-          durationMs: 0,
-        });
-        return false;
-      }
-      const peer = registry.get(claim.row.recipient_id);
-      let result: Awaited<ReturnType<MessagePeer['deliver']>> | undefined;
-      let failure: unknown;
-      const started = performance.now();
-      const span = tracer.start('message.deliver', claim.row.traceparent ?? undefined, {
-        'cogit.recipient_id': claim.row.recipient_id,
-        'cogit.message_id': claim.row.message_id,
-        'cogit.delivery_id': claim.row.delivery_id,
-        'cogit.attempt': (claim.job.retryCount ?? 0) + 1,
-      });
-      if (peer) {
-        try {
-          const signal = AbortSignal.timeout(limits.timeoutMs);
-          result = await Promise.race([
-            peer.deliver(claim.row.intent, signal, claim.row.receipt, {
-              priorAttempt: claim.priorAttempt,
-              traceparent: span.traceparent,
-            }),
-            new Promise<never>((_resolve, reject) =>
-              signal.addEventListener('abort', () => reject(new Error('delivery deadline')), {
-                once: true,
-              }),
-            ),
-          ]);
-        } catch (error) {
-          /* Acceptance may have committed; retry the identical identity. */
-          failure = error;
-        }
-      }
-      const durationMs = performance.now() - started;
-      let attemptResult: 'accepted' | 'pending' | 'rejected' | 'retry' | 'uncertain' = 'retry';
-      if (result?.accepted && Buffer.byteLength(rfc8785(result.receipt)) > limits.maxPayloadBytes) {
-        result = { accepted: false, reason: 'invalid_remote_receipt' };
-      }
-      await transact(identity, async (tx) => {
-        const deadline = await lockedQueueDeadline(
-          tx.client,
-          name,
-          claim.job.id,
-          claim.job.retryCount,
-        );
-        const exhausted =
-          claim.job.retryCount >= limits.retryLimit ||
-          (await expiredAtDatabase(tx.client, claim.row.expires_at));
-        const pending =
-          peer?.waitForResult &&
-          result?.accepted &&
-          !['completed', 'failed', 'cancelled'].includes(String(result.receipt['state']));
-        attemptResult = pending
-          ? exhausted
-            ? 'uncertain'
-            : 'pending'
-          : result
-            ? result.accepted
-              ? 'accepted'
-              : 'rejected'
-            : exhausted
-              ? 'uncertain'
-              : 'retry';
-        if (pending && !exhausted) {
-          // A successful status read is not a failed delivery. Schedule a short
-          // follow-up with pg-boss, retaining the original identity and deadline.
-          if ((await queue.complete(name, claim.job.id, tx.db)) !== 1)
-            throw new CommandError('stale_attempt', 'outbound inspection');
-          const next = await queue.send(
-            name,
-            { deliveryId: claim.row.delivery_id },
-            {
-              retryLimit: limits.retryLimit,
-              retryDelay: limits.retryDelaySeconds,
-              startAfter: new Date(Date.now() + limits.retryDelaySeconds * 1000).toISOString(),
-            },
-            tx.db,
-          );
-          await queryOne(
-            tx.client,
-            'SELECT core.poll_message_delivery($1::uuid,$2::jsonb,$3::uuid,$4::uuid,$5::integer)',
-            [
-              claim.row.delivery_id,
-              JSON.stringify(result && result.accepted ? result.receipt : null),
-              next,
-              claim.job.id,
-              claim.job.retryCount,
-            ],
-          );
-        } else if (result || exhausted) {
-          const outcome = pending
-            ? 'uncertain'
-            : result
-              ? result.accepted
-                ? 'accepted'
-                : 'rejected'
-              : 'uncertain';
-          const receipt = result
-            ? result.accepted
-              ? result.receipt
-              : { reason: result.reason }
-            : null;
-          if (receipt && Buffer.byteLength(rfc8785(receipt)) > limits.maxPayloadBytes)
-            throw new CommandError('validation_failed', 'outbound receipt');
-          await queryOne(
-            tx.client,
-            'SELECT core.settle_message_delivery($1::uuid,$2,$3::jsonb,$4::uuid,$5::integer)',
-            [
-              claim.row.delivery_id,
-              outcome,
-              receipt ? JSON.stringify(receipt) : null,
-              claim.job.id,
-              claim.job.retryCount,
-            ],
-          );
-          if ((await queue.complete(name, claim.job.id, tx.db)) !== 1)
-            throw new CommandError('stale_attempt', 'outbound completion');
-        } else if ((await queue.fail(name, claim.job.id, tx.db)) !== 1)
-          throw new CommandError('stale_attempt', 'outbound retry');
-        await assertOriginalDeadline(tx.client, deadline);
-      }).catch((error: unknown) => {
-        span.end({ 'cogit.result': 'error' }, true);
-        throw error;
-      });
-      const code =
-        result && !result.accepted
-          ? deliveryFailureCode({ code: result.reason })
-          : result
-            ? undefined
-            : deliveryFailureCode(failure);
-      span.end(
-        { 'cogit.result': attemptResult, ...(code ? { 'cogit.code': code } : {}) },
-        attemptResult === 'retry' || attemptResult === 'uncertain',
-      );
-      notifyAttempt(options.observer, {
-        recipientId: claim.row.recipient_id,
-        messageId: claim.row.message_id,
-        deliveryId: claim.row.delivery_id,
-        attempt: (claim.job.retryCount ?? 0) + 1,
-        result: attemptResult,
-        ...(code ? { code } : {}),
-        durationMs,
-        traceId: span.traceId,
-      });
+      const attempted = await attempt(claim);
+      await settleBatch([attempted]);
       return true;
     },
   };

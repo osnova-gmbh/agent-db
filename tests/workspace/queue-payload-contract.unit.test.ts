@@ -521,11 +521,7 @@ const PINNED_SITES: ReadonlyArray<Site & { families?: readonly string[] }> = [
     payload: ['kind', 'sourceId', 'tenantId'],
     families: ['discovery.scan'],
   },
-  ...['send', 'sendMany', 'sendMany', 'send', 'send'].map((method) => ({
-    site: `packages/database/src/messaging/outbound.ts#queue.${method}`,
-    payload: ['deliveryId'],
-    families: ['message.outbound'],
-  })),
+  // Outbound messaging writes directly to core.message_outbound (bypassing pg-boss).
   {
     site: 'packages/database/src/queue-delivery/admission.ts#queue.send',
     payload: ['businessKey', 'dispatchId'],
