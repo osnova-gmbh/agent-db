@@ -1,0 +1,66 @@
+// Run after pnpm build, under Node 24.23.0; requires local Docker.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import https from 'node:https';
+import tls from 'node:tls';
+import { setTimeout } from 'node:timers/promises';
+import pg from 'pg';
+import { pqPostgresTls, pqServerTls } from '../../packages/platform-runtime/dist/pq-tls.js';
+
+const image = 'postgres:17-trixie@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49';
+const dir = mkdtempSync(resolve('.pq-transport-'));
+const name = `t1019-pq-${process.pid}`;
+const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
+const env = { AGENTDB_TLS_CERT_FILE: join(dir, 'server.crt'), AGENTDB_TLS_KEY_FILE: join(dir, 'server.key'), AGENTDB_PG_TLS_CA_FILE: join(dir, 'server.crt') };
+chmodSync(dir, 0o755);
+let server;
+try {
+  docker('run', '--rm', '-v', `${dir}:/certs`, image, 'sh', '-ec',
+    'openssl req -x509 -newkey ML-DSA-65 -nodes -days 1 -keyout /certs/server.key -out /certs/server.crt -subj /CN=localhost -addext subjectAltName=DNS:localhost,IP:127.0.0.1; chown root:postgres /certs/server.key; chmod 640 /certs/server.key');
+  writeFileSync(join(dir, 'pg_hba.conf'), 'local all all trust\nhostnossl all all all reject\nhostssl all all all trust\n');
+  docker('run', '-d', '--name', name, '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', '-p', '127.0.0.1::5432', '-v', `${dir}:/certs:ro`, image,
+    'postgres', '-c', 'ssl=on', '-c', 'ssl_min_protocol_version=TLSv1.3', '-c', 'ssl_max_protocol_version=TLSv1.3',
+    '-c', 'ssl_ecdh_curve=X25519MLKEM768', '-c', 'ssl_cert_file=/certs/server.crt', '-c', 'ssl_key_file=/certs/server.key', '-c', 'hba_file=/certs/pg_hba.conf');
+  const port = Number(docker('port', name, '5432/tcp').split(':').at(-1));
+  const config = { host: '127.0.0.1', port, user: 'postgres', database: 'postgres', connectionTimeoutMillis: 1000, ssl: pqPostgresTls(env) };
+  let ready = false;
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const client = new pg.Client(config);
+    try {
+      await client.connect();
+      const { rows } = await client.query('SELECT version FROM pg_stat_ssl WHERE pid = pg_backend_pid()');
+      assert.equal(rows[0].version, 'TLSv1.3');
+      assert.match((await client.query('SHOW server_version')).rows[0].server_version, /^17\./);
+      assert.equal(client.connection.stream.getEphemeralKeyInfo().name, 'X25519MLKEM768');
+      ready = true;
+      break;
+    } catch (error) { if (attempt === 99) throw error; await setTimeout(100); }
+    finally { await client.end().catch(() => {}); }
+  }
+  assert.ok(ready);
+  for (const ssl of [false, { ...config.ssl, minVersion: 'TLSv1.2', maxVersion: 'TLSv1.2' }, { ...config.ssl, ecdhCurve: 'X25519' }]) {
+    const client = new pg.Client({ ...config, ssl });
+    try { await assert.rejects(client.connect()); } finally { await client.end().catch(() => {}); }
+  }
+  console.log('PASS PostgreSQL 17: verified ML-DSA TLS1.3/X25519MLKEM768; plaintext, TLS1.2 and classical exchange refused');
+  server = https.createServer(pqServerTls(env), (_req, res) => res.end('ok'));
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const options = { ...pqPostgresTls(env), host: '127.0.0.1', port: server.address().port };
+  const connect = (overrides = {}) => new Promise((resolve, reject) => {
+    const socket = tls.connect({ ...options, ...overrides }, () => { const name = socket.getEphemeralKeyInfo().name; socket.end(); resolve(name); });
+    socket.on('error', reject);
+  });
+  assert.equal(await connect(), 'X25519MLKEM768');
+  await assert.rejects(connect({ ecdhCurve: 'X25519' }));
+  await assert.rejects(connect({ minVersion: 'TLSv1.2', maxVersion: 'TLSv1.2' }));
+  console.log('PASS Node HTTPS policy helper: verified ML-DSA TLS1.3/X25519MLKEM768; classical exchange and TLS1.2 refused');
+} catch (error) {
+  try { console.error(docker('logs', name)); } catch {}
+  throw error;
+} finally {
+  if (server) await new Promise((resolve) => server.close(resolve));
+  try { docker('rm', '-f', name); } catch {}
+  rmSync(dir, { recursive: true, force: true });
+}
