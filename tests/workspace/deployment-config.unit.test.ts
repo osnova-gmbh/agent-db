@@ -27,7 +27,7 @@ function validEnv(overrides: Record<string, string | undefined> = {}): NodeJS.Pr
     AGENTDB_COORDINATOR_PROBE_PORT: '18083',
     AGENTDB_OIDC_ISSUER: 'https://idp.example',
     AGENTDB_OIDC_AUDIENCE: 'agentdb-api',
-    AGENTDB_OIDC_ALGORITHMS: 'RS256',
+    AGENTDB_OIDC_ALGORITHMS: 'ML-DSA-65',
     AGENTDB_OIDC_JWKS_URI: 'https://idp.example/.well-known/jwks.json',
     AGENTDB_OIDC_CLOCK_SKEW_SECONDS: '30',
     AGENTDB_WORKER_CREDENTIAL: 'worker-secret',

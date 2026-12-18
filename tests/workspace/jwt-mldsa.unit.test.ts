@@ -1,3 +1,4 @@
+import { generateKeyPairSync, sign } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { ml_dsa65 } from '@noble/post-quantum/ml-dsa.js';
 import { JwksCache, verifyJwtSignature } from '@agentdb/deployment/auth';
@@ -43,12 +44,12 @@ describe('ML-DSA-65 JWT signatures', () => {
   it('never mixes algorithms and key types', () => {
     const { jwk, secretKey } = keyPair();
     const { input, signature } = signed(secretKey);
-    expect(() => verifyJwtSignature('RS256', input, signature, jwk)).toThrow(/algorithm mismatch/);
+    expect(() => verifyJwtSignature('RS256', input, signature, jwk)).toThrow(/unsupported_algorithm/);
     const rsa = { kid: 'r', kty: 'RSA' as const, n: 'AQAB', e: 'AQAB' };
-    expect(() => verifyJwtSignature('ML-DSA-65', input, signature, rsa)).toThrow(
+    expect(() => verifyJwtSignature('ML-DSA-65', input, signature, rsa as never)).toThrow(
       /algorithm mismatch/,
     );
-    expect(() => verifyJwtSignature('none', input, signature, jwk)).toThrow(/not supported/);
+    expect(() => verifyJwtSignature('none', input, signature, jwk)).toThrow(/unsupported_algorithm/);
   });
 
   it('JWKS cache keeps ML-DSA-65 keys and ignores unknown key types', async () => {
@@ -65,3 +66,17 @@ describe('ML-DSA-65 JWT signatures', () => {
     });
   });
 });
+
+for (const algorithm of ['ML-DSA-65', 'ML-DSA-87'] as const) {
+  it(`verifies native ${algorithm} and rejects classical algorithms unconditionally`, () => {
+    const pair = generateKeyPairSync(algorithm === 'ML-DSA-65' ? 'ml-dsa-65' : 'ml-dsa-87');
+    const der = pair.publicKey.export({ format: 'der', type: 'spki' });
+    const jwk = { kid: 'native', kty: 'AKP' as const, alg: algorithm,
+      pub: der.subarray(-(algorithm === 'ML-DSA-65' ? 1952 : 2592)).toString('base64url') };
+    const signature = sign(null, Buffer.from('header.payload'), pair.privateKey);
+    expect(() => verifyJwtSignature(algorithm, 'header.payload', signature, jwk)).not.toThrow();
+    for (const banned of ['RS256', 'ES256', 'EdDSA', 'ML-DSA-44', 'none']) {
+      expect(() => verifyJwtSignature(banned, 'header.payload', signature, jwk)).toThrow('unsupported_algorithm');
+    }
+  });
+}
