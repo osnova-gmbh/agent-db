@@ -86,6 +86,13 @@ try {
       );
       assert.equal(rows[0].version, 'TLSv1.3');
       assert.match((await client.query('SHOW server_version')).rows[0].server_version, /^17\./);
+      const features = (
+        await client.query(
+          "SELECT xmlserialize(document '<pq/>'::xml AS text) AS xml, pg_jit_available() AS jit",
+        )
+      ).rows[0];
+      assert.equal(features.xml, '<pq/>');
+      assert.equal(features.jit, true);
       assert.equal(client.connection.stream.getEphemeralKeyInfo().name, 'X25519MLKEM768');
       ready = true;
       break;

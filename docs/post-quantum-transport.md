@@ -13,6 +13,8 @@ The PG17 image uses Debian trixie/OpenSSL 3.5 and a pinned 17.12 source archive.
 unrecognized curve. This image refuses TLS startup unless the configured range
 is TLS 1.3, the group is exactly X25519MLKEM768 and the private key is ML-DSA-65/87.
 The source checksum, runtime base digest and patch are committed for review.
+The rebuild retains the official server feature flags, including XML, LLVM JIT,
+ICU, compression and installed procedural-language/extension compatibility.
 
 Production runtime pools require `AGENTDB_PG_TLS_CA_FILE`, validate the hostname
 and enrolled ML-DSA certificate chain, and set only TLS 1.3/X25519MLKEM768.
