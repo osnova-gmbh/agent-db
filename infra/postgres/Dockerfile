@@ -2,7 +2,7 @@
 # PG17's legacy EC_KEY parser cannot name ML-KEM groups. Rebuild the same PG17
 # server against OpenSSL 3.5 using the named-group API; retain the official runtime.
 FROM postgres:17-trixie@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49 AS build
-RUN apt-get update && apt-get install -y --no-install-recommends \
+RUN rm -f /etc/apt/sources.list.d/pgdg.* && apt-get update && apt-get install -y --no-install-recommends \
     build-essential bison flex pkg-config curl ca-certificates patch \
     libssl-dev libreadline-dev zlib1g-dev libicu-dev liblz4-dev libzstd-dev \
     && rm -rf /var/lib/apt/lists/*
