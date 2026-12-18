@@ -36,6 +36,7 @@ try {
     join(dir, 'pg_hba.conf'),
     'local all all trust\nhostnossl all all all reject\nhostssl all all all trust\n',
   );
+  chmodSync(join(dir, 'pg_hba.conf'), 0o644);
   docker(
     'run',
     '-d',

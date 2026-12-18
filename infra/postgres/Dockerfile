@@ -23,5 +23,5 @@ RUN patch -p1 < pq-groups.patch \
 
 FROM postgres:17-trixie@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49
 COPY --from=build /src/src/backend/postgres /usr/lib/postgresql/17/bin/postgres
-COPY postgresql-pq.conf pg_hba-pq.conf /etc/postgresql/
+COPY --chmod=0644 postgresql-pq.conf pg_hba-pq.conf /etc/postgresql/
 # Database state, certificates and private keys are supplied only at runtime.
