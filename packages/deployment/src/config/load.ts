@@ -104,6 +104,14 @@ function buildConfig(
     });
   }
 
+  if (algorithms.some((algorithm) => algorithm !== 'ML-DSA-65' && algorithm !== 'ML-DSA-87')) {
+    issues.push({
+      path: 'oidc.algorithms',
+      code: 'invalid-value',
+      message: 'unsupported_algorithm: only ML-DSA-65 and ML-DSA-87 are accepted',
+    });
+  }
+
   const telemetryExporter = parseTelemetryExporter(
     readEnv(env, 'AGENTDB_TELEMETRY_EXPORTER'),
     'telemetry.exporter',

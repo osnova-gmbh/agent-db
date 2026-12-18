@@ -17,7 +17,7 @@ import {
   createProviderRegistry,
 } from '@agentdb/coordinator';
 import { createPgBossAdapters } from '@agentdb/queue-pgboss';
-import { createRuntimePools, createProbeServer } from '@agentdb/platform-runtime';
+import { createRuntimePools, createProbeServer, pqPostgresTls } from '@agentdb/platform-runtime';
 import type { AgentDbDeploymentConfig } from '@agentdb/deployment';
 import {
   artifactStoreReadinessCheck,
@@ -79,7 +79,9 @@ export function buildCoordinatorRuntime(config: AgentDbDeploymentConfig): Coordi
   const artifactStore = buildArtifactStoreRuntime(config, env);
   const artifacts = artifactStore.adapters;
   const retention = artifacts.createCoordinatorRetention();
+  const pgTls = pqPostgresTls(env);
   const queue = createPgBossAdapters({
+    ...(pgTls ? { ssl: pgTls } : {}),
     host: config.core.host,
     port: config.core.port,
     database: config.core.database,

@@ -8,6 +8,7 @@ import {
 } from '../../packages/platform-runtime/src/index.ts';
 
 const passwords = {
+  AGENTDB_DEPLOYMENT_MODE: 'test',
   AGENTDB_PASSWORD_agentdb_api: 'api-secret',
   AGENTDB_PASSWORD_agentdb_queue_api: 'queue-api-secret',
   AGENTDB_PASSWORD_agentdb_coordinator: 'coordinator-secret',

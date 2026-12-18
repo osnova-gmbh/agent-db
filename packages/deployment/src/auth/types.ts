@@ -33,23 +33,15 @@ export interface PlatformAdminBinding {
   readonly subject: string;
 }
 
-export interface JwkRsaPublicKey {
-  readonly kid: string;
-  readonly kty: 'RSA';
-  readonly alg?: string;
-  readonly n: string;
-  readonly e: string;
-}
-
-/** Post-quantum JWK (draft-ietf-cose-dilithium): an ML-DSA-65 public key. */
+/** RFC 9964 public ML-DSA signing key. */
 export interface JwkMlDsaPublicKey {
   readonly kid: string;
   readonly kty: 'AKP';
-  readonly alg: 'ML-DSA-65';
+  readonly alg: 'ML-DSA-65' | 'ML-DSA-87';
   readonly pub: string;
 }
 
-export type JwkPublicKey = JwkRsaPublicKey | JwkMlDsaPublicKey;
+export type JwkPublicKey = JwkMlDsaPublicKey;
 
 export interface JwksDocument {
   readonly keys: readonly JwkPublicKey[];

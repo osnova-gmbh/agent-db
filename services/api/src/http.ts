@@ -1,3 +1,5 @@
+import { createServer as createHttpsServer } from 'node:https';
+import type { TlsOptions } from 'node:tls';
 import { dispatchMessagingHttp } from './messaging-routes.js';
 import type { ApiMessagingPort, MessageTracer } from '@agentdb/application';
 import { handleProviderDispatch } from './provider-dispatch.js';
@@ -175,6 +177,7 @@ export function createAdminHttpServer(options: {
   auth: HttpAuthPorts;
   port: number;
   host?: string;
+  tls?: TlsOptions;
   artifacts?: ApiArtifactTransferPort;
   telemetry?: TelemetryPort;
   logging?: (record: Record<string, unknown>) => void;
@@ -192,9 +195,12 @@ export function createAdminHttpServer(options: {
     response.writeHead(status, { ...headers, 'content-type': 'application/json; charset=utf-8' });
     response.end(json);
   }
-  const serverImpl = createServer((request, response) => {
+  const requestListener = (request: IncomingMessage, response: ServerResponse): void => {
     void handle(request, response);
-  });
+  };
+  const serverImpl = options.tls
+    ? createHttpsServer(options.tls, requestListener)
+    : createServer(requestListener);
 
   async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const started = Date.now();
@@ -655,7 +661,7 @@ export function createAdminHttpServer(options: {
     address: () => {
       const value = serverImpl.address();
       if (!value || typeof value === 'string') return undefined;
-      return `http://${host}:${value.port}`;
+      return `${options.tls ? 'https' : 'http'}://${host}:${value.port}`;
     },
     listen() {
       return new Promise<void>((resolve, reject) => {

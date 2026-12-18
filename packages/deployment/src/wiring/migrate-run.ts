@@ -1,3 +1,4 @@
+import { pqPostgresTls } from '@agentdb/platform-runtime';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import pg from 'pg';
@@ -42,7 +43,9 @@ export async function runDeploymentMigrate(
   if (!adminPassword) {
     throw new Error('POSTGRES_PASSWORD is required for migration role provisioning');
   }
+  const ssl = pqPostgresTls(env);
   const adminConfig: pg.ClientConfig = {
+    ...(ssl ? { ssl } : {}),
     host: config.core.host,
     port: config.core.port,
     database: config.core.database,
@@ -79,7 +82,9 @@ async function migrateDatabase(
   for (const sql of databaseHardenStatements()) {
     await execSql(adminConfig, sql);
   }
+  const ssl = pqPostgresTls(env);
   const migratorConfig: pg.ClientConfig = {
+    ...(ssl ? { ssl } : {}),
     host: config.core.host,
     port: config.core.port,
     database: config.core.database,
@@ -91,6 +96,7 @@ async function migrateDatabase(
     await execSql(adminConfig, sql);
   }
   await installQueueSchema({
+    ...(ssl ? { ssl } : {}),
     host: config.core.host,
     port: config.core.port,
     database: config.core.database,

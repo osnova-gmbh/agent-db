@@ -1,3 +1,4 @@
+import type { ConnectionOptions } from 'node:tls';
 import { PgBoss } from 'pg-boss';
 
 export const QUEUE_RUNTIME_ROLES = ['agentdb_queue_api', 'agentdb_queue_coordinator'] as const;
@@ -49,6 +50,7 @@ export async function installQueueSchema(config: {
   database: string;
   user: string;
   password: string;
+  ssl?: ConnectionOptions;
 }): Promise<{ schemaVersion: number }> {
   const boss = new PgBoss({
     ...config,
