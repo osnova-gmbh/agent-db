@@ -1,8 +1,10 @@
 import type { PoolConfig, PoolClient } from 'pg';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  DEFAULT_PG_POOL_MAX,
   SERVICE_POOL_ROLES,
   createRuntimePools,
+  parsePoolMax,
   type DualPoolRoles,
   type PoolHandle,
 } from '../../packages/platform-runtime/src/index.ts';
@@ -76,6 +78,7 @@ describe('runtime dual pools', () => {
         database: 'agentdb',
         user: 'agentdb_api',
         password: 'api-secret',
+        max: DEFAULT_PG_POOL_MAX,
         options: '-c search_path=core,pg_catalog',
         connectionTimeoutMillis: 5_000,
         query_timeout: 2_000,
@@ -87,12 +90,14 @@ describe('runtime dual pools', () => {
         database: 'agentdb',
         user: 'agentdb_queue_api',
         password: 'queue-api-secret',
+        max: DEFAULT_PG_POOL_MAX,
         options: '-c search_path=pgboss,pg_catalog',
         connectionTimeoutMillis: 5_000,
         query_timeout: 2_000,
         statement_timeout: 2_000,
       },
     ]);
+    expect(DEFAULT_PG_POOL_MAX).toBe(48);
     await pools.connect();
     expect(fake.configs.map((config) => config.user)).toEqual(['agentdb_api', 'agentdb_queue_api']);
     await Promise.all([pools.close(), pools.close()]);
@@ -134,6 +139,55 @@ describe('runtime dual pools', () => {
           PoolClass: fake.PoolClass,
         }),
       ).toThrow(/POSTGRES_HOST_PORT/);
+      expect(fake.configs).toHaveLength(0);
+    },
+  );
+
+  it('configures pg.Pool max via env vars and explicit options with default 48', () => {
+    expect(parsePoolMax(undefined)).toBe(48);
+    const envFake = fakePoolFactory();
+    createRuntimePools({
+      service: 'api',
+      env: { ...passwords, AGENTDB_PG_POOL_MAX: '64' },
+      PoolClass: envFake.PoolClass,
+    });
+    expect(envFake.configs.map((config) => config.max)).toEqual([64, 64]);
+
+    const perSchemaFake = fakePoolFactory();
+    createRuntimePools({
+      service: 'api',
+      env: {
+        ...passwords,
+        AGENTDB_PG_POOL_MAX: '64',
+        AGENTDB_PG_CORE_POOL_MAX: '96',
+        AGENTDB_PG_QUEUE_POOL_MAX: '24',
+      },
+      PoolClass: perSchemaFake.PoolClass,
+    });
+    expect(perSchemaFake.configs.map((config) => config.max)).toEqual([96, 24]);
+
+    const optionFake = fakePoolFactory();
+    createRuntimePools({
+      service: 'api',
+      env: { ...passwords, AGENTDB_PG_POOL_MAX: '64' },
+      coreMax: 72,
+      queueMax: 16,
+      PoolClass: optionFake.PoolClass,
+    });
+    expect(optionFake.configs.map((config) => config.max)).toEqual([72, 16]);
+  });
+
+  it.each(['0', '-4', '1.5', '1025', 'invalid'])(
+    'rejects invalid pool max %s before construction',
+    (value) => {
+      const fake = fakePoolFactory();
+      expect(() =>
+        createRuntimePools({
+          service: 'api',
+          env: { ...passwords, AGENTDB_PG_POOL_MAX: value },
+          PoolClass: fake.PoolClass,
+        }),
+      ).toThrow(/AGENTDB_PG_POOL_MAX/);
       expect(fake.configs).toHaveLength(0);
     },
   );
