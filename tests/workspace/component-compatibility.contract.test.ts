@@ -1,68 +1,73 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   COMPONENT_KEYS,
-  evaluateComponentCompatibility,
-  loadComponentCompatibility,
-  type ComponentManifest,
-  type ComponentVersionRow,
+  SCHEMA_VERSION_PATTERN,
+  evaluateSchemaCompatibility,
+  loadSchemaCompatibility,
 } from '../../packages/db-core/src/index.ts';
 import { RELEASE_MANIFEST } from '../../packages/platform-runtime/src/index.ts';
 
-const manifest: ComponentManifest = RELEASE_MANIFEST.components;
-const matchingRows = (): ComponentVersionRow[] =>
-  COMPONENT_KEYS.map((component) => ({ component, version: manifest[component], metadata: {} }));
+const minRequiredVersion = RELEASE_MANIFEST.core.minRequiredVersion;
 
-describe('six-surface component compatibility', () => {
-  it('accepts exactly one exact row for every manifest component', () => {
-    expect(evaluateComponentCompatibility(manifest, matchingRows())).toEqual({
+describe('schema version readiness compatibility', () => {
+  it('accepts max(version) equal to or newer than minRequiredVersion', () => {
+    expect(minRequiredVersion).toMatch(SCHEMA_VERSION_PATTERN);
+    expect(evaluateSchemaCompatibility(minRequiredVersion, minRequiredVersion)).toEqual({
       compatible: true,
+      currentVersion: minRequiredVersion,
+      minRequiredVersion,
+      failures: [],
+    });
+    expect(evaluateSchemaCompatibility(minRequiredVersion, '20261218020000')).toEqual({
+      compatible: true,
+      currentVersion: '20261218020000',
+      minRequiredVersion,
       failures: [],
     });
   });
 
-  it.each(COMPONENT_KEYS)('identifies an independently missing %s component', (component) => {
-    const result = evaluateComponentCompatibility(
-      manifest,
-      matchingRows().filter((row) => row.component !== component),
+  it('rejects missing, malformed, and older schema versions', () => {
+    expect(evaluateSchemaCompatibility(minRequiredVersion, null)).toEqual({
+      compatible: false,
+      currentVersion: null,
+      minRequiredVersion,
+      failures: [{ reason: 'missing', minRequiredVersion }],
+    });
+    expect(evaluateSchemaCompatibility(minRequiredVersion, '   ')).toEqual({
+      compatible: false,
+      currentVersion: null,
+      minRequiredVersion,
+      failures: [{ reason: 'missing', minRequiredVersion }],
+    });
+    expect(evaluateSchemaCompatibility(minRequiredVersion, '000217')).toEqual({
+      compatible: false,
+      currentVersion: '000217',
+      minRequiredVersion,
+      failures: [{ reason: 'invalid_version', minRequiredVersion, actualVersion: '000217' }],
+    });
+    expect(evaluateSchemaCompatibility(minRequiredVersion, '20261218000800')).toEqual({
+      compatible: false,
+      currentVersion: '20261218000800',
+      minRequiredVersion,
+      failures: [{ reason: 'behind', minRequiredVersion, actualVersion: '20261218000800' }],
+    });
+  });
+
+  it('rejects an invalid minRequiredVersion contract argument', () => {
+    expect(() => evaluateSchemaCompatibility('not-a-timestamp', minRequiredVersion)).toThrow(
+      RangeError,
     );
-    expect(result).toMatchObject({
-      compatible: false,
-      failures: [{ component, reason: 'missing' }],
-    });
   });
 
-  it.each(COMPONENT_KEYS)('identifies an independently mismatched %s component', (component) => {
-    const rows = matchingRows().map((row) =>
-      row.component === component ? { ...row, version: `${row.version}-drift` } : row,
-    );
-    const result = evaluateComponentCompatibility(manifest, rows);
-    expect(result).toMatchObject({
-      compatible: false,
-      failures: [{ component, reason: 'mismatch', actual: `${manifest[component]}-drift` }],
-    });
-  });
-
-  it('reports duplicate, unsupported, and blank rows deterministically without masking', () => {
-    const rows = matchingRows();
-    rows.push({ ...rows[0]! }, { component: 'release', version: '1' });
-    rows.find((row) => row.component === 'sdk')!.version = '  ';
-    expect(evaluateComponentCompatibility(manifest, rows)).toMatchObject({
-      compatible: false,
-      failures: [
-        { component: 'release', reason: 'unsupported' },
-        { component: 'product', reason: 'duplicate' },
-        { component: 'sdk', reason: 'blank' },
-      ],
-    });
-  });
-
-  it('loads only compatibility state and never consults the migration ledger', async () => {
-    const query = vi.fn().mockResolvedValue({ rows: matchingRows() });
-    await expect(loadComponentCompatibility({ query }, manifest)).resolves.toMatchObject({
+  it('queries core.schema_migrations max(version) and never queries core.component_versions', async () => {
+    const query = vi.fn().mockResolvedValue({ rows: [{ max_version: minRequiredVersion }] });
+    await expect(loadSchemaCompatibility({ query }, minRequiredVersion)).resolves.toMatchObject({
       compatible: true,
+      currentVersion: minRequiredVersion,
     });
     expect(query).toHaveBeenCalledOnce();
-    expect(query.mock.calls[0]![0]).toContain('core.component_versions');
-    expect(query.mock.calls[0]![0]).not.toContain('schema_migrations');
+    expect(query.mock.calls[0]![0]).toContain('core.schema_migrations');
+    expect(query.mock.calls[0]![0]).not.toContain('component_versions');
+    expect(COMPONENT_KEYS).toHaveLength(6);
   });
 });

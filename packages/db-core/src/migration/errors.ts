@@ -1,12 +1,12 @@
 /**
  * Typed migration-input failures.
  *
- * Filename grammar for the forward-only checksummed migration corpus:
- *   ^(\d{6})__([a-z][a-z0-9]*(?:_[a-z0-9]+)*)\.sql$
- * Sequence is a unique slot from 000001 through 999999. Gaps are reserved and
- * valid; discovery executes populated slots in ascending numeric order.
+ * Filename grammar for the UTC-timestamped checksummed migration corpus:
+ *   ^(\d{14})__([a-z][a-z0-9]*(?:_[a-z0-9]+)*)\.sql$
+ * Version is a unique UTC timestamp YYYYMMDDHHMMSS. Discovery executes
+ * unapplied versions in ascending timestamp order under set-based verification.
  *
- * Exit mapping used by later migrator CLI (this module is side-effect free):
+ * Exit mapping used by the migrator CLI (this module is side-effect free):
  *   0 success
  *   2 MALFORMED
  *   3 DUPLICATE
