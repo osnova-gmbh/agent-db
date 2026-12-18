@@ -4,7 +4,9 @@ import { createHttpJwksFetcher, JwksCache } from '@agentdb/deployment/auth';
 describe('bounded JWKS refresh', () => {
   it('coalesces concurrent unknown keys and throttles subsequent misses', async () => {
     const fetcher = {
-      fetch: vi.fn(async () => ({ keys: [{ kty: 'AKP' as const, alg: 'ML-DSA-65' as const, kid: 'known', pub: 'AA' }] })),
+      fetch: vi.fn(async () => ({
+        keys: [{ kty: 'AKP' as const, alg: 'ML-DSA-65' as const, kid: 'known', pub: 'AA' }],
+      })),
     };
     const cache = new JwksCache({ ttlMs: 60_000, maxEntries: 4, fetcher, requireHttps: true });
     const uri = 'https://idp.example/jwks';

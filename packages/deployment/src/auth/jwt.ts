@@ -160,13 +160,18 @@ export function verifyJwtSignature(
     throw authenticationRequired('jwt signature invalid');
   }
   const prefix = Buffer.from(
-    is65 ? '308207b2300b0609608648016503040312038207a100'
-         : '30820a32300b060960864801650304031303820a2100',
+    is65
+      ? '308207b2300b0609608648016503040312038207a100'
+      : '30820a32300b060960864801650304031303820a2100',
     'hex',
   );
   let valid = false;
   try {
-    const key = createPublicKey({ key: Buffer.concat([prefix, publicKey]), format: 'der', type: 'spki' });
+    const key = createPublicKey({
+      key: Buffer.concat([prefix, publicKey]),
+      format: 'der',
+      type: 'spki',
+    });
     valid = cryptoVerify(null, Buffer.from(signingInput, 'utf8'), key, signature);
   } catch {
     valid = false;

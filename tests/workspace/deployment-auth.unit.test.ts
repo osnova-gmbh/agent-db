@@ -41,7 +41,12 @@ function signJwt(
 
 function exportPublicJwk(publicKey: KeyObject, kid: string) {
   const der = publicKey.export({ format: 'der', type: 'spki' });
-  return { kty: 'AKP' as const, kid, alg: 'ML-DSA-65' as const, pub: der.subarray(-1952).toString('base64url') };
+  return {
+    kty: 'AKP' as const,
+    kid,
+    alg: 'ML-DSA-65' as const,
+    pub: der.subarray(-1952).toString('base64url'),
+  };
 }
 
 function createKeyMaterial() {
