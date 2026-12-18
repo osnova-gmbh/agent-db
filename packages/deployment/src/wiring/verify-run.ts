@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import pg from 'pg';
 import {
   discoverCoreMigrations,
-  evaluateComponentCompatibility,
+  loadSchemaCompatibility,
   runCoreMigrations,
   SECURITY_SNAPSHOT_QUERIES,
   assertSecurityInvariants,
@@ -58,17 +58,12 @@ export async function runDeploymentVerify(config: AgentDbDeploymentConfig): Prom
       ]),
     );
     assertSecurityInvariants(normalizeSecuritySnapshot(Object.fromEntries(entries)));
-    const componentRows = (
-      await client.query(
-        'SELECT component, version, metadata FROM core.component_versions ORDER BY component',
-      )
-    ).rows;
-    const compatibility = evaluateComponentCompatibility(
-      RELEASE_MANIFEST.components,
-      componentRows,
+    const compatibility = await loadSchemaCompatibility(
+      client,
+      RELEASE_MANIFEST.core.minRequiredVersion,
     );
     if (!compatibility.compatible) {
-      throw new Error('component compatibility failed');
+      throw new Error('schema version compatibility failed');
     }
     const manifest = JSON.parse(
       readFileSync(join(repoRoot(), 'docs/release-manifest.json'), 'utf8'),

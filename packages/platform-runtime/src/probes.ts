@@ -1,5 +1,5 @@
 import { createServer, type Server } from 'node:http';
-import { evaluateComponentCompatibility, type ComponentVersionRow } from '@agentdb/db-core';
+import { loadSchemaCompatibility, type SchemaVersionQuery } from '@agentdb/db-core';
 import { RELEASE_MANIFEST } from './release-manifest.js';
 import type { RuntimePools } from './pools.js';
 import type { RuntimeServiceKind } from './roles.js';
@@ -48,13 +48,17 @@ async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T
   }
 }
 
-async function assertComponentCompatibility(core: RuntimePools['core']): Promise<void> {
-  const result = (await core.query(
-    'SELECT component, version, metadata FROM core.component_versions ORDER BY component',
-  )) as { rows: ComponentVersionRow[] };
-  const compatibility = evaluateComponentCompatibility(RELEASE_MANIFEST.components, result.rows);
+async function assertSchemaCompatibility(core: RuntimePools['core']): Promise<void> {
+  const client: SchemaVersionQuery = {
+    query: (text: string) =>
+      core.query(text) as Promise<{ rows: Array<{ max_version?: string | null }> }>,
+  };
+  const compatibility = await loadSchemaCompatibility(
+    client,
+    RELEASE_MANIFEST.core.minRequiredVersion,
+  );
   if (!compatibility.compatible) {
-    throw new Error('release component compatibility check failed');
+    throw new Error('schema version compatibility check failed');
   }
 }
 
@@ -113,7 +117,7 @@ export function createProbeServer(options: {
         withTimeout(
           Promise.all([
             options.pools.core.query('SELECT 1'),
-            assertComponentCompatibility(options.pools.core),
+            assertSchemaCompatibility(options.pools.core),
             options.pools.core.query(
               "SELECT mode FROM core.recovery_state WHERE state_key = 'singleton'",
             ),

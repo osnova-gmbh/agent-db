@@ -3,39 +3,77 @@ import { basename, join, sep } from 'node:path';
 import { checksumMigrationSql } from './normalize.js';
 import { MigrationInputError } from './errors.js';
 
-export const MIGRATION_FILENAME = /^(?<seq>\d{6})__(?<slug>[a-z][a-z0-9]*(?:_[a-z0-9]+)*)\.sql$/;
+export const MIGRATION_FILENAME =
+  /^(?<version>\d{14})__(?<slug>[a-z][a-z0-9]*(?:_[a-z0-9]+)*)\.sql$/;
 
 export const CORE_MIGRATIONS_REL = 'migrations/core';
 
 export type DiscoveredMigration = {
-  identity: string;
-  sequence: number;
+  version: string;
   slug: string;
+  identity: string;
   filename: string;
   path: string;
+  sha256: string;
   digest: string;
 };
 
-export function parseMigrationFilename(filename: string): { sequence: number; slug: string } {
+function assertValidUtcTimestamp(version: string, filename: string): void {
+  const year = Number(version.slice(0, 4));
+  const month = Number(version.slice(4, 6));
+  const day = Number(version.slice(6, 8));
+  const hour = Number(version.slice(8, 10));
+  const minute = Number(version.slice(10, 12));
+  const second = Number(version.slice(12, 14));
+  if (
+    year < 1970 ||
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > 31 ||
+    hour > 23 ||
+    minute > 59 ||
+    second > 59
+  ) {
+    throw new MigrationInputError('SEQUENCE', `invalid migration UTC timestamp: ${filename}`, {
+      identity: filename,
+    });
+  }
+  const date = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() + 1 !== month ||
+    date.getUTCDate() !== day ||
+    date.getUTCHours() !== hour ||
+    date.getUTCMinutes() !== minute ||
+    date.getUTCSeconds() !== second
+  ) {
+    throw new MigrationInputError('SEQUENCE', `invalid migration calendar date: ${filename}`, {
+      identity: filename,
+    });
+  }
+}
+
+export function parseMigrationFilename(filename: string): {
+  version: string;
+  slug: string;
+  identity: string;
+} {
   const match = MIGRATION_FILENAME.exec(filename);
   if (!match?.groups) {
     throw new MigrationInputError('MALFORMED', `malformed migration filename: ${filename}`, {
       identity: filename,
     });
   }
-  const seq = match.groups.seq;
+  const version = match.groups.version;
   const slug = match.groups.slug;
-  if (!seq || !slug) {
+  if (!version || !slug) {
     throw new MigrationInputError('MALFORMED', `malformed migration filename: ${filename}`, {
       identity: filename,
     });
   }
-  if (seq === '000000') {
-    throw new MigrationInputError('SEQUENCE', `migration sequence must be positive: ${filename}`, {
-      identity: filename,
-    });
-  }
-  return { sequence: Number(seq), slug };
+  assertValidUtcTimestamp(version, filename);
+  return { version, slug, identity: `${version}__${slug}` };
 }
 
 export function discoverCoreMigrations(root: string): DiscoveredMigration[] {
@@ -57,7 +95,7 @@ export function discoverCoreMigrations(root: string): DiscoveredMigration[] {
     const st = statSync(join(dir, name));
     return st.isFile();
   });
-  const seenSeq = new Map<number, string>();
+  const seenVersion = new Map<string, string>();
   const seenName = new Set<string>();
   const discovered: DiscoveredMigration[] = [];
   for (const filename of files) {
@@ -67,26 +105,29 @@ export function discoverCoreMigrations(root: string): DiscoveredMigration[] {
       });
     }
     seenName.add(filename);
-    const { sequence, slug } = parseMigrationFilename(filename);
-    const prior = seenSeq.get(sequence);
+    const { version, slug, identity } = parseMigrationFilename(filename);
+    const prior = seenVersion.get(version);
     if (prior) {
-      throw new MigrationInputError('DUPLICATE', `duplicate migration sequence ${sequence}`, {
+      throw new MigrationInputError('DUPLICATE', `duplicate migration version ${version}`, {
         identity: filename,
       });
     }
-    seenSeq.set(sequence, filename);
+    seenVersion.set(version, filename);
     const path = join(dir, filename);
-    const digest = checksumMigrationSql(readFileSync(path));
+    const sha256 = checksumMigrationSql(readFileSync(path));
     discovered.push({
-      identity: `${String(sequence).padStart(6, '0')}__${slug}`,
-      sequence,
+      version,
       slug,
+      identity,
       filename,
       path,
-      digest,
+      sha256,
+      digest: sha256,
     });
   }
-  discovered.sort((a, b) => a.sequence - b.sequence || a.filename.localeCompare(b.filename));
+  discovered.sort(
+    (a, b) => a.version.localeCompare(b.version) || a.filename.localeCompare(b.filename),
+  );
   return discovered;
 }
 

@@ -25487,7 +25487,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "000217__operator_bootstrap"
+            "const": "20261218000900__event_envelopes_signals_and_evolution"
           },
           "queueSurface": {
             "type": "string",
@@ -35272,7 +35272,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "000217__operator_bootstrap"
+            "const": "20261218000900__event_envelopes_signals_and_evolution"
           },
           "api": {
             "type": "string",

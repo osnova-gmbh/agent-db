@@ -1,11 +1,7 @@
 import { quoteIdent, rolePlan } from '../roles/plan.js';
 
-/** M0 foundation objects plus the runner ledger. */
-export const BOOTSTRAP_CORE_TABLES = [
-  'schema_migrations',
-  'component_versions',
-  'idempotency_records',
-] as const;
+/** Core foundation tables plus the migration ledger. */
+export const BOOTSTRAP_CORE_TABLES = ['schema_migrations', 'idempotency_records'] as const;
 
 /** Runtime identities that receive USAGE on core. Health is omitted on purpose. */
 export const CORE_RUNTIME_USAGE_ROLES = ['agentdb_api', 'agentdb_coordinator'] as const;

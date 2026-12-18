@@ -15,6 +15,7 @@
     { "path": "packages/db-core" },
     { "path": "packages/platform-runtime" },
     { "path": "packages/queue-boundary" },
+    { "path": "packages/hook-compiler" },
     { "path": "services/api" },
     { "path": "services/coordinator" },
     { "path": "services/agentdb" },

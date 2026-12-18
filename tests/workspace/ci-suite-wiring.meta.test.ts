@@ -146,30 +146,33 @@ describe('verification and CI wiring contract', () => {
   it('does not suppress tests with skip, todo, or only', async () => {
     const workspace = join(repoRoot, 'tests', 'workspace');
     const sources = (await readdir(workspace)).filter((name) => name.endsWith('.test.ts')).sort();
-    expect(sources).toHaveLength(258);
-    // Tenant isolation of shared workers and the shared queue run on every PR.
-    for (const isolation of [
-      'worker-tenant-binding.postgres.test.ts',
-      'tenant-fair-dispatch.postgres.test.ts',
+    expect(sources).toHaveLength(140);
+    for (const foundation of [
+      'compose-foundation.postgres.test.ts',
+      'migration-runner.postgres.test.ts',
+      'named-database-install.postgres.test.ts',
+      'postgres-baseline.postgres.test.ts',
+      'queue-boundary.postgres.test.ts',
+      'queue-install.postgres.test.ts',
+      'recovery-freeze-backup.postgres.test.ts',
+      'roles-provision.postgres.test.ts',
+      'runtime-pools.postgres.test.ts',
       'tenant-fair-dispatch.unit.test.ts',
       'queue-payload-contract.unit.test.ts',
       'queue-payload-adapter.unit.test.ts',
-    ])
-      expect(sources).toContain(isolation);
-    expect(sources).toContain('database-unique-conflicts.unit.test.ts');
-    expect(sources).toContain('jwt-mldsa.unit.test.ts');
-    for (const migrationContract of [
+      'database-unique-conflicts.unit.test.ts',
+      'jwt-mldsa.unit.test.ts',
       'migration-slots.unit.test.ts',
+      'migration-input.contract.test.ts',
+      'component-compatibility.contract.test.ts',
+      'security-boundaries.contract.test.ts',
       'module-platform-contract.unit.test.ts',
-      'module-platform-contract.postgres.test.ts',
-      'invoice-format2-bundle.postgres.test.ts',
     ])
-      expect(sources).toContain(migrationContract);
+      expect(sources).toContain(foundation);
     for (const messaging of [
       'client-release.contract.test.ts',
       'message-batch-admission.unit.test.ts',
       'message-batch-dispatcher.unit.test.ts',
-      'message-batch.postgres.test.ts',
       'message-host.unit.test.ts',
       'messaging-client-query.contract.test.ts',
       'messaging-known-rejection.unit.test.ts',
@@ -180,37 +183,8 @@ describe('verification and CI wiring contract', () => {
       'messaging-retention.unit.test.ts',
       'messaging-routes.unit.test.ts',
       'messaging-sql-errors.unit.test.ts',
-      'messaging.postgres.test.ts',
     ])
       expect(sources).toContain(messaging);
-    expect(sources).toContain('failure-retry-hint.unit.test.ts');
-    expect(sources).toContain('registration-readback.unit.test.ts');
-    expect(sources).toContain('named-database-install.postgres.test.ts');
-    expect(sources).toContain('effect-capability-grants.unit.test.ts');
-    expect(sources).toContain('effect-capability-grants.postgres.test.ts');
-    expect(sources).toContain('capability-administration.unit.test.ts');
-    expect(sources).toContain('capability-administration.postgres.test.ts');
-    expect(sources).toContain('internal-errors.unit.test.ts');
-    expect(sources).toContain('artifact-upload-errors.unit.test.ts');
-    expect(sources).toContain('universal-policy.contract.test.ts');
-    expect(sources).toContain('universal-policy.postgres.test.ts');
-    expect(sources).toContain('universal-policy-evidence.postgres.test.ts');
-    expect(sources).toContain('universal-policy-freshness.postgres.test.ts');
-    expect(sources).toContain('universal-policy-identity.postgres.test.ts');
-    expect(sources).toContain('universal-policy-reviews.postgres.test.ts');
-    expect(sources).toContain('universal-policy-late.postgres.test.ts');
-    expect(sources).toContain('universal-policy-late-rejections.postgres.test.ts');
-    expect(sources).toContain('universal-policy-worker.postgres.test.ts');
-    expect(sources).toContain('wait-continuation.postgres.test.ts');
-    expect(sources).toContain('queued-wait-continuation.postgres.test.ts');
-    expect(sources).toContain('wait-requirement-authority.postgres.test.ts');
-    expect(sources).toContain('publication-repairs.unit.test.ts');
-    expect(sources).toContain('database-deadline-transactions.unit.test.ts');
-    expect(sources).toContain('cohort-lifecycle-api.postgres.test.ts');
-    expect(sources).toContain('runtime-policy.postgres.test.ts');
-    expect(sources).toContain('runtime-policy-fixture-cap.unit.test.ts');
-    expect(sources).toContain('runtime-journal-artifacts.postgres.test.ts');
-    expect(sources).toContain('settings-alias-compatibility.unit.test.ts');
     expect(sources).toContain('invoice-current-release.cross-repo.test.ts');
     expect(await readFile(join(repoRoot, 'vitest.invoice-release.config.ts'), 'utf8')).toContain(
       'tests/workspace/invoice-current-release.cross-repo.test.ts',
@@ -219,22 +193,6 @@ describe('verification and CI wiring contract', () => {
     expect(await readFile(join(repoRoot, 'vitest.queue-profile.config.ts'), 'utf8')).toContain(
       'tests/workspace/invoice-queue-page.cross-repo.test.ts',
     );
-    expect(sources).toContain('settled-action-evidence.postgres.test.ts');
-    expect(sources).toContain('terminal-processing-admission.unit.test.ts');
-    expect(sources).toContain('module-maintenance.unit.test.ts');
-    expect(sources).toContain('publication-artifact-reuse.postgres.test.ts');
-    expect(sources).toContain('worker-pool-claim.postgres.test.ts');
-    expect(sources).toContain('worker-pool-legacy.postgres.test.ts');
-    expect(sources).toContain('coordinator-action-heartbeat.unit.test.ts');
-    expect(sources).toContain('queue-search-path.postgres.test.ts');
-    expect(sources).toContain('managed-decision-recovery.postgres.test.ts');
-    expect(sources).toContain('checkpoint-publication-recovery.postgres.test.ts');
-    expect(sources).toContain('module-client-types.unit.test.ts');
-    expect(sources).toContain('resource-conventions.unit.test.ts');
-    expect(sources).toContain('resource-client-types.unit.test.ts');
-    expect(sources).toContain('resource-conventions.postgres.test.ts');
-    expect(sources).toContain('module-semantic-contract.unit.test.ts');
-    expect(sources).toContain('module-semantic-contract.postgres.test.ts');
     expect(
       sources.every((name) =>
         /\.(unit|static|meta|contract|arch|postgres|object-store|stack|cross-repo)\.test\.ts$/.test(

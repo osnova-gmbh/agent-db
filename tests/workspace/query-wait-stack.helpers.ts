@@ -435,7 +435,7 @@ export async function startQueryWaitStack(options: {
           await applyPending(
             lock.client,
             discoverCoreMigrations(repoRoot).filter(
-              (m) => m.sequence <= options.historicalMigrationCeiling!,
+              (m) => m.version <= String(options.historicalMigrationCeiling!),
             ),
           );
         } finally {
