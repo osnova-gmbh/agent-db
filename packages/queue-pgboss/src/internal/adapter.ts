@@ -4,6 +4,9 @@ import type { PgBossAdapterFactories, PgBossConnection } from '../types.js';
 import { definePgBossAdapterFactories } from '../types.js';
 import { assertQueuePayload } from './payload-contract.js';
 
+/** Completed pg-boss jobs are retained for 15 minutes instead of pg-boss's 7-day default. */
+export const COMPLETED_JOB_RETENTION_SECONDS = 900;
+
 function createBoss(connection: PgBossConnection, coordinator: boolean): PgBoss {
   const boss = new PgBoss({
     ...connection,
@@ -50,7 +53,22 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
     await boss.start();
     started = true;
     try {
-      await boss.createQueue('agentdb.work');
+      const existing =
+        typeof boss.getQueue === 'function' ? await boss.getQueue('agentdb.work') : null;
+      if (existing) {
+        if (
+          existing.deleteAfterSeconds !== COMPLETED_JOB_RETENTION_SECONDS &&
+          typeof boss.updateQueue === 'function'
+        ) {
+          await boss.updateQueue('agentdb.work', {
+            deleteAfterSeconds: COMPLETED_JOB_RETENTION_SECONDS,
+          });
+        }
+      } else {
+        await boss.createQueue('agentdb.work', {
+          deleteAfterSeconds: COMPLETED_JOB_RETENTION_SECONDS,
+        });
+      }
     } catch {
       /* queue may already exist */
     }
@@ -85,10 +103,20 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
         policy: 'exclusive',
         heartbeatSeconds: 60,
         expireInSeconds: 900,
+        deleteAfterSeconds: COMPLETED_JOB_RETENTION_SECONDS,
+      });
+    } else if (existing.deleteAfterSeconds !== COMPLETED_JOB_RETENTION_SECONDS) {
+      await boss.updateQueue(queueName, {
+        deleteAfterSeconds: COMPLETED_JOB_RETENTION_SECONDS,
       });
     }
     assertQueuePayload(queueName, { kind });
-    await boss.schedule(queueName, '* * * * *', { kind }, { retryLimit: 3, retryDelay: 60 });
+    await boss.schedule(
+      queueName,
+      '* * * * *',
+      { kind },
+      { retryLimit: 3, retryDelay: 60, deleteAfterSeconds: COMPLETED_JOB_RETENTION_SECONDS },
+    );
     await boss.work<{ kind: string }>(
       queueName,
       { batchSize: 1, localConcurrency: 1, pollingIntervalSeconds: 5 },
@@ -126,6 +154,11 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
           if (exclusive && existing.policy !== 'exclusive') {
             throw new Error('mailbox scan queue policy mismatch');
           }
+          if (existing.deleteAfterSeconds !== COMPLETED_JOB_RETENTION_SECONDS) {
+            await apiBoss.updateQueue(queue, {
+              deleteAfterSeconds: COMPLETED_JOB_RETENTION_SECONDS,
+            });
+          }
           knownQueues.add(queue);
           return;
         }
@@ -134,6 +167,7 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
             ...(exclusive ? { policy: 'exclusive' as const } : {}),
             ...(!oneActionReview ? { heartbeatSeconds: 60 } : {}),
             expireInSeconds: 900,
+            deleteAfterSeconds: COMPLETED_JOB_RETENTION_SECONDS,
           });
         } catch (error) {
           if (!(await apiBoss.getQueue(queue))) throw error;
@@ -149,6 +183,7 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
           {
             retryLimit: policy.retryLimit,
             retryDelay: policy.retryDelay,
+            deleteAfterSeconds: COMPLETED_JOB_RETENTION_SECONDS,
             ...(policy.startAfter ? { startAfter: new Date(policy.startAfter) } : {}),
             ...sendPriority(policy.priority),
             db: asDb(db),
@@ -177,6 +212,7 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
             data: { ...job.data },
             retryLimit: policy.retryLimit,
             retryDelay: policy.retryDelay,
+            deleteAfterSeconds: COMPLETED_JOB_RETENTION_SECONDS,
             ...(policy.startAfter ? { startAfter: new Date(policy.startAfter).toISOString() } : {}),
             ...priority,
           })),
@@ -241,6 +277,7 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
             key,
             retryLimit: 3,
             retryDelay: 60,
+            deleteAfterSeconds: COMPLETED_JOB_RETENTION_SECONDS,
           },
         );
       },
@@ -254,8 +291,28 @@ export function createPgBossAdapters(connection: PgBossConnection): PgBossAdapte
         assertQueuePayload(job.queue, job.payload);
         try {
           await ensureStarted();
-          await boss.createQueue(job.queue).catch(() => undefined);
-          await boss.send(job.queue, asPayload(job.payload), { singletonKey: job.jobId });
+          const existing =
+            typeof boss.getQueue === 'function' ? await boss.getQueue(job.queue) : null;
+          if (existing) {
+            if (
+              existing.deleteAfterSeconds !== COMPLETED_JOB_RETENTION_SECONDS &&
+              typeof boss.updateQueue === 'function'
+            ) {
+              await boss.updateQueue(job.queue, {
+                deleteAfterSeconds: COMPLETED_JOB_RETENTION_SECONDS,
+              });
+            }
+          } else {
+            await boss
+              .createQueue(job.queue, {
+                deleteAfterSeconds: COMPLETED_JOB_RETENTION_SECONDS,
+              })
+              .catch(() => undefined);
+          }
+          await boss.send(job.queue, asPayload(job.payload), {
+            singletonKey: job.jobId,
+            deleteAfterSeconds: COMPLETED_JOB_RETENTION_SECONDS,
+          });
         } catch (error) {
           throw new Error(error instanceof Error ? error.message : 'queue publish failed');
         }
