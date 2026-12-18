@@ -110,6 +110,15 @@ try {
   console.log(
     'PASS PostgreSQL 17: verified ML-DSA TLS1.3/X25519MLKEM768; plaintext, TLS1.2 and classical exchange refused',
   );
+  // The PG key is owned by the container's root:postgres. Give the host-side
+  // Node fixture its own mode-0600 copy without changing the server key's modes.
+  const nodeKey = join(dir, 'node-server.key');
+  writeFileSync(
+    nodeKey,
+    docker('run', '--rm', '-v', `${dir}:/certs:ro`, image, 'cat', '/certs/server.key'),
+    { mode: 0o600 },
+  );
+  env.AGENTDB_TLS_KEY_FILE = nodeKey;
   server = https.createServer(pqServerTls(env), (_req, res) => res.end('ok'));
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const options = { ...pqPostgresTls(env), host: '127.0.0.1', port: server.address().port };
