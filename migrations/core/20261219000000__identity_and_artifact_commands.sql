@@ -908,3 +908,33 @@ REVOKE ALL ON FUNCTION core.verify_worker_attempt(uuid, bytea, uuid, boolean) FR
 GRANT EXECUTE ON FUNCTION core.verify_worker_attempt(uuid, bytea, uuid, boolean)
   TO agentdb_api, agentdb_coordinator, agentdb_queue_api;
 GRANT USAGE ON SCHEMA core TO agentdb_queue_api;
+
+-- Provider callbacks arrive after the HTTP edge verified their signature. The baseline's
+-- actions carry no provider, credential account or operation to match a callback against, so
+-- no action can be bound to one: the command fails closed (not_found, HTTP 404) and changes
+-- nothing. A provider-aware action model must replace this body before callbacks can settle
+-- actions.
+CREATE FUNCTION core.cmd_provider_callback(
+  p_provider text,
+  p_account text,
+  p_operation text,
+  p_key text,
+  p_delivery text,
+  p_result text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $$
+BEGIN
+  PERFORM core.fail_closed('not_found', 'provider callback action');
+  RETURN NULL;
+END;
+$$;
+ALTER FUNCTION core.cmd_provider_callback(text, text, text, text, text, text)
+  OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.cmd_provider_callback(text, text, text, text, text, text)
+  FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION core.cmd_provider_callback(text, text, text, text, text, text)
+  TO agentdb_api, agentdb_coordinator;

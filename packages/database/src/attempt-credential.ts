@@ -79,9 +79,10 @@ export function buildVerifyAttemptTokenQuery(input: VerifyAttemptTokenInput): {
 export function assertVerifiedAttemptRow(
   row: VerifiedAttemptRow | undefined,
   expectedGeneration?: number,
+  missingCode: 'stale_attempt' | 'authentication_required' = 'stale_attempt',
 ): VerifiedAttemptRow {
   if (!row) {
-    requireAttemptCredential('authentication_required', 'invalid or expired attempt credential');
+    requireAttemptCredential(missingCode, 'invalid or expired attempt credential');
   }
   if (expectedGeneration !== undefined && row.generation !== expectedGeneration) {
     requireAttemptCredential('stale_attempt', 'generation');
