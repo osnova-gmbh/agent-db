@@ -30,6 +30,7 @@
     "test:stack": "node scripts/suite-failure-fixture.mjs stack && pnpm build && vitest run --project stack",
     "test:runtime": "pnpm build && vitest run --config tests/runtime.config.ts",
     "test:suite-failures": "node scripts/validate-suite-failures.mjs",
+    "pre-pr": "node scripts/pre-pr-check.mjs",
     "import-smoke": "pnpm --filter @agentdb/workspace-tests exec node import-smoke.mjs",
     "verify:clean-build": "node scripts/verify-clean-build.mjs",
     "check:spec-provenance": "node scripts/check-normative-spec.mjs",
@@ -54,7 +55,8 @@
     "pgboss:spike": "node scripts/pgboss-spike.mjs",
     "verify:pristine": "node scripts/verify-pristine.mjs --pristine",
     "verify": "node scripts/verify-pristine.mjs",
-    "gate:foundation": "node scripts/validate-foundation.mjs"
+    "gate:foundation": "node scripts/validate-foundation.mjs",
+    "prepare": "git config core.hooksPath .githooks || true"
   },
   "devDependencies": {
     "@noble/post-quantum": "0.8.0",
