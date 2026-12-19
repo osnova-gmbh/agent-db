@@ -21,7 +21,7 @@ export const RELEASE_MANIFEST = {
     schema: '20261218020000__governance_hooks_and_business_rules',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: '76d19319e7a927e8b40e2bec1218c4421b0eacb1192833aa7ca8554f52710be8',
+    openapi: '553105a778291478113eb261acfc4f353f6419a357330e99e1136a8297dc67ef',
     sdk: '1/0.1.12',
   },
   api: {
@@ -80,7 +80,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: '65f9406af830430a969e4bbb52d589b362d3bbbeb6b7ed18fe197f047ea3fb36',
-    python: '02855d9cb3fea7a9cd1e89cea0941d792b66489facbe75c5d5ddecb10865edbe',
+    typescript: '95731cd98a997d53697dc94ebe6288fd031e4cdc33c905803b53291109af023e',
+    python: 'd4fd218a49b7902ece6eb62f3a568032032c3df4c3c62474d61d07932178a968',
   },
 } as const;
