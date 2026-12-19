@@ -15,9 +15,6 @@ const migrationsDir = join(repoRoot, 'migrations', 'core');
 const GATE_PATH_FUNCTIONS = [
   'begin_request',
   'switch_request_principal',
-  'lookup_identity',
-  'list_active_memberships',
-  'resolve_request_principal',
   'cmd_create_tenant',
   'cmd_transition_tenant',
   'cmd_resolve_principal',
@@ -26,6 +23,7 @@ const GATE_PATH_FUNCTIONS = [
   'cmd_finalize_artifact_upload',
   'cmd_get_artifact',
   'get_artifact_upload',
+  'bind_worker_attempt',
 ];
 
 function migrationSql(): string {

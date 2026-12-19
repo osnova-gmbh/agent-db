@@ -207,6 +207,15 @@ BEGIN
     PERFORM core.fail_closed('authentication_required', 'mismatched request context');
   END IF;
 
+  -- Row-level security reads the request GUCs, so establish them before any tenant-scoped
+  -- read; a failed check aborts the transaction and discards them.
+  PERFORM set_config('agentdb.scope', p_scope, true);
+  PERFORM set_config('agentdb.tenant_id', COALESCE(p_tenant_id::text, ''), true);
+  PERFORM set_config('agentdb.principal_id', p_principal_id::text, true);
+  PERFORM set_config('agentdb.request_id', p_request_id::text, true);
+  PERFORM set_config('agentdb.correlation_id', p_correlation_id::text, true);
+  PERFORM set_config('agentdb.attempt_id', COALESCE(p_attempt_id::text, ''), true);
+
   SELECT kind, status INTO v_kind, v_status
     FROM core.principals
    WHERE principal_id = p_principal_id;
@@ -251,12 +260,6 @@ BEGIN
     END IF;
   END IF;
 
-  PERFORM set_config('agentdb.scope', p_scope, true);
-  PERFORM set_config('agentdb.tenant_id', COALESCE(p_tenant_id::text, ''), true);
-  PERFORM set_config('agentdb.principal_id', p_principal_id::text, true);
-  PERFORM set_config('agentdb.request_id', p_request_id::text, true);
-  PERFORM set_config('agentdb.correlation_id', p_correlation_id::text, true);
-  PERFORM set_config('agentdb.attempt_id', COALESCE(p_attempt_id::text, ''), true);
 END;
 $$;
 ALTER FUNCTION core.begin_request(text, uuid, uuid, uuid, uuid, uuid) OWNER TO agentdb_owner;
@@ -304,76 +307,6 @@ $$;
 ALTER FUNCTION core.switch_request_principal(uuid) OWNER TO agentdb_owner;
 REVOKE ALL ON FUNCTION core.switch_request_principal(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION core.switch_request_principal(uuid) TO agentdb_api, agentdb_coordinator;
-
--- Principal directory readers (authentication runs before any tenant context exists).
-CREATE FUNCTION core.lookup_identity(p_issuer text, p_subject text)
-RETURNS TABLE (principal_id uuid, kind text, status text)
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = pg_catalog
-AS $$
-  SELECT p.principal_id, p.kind, p.status
-    FROM core.principal_identities i
-    JOIN core.principals p ON p.principal_id = i.principal_id
-   WHERE i.issuer = lower(btrim(p_issuer))
-     AND i.subject = btrim(p_subject)
-     AND i.revoked_at IS NULL;
-$$;
-ALTER FUNCTION core.lookup_identity(text, text) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.lookup_identity(text, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION core.lookup_identity(text, text) TO agentdb_api, agentdb_coordinator;
-
-CREATE FUNCTION core.list_active_memberships(p_principal_id uuid)
-RETURNS TABLE (tenant_id uuid)
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = pg_catalog
-AS $$
-  SELECT m.tenant_id
-    FROM core.memberships m
-    JOIN core.tenants t ON t.tenant_id = m.tenant_id
-   WHERE m.principal_id = p_principal_id
-     AND m.revoked_at IS NULL
-     AND m.valid_from <= clock_timestamp()
-     AND (m.valid_until IS NULL OR m.valid_until > clock_timestamp())
-     AND t.lifecycle = 'active'
-   ORDER BY m.tenant_id;
-$$;
-ALTER FUNCTION core.list_active_memberships(uuid) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.list_active_memberships(uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION core.list_active_memberships(uuid) TO agentdb_api, agentdb_coordinator;
-
-CREATE FUNCTION core.resolve_request_principal(p_issuer text, p_subject text)
-RETURNS TABLE (principal_id uuid, kind text, status text, tenant_id uuid)
-LANGUAGE sql
-STABLE
-SECURITY DEFINER
-SET search_path = pg_catalog
-AS $$
-  SELECT p.principal_id, p.kind, p.status, m.tenant_id
-    FROM core.principal_identities i
-    JOIN core.principals p ON p.principal_id = i.principal_id
-    LEFT JOIN LATERAL (
-      SELECT a.tenant_id
-        FROM core.memberships a
-        JOIN core.tenants t ON t.tenant_id = a.tenant_id
-       WHERE a.principal_id = p.principal_id
-         AND a.revoked_at IS NULL
-         AND a.valid_from <= clock_timestamp()
-         AND (a.valid_until IS NULL OR a.valid_until > clock_timestamp())
-         AND t.lifecycle = 'active'
-    ) m ON true
-   WHERE i.issuer = lower(btrim(p_issuer))
-     AND i.subject = btrim(p_subject)
-     AND i.revoked_at IS NULL
-   ORDER BY m.tenant_id;
-$$;
-ALTER FUNCTION core.resolve_request_principal(text, text) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.resolve_request_principal(text, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION core.resolve_request_principal(text, text)
-  TO agentdb_api, agentdb_coordinator;
 
 -- Tenant lifecycle, principal resolution and membership commands.
 CREATE FUNCTION core.cmd_create_tenant(
@@ -863,3 +796,48 @@ $$;
 ALTER FUNCTION core.get_artifact_upload(uuid) OWNER TO agentdb_owner;
 REVOKE ALL ON FUNCTION core.get_artifact_upload(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION core.get_artifact_upload(uuid) TO agentdb_api, agentdb_coordinator;
+
+-- Binds a worker request that carries an attempt to that attempt's tenant: the attempt token
+-- must match an active, unexpired attempt leased to this request's worker principal. Any
+-- other credential fails closed as authentication_required (HTTP 401).
+CREATE FUNCTION core.bind_worker_attempt(p_attempt_id uuid, p_attempt_token text)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $$
+DECLARE
+  v_principal uuid := core.current_principal_id();
+  v_tenant uuid;
+BEGIN
+  IF core.current_scope() IS DISTINCT FROM 'worker' OR v_principal IS NULL THEN
+    PERFORM core.fail_closed('permission_denied', 'worker context required');
+  END IF;
+  IF p_attempt_id IS NULL OR p_attempt_token IS NULL OR btrim(p_attempt_token) = '' THEN
+    PERFORM core.fail_closed('authentication_required', 'attempt credential');
+  END IF;
+  -- Attempts are tenant rows: read them with platform visibility, then narrow to the tenant.
+  PERFORM set_config('agentdb.scope', 'platform', true);
+  SELECT wa.tenant_id INTO v_tenant
+    FROM core.work_attempts wa
+    LEFT JOIN core.pool_workers pw
+      ON pw.tenant_id = wa.tenant_id AND pw.worker_id = wa.worker_id
+   WHERE wa.attempt_id = p_attempt_id
+     AND wa.attempt_token_sha256 = sha256(convert_to(btrim(p_attempt_token), 'UTF8'))
+     AND wa.lifecycle = 'active'
+     AND wa.lease_expires_at > clock_timestamp()
+     AND (
+       wa.worker_id IS NULL
+       OR (pw.principal_id = v_principal AND pw.revoked_at IS NULL AND pw.status <> 'revoked')
+     );
+  PERFORM set_config('agentdb.scope', 'worker', true);
+  IF v_tenant IS NULL THEN
+    PERFORM core.fail_closed('authentication_required', 'attempt credential');
+  END IF;
+  PERFORM set_config('agentdb.tenant_id', v_tenant::text, true);
+  PERFORM set_config('agentdb.attempt_id', p_attempt_id::text, true);
+END;
+$$;
+ALTER FUNCTION core.bind_worker_attempt(uuid, text) OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.bind_worker_attempt(uuid, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION core.bind_worker_attempt(uuid, text) TO agentdb_api, agentdb_coordinator;
