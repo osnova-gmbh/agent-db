@@ -37,6 +37,7 @@ import { dispatchSpecializationHttp } from './specialization-routes.js';
 import { dispatchProcessingEventsHttp } from './routes-processing-events.js';
 import { dispatchRuntimeAuditHttp } from './routes-runtime-audit.js';
 import { dispatchGovernanceHttp } from './routes-governance.js';
+import { dispatchBusinessRulesHttp } from './routes-business-rules.js';
 import { dispatchUniversalPolicyHttp } from './routes-universal-policy.js';
 import { dispatchModuleHttp } from './module-routes.js';
 import { dispatchQueueHttp } from './routes-queue.js';
@@ -320,6 +321,8 @@ export async function dispatchHttp(
     listQuery as Record<string, unknown> | undefined,
   );
   if (module !== undefined) return module;
+  const businessRules = await dispatchBusinessRulesHttp(method, path, body, command);
+  if (businessRules !== undefined) return businessRules;
   const universalPolicy = await dispatchUniversalPolicyHttp(method, path, body, command);
   if (universalPolicy !== undefined) return universalPolicy;
   const specialization = await dispatchSpecializationHttp(method, path, body, command, query);

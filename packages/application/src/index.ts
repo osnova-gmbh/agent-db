@@ -35,6 +35,7 @@ export type {
   FetchedQueueJob,
   QueueSendPolicy,
   QueueSqlExecutor,
+  ApiReadOnlyRequestScope,
   ApiRequestScope,
   ApiRequestUnitOfWorkPort,
   ClockPort,

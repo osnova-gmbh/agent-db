@@ -19,6 +19,10 @@ import { dispatchProcessingEventsCommand } from './processing-events.js';
 import { dispatchRuntimeAuditCommand } from './runtime-audit.js';
 import { dispatchGovernanceCommand, dispatchGovernanceQuery } from './governance.js';
 import { dispatchUniversalPolicyCommand } from './universal-policy.js';
+import {
+  dispatchBusinessRuleCommand,
+  dispatchBusinessRuleQuery,
+} from '../business-rules/commands.js';
 import { dispatchM5Command } from './dispatch-m5.js';
 import { dispatchWave1Command, dispatchWave1Query } from './wave1-http.js';
 import { dispatchModelSpendCommand } from './model-spend.js';
@@ -213,6 +217,7 @@ export function createCommandPort(client: SqlClient): ApiCoreCommandPort {
           const handled =
             dispatchModuleCommand(client, command.name, input, idempotencyKey) ??
             dispatchUniversalPolicyCommand(client, command.name, input, idempotencyKey, hash) ??
+            dispatchBusinessRuleCommand(client, command.name, input) ??
             dispatchGovernanceCommand(client, command.name, input, idempotencyKey, hash) ??
             dispatchSpecializationCommand(client, command.name, input, idempotencyKey, hash) ??
             dispatchProcessingEventsCommand(client, command.name, input, idempotencyKey, hash) ??
@@ -311,6 +316,8 @@ export function createQueryPort(client: SqlClient): ApiCoreQueryPort {
         return listDeadLetterWork(client, timelineQuery(input));
       }
       const provider = await dispatchProviderQuery(client, query.name, input);
+      const businessRules = dispatchBusinessRuleQuery(client, query.name, input);
+      if (businessRules !== undefined) return businessRules;
       const governance = dispatchGovernanceQuery(client, query.name, input);
       if (governance !== undefined) return governance;
       const specialization = dispatchSpecializationQuery(client, query.name, input);

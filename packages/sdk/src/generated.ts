@@ -11,6 +11,7 @@ export type ActionReviewClaimRequest = Record<string, never>;
 export type ActionReviewClaimResource = { tenantId: string; actionId: string; transitionVersion: number; jobId: string; deliveryGeneration: number };
 export type ActionReviewDecisionRequest = { deliveryGeneration: number; decision: 'approve' | 'reject' | 'ignore' };
 export type ActivateTenantRequest = { expectedVersion: number };
+export type ActiveBusinessRulesResource = { etag: string; items: ReadonlyArray<Record<string, unknown>> };
 export type AddTaskDependencyRequest = { predecessorTaskId: string; condition?: 'completed' | 'terminal' };
 export type AdmitCaseIntakeTriageRequest = { installationId?: string; inputAttachments?: ReadonlyArray<InputAttachment> };
 export type AdmitMailboxAttachmentRequest = { deliveryGeneration: number; admission: AdmitProcessingIntakeRequest };
@@ -30,6 +31,12 @@ export type AttemptResource = { attemptId: string; generation?: number; lifecycl
 export type AttentionResource = { attentionId: string; caseId: string; reason: string; lifecycle: 'open' | 'resolved'; version?: number };
 export type BindPolicyRequest = { installationId: string; policyVersionId: string; expectedVersion: number; required: boolean; active: boolean };
 export type BindUniversalPolicyRequest = { contractVersion: 'universal-policy.v1'; scope: 'platform' | 'organization' | 'agent' | 'agent_user'; policyVersionId: string; agentId: unknown; representedUserPrincipalId: unknown; expectedVersion: number; active: boolean };
+export type BusinessRuleBindRequest = { versionId: string; scopeLevel: 'system' | 'tenant' | 'agent_group' | 'agent' | 'agent_user'; groupId?: string; agentId?: string; userId?: string; active?: boolean };
+export type BusinessRuleBindingResource = { bindingId: unknown; versionId: string; setKey: string; scopeLevel: 'system' | 'tenant' | 'agent_group' | 'agent' | 'agent_user'; active: boolean; replaced: ReadonlyArray<string> };
+export type BusinessRuleEvaluateRequest = { setKey?: string; agentId?: string; userId?: string; groupIds?: ReadonlyArray<string>; facts: Record<string, unknown> };
+export type BusinessRuleEvaluationResource = { outcome: 'deny' | 'require_review' | 'require_decision' | 'decide_and_report' | 'allow'; decidedBy: { setKey?: string; versionId?: string }; items: ReadonlyArray<Record<string, unknown>>; signals: ReadonlyArray<Record<string, unknown>>; etag: string };
+export type BusinessRulePublishRequest = { setKey: string; displayName?: string; factsSchema: Record<string, unknown>; ruleAst: Record<string, unknown>; effect: 'deny' | 'require_review' | 'require_decision' | 'decide_and_report' | 'allow' | 'signal'; isWall?: boolean; rationale: string };
+export type BusinessRuleVersionResource = { setId: string; setKey: string; versionId: string; version: number; effect: 'deny' | 'require_review' | 'require_decision' | 'decide_and_report' | 'allow' | 'signal'; isWall: boolean; etag: string; contentSha256: string; replayed: boolean };
 export type CancelMessageRequest = { recipientId: string; messageId: string };
 export type CancelRunRequest = { expectedVersion: number };
 export type CapabilityGrantPage = { items: ReadonlyArray<CapabilityGrantResource>; nextCursor: string | null };
@@ -1218,5 +1225,29 @@ export class AgentDbClient {
 
   async releaseProcessingItem(path: { processingId: string }, options?: AgentDbRequestOptions): Promise<ProcessingItemReleaseResource> {
     return this.request('POST', `/v1/processing-items/${encodeURIComponent(path.processingId)}/release`, undefined, 'client', options);
+  }
+
+  async publishBusinessRule(input: BusinessRulePublishRequest, options?: AgentDbRequestOptions): Promise<BusinessRuleVersionResource> {
+    return this.request('POST', '/v1/business-rules/versions', input, 'client', options);
+  }
+
+  async publishPlatformBusinessRule(input: BusinessRulePublishRequest, options?: AgentDbRequestOptions): Promise<BusinessRuleVersionResource> {
+    return this.request('POST', '/v1/admin/business-rules/versions', input, 'platformAdmin', options);
+  }
+
+  async bindBusinessRule(input: BusinessRuleBindRequest, options?: AgentDbRequestOptions): Promise<BusinessRuleBindingResource> {
+    return this.request('POST', '/v1/business-rules/bindings', input, 'client', options);
+  }
+
+  async bindPlatformBusinessRule(input: BusinessRuleBindRequest, options?: AgentDbRequestOptions): Promise<BusinessRuleBindingResource> {
+    return this.request('POST', '/v1/admin/business-rules/bindings', input, 'platformAdmin', options);
+  }
+
+  async evaluateBusinessRules(input: BusinessRuleEvaluateRequest, options?: AgentDbRequestOptions): Promise<BusinessRuleEvaluationResource> {
+    return this.request('POST', '/v1/business-rules/evaluations', input, 'client', options);
+  }
+
+  async getActiveBusinessRules(path: { setKey: string }, options?: AgentDbRequestOptions): Promise<ActiveBusinessRulesResource> {
+    return this.request('GET', `/v1/business-rules/sets/${encodeURIComponent(path.setKey)}/active`, undefined, 'client', options);
   }
 }
