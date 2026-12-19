@@ -1,0 +1,459 @@
+import { createHash } from 'node:crypto';
+import type { ClientConfig } from 'pg';
+import { CommandError, type SqlClient } from '../sql.js';
+import { ingestSignal } from './signals.js';
+
+/**
+ * Module/schema control plane (slice 2A).
+ *
+ * `POST /v1/admin/tenants/{tenantId}/modules/apply` applies tenant module SQL through the
+ * owner-role migrator session held server-side, so coding agents never receive raw Postgres
+ * credentials. `GET /v1/admin/tenants/{tenantId}/modules` lists installations under tenant GUCs.
+ */
+export type ApplyMode = 'production' | 'dev';
+
+export interface ApplyTenantModuleInput {
+  readonly tenantId: string;
+  readonly actorPrincipalId: string;
+  readonly moduleKey: string;
+  readonly version: string;
+  readonly sql: string;
+  readonly maxSchema?: 'closed' | 'open';
+  readonly installationIds?: readonly string[];
+  readonly requestId?: string | null;
+}
+
+export interface ModuleViolation {
+  readonly code: string;
+  readonly object: string;
+  readonly hint: string;
+}
+
+export interface ApplyTenantModuleResult {
+  readonly status: 'applied' | 'unchanged';
+  readonly moduleKey: string;
+  readonly version: string;
+  readonly schemaName: string;
+  readonly revision: number;
+  readonly artifactSha256: string;
+  readonly grantedCapability: string;
+  readonly grantedPrincipalIds: readonly string[];
+}
+
+export interface TenantModuleView {
+  readonly moduleKey: string;
+  readonly version: string;
+  readonly schemaName: string;
+  readonly artifactSha256: string;
+  readonly status: string;
+  readonly maxSchema: string;
+  readonly revision: number;
+}
+
+/** Owner-role migrator session runner; compatible with `withMigratorClient` from `@agentdb/db-core`. */
+export type WithMigratorClient = <T>(
+  config: ClientConfig,
+  fn: (client: SqlClient) => Promise<T>,
+) => Promise<T>;
+
+/** Adapts db-core's `withMigratorClient` (which hands out a `pg.Client`) to `WithMigratorClient`. */
+export function adaptMigratorClient<C extends SqlClient>(
+  runner: <T>(config: ClientConfig, fn: (client: C) => Promise<T>) => Promise<T>,
+): WithMigratorClient {
+  return (config, fn) => runner(config, (client) => fn(client));
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const MODULE_KEY = /^[a-z][a-z0-9._-]{1,95}$/;
+const FORBIDDEN_SQL =
+  /\b(set\s+(session\s+)?role|reset\s+role|set\s+session\s+authorization|drop\s+schema|create\s+schema|alter\s+schema|create\s+role|alter\s+role|drop\s+role|set\s+search_path|copy\s+[^;]*\bprogram\b|create\s+extension)\b/i;
+const REPLACE_FUNCTION = /\bcreate\s+or\s+replace\s+function\b/i;
+
+export function tenantSchemaName(tenantId: string): string {
+  return `tenant_t_${tenantId.replaceAll('-', '')}`;
+}
+
+function quoteIdent(name: string): string {
+  return `"${name.replaceAll('"', '""')}"`;
+}
+
+function validateInput(input: ApplyTenantModuleInput): void {
+  if (!UUID.test(input.tenantId) || !UUID.test(input.actorPrincipalId))
+    throw new CommandError('validation_failed', 'tenantId and actor must be uuids');
+  if (!MODULE_KEY.test(input.moduleKey))
+    throw new CommandError('validation_failed', 'invalid moduleKey');
+  if (
+    input.version.length < 1 ||
+    input.version.length > 64 ||
+    input.version !== input.version.trim()
+  )
+    throw new CommandError('validation_failed', 'invalid version');
+  if (input.sql.trim().length === 0 || input.sql.length > 1_048_576)
+    throw new CommandError('validation_failed', 'sql must be 1..1048576 characters');
+  if (input.maxSchema !== undefined && input.maxSchema !== 'closed' && input.maxSchema !== 'open')
+    throw new CommandError('validation_failed', 'maxSchema must be closed|open');
+  for (const id of input.installationIds ?? [])
+    if (!UUID.test(id)) throw new CommandError('validation_failed', 'invalid installationId');
+}
+
+async function setPlatformContext(
+  client: SqlClient,
+  tenantId: string,
+  actor: string,
+): Promise<void> {
+  await client.query(
+    `SELECT set_config('agentdb.scope', 'platform', true),
+            set_config('agentdb.tenant_id', $1, true),
+            set_config('agentdb.principal_id', $2, true),
+            set_config('agentdb.group_ids', '', true)`,
+    [tenantId, actor],
+  );
+}
+
+class ModuleContractViolation extends Error {
+  constructor(readonly violations: readonly ModuleViolation[]) {
+    super('module_contract_violation');
+  }
+}
+
+/**
+ * Verifies that every ordinary table in the tenant schema has tenant_id as first primary-key
+ * column and forced GUC RLS with a policy that calls core.tenant_visible(tenant_id).
+ */
+export async function verifyTenantSchemaContract(
+  client: SqlClient,
+  schemaName: string,
+): Promise<ModuleViolation[]> {
+  const violations: ModuleViolation[] = [];
+  const tables = await client.query<{
+    relname: string;
+    relrowsecurity: boolean;
+    relforcerowsecurity: boolean;
+    first_pk: string | null;
+    has_policy: boolean;
+  }>(
+    `SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity,
+            (SELECT a.attname::text
+               FROM pg_constraint k
+               JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = k.conkey[1]
+              WHERE k.conrelid = c.oid AND k.contype = 'p') AS first_pk,
+            EXISTS (
+              SELECT 1 FROM pg_policy p
+               WHERE p.polrelid = c.oid
+                 AND pg_get_expr(p.polqual, p.polrelid) LIKE '%tenant_visible(tenant_id)%'
+                 AND pg_get_expr(p.polwithcheck, p.polrelid) LIKE '%tenant_visible(tenant_id)%'
+            ) AS has_policy
+       FROM pg_class c
+       JOIN pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = $1 AND c.relkind IN ('r', 'p')
+      ORDER BY c.relname`,
+    [schemaName],
+  );
+  for (const t of tables.rows) {
+    const object = `${schemaName}.${t.relname}`;
+    if (t.first_pk !== 'tenant_id') {
+      violations.push({
+        code: 'PRIMARY_KEY_NOT_TENANT_FIRST',
+        object,
+        hint: `Declare PRIMARY KEY (tenant_id, ...) on ${t.relname}; tenant_id must be the first primary-key column (found ${t.first_pk ?? 'none'}).`,
+      });
+    }
+    if (!t.relrowsecurity || !t.relforcerowsecurity) {
+      violations.push({
+        code: 'RLS_NOT_FORCED',
+        object,
+        hint: `Add ALTER TABLE ${t.relname} ENABLE ROW LEVEL SECURITY; ALTER TABLE ${t.relname} FORCE ROW LEVEL SECURITY;`,
+      });
+    }
+    if (!t.has_policy) {
+      violations.push({
+        code: 'MISSING_GUC_RLS_POLICY',
+        object,
+        hint: `Add CREATE POLICY ${t.relname}_isolation ON ${t.relname} USING (core.tenant_visible(tenant_id)) WITH CHECK (core.tenant_visible(tenant_id));`,
+      });
+    }
+  }
+  return violations;
+}
+
+async function authorize(
+  client: SqlClient,
+  input: ApplyTenantModuleInput,
+  mode: ApplyMode,
+  existing: { max_schema: string } | undefined,
+  replacesFunctions: boolean,
+): Promise<void> {
+  const grants = await client.query<{
+    module_key_pattern: string;
+    allow_replace_function: boolean;
+    allow_open_schema: boolean;
+  }>(
+    `SELECT module_key_pattern, allow_replace_function, allow_open_schema
+       FROM core.tenant_provisioner_grants
+      WHERE tenant_id = $1::uuid AND principal_id = $2::uuid AND revoked_at IS NULL
+        AND (module_key_pattern = '*' OR module_key_pattern = $3)`,
+    [input.tenantId, input.actorPrincipalId, input.moduleKey],
+  );
+  const isProvisioner = grants.rows.length > 0;
+  if (!isProvisioner && mode !== 'dev')
+    throw new CommandError('forbidden', 'principal is not an authorized tenant provisioner');
+  const mayReplace = mode === 'dev' || grants.rows.some((g) => g.allow_replace_function);
+  const mayOpen = mode === 'dev' || grants.rows.some((g) => g.allow_open_schema);
+  if (replacesFunctions && !mayReplace)
+    throw new CommandError(
+      'forbidden',
+      'CREATE OR REPLACE FUNCTION requires dev mode or a provisioner grant with allow_replace_function',
+    );
+  if ((input.maxSchema ?? existing?.max_schema ?? 'closed') === 'open' && !mayOpen)
+    throw new CommandError(
+      'forbidden',
+      'open maxSchema requires dev mode or a provisioner grant with allow_open_schema',
+    );
+}
+
+async function emitViolationSignal(
+  withMigrator: WithMigratorClient,
+  config: ClientConfig,
+  input: ApplyTenantModuleInput,
+  violations: readonly ModuleViolation[],
+  sqlSha: string,
+): Promise<void> {
+  await withMigrator(config, async (client) => {
+    await client.query('BEGIN');
+    try {
+      await setPlatformContext(client, input.tenantId, input.actorPrincipalId);
+      await ingestSignal(client, {
+        tenantId: input.tenantId,
+        actorPrincipalId: input.actorPrincipalId,
+        sourceIdentity: `module-control:${input.moduleKey}@${input.version}:${sqlSha.slice(0, 16)}`,
+        signalTypeKey: 'module.contract_violation',
+        severity: 'high',
+        recoverability: 'agent_replan',
+        consumerPlanes: ['coding_agent', 'controller'],
+        normalizedCode: 'MODULE_CONTRACT_VIOLATION',
+        requestId: input.requestId ?? null,
+        relatedObjects: [],
+        scopeRefs: {},
+        details: { moduleKey: input.moduleKey, version: input.version, violations },
+        sourceEvidence: { artifactSha256: sqlSha },
+        provenance: { producer: 'module-control-plane' },
+      });
+      await client.query('COMMIT');
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    }
+  });
+}
+
+export async function applyTenantModule(
+  withMigrator: WithMigratorClient,
+  config: ClientConfig,
+  input: ApplyTenantModuleInput,
+  options: { readonly mode?: ApplyMode } = {},
+): Promise<ApplyTenantModuleResult> {
+  validateInput(input);
+  const mode = options.mode ?? 'production';
+  const sqlSha = createHash('sha256').update(input.sql, 'utf8').digest('hex');
+  if (FORBIDDEN_SQL.test(input.sql))
+    throw new CommandError(
+      'validation_failed',
+      'module SQL may not change roles, schemas, search_path or extensions',
+    );
+  const schemaName = tenantSchemaName(input.tenantId);
+  const replacesFunctions = REPLACE_FUNCTION.test(input.sql);
+  let violations: readonly ModuleViolation[] = [];
+
+  const result = await withMigrator(config, async (client) => {
+    await client.query('BEGIN');
+    try {
+      await setPlatformContext(client, input.tenantId, input.actorPrincipalId);
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
+        `module-control:${input.tenantId}:${input.moduleKey}`,
+      ]);
+      const tenant = await client.query('SELECT 1 FROM core.tenants WHERE tenant_id = $1::uuid', [
+        input.tenantId,
+      ]);
+      if (tenant.rows.length === 0) throw new CommandError('not_found', 'tenant not found');
+      const existing = (
+        await client.query<{
+          module_version: string;
+          artifact_sha256: string;
+          revision: string;
+          max_schema: string;
+        }>(
+          `SELECT module_version, artifact_sha256, revision, max_schema
+             FROM core.tenant_module_installations
+            WHERE tenant_id = $1::uuid AND module_key = $2 FOR UPDATE`,
+          [input.tenantId, input.moduleKey],
+        )
+      ).rows[0];
+      await authorize(client, input, mode, existing, replacesFunctions);
+      const capability = `${input.moduleKey}.*`;
+      const unchanged =
+        existing !== undefined &&
+        existing.module_version === input.version &&
+        existing.artifact_sha256 === sqlSha;
+
+      if (!unchanged) {
+        if (existing !== undefined && existing.module_version === input.version)
+          throw new CommandError(
+            'version_conflict',
+            'version already applied with different SQL; publish a new version',
+          );
+        await client.query(`CREATE SCHEMA IF NOT EXISTS ${quoteIdent(schemaName)}`);
+        await client.query(`SET LOCAL search_path = ${quoteIdent(schemaName)}, pg_catalog`);
+        try {
+          await client.query(input.sql);
+        } catch (error) {
+          const e = error as { code?: string; message?: string };
+          throw new ModuleContractViolation([
+            {
+              code: 'MODULE_SQL_REJECTED',
+              object: `${schemaName}`,
+              hint: `PostgreSQL rejected the module SQL (${e.code ?? 'error'}): ${e.message ?? ''}. Fix the statement and re-apply; use IF NOT EXISTS for Day-2 re-applies.`,
+            },
+          ]);
+        }
+        await client.query('SET LOCAL search_path = pg_catalog');
+        const found = await verifyTenantSchemaContract(client, schemaName);
+        if (found.length > 0) throw new ModuleContractViolation(found);
+
+        await client.query(
+          `INSERT INTO core.modules (module_key, publication_authority)
+           VALUES ($1, 'tenant_provisioner') ON CONFLICT (module_key) DO NOTHING`,
+          [input.moduleKey],
+        );
+        await client.query(
+          `INSERT INTO core.module_versions (module_key, version, artifact_sha256, approved_by)
+           VALUES ($1, $2, $3, $4) ON CONFLICT (module_key, version) DO NOTHING`,
+          [input.moduleKey, input.version, sqlSha, input.actorPrincipalId],
+        );
+        await client.query(
+          `INSERT INTO core.tenant_module_installations
+             (tenant_id, module_key, module_version, schema_name, artifact_sha256, max_schema, applied_by)
+           VALUES ($1::uuid, $2, $3, $4, $5, $6, $7::uuid)
+           ON CONFLICT (tenant_id, module_key) DO UPDATE
+             SET module_version = EXCLUDED.module_version,
+                 artifact_sha256 = EXCLUDED.artifact_sha256,
+                 max_schema = EXCLUDED.max_schema,
+                 applied_by = EXCLUDED.applied_by,
+                 revision = core.tenant_module_installations.revision + 1,
+                 updated_at = clock_timestamp()`,
+          [
+            input.tenantId,
+            input.moduleKey,
+            input.version,
+            schemaName,
+            sqlSha,
+            input.maxSchema ?? existing?.max_schema ?? 'closed',
+            input.actorPrincipalId,
+          ],
+        );
+      }
+
+      // Auto-grant <moduleKey>.* to authorized provisioners, the applying actor and bound installations.
+      const principals = new Set<string>([input.actorPrincipalId]);
+      const provisioners = await client.query<{ principal_id: string }>(
+        `SELECT DISTINCT principal_id FROM core.tenant_provisioner_grants
+          WHERE tenant_id = $1::uuid AND revoked_at IS NULL
+            AND (module_key_pattern = '*' OR module_key_pattern = $2)`,
+        [input.tenantId, input.moduleKey],
+      );
+      for (const row of provisioners.rows) principals.add(row.principal_id);
+      for (const installationId of input.installationIds ?? []) {
+        const inst = await client.query<{ principal_id: string }>(
+          `SELECT principal_id FROM core.agent_installations
+            WHERE tenant_id = $1::uuid AND installation_id = $2::uuid`,
+          [input.tenantId, installationId],
+        );
+        const row = inst.rows[0];
+        if (!row) throw new CommandError('not_found', 'installation not found');
+        principals.add(row.principal_id);
+        await client.query(
+          `INSERT INTO core.agent_installation_modules (tenant_id, installation_id, module_key)
+           VALUES ($1::uuid, $2::uuid, $3) ON CONFLICT DO NOTHING`,
+          [input.tenantId, installationId, input.moduleKey],
+        );
+      }
+      for (const principalId of principals) {
+        await client.query(
+          `INSERT INTO core.capability_grants (tenant_id, principal_id, capability, scope)
+           SELECT $1::uuid, $2::uuid, $3, jsonb_build_object('moduleKey', $4::text)
+            WHERE NOT EXISTS (
+              SELECT 1 FROM core.capability_grants
+               WHERE tenant_id = $1::uuid AND principal_id = $2::uuid
+                 AND capability = $3 AND revoked_at IS NULL)`,
+          [input.tenantId, principalId, capability, input.moduleKey],
+        );
+      }
+      const final = (
+        await client.query<{ revision: string }>(
+          `SELECT revision FROM core.tenant_module_installations
+            WHERE tenant_id = $1::uuid AND module_key = $2`,
+          [input.tenantId, input.moduleKey],
+        )
+      ).rows[0];
+      await client.query('COMMIT');
+      return {
+        status: unchanged ? ('unchanged' as const) : ('applied' as const),
+        moduleKey: input.moduleKey,
+        version: input.version,
+        schemaName,
+        revision: Number(final?.revision ?? 1),
+        artifactSha256: sqlSha,
+        grantedCapability: capability,
+        grantedPrincipalIds: [...principals].sort(),
+      };
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      if (error instanceof ModuleContractViolation) {
+        violations = error.violations;
+        return undefined;
+      }
+      throw error;
+    }
+  });
+
+  if (result === undefined) {
+    await emitViolationSignal(withMigrator, config, input, violations, sqlSha);
+    throw new CommandError(
+      'module_contract_violation',
+      violations.map((v) => `${v.code} ${v.object}: ${v.hint}`).join(' | '),
+    );
+  }
+  return result;
+}
+
+/** `GET /v1/admin/tenants/{tenantId}/modules`; runs inside the caller's read-only GUC transaction. */
+export async function listTenantModules(
+  client: SqlClient,
+  input: { readonly tenantId: string },
+): Promise<{ modules: TenantModuleView[] }> {
+  if (!UUID.test(input.tenantId)) throw new CommandError('validation_failed', 'invalid tenantId');
+  const rows = await client.query<{
+    module_key: string;
+    module_version: string;
+    schema_name: string;
+    artifact_sha256: string;
+    status: string;
+    max_schema: string;
+    revision: string;
+  }>(
+    `SELECT module_key, module_version, schema_name, artifact_sha256, status, max_schema, revision
+       FROM core.tenant_module_installations
+      WHERE tenant_id = $1::uuid ORDER BY module_key`,
+    [input.tenantId],
+  );
+  return {
+    modules: rows.rows.map((r) => ({
+      moduleKey: r.module_key,
+      version: r.module_version,
+      schemaName: r.schema_name,
+      artifactSha256: r.artifact_sha256,
+      status: r.status,
+      maxSchema: r.max_schema,
+      revision: Number(r.revision),
+    })),
+  };
+}

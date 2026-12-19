@@ -12,6 +12,7 @@ export const RELEASE_MANIFEST = {
       '20261218000700__hierarchical_token_and_spend_budgets',
       '20261218000800__shared_outbox_messaging',
       '20261218000900__event_envelopes_signals_and_evolution',
+      '20261218010000__module_control_plane',
       '20261218020000__governance_hooks_and_business_rules',
     ],
   },
