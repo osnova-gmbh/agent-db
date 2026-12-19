@@ -432,8 +432,9 @@ describe('filesystem artifact root checks and readiness', () => {
     });
   });
 
+  // root ignores directory permission bits, so the EACCES path cannot occur in a root container.
   it('rejects a root that is not writable', async () => {
-    if (POSIX) {
+    if (POSIX && process.getuid?.() !== 0) {
       await chmod(root, 0o500);
       await expect(assertFilesystemArtifactRoot(root)).rejects.toMatchObject({
         code: 'unavailable',
