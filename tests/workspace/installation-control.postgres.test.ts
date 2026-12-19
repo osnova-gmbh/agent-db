@@ -1,0 +1,424 @@
+import { execFile } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { promisify } from 'node:util';
+import { fileURLToPath } from 'node:url';
+import pg from 'pg';
+import { describe, expect, it } from 'vitest';
+import {
+  ROLE_CANARY_ENV,
+  provisionRoleStatements,
+} from '../../packages/db-core/src/roles/index.ts';
+import { runCoreMigrations } from '../../packages/db-core/src/migration/index.ts';
+import { withTenantGucTransaction } from '../../packages/database/src/signals.ts';
+import { dispatchInstallationControlCommand } from '../../packages/database/src/commands/installation-control.ts';
+import {
+  parseInstallationSuccessorRequest,
+  parsePublishModelPriceRequest,
+} from '../../packages/contracts/src/installation-control.ts';
+import {
+  planWorkerRotation,
+  hashWorkerToken,
+} from '../../packages/deployment/src/installations/index.ts';
+
+/**
+ * Slice 2B on a migrated PG17 as agentdb_api: model price publication and atomic
+ * single-queue installation successor. Set AGENTDB_TEST_EXTERNAL_PG_PORT to reuse an
+ * already running server instead of starting the Docker image.
+ */
+const execFileAsync = promisify(execFile);
+const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
+const CANARY = 'CANARY_installation_control_pg17_do_not_print';
+const external = process.env['AGENTDB_TEST_EXTERNAL_PG_PORT'];
+const testPort = external ?? process.env['AGENTDB_INSTALLATION_TEST_PORT'] ?? '55448';
+const dockerBin = process.env['AGENTDB_DOCKER_BIN'] ?? 'docker';
+const pgImage = process.env['AGENTDB_POSTGRES_IMAGE'] ?? 'agentdb-postgres:17';
+
+function roleConfig(user: string, password = CANARY): pg.ClientConfig {
+  return {
+    host: '127.0.0.1',
+    port: Number(testPort),
+    connectionTimeoutMillis: 5_000,
+    user,
+    password,
+    database: 'agentdb',
+  };
+}
+
+async function startEphemeralPostgres(containerName: string): Promise<void> {
+  await execFileAsync(dockerBin, ['rm', '-f', containerName]).catch(() => undefined);
+  const args = [
+    'run',
+    '-d',
+    '--rm',
+    '--name',
+    containerName,
+    '--cpus',
+    '1',
+    '--memory',
+    '1g',
+    '-p',
+    `127.0.0.1:${testPort}:5432`,
+    '-e',
+    'POSTGRES_USER=agentdb_local',
+    '-e',
+    'POSTGRES_PASSWORD=replace-me-local-only',
+    '-e',
+    'POSTGRES_DB=agentdb',
+    '-e',
+    'POSTGRES_INITDB_ARGS=--encoding=UTF8 --locale=C.UTF-8',
+    '-e',
+    'LANG=C.UTF-8',
+    '-e',
+    'LC_ALL=C.UTF-8',
+  ];
+  const extraLabel = process.env['AGENTDB_DOCKER_LABEL'];
+  if (extraLabel) args.push('--label', extraLabel);
+  args.push(pgImage, 'postgres', '-c', 'statement_timeout=30s', '-c', 'max_connections=50');
+  await execFileAsync(dockerBin, args);
+  const deadline = Date.now() + 45_000;
+  while (Date.now() < deadline) {
+    const probe = new pg.Client(roleConfig('agentdb_local', 'replace-me-local-only'));
+    const ok = await probe.connect().then(
+      () => probe.end().then(() => true),
+      () =>
+        probe.end().then(
+          () => false,
+          () => false,
+        ),
+    );
+    if (ok) return;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error(`PostgreSQL 17 container ${containerName} did not become ready in time`);
+}
+
+async function adminSql(statements: readonly string[]): Promise<void> {
+  const admin = new pg.Client(roleConfig('agentdb_local', 'replace-me-local-only'));
+  await admin.connect();
+  try {
+    for (const sql of statements) await admin.query(sql);
+  } finally {
+    await admin.end();
+  }
+}
+
+type Row = Record<string, unknown>;
+
+describe('PG17 admin model prices and atomic installation successor (2B)', () => {
+  it('publishes prices and rotates an installation atomically on the single logical queue', async () => {
+    const env = { ...process.env, [ROLE_CANARY_ENV]: CANARY };
+    const containerName = `agentdb-2b-${randomUUID().slice(0, 8)}`;
+    try {
+      if (!external) await startEphemeralPostgres(containerName);
+      await adminSql([
+        ...provisionRoleStatements(env),
+        'GRANT CREATE ON DATABASE agentdb TO agentdb_owner;',
+      ]);
+      await runCoreMigrations(repoRoot, roleConfig('agentdb_migrator'), { mode: 'up' });
+
+      const pool = new pg.Pool({ ...roleConfig('agentdb_api'), max: 4 });
+      pool.on('error', () => undefined);
+      const listener = new pg.Client(roleConfig('agentdb_api'));
+      await listener.connect();
+      const notices: Row[] = [];
+      listener.on('notification', (m) => {
+        if (m.channel === 'agentdb_revocation' && m.payload) notices.push(JSON.parse(m.payload));
+      });
+      await listener.query('LISTEN agentdb_revocation');
+      try {
+        const tenant = randomUUID();
+        const agentA = randomUUID();
+        const workerP1 = randomUUID();
+        const workerP2 = randomUUID();
+        const [publisher, definition, versionOld, instOld, poolId] = Array.from({ length: 5 }, () =>
+          randomUUID(),
+        );
+        const items = [randomUUID(), randomUUID(), randomUUID()];
+        const platform = { scope: 'platform' as const };
+        const ctx = { scope: 'tenant' as const, tenantId: tenant, principalId: agentA };
+        const run = (name: string, input: Record<string, unknown>) =>
+          withTenantGucTransaction(pool, ctx, (client) => {
+            const r = dispatchInstallationControlCommand(client, name, input);
+            if (!r) throw new Error(`unhandled ${name}`);
+            return r as Promise<Row>;
+          });
+
+        // --- model prices ---------------------------------------------------------------
+        const price = parsePublishModelPriceRequest({
+          priceVersion: `2026-12-eur-${randomUUID().slice(0, 8)}`,
+          currency: 'EUR',
+          reviewedBy: 'finance@example.test',
+          rates: {
+            'model-x': { inputPerMillionTokens: '2.50', outputPerMillionTokens: '10' },
+          },
+        });
+        const p1 = await withTenantGucTransaction(
+          pool,
+          platform,
+          (c) =>
+            dispatchInstallationControlCommand(
+              c,
+              'admin.model-prices.publish',
+              price,
+            ) as Promise<Row>,
+        );
+        expect(p1['deduplicated']).toBe(false);
+        const p2 = await withTenantGucTransaction(
+          pool,
+          platform,
+          (c) =>
+            dispatchInstallationControlCommand(
+              c,
+              'admin.model-prices.publish',
+              price,
+            ) as Promise<Row>,
+        );
+        expect(p2).toMatchObject({ deduplicated: true, contentSha256: p1['contentSha256'] });
+        await expect(
+          withTenantGucTransaction(
+            pool,
+            platform,
+            (c) =>
+              dispatchInstallationControlCommand(c, 'admin.model-prices.publish', {
+                ...price,
+                rates: { 'model-x': { inputPerMillionTokens: '9', outputPerMillionTokens: '9' } },
+              }) as Promise<Row>,
+          ),
+        ).rejects.toThrow();
+        const usd = await withTenantGucTransaction(
+          pool,
+          platform,
+          (c) =>
+            dispatchInstallationControlCommand(c, 'admin.model-prices.publish', {
+              ...price,
+              priceVersion: `${price.priceVersion}-usd`,
+              currency: 'USD',
+            }) as Promise<Row>,
+        );
+        expect(usd['currency']).toBe('USD');
+        expect(() => parsePublishModelPriceRequest({ ...price, currency: 'GBP' })).toThrow();
+
+        // --- seed installation ---------------------------------------------------------
+        const oldTok = planWorkerRotation(['w1', 'w2']);
+        await withTenantGucTransaction(pool, platform, async (c) => {
+          await c.query(
+            `INSERT INTO core.tenants (tenant_id, slug, display_name) VALUES ($1,$2,'T 2B')`,
+            [tenant, `t-2b-${tenant.slice(0, 8)}`],
+          );
+          await c.query(
+            `INSERT INTO core.principals (principal_id, kind, display_name)
+             VALUES ($1,'agent','Agent A'), ($2,'service','Worker 1'), ($3,'service','Worker 2')`,
+            [agentA, workerP1, workerP2],
+          );
+          await c.query(
+            `INSERT INTO core.publishers (tenant_id, publisher_id, slug, display_name) VALUES ($1,$2,'pub-2b','Pub')`,
+            [tenant, publisher],
+          );
+          await c.query(
+            `INSERT INTO core.agent_definitions (tenant_id, definition_id, publisher_id, slug, display_name, queue_name) VALUES ($1,$2,$3,'svc','Svc','svc.2b.queue')`,
+            [tenant, definition, publisher],
+          );
+          await c.query(
+            `INSERT INTO core.agent_versions (tenant_id, version_id, definition_id, semantic_version) VALUES ($1,$2,$3,'1.0.0')`,
+            [tenant, versionOld, definition],
+          );
+          await c.query(
+            `INSERT INTO core.agent_installations (tenant_id, installation_id, definition_id, version_id, principal_id) VALUES ($1,$2,$3,$4,$5)`,
+            [tenant, instOld, definition, versionOld, agentA],
+          );
+          await c.query(
+            `INSERT INTO core.deployment_pools (tenant_id, pool_id, slug, display_name) VALUES ($1,$2,'pool-2b','Pool')`,
+            [tenant, poolId],
+          );
+          await c.query(
+            `INSERT INTO core.agent_deployments (tenant_id, definition_id, installation_id, pool_id, queue_name) VALUES ($1,$2,$3,$4,'svc.2b.queue')`,
+            [tenant, definition, instOld, poolId],
+          );
+          await c.query(
+            `INSERT INTO core.pool_workers (tenant_id, pool_id, principal_id, worker_name, token_sha256)
+             VALUES ($1,$2,$3,'w1',decode($5,'hex')), ($1,$2,$4,'w2',decode($6,'hex'))`,
+            [
+              tenant,
+              poolId,
+              workerP1,
+              workerP2,
+              oldTok.rotation[0]!.tokenSha256,
+              oldTok.rotation[1]!.tokenSha256,
+            ],
+          );
+          await c.query(
+            `INSERT INTO core.capability_grants (tenant_id, principal_id, capability) VALUES ($1,$2,'artifacts.write'), ($1,$2,'cases.read')`,
+            [tenant, agentA],
+          );
+          await c.query(
+            `INSERT INTO core.usage_budget_counters
+               (scope_type, tenant_id, scope_id, window_kind, window_start, window_end, currency, token_limit, tokens_used)
+             VALUES ('agent',$1,$2,'monthly', now() - interval '1 day', now() + interval '29 days','EUR',1000000,4242)`,
+            [tenant, instOld],
+          );
+          const states = ['queued', 'retry', 'processing'];
+          for (let i = 0; i < items.length; i += 1)
+            await c.query(
+              `INSERT INTO core.processing_items (tenant_id, processing_id, definition_id, installation_id, queue_name, external_key, state)
+               VALUES ($1,$2,$3,$4,'svc.2b.queue',$5,$6)`,
+              [tenant, items[i], definition, instOld, `k-${i}`, states[i]],
+            );
+        });
+
+        // --- invalid rotation sets are rejected and leave everything untouched -----------
+        const next = planWorkerRotation(['w1', 'w2']);
+        const digest = `sha256:${'a'.repeat(64)}`;
+        const body = (workerTokens: unknown) =>
+          parseInstallationSuccessorRequest(instOld, {
+            semanticVersion: '2.0.0',
+            policySetDigest: digest,
+            hookSpecDigest: `sha256:${'b'.repeat(64)}`,
+            modelId: 'model-x',
+            promptDigest: `sha256:${'c'.repeat(64)}`,
+            workerTokens,
+          });
+        await expect(
+          run('admin.installations.successor', { tenantId: tenant, ...body([next.rotation[0]]) }),
+        ).rejects.toThrow();
+        const unchanged = await withTenantGucTransaction(pool, ctx, (c) =>
+          c.query(`SELECT count(*)::int AS n FROM core.agent_installations WHERE tenant_id=$1`, [
+            tenant,
+          ]),
+        );
+        expect(unchanged.rows[0]).toEqual({ n: 1 });
+        expect(() => body([next.rotation[0], next.rotation[0]])).toThrow();
+
+        // --- successor -----------------------------------------------------------------
+        notices.length = 0;
+        const result = await run('admin.installations.successor', {
+          tenantId: tenant,
+          ...body(next.rotation),
+        });
+        const instNew = result['installationId'] as string;
+        expect(instNew).not.toBe(instOld);
+        expect(result).toMatchObject({
+          predecessorInstallationId: instOld,
+          queueName: 'svc.2b.queue',
+          rotatedWorkers: ['w1', 'w2'],
+          handedOffProcessingItems: 2,
+          carriedGrants: 2,
+          carriedBudgetCounters: 1,
+          predecessorLifecycle: 'draining',
+        });
+        const fp = result['configFingerprint'] as Row;
+        expect(Object.keys(fp).sort()).toEqual([
+          'agent_version_id',
+          'hook_spec_digest',
+          'model_id',
+          'policy_set_digest',
+          'prompt_digest',
+          'released_at',
+        ]);
+        expect(fp['agent_version_id']).toBe(result['versionId']);
+
+        const state = await withTenantGucTransaction(pool, ctx, async (c) => ({
+          deployments: (
+            await c.query(
+              `SELECT installation_id, lifecycle, queue_name FROM core.agent_deployments WHERE tenant_id=$1 AND definition_id=$2 ORDER BY created_at`,
+              [tenant, definition],
+            )
+          ).rows,
+          installs: (
+            await c.query(
+              `SELECT installation_id, lifecycle, successor_of_installation_id FROM core.agent_installations WHERE tenant_id=$1 ORDER BY created_at`,
+              [tenant],
+            )
+          ).rows,
+          items: (
+            await c.query(
+              `SELECT external_key, state, installation_id, queue_name FROM core.processing_items WHERE tenant_id=$1 ORDER BY external_key`,
+              [tenant],
+            )
+          ).rows,
+          budget: (
+            await c.query(
+              `SELECT scope_id, tokens_used::int AS used, token_limit::int AS lim FROM core.usage_budget_counters WHERE tenant_id=$1`,
+              [tenant],
+            )
+          ).rows,
+          workers: (
+            await c.query(
+              `SELECT worker_name, encode(token_sha256,'hex') AS h, status FROM core.pool_workers WHERE tenant_id=$1 ORDER BY worker_name`,
+              [tenant],
+            )
+          ).rows,
+          version: (
+            await c.query(
+              `SELECT config_fingerprint FROM core.agent_versions WHERE version_id=$1 AND tenant_id=$2`,
+              [result['versionId'], tenant],
+            )
+          ).rows,
+        }));
+        // single logical queue: exactly one active deployment, same queue name
+        expect(state.deployments.filter((d) => d['lifecycle'] === 'active')).toEqual([
+          { installation_id: instNew, lifecycle: 'active', queue_name: 'svc.2b.queue' },
+        ]);
+        expect(state.installs).toEqual([
+          { installation_id: instOld, lifecycle: 'draining', successor_of_installation_id: null },
+          { installation_id: instNew, lifecycle: 'active', successor_of_installation_id: instOld },
+        ]);
+        // unclaimed handed off; the in-flight item stays with the draining predecessor
+        expect(state.items).toEqual([
+          {
+            external_key: 'k-0',
+            state: 'queued',
+            installation_id: instNew,
+            queue_name: 'svc.2b.queue',
+          },
+          {
+            external_key: 'k-1',
+            state: 'retry',
+            installation_id: instNew,
+            queue_name: 'svc.2b.queue',
+          },
+          {
+            external_key: 'k-2',
+            state: 'processing',
+            installation_id: instOld,
+            queue_name: 'svc.2b.queue',
+          },
+        ]);
+        expect(state.budget).toEqual([{ scope_id: instNew, used: 4242, lim: 1000000 }]);
+        // token rotation: new hashes live, old hashes gone
+        expect(state.workers.map((w) => w['h'])).toEqual(next.rotation.map((r) => r.tokenSha256));
+        expect(
+          state.workers.some((w) => oldTok.rotation.some((o) => o.tokenSha256 === w['h'])),
+        ).toBe(false);
+        expect(hashWorkerToken(next.tokens['w1']!)).toBe(state.workers[0]!['h']);
+        expect(state.version[0]!['config_fingerprint']).toMatchObject({ model_id: 'model-x' });
+        // revocation NOTIFY for each rotated worker principal
+        await new Promise((r) => setTimeout(r, 300));
+        expect(notices.map((n) => n['principalId']).sort()).toEqual([workerP1, workerP2].sort());
+        expect(
+          notices.every((n) => n['table'] === 'pool_workers' && n['tenantId'] === tenant),
+        ).toBe(true);
+
+        // predecessor is no longer active: cannot be succeeded twice
+        await expect(
+          run('admin.installations.successor', {
+            tenantId: tenant,
+            ...parseInstallationSuccessorRequest(instOld, {
+              semanticVersion: '3.0.0',
+              policySetDigest: digest,
+              hookSpecDigest: digest,
+              modelId: 'model-x',
+              promptDigest: digest,
+              workerTokens: planWorkerRotation(['w1', 'w2']).rotation,
+            }),
+          }),
+        ).rejects.toThrow();
+      } finally {
+        await listener.end().catch(() => undefined);
+        await pool.end();
+      }
+    } finally {
+      if (!external)
+        await execFileAsync(dockerBin, ['rm', '-f', containerName]).catch(() => undefined);
+    }
+  }, 180_000);
+});
