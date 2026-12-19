@@ -155,6 +155,8 @@ const CROSS_SCHEMA_PRIVILEGES = new Set([
     'mailbox_confirm_attachment(uuid, uuid, integer)',
     'mailbox_claim_owner(uuid, text, uuid, integer)',
     'cmd_cancel_run(uuid, bigint, text, bytea)',
+    // Attempt-token verification for attempt-keyed worker routes (the queue role reads no core table).
+    'verify_worker_attempt(uuid, bytea, uuid, boolean)',
     'begin_request(text, uuid, uuid, uuid, uuid, uuid)',
     // Migration 300: acting as another principal of the transaction's own tenant.
     'switch_request_principal(uuid)',

@@ -841,3 +841,70 @@ $$;
 ALTER FUNCTION core.bind_worker_attempt(uuid, text) OWNER TO agentdb_owner;
 REVOKE ALL ON FUNCTION core.bind_worker_attempt(uuid, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION core.bind_worker_attempt(uuid, text) TO agentdb_api, agentdb_coordinator;
+
+-- Attempt-token verification for attempt-keyed worker routes. The queue role has no access to
+-- core tables, so it reaches the attempt only through this definer entry point. It returns the
+-- attempt when the token digest matches an active, unexpired lease held by the calling worker
+-- principal (or an unassigned attempt) and, when asked, narrows the transaction to the
+-- attempt's tenant. No row means the credential is invalid or expired.
+CREATE FUNCTION core.verify_worker_attempt(
+  p_attempt_id uuid,
+  p_attempt_token_sha256 bytea,
+  p_worker_principal_id uuid,
+  p_bind_tenant boolean
+)
+RETURNS TABLE (
+  tenant_id uuid,
+  attempt_id uuid,
+  work_item_id uuid,
+  run_id uuid,
+  generation integer,
+  lease_expires_at timestamptz
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $$
+DECLARE
+  v_row record;
+BEGIN
+  SELECT wa.tenant_id, wa.attempt_id, wa.work_item_id, wa.run_id, wa.generation,
+         wa.lease_expires_at
+    INTO v_row
+    FROM core.work_attempts wa
+    LEFT JOIN core.pool_workers pw
+      ON pw.tenant_id = wa.tenant_id AND pw.worker_id = wa.worker_id
+   WHERE wa.attempt_id = p_attempt_id
+     AND wa.attempt_token_sha256 = p_attempt_token_sha256
+     AND wa.lifecycle = 'active'
+     AND wa.lease_expires_at > clock_timestamp()
+     AND (
+       wa.worker_id IS NULL
+       OR (
+         p_worker_principal_id IS NOT NULL
+         AND pw.principal_id = p_worker_principal_id
+         AND pw.revoked_at IS NULL
+         AND pw.status <> 'revoked'
+       )
+     );
+  IF NOT FOUND THEN
+    RETURN;
+  END IF;
+  IF p_bind_tenant THEN
+    PERFORM set_config('agentdb.scope', 'worker', true);
+    PERFORM set_config('agentdb.tenant_id', v_row.tenant_id::text, true);
+  END IF;
+  tenant_id := v_row.tenant_id;
+  attempt_id := v_row.attempt_id;
+  work_item_id := v_row.work_item_id;
+  run_id := v_row.run_id;
+  generation := v_row.generation;
+  lease_expires_at := v_row.lease_expires_at;
+  RETURN NEXT;
+END;
+$$;
+ALTER FUNCTION core.verify_worker_attempt(uuid, bytea, uuid, boolean) OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.verify_worker_attempt(uuid, bytea, uuid, boolean) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION core.verify_worker_attempt(uuid, bytea, uuid, boolean)
+  TO agentdb_api, agentdb_coordinator, agentdb_queue_api;
+GRANT USAGE ON SCHEMA core TO agentdb_queue_api;

@@ -52,35 +52,23 @@ export function buildVerifyAttemptTokenQuery(input: VerifyAttemptTokenInput): {
   if (input.workerPrincipalId !== undefined && !UUID_PATTERN.test(input.workerPrincipalId)) {
     requireAttemptCredential('validation_failed', 'workerPrincipalId');
   }
-  const bindContextSelect = input.bindTenantContext
-    ? `, set_config('agentdb.scope', 'worker', true) AS "_boundScope", set_config('agentdb.tenant_id', wa.tenant_id::text, true) AS "_boundTenant"`
-    : '';
-  const text = `SELECT wa.tenant_id AS "tenantId",
-       wa.attempt_id AS "attemptId",
-       wa.work_item_id AS "workItemId",
-       wa.run_id AS "runId",
-       wa.generation,
-       wa.lease_expires_at AS "leaseExpiresAt"${bindContextSelect}
-  FROM core.work_attempts wa
-  LEFT JOIN core.pool_workers pw
-    ON pw.tenant_id = wa.tenant_id
-   AND pw.worker_id = wa.worker_id
- WHERE wa.attempt_id = $1::uuid
-   AND wa.attempt_token_sha256 = $2::bytea
-   AND wa.lifecycle = 'active'
-   AND wa.lease_expires_at > clock_timestamp()
-   AND (
-     wa.worker_id IS NULL
-     OR (
-       $3::uuid IS NOT NULL
-       AND pw.principal_id = $3::uuid
-       AND pw.revoked_at IS NULL
-       AND pw.status <> 'revoked'
-     )
-   )`;
+  // The queue role reads no core table: verification goes through a definer entry point that
+  // matches the token digest, lease and worker principal, and optionally binds the tenant.
+  const text = `SELECT v.tenant_id AS "tenantId",
+       v.attempt_id AS "attemptId",
+       v.work_item_id AS "workItemId",
+       v.run_id AS "runId",
+       v.generation,
+       v.lease_expires_at AS "leaseExpiresAt"
+  FROM core.verify_worker_attempt($1::uuid, $2::bytea, $3::uuid, $4::boolean) v`;
   return {
     text,
-    values: [input.attemptId, hashAttemptToken(trimmedToken), input.workerPrincipalId ?? null],
+    values: [
+      input.attemptId,
+      hashAttemptToken(trimmedToken),
+      input.workerPrincipalId ?? null,
+      input.bindTenantContext === true,
+    ],
   };
 }
 
@@ -93,7 +81,7 @@ export function assertVerifiedAttemptRow(
   expectedGeneration?: number,
 ): VerifiedAttemptRow {
   if (!row) {
-    requireAttemptCredential('stale_attempt', 'invalid or expired attempt credential');
+    requireAttemptCredential('authentication_required', 'invalid or expired attempt credential');
   }
   if (expectedGeneration !== undefined && row.generation !== expectedGeneration) {
     requireAttemptCredential('stale_attempt', 'generation');

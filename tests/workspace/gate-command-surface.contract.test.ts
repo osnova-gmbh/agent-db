@@ -24,6 +24,7 @@ const GATE_PATH_FUNCTIONS = [
   'cmd_get_artifact',
   'get_artifact_upload',
   'bind_worker_attempt',
+  'verify_worker_attempt',
 ];
 
 function migrationSql(): string {
