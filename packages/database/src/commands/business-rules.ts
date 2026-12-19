@@ -17,7 +17,7 @@ import {
   type ScopeLevel,
   RULE_EFFECTS,
   SCOPE_LEVELS,
-} from './engine.js';
+} from './business-rules-engine.js';
 
 /**
  * Slice 3B commands/queries over `core.business_rule_{sets,versions,bindings}` (created by the

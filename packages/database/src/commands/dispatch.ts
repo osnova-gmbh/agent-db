@@ -19,10 +19,7 @@ import { dispatchProcessingEventsCommand } from './processing-events.js';
 import { dispatchRuntimeAuditCommand } from './runtime-audit.js';
 import { dispatchGovernanceCommand, dispatchGovernanceQuery } from './governance.js';
 import { dispatchUniversalPolicyCommand } from './universal-policy.js';
-import {
-  dispatchBusinessRuleCommand,
-  dispatchBusinessRuleQuery,
-} from '../business-rules/commands.js';
+import { dispatchBusinessRuleCommand, dispatchBusinessRuleQuery } from './business-rules.js';
 import { dispatchM5Command } from './dispatch-m5.js';
 import { dispatchWave1Command, dispatchWave1Query } from './wave1-http.js';
 import { dispatchModelSpendCommand } from './model-spend.js';

@@ -10,7 +10,7 @@ import {
   versionEtag,
   type EffectiveVersion,
   type RuleExpr,
-} from '../../packages/database/src/business-rules/engine.ts';
+} from '../../packages/database/src/commands/business-rules-engine.ts';
 import {
   parseActiveBusinessRulesQuery,
   parseBindBusinessRuleRequest,

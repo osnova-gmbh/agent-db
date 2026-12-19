@@ -18,7 +18,7 @@ import {
   getActiveBusinessRules,
   publishBusinessRule,
   type PublishBusinessRuleInput,
-} from '../../packages/database/src/business-rules/commands.ts';
+} from '../../packages/database/src/commands/business-rules.ts';
 
 /**
  * Slice 3B: typed deterministic business rules (publish, bind, evaluate, active/ETag) against a
@@ -95,6 +95,8 @@ async function startEphemeralPostgres(name: string): Promise<void> {
   throw new Error(`PostgreSQL container ${name} did not become ready in time`);
 }
 
+// Unique per run so a reused external server (system rows persist) stays isolated.
+const SET_KEY = `invoice.limits.${randomUUID().slice(0, 8)}`;
 const schema = {
   amount: { type: 'integer' },
   currency: { type: 'enum', values: ['EUR', 'USD'] },
@@ -102,7 +104,7 @@ const schema = {
 const over = (n: number) => ({ op: 'gt', left: { fact: 'amount' }, right: { literal: n } });
 function version(over_: Partial<PublishBusinessRuleInput> = {}): PublishBusinessRuleInput {
   return {
-    setKey: 'invoice.limits',
+    setKey: SET_KEY,
     factsSchema: schema,
     ruleAst: over(100),
     effect: 'require_review',
@@ -157,7 +159,7 @@ describe('PG typed business rules', () => {
 
         // --- 1. Publish: versions are immutable, identical content replays. ---
         const v1 = await inA((c) => publishBusinessRule(c, version()));
-        expect(v1).toMatchObject({ version: 1, replayed: false, setKey: 'invoice.limits' });
+        expect(v1).toMatchObject({ version: 1, replayed: false, setKey: SET_KEY });
         expect(v1.etag).toMatch(/^[0-9a-f]{64}$/);
         const replay = await inA((c) => publishBusinessRule(c, version()));
         expect(replay).toMatchObject({ version: 1, replayed: true, versionId: v1.versionId });
@@ -207,7 +209,7 @@ describe('PG typed business rules', () => {
         expect(again.bindingId).toBe(bind1.bindingId);
         const hit = await evalA({ amount: 500, currency: 'EUR' });
         expect(hit.result.outcome).toBe('require_review');
-        expect(hit.result.decidedBy).toEqual({ setKey: 'invoice.limits', versionId: v1.versionId });
+        expect(hit.result.decidedBy).toEqual({ setKey: SET_KEY, versionId: v1.versionId });
         expect(hit.xid ?? null).toBeNull(); // read-only: no transaction id allocated
         const miss = await evalA({ amount: 5, currency: 'EUR' });
         expect(miss.result.outcome).toBe('allow');
@@ -215,18 +217,17 @@ describe('PG typed business rules', () => {
         await expect(evalA({ currency: 'EUR' })).rejects.toMatchObject({
           code: 'validation_failed',
         });
-        const etagV1 = (await inA((c) => getActiveBusinessRules(c, { setKey: 'invoice.limits' })))
-          .etag;
+        const etagV1 = (await inA((c) => getActiveBusinessRules(c, { setKey: SET_KEY }))).etag;
         const bind2 = await inA((c) =>
           bindBusinessRule(c, { versionId: v2.versionId, scopeLevel: 'tenant' }),
         );
         expect(bind2.replaced).toEqual([bind1.bindingId]);
-        const active = await inA((c) => getActiveBusinessRules(c, { setKey: 'invoice.limits' }));
+        const active = await inA((c) => getActiveBusinessRules(c, { setKey: SET_KEY }));
         expect(active.items.map((i) => i.version)).toEqual([2]);
         expect(active.etag).not.toBe(etagV1);
-        expect(
-          (await inA((c) => getActiveBusinessRules(c, { setKey: 'invoice.limits' }))).etag,
-        ).toBe(active.etag);
+        expect((await inA((c) => getActiveBusinessRules(c, { setKey: SET_KEY }))).etag).toBe(
+          active.etag,
+        );
         expect((await evalA({ amount: 500, currency: 'EUR' })).result.outcome).toBe('allow');
         expect((await evalA({ amount: 5000, currency: 'EUR' })).result.outcome).toBe('deny');
 
@@ -235,7 +236,7 @@ describe('PG typed business rules', () => {
           inB((c) => bindBusinessRule(c, { versionId: v1.versionId, scopeLevel: 'tenant' })),
         ).rejects.toMatchObject({ code: 'not_found' });
         expect(
-          (await inB((c) => getActiveBusinessRules(c, { setKey: 'invoice.limits' }))).items,
+          (await inB((c) => getActiveBusinessRules(c, { setKey: SET_KEY }))).items,
         ).toHaveLength(0);
 
         // --- 3. Scope lattice: agent_user overrides tenant only for that agent/user/group. ---
@@ -291,7 +292,7 @@ describe('PG typed business rules', () => {
           publishBusinessRule(
             c,
             version({
-              setKey: 'invoice.limits',
+              setKey: SET_KEY,
               ruleAst: over(1_000_000),
               effect: 'deny',
               isWall: true,
