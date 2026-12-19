@@ -9,11 +9,11 @@ requirement. Module callers supply only an existing authoritative action ID;
 they cannot select policy references, delegate a user or submit their own verdict.
 This module does not publish or bind business policies on installation.
 
-The database checks the current set again at the actual invoice action approval
+The database checks the current set again at the actual action-approval
 and provider-dispatch transitions. A preflight response grants no effect authority.
 Named trusted services must provision canonical business targets and classifier
-evidence using separately granted credentials. No real invoice identity recipe,
-amount threshold, financial rule or classifier instruction is installed here.
+evidence using separately granted credentials. No domain-specific identity recipe,
+threshold, business rule or classifier instruction is installed here.
 
 The HTTP/SDK v1 wire contract accepts up to 1024 policy requirements. The current
 module cohort has an operational capacity of 1000 because the existing module
@@ -41,3 +41,14 @@ Explicit organization-administrator delegation for scheduled work remains a
 separate path. Direct agent embedding without an execution must resolve exactly
 one active installation; ambiguous definitions are rejected. Principal-scoped
 registration locks preserve that identity check during concurrent installation.
+
+## Frozen legacy artifact
+
+The immutable 1.0.0 `action.evaluate` output schema constrains `subject.action`
+to the single historical value `invoice.approve`. That enum is a frozen legacy
+artifact, not a policy assumption: this module contains no policy SQL keyed on
+it, and no invoice-specific enforcement point. Domain-agnostic enforcement
+belongs to the generic governance lifecycle (`pre-agent`, `post-agent`,
+`pre-llm`, `post-llm`, `pre-tool`, `post-tool`), shadow `signal` effects and
+`is_wall` immunity, tested in `tests/workspace/modules-generic-policy.postgres.test.ts`.
+Retiring the enum requires a new module version and is outside this artifact.
