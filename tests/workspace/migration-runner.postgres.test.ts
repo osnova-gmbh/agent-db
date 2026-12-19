@@ -42,6 +42,7 @@ const BASELINE_IDENTITIES = [
   '20261218000700__hierarchical_token_and_spend_budgets',
   '20261218000800__shared_outbox_messaging',
   '20261218000900__event_envelopes_signals_and_evolution',
+  '20261218010000__module_control_plane',
   '20261218020000__governance_hooks_and_business_rules',
 ];
 
@@ -156,7 +157,7 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
 
       const replay = await runCoreMigrations(repoRoot, migratorConfig(), { mode: 'up' });
       expect(replay.applied).toEqual([]);
-      expect(replay.verified).toHaveLength(10);
+      expect(replay.verified).toHaveLength(11);
 
       // Verify withMigratorClient & schema readiness compatibility.
       const ready = await withMigratorClient(migratorConfig(), async (client) => {
