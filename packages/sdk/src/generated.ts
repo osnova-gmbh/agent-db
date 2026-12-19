@@ -70,8 +70,10 @@ export type CreateContextItemRequest = { authorityClass: 'typed_state' | 'comman
 export type CreateContextManifestRequest = { caseId?: string; maxClassification: 'public' | 'internal' | 'confidential' | 'restricted'; purpose?: string; budgetBytes?: number; budgetItems?: number; budgetTokens?: number; itemIds?: ReadonlyArray<string> };
 export type CreateDefinitionRequest = { publisherId: string; stableKey: string; displayName: string };
 export type CreateDeploymentRequest = { tenantId: string; installationId: string; poolId: string };
+export type CreateExperimentRequest = { experimentId?: string; learningId?: string | null; experimentKind: 'aa' | 'paired_ablation' | 'shadow_trial' | 'budget_pacing'; isWall?: boolean; status?: 'planned' | 'running' | 'completed' | 'aborted'; controlFingerprint?: { policy_set_digest?: string; hook_spec_digest?: string; agent_version_id?: string; model_id?: string; prompt_digest?: string }; treatmentFingerprint?: { policy_set_digest?: string; hook_spec_digest?: string; agent_version_id?: string; model_id?: string; prompt_digest?: string }; metrics?: Record<string, unknown>; predictionInterval?: Record<string, unknown> | null; startedAt?: string | null; finishedAt?: string | null };
 export type CreateGovernanceSnapshotRequest = { installationId: string; settingsKey: string; expectedSettingsVersion: number };
 export type CreateInstallationRequest = { tenantId: string; definitionId: string; versionId: string; agentPrincipalId: string };
+export type CreateLearningRequest = { learningId?: string; proposalKey: string; targetSurface: string; ruleId?: string | null; isWall?: boolean; tier: 1 | 2 | 3; status?: 'proposed' | 'replayed' | 'trial' | 'adopted' | 'rejected' | 'retired'; configFingerprint?: { policy_set_digest?: string; hook_spec_digest?: string; agent_version_id?: string; model_id?: string; prompt_digest?: string }; evidenceSignalIds?: ReadonlyArray<string>; replayEvidence?: Record<string, unknown>; predictionInterval?: Record<string, unknown> | null; proposedDiff?: Record<string, unknown>; rationale: string; proposedByPrincipalId?: string | null };
 export type CreateMembershipRequest = { principalId: string; role: 'tenant_admin' | 'member' | 'viewer'; workspaceId?: string; tenantId?: string };
 export type CreatePoolRequest = { definitionId: string; versionId: string; name: string };
 export type CreatePoolWorkerRequest = { principalId: string };
@@ -97,6 +99,8 @@ export type EvidenceRequest = { generation: number; sha256: string };
 export type EvidenceResource = { executionId: string; artifactId: string; sha256: string };
 export type ExecutionResource = { executionId: string; attemptId: string; lifecycle: 'running' | 'succeeded' | 'failed' | 'interrupted'; checkpointId?: string; priorExecutionId?: string };
 export type ExpectedVersionRequest = { expectedVersion: number };
+export type ExperimentPage = { items: ReadonlyArray<ExperimentResource> };
+export type ExperimentResource = { tenantId?: string; experimentId: string; learningId?: string | null; experimentKind: string; isWall: boolean; status: string; createdAt?: string };
 export type FailAttemptRequest = { generation: number; retryable?: boolean };
 export type FinalizeArtifactUploadRequest = { sha256: string; byteLength: number };
 export type FinalizeExecutionArtifactUploadRequest = { generation: number; sha256: string; byteLength: number };
@@ -108,11 +112,16 @@ export type GovernanceSnapshotResource = { snapshotId: string; settings: AgentSe
 export type GrantCapabilityRequest = { principalId: string; capability: 'messages.send' | 'messages.read' | 'messages.cancel'; scope: { recipientId: string } } | { principalId: string; capability: string; scope: { moduleKey?: string } } | { principalId: string; capability: 'object.read' | 'object.events.read'; scope: { objectId: string; purpose?: string; maxClassification?: 'public' | 'internal' | 'confidential' | 'restricted'; validFrom?: string; validUntil?: string } } | { principalId: string; capability: 'agent.settings.read' | 'agent.settings.write'; scope: { installationId: string } } | { installationId: string; capability: 'messages.send' | 'messages.read' | 'messages.cancel'; scope: { recipientId: string } } | { installationId: string; capability: string; scope: { moduleKey?: string } } | { installationId: string; capability: 'object.read' | 'object.events.read'; scope: { objectId: string; purpose?: string; maxClassification?: 'public' | 'internal' | 'confidential' | 'restricted'; validFrom?: string; validUntil?: string } } | { installationId: string; capability: 'agent.settings.read' | 'agent.settings.write'; scope: { installationId: string } };
 export type GrantRunAccessRequest = { principalId: string; permissions: ReadonlyArray<'run.read' | 'run.events' | 'run.result' | 'run.cancel' | 'run.grant'> };
 export type HealthResponse = { status: 'alive'; service: 'api' | 'coordinator' };
+export type HoldProcessingItemRequest = { reason: string };
 export type HumanDecisionResource = { requestId: string; workItemId: string; attemptId: string; generation: number; runId?: string; caseId?: string; taskId?: string; operationId: string; payloadSha256: string; authorizedDeciderId: string; expiresAt: string; agentVersionId: string; agentManifestSha256?: string; packagePins?: ReadonlyArray<{ moduleKey: string; version: string; artifactSha256: string }>; packagePinsSha256: string; waitId: string; attentionId: string; state: 'pending' | 'approved' | 'rejected' | 'expired' | 'cancelled' | 'continued'; successorWorkItemId?: string; successorDispatchId?: string; decision?: 'approve' | 'reject' };
 export type ImportProcessingItemRequest = { admission: AdmitProcessingIntakeRequest; state: 'completed' | 'review_required'; reasonCode: string; resultArtifactId: string; attempts: number; legacyId: string };
+export type IngestSignalRequest = { contractVersion?: 'agentdb.signal-instance.v1' | 'agentdb.signal-instance.v2'; signalId?: string; sourceIdentity: string; signalTypeKey: string; typeVersion?: number; severity: 'low' | 'medium' | 'high' | 'critical'; recoverability: string; consumerPlanes?: ReadonlyArray<string>; visibilityTier?: 'worker' | 'orchestrator' | 'owner_audit'; relatedObjects?: ReadonlyArray<Record<string, unknown>>; scopeRefs?: Record<string, unknown>; requestId?: string | null; ruleId?: string | null; configFingerprint?: { policy_set_digest?: string; hook_spec_digest?: string; agent_version_id?: string; model_id?: string; prompt_digest?: string }; sourceEvidence?: Record<string, unknown>; normalizedCode: string; details?: Record<string, unknown>; provenance?: Record<string, unknown>; outputHashHex?: string; classification?: 'public' | 'internal' | 'confidential' | 'restricted'; retention?: Record<string, unknown>; supersededSignalId?: string | null; occurredAt?: string };
+export type IngestSignalResponse = { signal: ProjectedSignalResource; deduplicated: boolean; supersededSignalId?: string | null; eventId?: string | null };
 export type InputAttachment = { artifactId: string; sha256: string; byteLength: number; mediaType: string };
 export type InstallationResource = { installationId: string; definitionId: string; versionId: string; status: 'active' | 'inactive'; version: number };
 export type IntakeReceiptResource = { intakeId: string; source: string; externalEventId: string; artifactId: string; processingId?: string; artifact?: { sha256: string; byteLength: number; mediaType: string; classification: string }; sourceMetadata: Record<string, unknown> };
+export type LearningPage = { items: ReadonlyArray<LearningResource> };
+export type LearningResource = { tenantId?: string; learningId: string; proposalKey: string; targetSurface: string; isWall: boolean; tier: 1 | 2 | 3; status: string; createdAt?: string; updatedAt?: string };
 export type LookupAgentSettingsRequest = { installationId: string; settingsKey: string };
 export type LookupAgentSpecializationRequest = { installationId: string };
 export type LookupCaseIntakeRequest = { source: string; externalEventId: string };
@@ -161,7 +170,11 @@ export type ProcessingBatchResponse = { contractVersion: 1; items: ReadonlyArray
 export type ProcessingBatchRun = { runId: string; installationId: string; versionId: string };
 export type ProcessingClaim = { processingId: string; namespace: string; contentSha256: string; configurationSha256: string; sourceArtifactId: string; attempts: number; maxAttempts: number };
 export type ProcessingEventReceipt = { eventId: string; executionId: string; stageKey: string; stageOrder: number; status: 'started' | 'completed' | 'failed' | 'recorded'; replayed: boolean };
+export type ProcessingItemHoldResource = { processingId: string; tenantId?: string; state: string; holdReason?: string; heldByPrincipalId?: string | null; heldAt?: string; version: number };
+export type ProcessingItemReleaseResource = { processingId: string; tenantId?: string; installationId?: string | null; queueName?: string | null; state: string; releasedByPrincipalId?: string | null; version: number };
 export type ProcessingItemResource = { processingId: string; namespace: string; contentSha256: string; configurationSha256: string; governanceSnapshotId?: string; sourceArtifactId: string; inputArtifactId?: string; intakeId: string; runId: string; workItemId: string; dispatchId: string; state: 'queued' | 'processing' | 'retry' | 'completed' | 'review_required' | 'paused'; attempts: number; maxAttempts: number; retryDelaySeconds: number; version: number; retryAt?: string; reasonCode?: string; resultArtifactId?: string; awaitedActionId?: string };
+export type ProjectedSignalPage = { role?: 'worker' | 'orchestrator' | 'owner' | 'auditor'; items: ReadonlyArray<ProjectedSignalResource>; nextCursorRecordedAt?: string | null };
+export type ProjectedSignalResource = { signalId: string; tenantId?: string; signalTypeKey: string; status: 'active' | 'resolved' | 'superseded'; occurredAt?: string; recordedAt?: string };
 export type ProviderCallbackRequest = { credentialAccount: string; operation: string; idempotencyKey: string; deliveryId: string; result: 'succeeded' | 'failed' };
 export type ProviderConsumeResource = { consumed: boolean; receiptId: string };
 export type ProviderDispatchRequest = { generation: number; inputSha256: string };
@@ -1173,5 +1186,37 @@ export class AgentDbClient {
 
   async cancelMessage(input: CancelMessageRequest, path: { taskId: string }, options?: AgentDbRequestOptions): Promise<MessageTask> {
     return this.request('POST', `/v1/messages/${encodeURIComponent(path.taskId)}/cancel`, input, 'client', options);
+  }
+
+  async ingestSignal(input: IngestSignalRequest, options?: AgentDbRequestOptions): Promise<IngestSignalResponse> {
+    return this.request('POST', '/v1/signals', input, 'client', options);
+  }
+
+  async listSignals(options?: AgentDbRequestOptions): Promise<ProjectedSignalPage> {
+    return this.request('GET', '/v1/signals', undefined, 'client', options);
+  }
+
+  async createLearning(input: CreateLearningRequest, options?: AgentDbRequestOptions): Promise<LearningResource> {
+    return this.request('POST', '/v1/evolution/learnings', input, 'client', options);
+  }
+
+  async listLearnings(options?: AgentDbRequestOptions): Promise<LearningPage> {
+    return this.request('GET', '/v1/evolution/learnings', undefined, 'client', options);
+  }
+
+  async createExperiment(input: CreateExperimentRequest, options?: AgentDbRequestOptions): Promise<ExperimentResource> {
+    return this.request('POST', '/v1/evolution/experiments', input, 'client', options);
+  }
+
+  async listExperiments(options?: AgentDbRequestOptions): Promise<ExperimentPage> {
+    return this.request('GET', '/v1/evolution/experiments', undefined, 'client', options);
+  }
+
+  async holdProcessingItem(input: HoldProcessingItemRequest, path: { processingId: string }, options?: AgentDbRequestOptions): Promise<ProcessingItemHoldResource> {
+    return this.request('POST', `/v1/processing-items/${encodeURIComponent(path.processingId)}/hold`, input, 'client', options);
+  }
+
+  async releaseProcessingItem(path: { processingId: string }, options?: AgentDbRequestOptions): Promise<ProcessingItemReleaseResource> {
+    return this.request('POST', `/v1/processing-items/${encodeURIComponent(path.processingId)}/release`, undefined, 'client', options);
   }
 }

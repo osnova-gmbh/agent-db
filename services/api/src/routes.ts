@@ -30,6 +30,7 @@ import { HttpCommandError } from './errors.js';
 import { dispatchM3Http } from './routes-m3.js';
 import { dispatchM4Http } from './routes-m4.js';
 import { dispatchM5Http } from './routes-m5.js';
+import { dispatchWave1Http } from './routes-wave1.js';
 import { dispatchProcessingHttp } from './routes-processing.js';
 import { dispatchHumanDecisionHttp } from './routes-human-decisions.js';
 import { dispatchSpecializationHttp } from './specialization-routes.js';
@@ -69,6 +70,7 @@ export async function dispatchHttp(
     edgeAfter?: string;
     purpose?: string;
   },
+  rawQuery?: Readonly<Record<string, string>>,
 ): Promise<{ status: number; body: unknown }> {
   const command = async (name: string, input: object, status: number) => {
     if (!idempotencyKey)
@@ -330,6 +332,8 @@ export async function dispatchHttp(
   if (stageEvents !== undefined) return stageEvents;
   const runtimeAudit = await dispatchRuntimeAuditHttp(method, path, body, identity, command);
   if (runtimeAudit !== undefined) return runtimeAudit;
+  const wave1 = dispatchWave1Http(method, path, body, identity, command, query, rawQuery);
+  if (wave1) return wave1;
   const processing = await dispatchProcessingHttp(method, path, body, command, query);
   if (processing) return processing;
   const humanDecision = await dispatchHumanDecisionHttp(method, path, body, command);

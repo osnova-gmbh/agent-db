@@ -109,6 +109,12 @@ export function parseRequeueProcessingItemRequest(value: unknown) {
   };
 }
 
+export function parseHoldProcessingItemRequest(value: unknown) {
+  const record = asRecord(value);
+  assertExactKeys(record, ['reason']);
+  return { reason: bounded(record, 'reason', 512) };
+}
+
 export function parseLookupCaseIntakeRequest(value: unknown) {
   const record = asRecord(value);
   assertExactKeys(record, ['source', 'externalEventId']);

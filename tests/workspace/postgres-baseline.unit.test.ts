@@ -88,8 +88,8 @@ it('keeps every PostgreSQL file runnable and migration/lifecycle proofs cold', a
   const cold = files.filter((file) => !reused.has(file));
   expect(REUSABLE_POSTGRES_FILES).toHaveLength(0);
   expect(reused.size).toBe(1);
-  expect(files).toHaveLength(10);
-  expect(cold).toHaveLength(9);
+  expect(files).toHaveLength(11);
+  expect(cold).toHaveLength(10);
   expect([...reused].every((file) => files.includes(file))).toBe(true);
   for (const proof of [
     'compose-foundation',
@@ -100,6 +100,7 @@ it('keeps every PostgreSQL file runnable and migration/lifecycle proofs cold', a
     'queue-install',
     'recovery-freeze-backup',
     'roles-provision',
+    'routes-wave1',
     'runtime-pools',
   ]) {
     expect(cold).toContain(`tests/workspace/${proof}.postgres.test.ts`);

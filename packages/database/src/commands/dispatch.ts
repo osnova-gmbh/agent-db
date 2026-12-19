@@ -20,6 +20,7 @@ import { dispatchRuntimeAuditCommand } from './runtime-audit.js';
 import { dispatchGovernanceCommand, dispatchGovernanceQuery } from './governance.js';
 import { dispatchUniversalPolicyCommand } from './universal-policy.js';
 import { dispatchM5Command } from './dispatch-m5.js';
+import { dispatchWave1Command, dispatchWave1Query } from './wave1-http.js';
 import { dispatchModelSpendCommand } from './model-spend.js';
 import { getAuthorizedTimeline, type TimelineQuery } from './event-timelines.js';
 import { readRecoveryMode } from './recovery.js';
@@ -222,6 +223,7 @@ export function createCommandPort(client: SqlClient): ApiCoreCommandPort {
             dispatchM4Command(client, command.name, input, idempotencyKey, hash) ??
             dispatchM5Command(client, command.name, input, idempotencyKey, hash) ??
             dispatchModelSpendCommand(client, command.name, input) ??
+            dispatchWave1Command(client, command.name, input) ??
             dispatchProcessingCommand(client, command.name, input, idempotencyKey, hash) ??
             dispatchHumanDecisionCommand(client, command.name, input, idempotencyKey, hash);
           if (handled) return handled;
@@ -316,6 +318,8 @@ export function createQueryPort(client: SqlClient): ApiCoreQueryPort {
       if (provider !== undefined) return provider;
       const processing = await dispatchProcessingQuery(client, query.name, input);
       if (processing) return processing;
+      const wave1 = await dispatchWave1Query(client, query.name, input);
+      if (wave1) return wave1;
       const m4 = await dispatchM4Query(client, query.name, input);
       if (m4) return m4;
       throw new Error('route_not_found');

@@ -335,14 +335,16 @@ export async function updateLearning(
   return mapLearningRow(row);
 }
 
+export interface ListLearningsQueryInput {
+  readonly tenantId: string;
+  readonly status?: LearningStatus;
+  readonly targetSurface?: string;
+  readonly limit?: number;
+}
+
 export async function listLearnings(
   client: SqlClient,
-  query: {
-    readonly tenantId: string;
-    readonly status?: LearningStatus;
-    readonly targetSurface?: string;
-    readonly limit?: number;
-  },
+  query: ListLearningsQueryInput,
 ): Promise<LearningRecordRow[]> {
   const limit = Math.max(1, Math.min(200, query.limit ?? 50));
   const conditions: string[] = ['tenant_id = $1::uuid'];
@@ -433,15 +435,17 @@ export async function createExperiment(
   return mapped;
 }
 
+export interface ListExperimentsQueryInput {
+  readonly tenantId: string;
+  readonly status?: ExperimentStatus;
+  readonly experimentKind?: ExperimentKind;
+  readonly learningId?: string;
+  readonly limit?: number;
+}
+
 export async function listExperiments(
   client: SqlClient,
-  query: {
-    readonly tenantId: string;
-    readonly status?: ExperimentStatus;
-    readonly experimentKind?: ExperimentKind;
-    readonly learningId?: string;
-    readonly limit?: number;
-  },
+  query: ListExperimentsQueryInput,
 ): Promise<ExperimentRecordRow[]> {
   const limit = Math.max(1, Math.min(200, query.limit ?? 50));
   const conditions: string[] = ['tenant_id = $1::uuid'];

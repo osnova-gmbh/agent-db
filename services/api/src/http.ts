@@ -508,7 +508,20 @@ export function createAdminHttpServer(options: {
                   path === '/v1/queue/dead-letter')
               ? parseListQuery(url)
               : undefined;
-        return dispatchHttp(method, path, identity, idempotencyKey, body, scope, listQuery);
+        const rawQuery =
+          method === 'GET' && (path === '/v1/signals' || path.startsWith('/v1/evolution/'))
+            ? Object.fromEntries(url.searchParams.entries())
+            : undefined;
+        return dispatchHttp(
+          method,
+          path,
+          identity,
+          idempotencyKey,
+          body,
+          scope,
+          listQuery,
+          rawQuery,
+        );
       });
       if (
         method === 'GET' &&

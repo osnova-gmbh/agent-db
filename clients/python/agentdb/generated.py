@@ -646,6 +646,21 @@ class CreateDeploymentRequest:
 
 
 @dataclass(frozen=True)
+class CreateExperimentRequest:
+    experimentKind: Literal['aa', 'paired_ablation', 'shadow_trial', 'budget_pacing']
+    experimentId: str | None = None
+    learningId: str | Literal[None] | None = None
+    isWall: bool | None = None
+    status: Literal['planned', 'running', 'completed', 'aborted'] | None = None
+    controlFingerprint: dict[str, Any] | None = None
+    treatmentFingerprint: dict[str, Any] | None = None
+    metrics: dict[str, Any] | None = None
+    predictionInterval: dict[str, Any] | Literal[None] | None = None
+    startedAt: str | Literal[None] | None = None
+    finishedAt: str | Literal[None] | None = None
+
+
+@dataclass(frozen=True)
 class CreateGovernanceSnapshotRequest:
     installationId: str
     settingsKey: str
@@ -658,6 +673,24 @@ class CreateInstallationRequest:
     definitionId: str
     versionId: str
     agentPrincipalId: str
+
+
+@dataclass(frozen=True)
+class CreateLearningRequest:
+    proposalKey: str
+    targetSurface: str
+    tier: Literal[1, 2, 3]
+    rationale: str
+    learningId: str | None = None
+    ruleId: str | Literal[None] | None = None
+    isWall: bool | None = None
+    status: Literal['proposed', 'replayed', 'trial', 'adopted', 'rejected', 'retired'] | None = None
+    configFingerprint: dict[str, Any] | None = None
+    evidenceSignalIds: list[str] | None = None
+    replayEvidence: dict[str, Any] | None = None
+    predictionInterval: dict[str, Any] | Literal[None] | None = None
+    proposedDiff: dict[str, Any] | None = None
+    proposedByPrincipalId: str | Literal[None] | None = None
 
 
 @dataclass(frozen=True)
@@ -852,6 +885,22 @@ class ExpectedVersionRequest:
 
 
 @dataclass(frozen=True)
+class ExperimentPage:
+    items: list[ExperimentResource]
+
+
+@dataclass(frozen=True)
+class ExperimentResource:
+    experimentId: str
+    experimentKind: str
+    isWall: bool
+    status: str
+    tenantId: str | None = None
+    learningId: str | Literal[None] | None = None
+    createdAt: str | None = None
+
+
+@dataclass(frozen=True)
 class FailAttemptRequest:
     generation: int
     retryable: bool | None = None
@@ -927,6 +976,11 @@ class HealthResponse:
 
 
 @dataclass(frozen=True)
+class HoldProcessingItemRequest:
+    reason: str
+
+
+@dataclass(frozen=True)
 class HumanDecisionResource:
     requestId: str
     workItemId: str
@@ -962,6 +1016,41 @@ class ImportProcessingItemRequest:
 
 
 @dataclass(frozen=True)
+class IngestSignalRequest:
+    sourceIdentity: str
+    signalTypeKey: str
+    severity: Literal['low', 'medium', 'high', 'critical']
+    recoverability: str
+    normalizedCode: str
+    contractVersion: Literal['agentdb.signal-instance.v1', 'agentdb.signal-instance.v2'] | None = None
+    signalId: str | None = None
+    typeVersion: int | None = None
+    consumerPlanes: list[str] | None = None
+    visibilityTier: Literal['worker', 'orchestrator', 'owner_audit'] | None = None
+    relatedObjects: list[dict[str, Any]] | None = None
+    scopeRefs: dict[str, Any] | None = None
+    requestId: str | Literal[None] | None = None
+    ruleId: str | Literal[None] | None = None
+    configFingerprint: dict[str, Any] | None = None
+    sourceEvidence: dict[str, Any] | None = None
+    details: dict[str, Any] | None = None
+    provenance: dict[str, Any] | None = None
+    outputHashHex: str | None = None
+    classification: Literal['public', 'internal', 'confidential', 'restricted'] | None = None
+    retention: dict[str, Any] | None = None
+    supersededSignalId: str | Literal[None] | None = None
+    occurredAt: str | None = None
+
+
+@dataclass(frozen=True)
+class IngestSignalResponse:
+    signal: ProjectedSignalResource
+    deduplicated: bool
+    supersededSignalId: str | Literal[None] | None = None
+    eventId: str | Literal[None] | None = None
+
+
+@dataclass(frozen=True)
 class InputAttachment:
     artifactId: str
     sha256: str
@@ -987,6 +1076,24 @@ class IntakeReceiptResource:
     sourceMetadata: dict[str, Any]
     processingId: str | None = None
     artifact: dict[str, Any] | None = None
+
+
+@dataclass(frozen=True)
+class LearningPage:
+    items: list[LearningResource]
+
+
+@dataclass(frozen=True)
+class LearningResource:
+    learningId: str
+    proposalKey: str
+    targetSurface: str
+    isWall: bool
+    tier: Literal[1, 2, 3]
+    status: str
+    tenantId: str | None = None
+    createdAt: str | None = None
+    updatedAt: str | None = None
 
 
 @dataclass(frozen=True)
@@ -1378,6 +1485,28 @@ class ProcessingEventReceipt:
 
 
 @dataclass(frozen=True)
+class ProcessingItemHoldResource:
+    processingId: str
+    state: str
+    version: int
+    tenantId: str | None = None
+    holdReason: str | None = None
+    heldByPrincipalId: str | Literal[None] | None = None
+    heldAt: str | None = None
+
+
+@dataclass(frozen=True)
+class ProcessingItemReleaseResource:
+    processingId: str
+    state: str
+    version: int
+    tenantId: str | None = None
+    installationId: str | Literal[None] | None = None
+    queueName: str | Literal[None] | None = None
+    releasedByPrincipalId: str | Literal[None] | None = None
+
+
+@dataclass(frozen=True)
 class ProcessingItemResource:
     processingId: str
     namespace: str
@@ -1399,6 +1528,23 @@ class ProcessingItemResource:
     reasonCode: str | None = None
     resultArtifactId: str | None = None
     awaitedActionId: str | None = None
+
+
+@dataclass(frozen=True)
+class ProjectedSignalPage:
+    items: list[ProjectedSignalResource]
+    role: Literal['worker', 'orchestrator', 'owner', 'auditor'] | None = None
+    nextCursorRecordedAt: str | Literal[None] | None = None
+
+
+@dataclass(frozen=True)
+class ProjectedSignalResource:
+    signalId: str
+    signalTypeKey: str
+    status: Literal['active', 'resolved', 'superseded']
+    tenantId: str | None = None
+    occurredAt: str | None = None
+    recordedAt: str | None = None
 
 
 @dataclass(frozen=True)
@@ -2180,8 +2326,10 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'CreateContextManifestRequest': CreateContextManifestRequest,
     'CreateDefinitionRequest': CreateDefinitionRequest,
     'CreateDeploymentRequest': CreateDeploymentRequest,
+    'CreateExperimentRequest': CreateExperimentRequest,
     'CreateGovernanceSnapshotRequest': CreateGovernanceSnapshotRequest,
     'CreateInstallationRequest': CreateInstallationRequest,
+    'CreateLearningRequest': CreateLearningRequest,
     'CreateMembershipRequest': CreateMembershipRequest,
     'CreatePoolRequest': CreatePoolRequest,
     'CreatePoolWorkerRequest': CreatePoolWorkerRequest,
@@ -2206,6 +2354,8 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'EvidenceResource': EvidenceResource,
     'ExecutionResource': ExecutionResource,
     'ExpectedVersionRequest': ExpectedVersionRequest,
+    'ExperimentPage': ExperimentPage,
+    'ExperimentResource': ExperimentResource,
     'FailAttemptRequest': FailAttemptRequest,
     'FinalizeArtifactUploadRequest': FinalizeArtifactUploadRequest,
     'FinalizeExecutionArtifactUploadRequest': FinalizeExecutionArtifactUploadRequest,
@@ -2216,11 +2366,16 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'GovernanceSnapshotResource': GovernanceSnapshotResource,
     'GrantRunAccessRequest': GrantRunAccessRequest,
     'HealthResponse': HealthResponse,
+    'HoldProcessingItemRequest': HoldProcessingItemRequest,
     'HumanDecisionResource': HumanDecisionResource,
     'ImportProcessingItemRequest': ImportProcessingItemRequest,
+    'IngestSignalRequest': IngestSignalRequest,
+    'IngestSignalResponse': IngestSignalResponse,
     'InputAttachment': InputAttachment,
     'InstallationResource': InstallationResource,
     'IntakeReceiptResource': IntakeReceiptResource,
+    'LearningPage': LearningPage,
+    'LearningResource': LearningResource,
     'LookupAgentSettingsRequest': LookupAgentSettingsRequest,
     'LookupAgentSpecializationRequest': LookupAgentSpecializationRequest,
     'LookupCaseIntakeRequest': LookupCaseIntakeRequest,
@@ -2267,7 +2422,11 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'ProcessingBatchRun': ProcessingBatchRun,
     'ProcessingClaim': ProcessingClaim,
     'ProcessingEventReceipt': ProcessingEventReceipt,
+    'ProcessingItemHoldResource': ProcessingItemHoldResource,
+    'ProcessingItemReleaseResource': ProcessingItemReleaseResource,
     'ProcessingItemResource': ProcessingItemResource,
+    'ProjectedSignalPage': ProjectedSignalPage,
+    'ProjectedSignalResource': ProjectedSignalResource,
     'ProviderCallbackRequest': ProviderCallbackRequest,
     'ProviderConsumeResource': ProviderConsumeResource,
     'ProviderDispatchRequest': ProviderDispatchRequest,
@@ -3092,3 +3251,27 @@ class AgentDbClient:
 
     def cancelMessage(self, body: CancelMessageRequest, taskId: str, options: AgentDbRequestOptions | None = None) -> MessageTask:
         return _decode(self._request('POST', self._path("/v1/messages/{taskId}/cancel", taskId=taskId), body, 'client', options), 'MessageTask')
+
+    def ingestSignal(self, body: IngestSignalRequest, options: AgentDbRequestOptions | None = None) -> IngestSignalResponse:
+        return _decode(self._request('POST', "/v1/signals", body, 'client', options), 'IngestSignalResponse')
+
+    def listSignals(self, options: AgentDbRequestOptions | None = None) -> ProjectedSignalPage:
+        return _decode(self._request('GET', "/v1/signals", None, 'client', options), 'ProjectedSignalPage')
+
+    def createLearning(self, body: CreateLearningRequest, options: AgentDbRequestOptions | None = None) -> LearningResource:
+        return _decode(self._request('POST', "/v1/evolution/learnings", body, 'client', options), 'LearningResource')
+
+    def listLearnings(self, options: AgentDbRequestOptions | None = None) -> LearningPage:
+        return _decode(self._request('GET', "/v1/evolution/learnings", None, 'client', options), 'LearningPage')
+
+    def createExperiment(self, body: CreateExperimentRequest, options: AgentDbRequestOptions | None = None) -> ExperimentResource:
+        return _decode(self._request('POST', "/v1/evolution/experiments", body, 'client', options), 'ExperimentResource')
+
+    def listExperiments(self, options: AgentDbRequestOptions | None = None) -> ExperimentPage:
+        return _decode(self._request('GET', "/v1/evolution/experiments", None, 'client', options), 'ExperimentPage')
+
+    def holdProcessingItem(self, body: HoldProcessingItemRequest, processingId: str, options: AgentDbRequestOptions | None = None) -> ProcessingItemHoldResource:
+        return _decode(self._request('POST', self._path("/v1/processing-items/{processingId}/hold", processingId=processingId), body, 'client', options), 'ProcessingItemHoldResource')
+
+    def releaseProcessingItem(self, processingId: str, options: AgentDbRequestOptions | None = None) -> ProcessingItemReleaseResource:
+        return _decode(self._request('POST', self._path("/v1/processing-items/{processingId}/release", processingId=processingId), None, 'client', options), 'ProcessingItemReleaseResource')
