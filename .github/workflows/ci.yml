@@ -225,6 +225,8 @@ jobs:
       - name: Build the pinned PostgreSQL 17 image before timed fixture startup
         run: docker build -t agentdb-postgres:17 infra/postgres
       - uses: ./.github/actions/s3-test-server
+      - name: Build the pinned PostgreSQL 17 image before timed fixture startup
+        run: docker build -t agentdb-postgres:17 infra/postgres
       - name: Backup and restore with the filesystem artifact store
         run: pnpm vitest run --project postgres tests/workspace/recovery-freeze-backup.postgres.test.ts
         env:
