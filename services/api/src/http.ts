@@ -509,7 +509,10 @@ export function createAdminHttpServer(options: {
               ? parseListQuery(url)
               : undefined;
         const rawQuery =
-          method === 'GET' && (path === '/v1/signals' || path.startsWith('/v1/evolution/'))
+          method === 'GET' &&
+          (path === '/v1/signals' ||
+            path.startsWith('/v1/evolution/') ||
+            path === '/v1/business-rules/active')
             ? Object.fromEntries(url.searchParams.entries())
             : undefined;
         return dispatchHttp(
@@ -521,6 +524,7 @@ export function createAdminHttpServer(options: {
           scope,
           listQuery,
           rawQuery,
+          header(request, 'if-none-match'),
         );
       });
       if (
@@ -594,7 +598,14 @@ export function createAdminHttpServer(options: {
         typeof result.body === 'object' &&
         !Array.isArray(result.body) &&
         (result.body as Record<string, unknown>)['error'] === 'policy_denied';
-      sendJson(response, moduleDenied ? 403 : result.status, result.body);
+      if (result.status === 304) {
+        response.writeHead(304, { ...result.headers });
+        response.end();
+      } else {
+        sendJson(response, moduleDenied ? 403 : result.status, result.body, {
+          ...result.headers,
+        });
+      }
       options.telemetry?.record('api.latency_ms', {
         path,
         status: result.status,

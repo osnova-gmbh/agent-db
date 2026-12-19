@@ -110,6 +110,12 @@ class ActivateTenantRequest:
 
 
 @dataclass(frozen=True)
+class ActiveBusinessRules:
+    etag: str
+    rules: list[dict[str, Any]]
+
+
+@dataclass(frozen=True)
 class AddTaskDependencyRequest:
     predecessorTaskId: str
     condition: Literal['completed', 'terminal'] | None = None
@@ -198,6 +204,27 @@ class AllocateExecutionArtifactUploadRequest:
     byteLength: int
 
 
+@dataclass(frozen=True)
+class ApplyTenantModuleRequest:
+    moduleKey: str
+    version: str
+    sql: str
+    maxSchema: Literal['closed', 'open'] | None = None
+    installationIds: list[str] | None = None
+
+
+@dataclass(frozen=True)
+class ApplyTenantModuleResponse:
+    status: Literal['applied', 'unchanged']
+    moduleKey: str
+    version: str
+    schemaName: str
+    revision: int
+    artifactSha256: str
+    grantedCapability: str | None = None
+    grantedPrincipalIds: list[str] | None = None
+
+
 ArtifactBytes = str
 
 @dataclass(frozen=True)
@@ -258,6 +285,17 @@ class AttentionResource:
 
 
 @dataclass(frozen=True)
+class BindBusinessRuleRequest:
+    setKey: str
+    scopeLevel: Literal['system', 'tenant', 'agent_group', 'agent', 'agent_user']
+    version: int | None = None
+    system: bool | None = None
+    scopeGroupId: str | None = None
+    scopeAgentId: str | None = None
+    scopeUserId: str | None = None
+
+
+@dataclass(frozen=True)
 class BindPolicyRequest:
     installationId: str
     policyVersionId: str
@@ -275,6 +313,40 @@ class BindUniversalPolicyRequest:
     representedUserPrincipalId: Any
     expectedVersion: int
     active: bool
+
+
+@dataclass(frozen=True)
+class BusinessRuleBindingResource:
+    bindingId: str
+    setKey: str
+    version: int
+    versionId: str
+    scopeLevel: Literal['system', 'tenant', 'agent_group', 'agent', 'agent_user']
+    created: bool
+    supersededBindingIds: list[str] | None = None
+
+
+@dataclass(frozen=True)
+class BusinessRuleEvaluation:
+    requestId: str
+    outcome: Literal['deny', 'require_review', 'require_decision', 'decide_and_report', 'allow']
+    etag: str
+    matchedRules: list[dict[str, Any]]
+    signals: list[dict[str, Any]]
+    configFingerprint: dict[str, Any]
+    winningRuleId: str | Literal[None] | None = None
+    winningScope: Literal['system', 'tenant', 'agent_group', 'agent', 'agent_user'] | Literal[None] | None = None
+
+
+@dataclass(frozen=True)
+class BusinessRuleVersionResource:
+    setKey: str
+    versionId: str
+    version: int
+    etag: str
+    effect: Literal['deny', 'require_review', 'require_decision', 'decide_and_report', 'allow', 'signal']
+    isWall: bool
+    created: bool
 
 
 @dataclass(frozen=True)
@@ -789,6 +861,17 @@ class DiscoveryCheckpointResource:
 
 
 @dataclass(frozen=True)
+class EvaluateBusinessRulesRequest:
+    requestId: str
+    facts: dict[str, Any]
+    setKey: str | None = None
+    agentId: str | None = None
+    userId: str | None = None
+    groupIds: list[str] | None = None
+    fingerprint: dict[str, Any] | None = None
+
+
+@dataclass(frozen=True)
 class EvaluateGovernanceRequest:
     generation: int
     enforcementPoint: str
@@ -946,11 +1029,64 @@ class GovernanceCoverageResource:
 
 
 @dataclass(frozen=True)
+class GovernanceDecisionRequest:
+    decisionId: str | None = None
+    requestId: str | None = None
+    ruleId: str | None = None
+    predictedAnswer: str | float | bool | dict[str, Any] | None = None
+    predictedConfidence: float | None = None
+    verdictReceipt: dict[str, Any] | None = None
+    signatureHex: str | None = None
+    signatureAlg: Literal['ML-DSA-65', 'ML-DSA-87'] | None = None
+    humanResolution: dict[str, Any] | None = None
+    waitId: str | None = None
+
+
+@dataclass(frozen=True)
+class GovernanceDecisionResource:
+    decisionId: str
+    requestId: str
+    ruleId: str
+    status: Literal['pending', 'resolved']
+    auditSampled: bool | None = None
+    auditMiss: bool | Literal[None] | None = None
+    waitSatisfied: bool | None = None
+    signals: list[dict[str, Any]] | None = None
+    sampleRatePpm: int | None = None
+
+
+@dataclass(frozen=True)
 class GovernanceEvaluationResource:
     snapshotId: str
     enforcementPoint: str
     inputSha256: str
     evaluations: list[dict[str, Any]]
+
+
+@dataclass(frozen=True)
+class GovernanceHookRequest:
+    requestId: str
+    agentId: str | None = None
+    userId: str | None = None
+    groupIds: list[str] | None = None
+    facts: dict[str, Any] | None = None
+    fingerprint: dict[str, Any] | None = None
+    usage: dict[str, Any] | None = None
+
+
+@dataclass(frozen=True)
+class GovernanceHookResult:
+    hook: Literal['pre-agent', 'post-agent', 'pre-llm', 'post-llm', 'pre-tool', 'post-tool']
+    requestId: str
+    outcome: Literal['deny', 'require_review', 'require_decision', 'decide_and_report', 'allow']
+    matchedRules: list[dict[str, Any]]
+    signals: list[dict[str, Any]]
+    decisions: list[dict[str, Any]]
+    configFingerprint: dict[str, Any]
+    winningRuleId: str | Literal[None] | None = None
+    winningScope: Literal['system', 'tenant', 'agent_group', 'agent', 'agent_user'] | Literal[None] | None = None
+    reason: Literal['budget_exceeded'] | Literal[None] | None = None
+    budget: dict[str, Any] | Literal[None] | None = None
 
 
 @dataclass(frozen=True)
@@ -1068,6 +1204,22 @@ class InstallationResource:
 
 
 @dataclass(frozen=True)
+class InstallationSuccessorResponse:
+    predecessorInstallationId: str
+    installationId: str
+    configFingerprint: dict[str, Any]
+    predecessorLifecycle: Literal['draining', 'retired']
+    definitionId: str | None = None
+    versionId: str | None = None
+    queueName: str | None = None
+    deploymentId: str | None = None
+    rotatedWorkers: list[str] | None = None
+    handedOffProcessingItems: int | None = None
+    carriedGrants: int | None = None
+    carriedBudgetCounters: int | None = None
+
+
+@dataclass(frozen=True)
 class IntakeReceiptResource:
     intakeId: str
     source: str
@@ -1094,6 +1246,11 @@ class LearningResource:
     tenantId: str | None = None
     createdAt: str | None = None
     updatedAt: str | None = None
+
+
+@dataclass(frozen=True)
+class ListTenantModulesResponse:
+    modules: list[TenantModuleSummary]
 
 
 @dataclass(frozen=True)
@@ -1586,12 +1743,42 @@ class ProviderValidationResource:
 
 
 @dataclass(frozen=True)
+class PublishBusinessRuleRequest:
+    setKey: str
+    factsSchema: dict[str, Any]
+    ruleAst: dict[str, Any]
+    effect: Literal['deny', 'require_review', 'require_decision', 'decide_and_report', 'allow', 'signal']
+    rationale: str
+    displayName: str | None = None
+    system: bool | None = None
+    isWall: bool | None = None
+
+
+@dataclass(frozen=True)
 class PublisherResource:
     publisherId: str
     slug: str
     displayName: str
     status: Literal['active', 'inactive']
     version: int
+
+
+@dataclass(frozen=True)
+class PublishModelPriceRequest:
+    priceVersion: str
+    currency: Literal['EUR', 'USD']
+    rates: dict[str, Any]
+    reviewedBy: str
+
+
+@dataclass(frozen=True)
+class PublishModelPriceResponse:
+    priceVersion: str
+    currency: Literal['EUR', 'USD']
+    contentSha256: str
+    deduplicated: bool
+    reviewedBy: str | None = None
+    reviewedAt: str | None = None
 
 
 @dataclass(frozen=True)
@@ -2004,6 +2191,18 @@ class StoreExecutionArtifactRequest:
 
 
 @dataclass(frozen=True)
+class SucceedInstallationRequest:
+    semanticVersion: str
+    policySetDigest: str
+    hookSpecDigest: str
+    modelId: str
+    promptDigest: str
+    workerTokens: list[dict[str, Any]]
+    artifactDigest: str | None = None
+    principalId: str | None = None
+
+
+@dataclass(frozen=True)
 class TaskResource:
     taskId: str
     caseId: str
@@ -2020,6 +2219,17 @@ class TenantModuleQueryRequest:
     artifactSha256: str | None = None
     exportVersion: str | None = None
     contractId: str | None = None
+
+
+@dataclass(frozen=True)
+class TenantModuleSummary:
+    moduleKey: str
+    version: str
+    schemaName: str
+    status: str
+    revision: int
+    artifactSha256: str | None = None
+    maxSchema: str | None = None
 
 
 @dataclass(frozen=True)
@@ -2270,6 +2480,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'ActionReviewClaimResource': ActionReviewClaimResource,
     'ActionReviewDecisionRequest': ActionReviewDecisionRequest,
     'ActivateTenantRequest': ActivateTenantRequest,
+    'ActiveBusinessRules': ActiveBusinessRules,
     'AddTaskDependencyRequest': AddTaskDependencyRequest,
     'AdmitCaseIntakeTriageRequest': AdmitCaseIntakeTriageRequest,
     'AdmitMailboxAttachmentRequest': AdmitMailboxAttachmentRequest,
@@ -2280,14 +2491,20 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'AgentSpecializationResource': AgentSpecializationResource,
     'AllocateArtifactUploadRequest': AllocateArtifactUploadRequest,
     'AllocateExecutionArtifactUploadRequest': AllocateExecutionArtifactUploadRequest,
+    'ApplyTenantModuleRequest': ApplyTenantModuleRequest,
+    'ApplyTenantModuleResponse': ApplyTenantModuleResponse,
     'ArtifactContent': ArtifactContent,
     'ArtifactResource': ArtifactResource,
     'ArtifactUploadContentResult': ArtifactUploadContentResult,
     'AssignTaskRequest': AssignTaskRequest,
     'AttemptResource': AttemptResource,
     'AttentionResource': AttentionResource,
+    'BindBusinessRuleRequest': BindBusinessRuleRequest,
     'BindPolicyRequest': BindPolicyRequest,
     'BindUniversalPolicyRequest': BindUniversalPolicyRequest,
+    'BusinessRuleBindingResource': BusinessRuleBindingResource,
+    'BusinessRuleEvaluation': BusinessRuleEvaluation,
+    'BusinessRuleVersionResource': BusinessRuleVersionResource,
     'CancelMessageRequest': CancelMessageRequest,
     'CancelRunRequest': CancelRunRequest,
     'CapabilityGrantPage': CapabilityGrantPage,
@@ -2343,6 +2560,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'DefinitionResource': DefinitionResource,
     'DeploymentResource': DeploymentResource,
     'DiscoveryCheckpointResource': DiscoveryCheckpointResource,
+    'EvaluateBusinessRulesRequest': EvaluateBusinessRulesRequest,
     'EvaluateGovernanceRequest': EvaluateGovernanceRequest,
     'EvaluateUniversalPolicyRequest': EvaluateUniversalPolicyRequest,
     'EventObjectLink': EventObjectLink,
@@ -2362,7 +2580,11 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'FinishExecutionRequest': FinishExecutionRequest,
     'GovernanceCoverageRequest': GovernanceCoverageRequest,
     'GovernanceCoverageResource': GovernanceCoverageResource,
+    'GovernanceDecisionRequest': GovernanceDecisionRequest,
+    'GovernanceDecisionResource': GovernanceDecisionResource,
     'GovernanceEvaluationResource': GovernanceEvaluationResource,
+    'GovernanceHookRequest': GovernanceHookRequest,
+    'GovernanceHookResult': GovernanceHookResult,
     'GovernanceSnapshotResource': GovernanceSnapshotResource,
     'GrantRunAccessRequest': GrantRunAccessRequest,
     'HealthResponse': HealthResponse,
@@ -2373,9 +2595,11 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'IngestSignalResponse': IngestSignalResponse,
     'InputAttachment': InputAttachment,
     'InstallationResource': InstallationResource,
+    'InstallationSuccessorResponse': InstallationSuccessorResponse,
     'IntakeReceiptResource': IntakeReceiptResource,
     'LearningPage': LearningPage,
     'LearningResource': LearningResource,
+    'ListTenantModulesResponse': ListTenantModulesResponse,
     'LookupAgentSettingsRequest': LookupAgentSettingsRequest,
     'LookupAgentSpecializationRequest': LookupAgentSpecializationRequest,
     'LookupCaseIntakeRequest': LookupCaseIntakeRequest,
@@ -2432,6 +2656,9 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'ProviderDispatchRequest': ProviderDispatchRequest,
     'ProviderEvidenceRequest': ProviderEvidenceRequest,
     'ProviderValidationResource': ProviderValidationResource,
+    'PublishBusinessRuleRequest': PublishBusinessRuleRequest,
+    'PublishModelPriceRequest': PublishModelPriceRequest,
+    'PublishModelPriceResponse': PublishModelPriceResponse,
     'PublishPolicyRequest': PublishPolicyRequest,
     'PublishUniversalPolicyRequest': PublishUniversalPolicyRequest,
     'PublisherResource': PublisherResource,
@@ -2477,8 +2704,10 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'SettleModelSpendRequest': SettleModelSpendRequest,
     'SettleProcessingAttemptRequest': SettleProcessingAttemptRequest,
     'StoreExecutionArtifactRequest': StoreExecutionArtifactRequest,
+    'SucceedInstallationRequest': SucceedInstallationRequest,
     'TaskResource': TaskResource,
     'TenantModuleQueryRequest': TenantModuleQueryRequest,
+    'TenantModuleSummary': TenantModuleSummary,
     'TenantPurgeResource': TenantPurgeResource,
     'TenantResource': TenantResource,
     'TransitionCaseRequest': TransitionCaseRequest,
@@ -3275,3 +3504,48 @@ class AgentDbClient:
 
     def releaseProcessingItem(self, processingId: str, options: AgentDbRequestOptions | None = None) -> ProcessingItemReleaseResource:
         return _decode(self._request('POST', self._path("/v1/processing-items/{processingId}/release", processingId=processingId), None, 'client', options), 'ProcessingItemReleaseResource')
+
+    def applyTenantModule(self, body: ApplyTenantModuleRequest, tenantId: str, options: AgentDbRequestOptions | None = None) -> ApplyTenantModuleResponse:
+        return _decode(self._request('POST', self._path("/v1/admin/tenants/{tenantId}/modules/apply", tenantId=tenantId), body, 'platformAdmin', options), 'ApplyTenantModuleResponse')
+
+    def listTenantModules(self, tenantId: str, options: AgentDbRequestOptions | None = None) -> ListTenantModulesResponse:
+        return _decode(self._request('GET', self._path("/v1/admin/tenants/{tenantId}/modules", tenantId=tenantId), None, 'platformAdmin', options), 'ListTenantModulesResponse')
+
+    def publishModelPrice(self, body: PublishModelPriceRequest, options: AgentDbRequestOptions | None = None) -> PublishModelPriceResponse:
+        return _decode(self._request('POST', "/v1/admin/model-prices", body, 'platformAdmin', options), 'PublishModelPriceResponse')
+
+    def succeedInstallation(self, body: SucceedInstallationRequest, installationId: str, options: AgentDbRequestOptions | None = None) -> InstallationSuccessorResponse:
+        return _decode(self._request('POST', self._path("/v1/admin/installations/{installationId}/successor", installationId=installationId), body, 'platformAdmin', options), 'InstallationSuccessorResponse')
+
+    def governanceHookPreAgent(self, body: GovernanceHookRequest, options: AgentDbRequestOptions | None = None) -> GovernanceHookResult:
+        return _decode(self._request('POST', "/v1/governance/hooks/pre-agent", body, 'client', options), 'GovernanceHookResult')
+
+    def governanceHookPostAgent(self, body: GovernanceHookRequest, options: AgentDbRequestOptions | None = None) -> GovernanceHookResult:
+        return _decode(self._request('POST', "/v1/governance/hooks/post-agent", body, 'client', options), 'GovernanceHookResult')
+
+    def governanceHookPreLlm(self, body: GovernanceHookRequest, options: AgentDbRequestOptions | None = None) -> GovernanceHookResult:
+        return _decode(self._request('POST', "/v1/governance/hooks/pre-llm", body, 'client', options), 'GovernanceHookResult')
+
+    def governanceHookPostLlm(self, body: GovernanceHookRequest, options: AgentDbRequestOptions | None = None) -> GovernanceHookResult:
+        return _decode(self._request('POST', "/v1/governance/hooks/post-llm", body, 'client', options), 'GovernanceHookResult')
+
+    def governanceHookPreTool(self, body: GovernanceHookRequest, options: AgentDbRequestOptions | None = None) -> GovernanceHookResult:
+        return _decode(self._request('POST', "/v1/governance/hooks/pre-tool", body, 'client', options), 'GovernanceHookResult')
+
+    def governanceHookPostTool(self, body: GovernanceHookRequest, options: AgentDbRequestOptions | None = None) -> GovernanceHookResult:
+        return _decode(self._request('POST', "/v1/governance/hooks/post-tool", body, 'client', options), 'GovernanceHookResult')
+
+    def recordGovernanceDecision(self, body: GovernanceDecisionRequest, options: AgentDbRequestOptions | None = None) -> GovernanceDecisionResource:
+        return _decode(self._request('POST', "/v1/governance/decisions", body, 'client', options), 'GovernanceDecisionResource')
+
+    def publishBusinessRule(self, body: PublishBusinessRuleRequest, options: AgentDbRequestOptions | None = None) -> BusinessRuleVersionResource:
+        return _decode(self._request('POST', "/v1/business-rules/publish", body, 'client', options), 'BusinessRuleVersionResource')
+
+    def bindBusinessRule(self, body: BindBusinessRuleRequest, options: AgentDbRequestOptions | None = None) -> BusinessRuleBindingResource:
+        return _decode(self._request('POST', "/v1/business-rules/bind", body, 'client', options), 'BusinessRuleBindingResource')
+
+    def evaluateBusinessRules(self, body: EvaluateBusinessRulesRequest, options: AgentDbRequestOptions | None = None) -> BusinessRuleEvaluation:
+        return _decode(self._request('POST', "/v1/business-rules/evaluate", body, 'client', options), 'BusinessRuleEvaluation')
+
+    def getActiveBusinessRules(self, options: AgentDbRequestOptions | None = None) -> ActiveBusinessRules:
+        return _decode(self._request('GET', "/v1/business-rules/active", None, 'client', options), 'ActiveBusinessRules')

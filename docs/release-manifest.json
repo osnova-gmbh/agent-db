@@ -22,7 +22,7 @@
     "schema": "20261219000000__identity_and_artifact_commands",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "d1c95393584bef7620423c74d54106fa44c6cd2748672502017e2126513d3854",
+    "openapi": "2c43310ec332e140475c9bb768949d47c1d7b7f1dc220d6b167c9307c8e9152e",
     "sdk": "1/0.1.12"
   },
   "api": {
@@ -81,7 +81,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "46979c7133bf11e01015e713016c1c2d1dbfec57dbed1c8462dfa1cc1a6baabd",
-    "python": "93bee2fb779b5762e4254c5c4717203b98c3997e62ce93ddfc83290eccf47259"
+    "typescript": "8b246c0bc6281e4a5e9e8cfc08e40c55556e2591c8e711c9f2bb3c91a990c410",
+    "python": "1e2289b3a25d268ba9dd1ca79ce9732976ec6b1087f460c1154ce54496432616"
   }
 }

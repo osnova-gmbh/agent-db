@@ -11,6 +11,7 @@ export type ActionReviewClaimRequest = Record<string, never>;
 export type ActionReviewClaimResource = { tenantId: string; actionId: string; transitionVersion: number; jobId: string; deliveryGeneration: number };
 export type ActionReviewDecisionRequest = { deliveryGeneration: number; decision: 'approve' | 'reject' | 'ignore' };
 export type ActivateTenantRequest = { expectedVersion: number };
+export type ActiveBusinessRules = { etag: string; rules: ReadonlyArray<Record<string, unknown>> };
 export type AddTaskDependencyRequest = { predecessorTaskId: string; condition?: 'completed' | 'terminal' };
 export type AdmitCaseIntakeTriageRequest = { installationId?: string; inputAttachments?: ReadonlyArray<InputAttachment> };
 export type AdmitMailboxAttachmentRequest = { deliveryGeneration: number; admission: AdmitProcessingIntakeRequest };
@@ -21,6 +22,8 @@ export type AgentSpecializationContract = { schemaVersion: 1; moduleKey: string;
 export type AgentSpecializationResource = { installationId: string; specializationVersionId: string; specializationKey?: string; moduleKey?: string; version: number; schemaName: string; contentSha256: string; contract: AgentSpecializationContract };
 export type AllocateArtifactUploadRequest = { mediaType: string; classification: 'public' | 'internal' | 'confidential' | 'restricted'; sha256?: string; byteLength?: number };
 export type AllocateExecutionArtifactUploadRequest = { generation: number; mediaType: string; sha256: string; byteLength: number };
+export type ApplyTenantModuleRequest = { moduleKey: string; version: string; sql: string; maxSchema?: 'closed' | 'open'; installationIds?: ReadonlyArray<string> };
+export type ApplyTenantModuleResponse = { status: 'applied' | 'unchanged'; moduleKey: string; version: string; schemaName: string; revision: number; artifactSha256: string; grantedCapability?: string; grantedPrincipalIds?: ReadonlyArray<string> };
 export type ArtifactBytes = string;
 export type ArtifactContent = { artifactId: string; sha256: string; byteLength?: number; mediaType?: string; classification?: 'public' | 'internal' | 'confidential' | 'restricted'; handle?: string; classificationRegistryVersion?: number; content: string };
 export type ArtifactResource = { artifactId: string; sha256: string; byteLength: number; mediaType: string; classification: 'public' | 'internal' | 'confidential' | 'restricted'; handle?: string; classificationRegistryVersion?: number };
@@ -28,8 +31,12 @@ export type ArtifactUploadContentResult = { uploadId: string; sha256: string; si
 export type AssignTaskRequest = { principalId: string };
 export type AttemptResource = { attemptId: string; generation?: number; lifecycle?: 'active' | 'completed' | 'succeeded' | 'failed' | 'parked' | 'expired' | 'superseded'; alive?: boolean; settlementKind?: 'succeeded' | 'failed' | 'cancelled' | 'superseded' | 'continued'; rootWorkItemId?: string; runId?: string; resultArtifactId?: string; jobId?: string };
 export type AttentionResource = { attentionId: string; caseId: string; reason: string; lifecycle: 'open' | 'resolved'; version?: number };
+export type BindBusinessRuleRequest = { setKey: string; version?: number; system?: boolean; scopeLevel: 'system' | 'tenant' | 'agent_group' | 'agent' | 'agent_user'; scopeGroupId?: string; scopeAgentId?: string; scopeUserId?: string };
 export type BindPolicyRequest = { installationId: string; policyVersionId: string; expectedVersion: number; required: boolean; active: boolean };
 export type BindUniversalPolicyRequest = { contractVersion: 'universal-policy.v1'; scope: 'platform' | 'organization' | 'agent' | 'agent_user'; policyVersionId: string; agentId: unknown; representedUserPrincipalId: unknown; expectedVersion: number; active: boolean };
+export type BusinessRuleBindingResource = { bindingId: string; setKey: string; version: number; versionId: string; scopeLevel: 'system' | 'tenant' | 'agent_group' | 'agent' | 'agent_user'; supersededBindingIds?: ReadonlyArray<string>; created: boolean };
+export type BusinessRuleEvaluation = { requestId: string; outcome: 'deny' | 'require_review' | 'require_decision' | 'decide_and_report' | 'allow'; winningRuleId?: string | null; winningScope?: 'system' | 'tenant' | 'agent_group' | 'agent' | 'agent_user' | null; etag: string; matchedRules: ReadonlyArray<Record<string, unknown>>; signals: ReadonlyArray<{ signalId: string; typeKey: string; ruleId?: string | null; sourceIdentity: string; deduplicated: boolean }>; configFingerprint: Record<string, unknown> };
+export type BusinessRuleVersionResource = { setKey: string; versionId: string; version: number; etag: string; effect: 'deny' | 'require_review' | 'require_decision' | 'decide_and_report' | 'allow' | 'signal'; isWall: boolean; created: boolean };
 export type CancelMessageRequest = { recipientId: string; messageId: string };
 export type CancelRunRequest = { expectedVersion: number };
 export type CapabilityGrantPage = { items: ReadonlyArray<CapabilityGrantResource>; nextCursor: string | null };
@@ -87,6 +94,7 @@ export type DecideHumanRequest = { decision: 'approve' | 'reject'; operationId: 
 export type DefinitionResource = { definitionId: string; publisherId: string; stableKey: string; displayName: string; status: 'active' | 'inactive'; version: number };
 export type DeploymentResource = { deploymentId: string; installationId: string; poolId: string; status: 'active' | 'inactive'; version: number };
 export type DiscoveryCheckpointResource = { namespace: string; key: string; version: number; state: Record<string, unknown> };
+export type EvaluateBusinessRulesRequest = { requestId: string; setKey?: string; agentId?: string; userId?: string; groupIds?: ReadonlyArray<string>; facts: Record<string, unknown>; fingerprint?: { agentVersionId?: string; modelId?: string; promptDigest?: string } };
 export type EvaluateGovernanceRequest = { generation: number; enforcementPoint: string; inputArtifactId: string; inputSha256: string; evidenceArtifactId: string; evidenceSha256: string; facts: Record<string, unknown> };
 export type EvaluateUniversalPolicyRequest = { contractVersion: 'universal-policy.v1'; actionId: string };
 export type EventBoundedPayloadValue = unknown;
@@ -107,7 +115,11 @@ export type FinalizeExecutionArtifactUploadRequest = { generation: number; sha25
 export type FinishExecutionRequest = { generation: number; lifecycle: 'succeeded' | 'failed' | 'interrupted' };
 export type GovernanceCoverageRequest = { generation: number; enforcementPoint: string; inputSha256: string };
 export type GovernanceCoverageResource = { snapshotId: string; enforcementPoint: string; inputSha256: string; complete: boolean; allowed: boolean; missingBindingIds: ReadonlyArray<string>; deniedBindingIds: ReadonlyArray<string>; unknownBindingIds: ReadonlyArray<string>; policies: ReadonlyArray<{ bindingId: string; policyVersionId: string; required: boolean; outcome: string; reasonCode?: unknown; evaluationId?: unknown }> };
+export type GovernanceDecisionRequest = { decisionId?: string; requestId?: string; ruleId?: string; predictedAnswer?: string | number | boolean | Record<string, unknown>; predictedConfidence?: number; verdictReceipt?: Record<string, unknown>; signatureHex?: string; signatureAlg?: 'ML-DSA-65' | 'ML-DSA-87'; humanResolution?: { answer: string | number | boolean | Record<string, unknown>; note?: string }; waitId?: string };
+export type GovernanceDecisionResource = { decisionId: string; requestId: string; ruleId: string; status: 'pending' | 'resolved'; auditSampled?: boolean; auditMiss?: boolean | null; waitSatisfied?: boolean; signals?: ReadonlyArray<{ signalId: string; typeKey: string; ruleId?: string | null; sourceIdentity: string; deduplicated: boolean }>; sampleRatePpm?: number };
 export type GovernanceEvaluationResource = { snapshotId: string; enforcementPoint: string; inputSha256: string; evaluations: ReadonlyArray<{ evaluationId: string; bindingId: string; policyVersionId: string; evaluatorKey: string; evaluatorVersion: number; outcome: 'allowed' | 'denied' | 'not_applicable'; reasonCode: string }> };
+export type GovernanceHookRequest = { requestId: string; agentId?: string; userId?: string; groupIds?: ReadonlyArray<string>; facts?: Record<string, unknown>; fingerprint?: { agentVersionId?: string; modelId?: string; promptDigest?: string }; usage?: { currency?: 'EUR' | 'USD'; tokens?: number; costMicros?: number; actualTokens?: number; actualCostMicros?: number } };
+export type GovernanceHookResult = { hook: 'pre-agent' | 'post-agent' | 'pre-llm' | 'post-llm' | 'pre-tool' | 'post-tool'; requestId: string; outcome: 'deny' | 'require_review' | 'require_decision' | 'decide_and_report' | 'allow'; winningRuleId?: string | null; winningScope?: 'system' | 'tenant' | 'agent_group' | 'agent' | 'agent_user' | null; reason?: 'budget_exceeded' | null; matchedRules: ReadonlyArray<{ ruleId: string; scopeLevel: 'system' | 'tenant' | 'agent_group' | 'agent' | 'agent_user'; status?: 'trial' | 'active' | 'retired'; effect: 'deny' | 'require_review' | 'require_decision' | 'decide_and_report' | 'allow' | 'signal'; isWall: boolean }>; signals: ReadonlyArray<{ signalId: string; typeKey: string; ruleId?: string | null; sourceIdentity: string; deduplicated: boolean }>; decisions: ReadonlyArray<{ decisionId: string; ruleId: string; effect: 'deny' | 'require_review' | 'require_decision' | 'decide_and_report' | 'allow'; auditSampled: boolean }>; budget?: Record<string, unknown> | null; configFingerprint: Record<string, unknown> };
 export type GovernanceSnapshotResource = { snapshotId: string; settings: AgentSettingsResource; policies: ReadonlyArray<{ bindingId: string; bindingVersion: number; policyKey: string; policyVersionId: string; enforcementPoint: string; evaluatorKey: string; evaluatorVersion: number; parameters: Record<string, unknown>; required: boolean }>; contentSha256: string; createdAt?: string; governed?: boolean };
 export type GrantCapabilityRequest = { principalId: string; capability: 'messages.send' | 'messages.read' | 'messages.cancel'; scope: { recipientId: string } } | { principalId: string; capability: string; scope: { moduleKey?: string } } | { principalId: string; capability: 'object.read' | 'object.events.read'; scope: { objectId: string; purpose?: string; maxClassification?: 'public' | 'internal' | 'confidential' | 'restricted'; validFrom?: string; validUntil?: string } } | { principalId: string; capability: 'agent.settings.read' | 'agent.settings.write'; scope: { installationId: string } } | { installationId: string; capability: 'messages.send' | 'messages.read' | 'messages.cancel'; scope: { recipientId: string } } | { installationId: string; capability: string; scope: { moduleKey?: string } } | { installationId: string; capability: 'object.read' | 'object.events.read'; scope: { objectId: string; purpose?: string; maxClassification?: 'public' | 'internal' | 'confidential' | 'restricted'; validFrom?: string; validUntil?: string } } | { installationId: string; capability: 'agent.settings.read' | 'agent.settings.write'; scope: { installationId: string } };
 export type GrantRunAccessRequest = { principalId: string; permissions: ReadonlyArray<'run.read' | 'run.events' | 'run.result' | 'run.cancel' | 'run.grant'> };
@@ -119,9 +131,11 @@ export type IngestSignalRequest = { contractVersion?: 'agentdb.signal-instance.v
 export type IngestSignalResponse = { signal: ProjectedSignalResource; deduplicated: boolean; supersededSignalId?: string | null; eventId?: string | null };
 export type InputAttachment = { artifactId: string; sha256: string; byteLength: number; mediaType: string };
 export type InstallationResource = { installationId: string; definitionId: string; versionId: string; status: 'active' | 'inactive'; version: number };
+export type InstallationSuccessorResponse = { predecessorInstallationId: string; installationId: string; definitionId?: string; versionId?: string; queueName?: string; deploymentId?: string; configFingerprint: Record<string, unknown>; rotatedWorkers?: ReadonlyArray<string>; handedOffProcessingItems?: number; carriedGrants?: number; carriedBudgetCounters?: number; predecessorLifecycle: 'draining' | 'retired' };
 export type IntakeReceiptResource = { intakeId: string; source: string; externalEventId: string; artifactId: string; processingId?: string; artifact?: { sha256: string; byteLength: number; mediaType: string; classification: string }; sourceMetadata: Record<string, unknown> };
 export type LearningPage = { items: ReadonlyArray<LearningResource> };
 export type LearningResource = { tenantId?: string; learningId: string; proposalKey: string; targetSurface: string; isWall: boolean; tier: 1 | 2 | 3; status: string; createdAt?: string; updatedAt?: string };
+export type ListTenantModulesResponse = { modules: ReadonlyArray<TenantModuleSummary> };
 export type LookupAgentSettingsRequest = { installationId: string; settingsKey: string };
 export type LookupAgentSpecializationRequest = { installationId: string };
 export type LookupCaseIntakeRequest = { source: string; externalEventId: string };
@@ -181,6 +195,9 @@ export type ProviderDispatchRequest = { generation: number; inputSha256: string 
 export type ProviderDispatchResource = unknown;
 export type ProviderEvidenceRequest = { generation: number; mediaType: 'application/json'; sha256: string; content: string };
 export type ProviderValidationResource = { valid: boolean; consumed: boolean; receiptId: string };
+export type PublishBusinessRuleRequest = { setKey: string; displayName?: string; system?: boolean; factsSchema: Record<string, unknown>; ruleAst: Record<string, unknown>; effect: 'deny' | 'require_review' | 'require_decision' | 'decide_and_report' | 'allow' | 'signal'; isWall?: boolean; rationale: string };
+export type PublishModelPriceRequest = { priceVersion: string; currency: 'EUR' | 'USD'; rates: Record<string, { inputPerMillionTokens: string; outputPerMillionTokens: string; cachedInputPerMillionTokens?: string }>; reviewedBy: string };
+export type PublishModelPriceResponse = { priceVersion: string; currency: 'EUR' | 'USD'; contentSha256: string; reviewedBy?: string; reviewedAt?: string; deduplicated: boolean };
 export type PublishPolicyRequest = { installationId: string; policyKey: string; evaluatorKey: string; evaluatorVersion: number; enforcementPoint: string; parameters: Record<string, unknown> };
 export type PublishUniversalPolicyRequest = { contractVersion: 'universal-policy.v1'; scope: 'platform' | 'organization'; policyKey: string; evaluatorKey: 'deny.v1' | 'required_capability.v1' | 'required_review.v1' | 'semantic.v1'; parameters: { capability?: string; reviewerPrincipalId?: string; producerPrincipalId?: string; modelId?: string; modelVersion?: string; question?: string; criteriaSha256?: string; labels?: ReadonlyArray<string>; outcomes?: ReadonlyArray<'pass' | 'deny' | 'review'>; minimumProbability?: number; maxAgeSeconds?: number; deadlineSeconds?: number } };
 export type PublisherResource = { publisherId: string; slug: string; displayName: string; status: 'active' | 'inactive'; version: number };
@@ -229,8 +246,10 @@ export type SettleModelSpendRequest = { generation: number; actualInputTokens: n
 export type SettleProcessingAttemptRequest = { generation: number; outcome: 'completed' | 'retry' | 'review_required' | 'paused'; reasonCode: string; resultArtifactId: string; awaitedActionId?: string; checkpointId?: string };
 export type SpecializationExtensionField = { name: string; type: 'string'; maxLength: number } | { name: string; type: 'integer' | 'boolean' };
 export type StoreExecutionArtifactRequest = { generation: number; mediaType: 'application/json' | 'text/plain'; content: string };
+export type SucceedInstallationRequest = { semanticVersion: string; artifactDigest?: string; policySetDigest: string; hookSpecDigest: string; modelId: string; promptDigest: string; workerTokens: ReadonlyArray<{ workerName: string; tokenSha256: string }>; principalId?: string };
 export type TaskResource = { taskId: string; caseId: string; title: string; required?: boolean; lifecycle: 'blocked' | 'ready' | 'in_progress' | 'waiting' | 'completed' | 'failed' | 'cancelled'; version: number };
 export type TenantModuleQueryRequest = { moduleVersion?: string; artifactSha256?: string; exportVersion?: string; contractId?: string; input: Record<string, unknown> };
+export type TenantModuleSummary = { moduleKey: string; version: string; schemaName: string; artifactSha256?: string; status: string; maxSchema?: string; revision: number };
 export type TenantPurgeResource = { tenantId: string; lifecycle: 'provisioning' | 'active' | 'suspended' | 'archived' | 'deleting' | 'deleted'; version?: number; purge: { phase: 'queue' | 'rows' | 'objects' | 'finishing' | 'done'; requestedAt: string; requestedBy?: string; rowCounts?: Record<string, number>; jobCount?: number; objectCount?: number; finishedAt?: string | null; receipt?: Record<string, unknown> | null } };
 export type TenantResource = { tenantId: string; workspaceId?: string; slug?: string; displayName?: string; lifecycle: 'provisioning' | 'active' | 'suspended' | 'archived'; version: number };
 export type TransitionCaseRequest = { expectedVersion: number; lifecycle: 'open' | 'waiting' };
@@ -1218,5 +1237,65 @@ export class AgentDbClient {
 
   async releaseProcessingItem(path: { processingId: string }, options?: AgentDbRequestOptions): Promise<ProcessingItemReleaseResource> {
     return this.request('POST', `/v1/processing-items/${encodeURIComponent(path.processingId)}/release`, undefined, 'client', options);
+  }
+
+  async applyTenantModule(input: ApplyTenantModuleRequest, path: { tenantId: string }, options?: AgentDbRequestOptions): Promise<ApplyTenantModuleResponse> {
+    return this.request('POST', `/v1/admin/tenants/${encodeURIComponent(path.tenantId)}/modules/apply`, input, 'platformAdmin', options);
+  }
+
+  async listTenantModules(path: { tenantId: string }, options?: AgentDbRequestOptions): Promise<ListTenantModulesResponse> {
+    return this.request('GET', `/v1/admin/tenants/${encodeURIComponent(path.tenantId)}/modules`, undefined, 'platformAdmin', options);
+  }
+
+  async publishModelPrice(input: PublishModelPriceRequest, options?: AgentDbRequestOptions): Promise<PublishModelPriceResponse> {
+    return this.request('POST', '/v1/admin/model-prices', input, 'platformAdmin', options);
+  }
+
+  async succeedInstallation(input: SucceedInstallationRequest, path: { installationId: string }, options?: AgentDbRequestOptions): Promise<InstallationSuccessorResponse> {
+    return this.request('POST', `/v1/admin/installations/${encodeURIComponent(path.installationId)}/successor`, input, 'platformAdmin', options);
+  }
+
+  async governanceHookPreAgent(input: GovernanceHookRequest, options?: AgentDbRequestOptions): Promise<GovernanceHookResult> {
+    return this.request('POST', '/v1/governance/hooks/pre-agent', input, 'client', options);
+  }
+
+  async governanceHookPostAgent(input: GovernanceHookRequest, options?: AgentDbRequestOptions): Promise<GovernanceHookResult> {
+    return this.request('POST', '/v1/governance/hooks/post-agent', input, 'client', options);
+  }
+
+  async governanceHookPreLlm(input: GovernanceHookRequest, options?: AgentDbRequestOptions): Promise<GovernanceHookResult> {
+    return this.request('POST', '/v1/governance/hooks/pre-llm', input, 'client', options);
+  }
+
+  async governanceHookPostLlm(input: GovernanceHookRequest, options?: AgentDbRequestOptions): Promise<GovernanceHookResult> {
+    return this.request('POST', '/v1/governance/hooks/post-llm', input, 'client', options);
+  }
+
+  async governanceHookPreTool(input: GovernanceHookRequest, options?: AgentDbRequestOptions): Promise<GovernanceHookResult> {
+    return this.request('POST', '/v1/governance/hooks/pre-tool', input, 'client', options);
+  }
+
+  async governanceHookPostTool(input: GovernanceHookRequest, options?: AgentDbRequestOptions): Promise<GovernanceHookResult> {
+    return this.request('POST', '/v1/governance/hooks/post-tool', input, 'client', options);
+  }
+
+  async recordGovernanceDecision(input: GovernanceDecisionRequest, options?: AgentDbRequestOptions): Promise<GovernanceDecisionResource> {
+    return this.request('POST', '/v1/governance/decisions', input, 'client', options);
+  }
+
+  async publishBusinessRule(input: PublishBusinessRuleRequest, options?: AgentDbRequestOptions): Promise<BusinessRuleVersionResource> {
+    return this.request('POST', '/v1/business-rules/publish', input, 'client', options);
+  }
+
+  async bindBusinessRule(input: BindBusinessRuleRequest, options?: AgentDbRequestOptions): Promise<BusinessRuleBindingResource> {
+    return this.request('POST', '/v1/business-rules/bind', input, 'client', options);
+  }
+
+  async evaluateBusinessRules(input: EvaluateBusinessRulesRequest, options?: AgentDbRequestOptions): Promise<BusinessRuleEvaluation> {
+    return this.request('POST', '/v1/business-rules/evaluate', input, 'client', options);
+  }
+
+  async getActiveBusinessRules(options?: AgentDbRequestOptions): Promise<ActiveBusinessRules> {
+    return this.request('GET', '/v1/business-rules/active', undefined, 'client', options);
   }
 }
