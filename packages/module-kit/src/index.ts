@@ -17,3 +17,4 @@ export interface SignedModuleManifest {
 export interface ModuleBundleValidator {
   validate(manifest: SignedModuleManifest): Promise<void>;
 }
+export * from './tenant-sql-lint.js';
