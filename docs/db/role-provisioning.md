@@ -1,4 +1,4 @@
-# Exact ten-role provisioning and verification
+# Exact eleven-role provisioning and verification
 
 Optional database packages reuse `agentdb_migrator` and `agentdb_owner`; no module
 login or tenant reader role is introduced. Approved deployment alone installs
@@ -9,7 +9,7 @@ credential, catalog and protected context requirements.
 
 ## Problem
 
-Slice A requires exactly ten database roles with precise, non-conflated
+Slice A requires exactly eleven database roles with precise, non-conflated
 authorities: ownership, deployment, health, and runtime. A database security
 owner needs idempotent provisioning so that running the bootstrap twice
 produces the same catalog, and needs machine-checkable proof that runtime
@@ -24,7 +24,7 @@ Added a typed, compile-time-allowlisted role plan under `@agentdb/db-core`
 is derived from `docs/db/role-matrix.json`, `init-slice-a.md`, and canonical
 specification §22.2.
 
-- `plan.ts` — the exact ten-role `rolePlan()` with explicit `LOGIN`/`NOLOGIN`,
+- `plan.ts` — the exact eleven-role `rolePlan()` with explicit `LOGIN`/`NOLOGIN`,
   `NOSUPERUSER`, `NOCREATEDB`, `NOCREATEROLE`, `NOREPLICATION`,
   `NOBYPASSRLS`, `INHERIT`, and memberships. `quoteIdent` refuses any
   identifier not on the compile-time allowlist. `assertNoForbiddenAlias`
@@ -77,9 +77,9 @@ cannot directly or transitively assume owner/migrator authority.
 - `scripts/compose.mjs` — isolated project/volume overrides.
 - `scripts/check-role-contract.mjs` — excludes the canonical role-contract
   files from the alias scan (they are the source of truth for the forbidden
-  aliases) and keeps the exact-ten assertion.
+  aliases) and keeps the exact-eleven assertion.
 - `tests/workspace/roles-provision.postgres.test.ts` — real PG17 catalog test:
-  provisions twice, asserts the exact ten roles and attributes, asserts
+  provisions twice, asserts the exact eleven roles and attributes, asserts
   memberships, asserts cross-owner assumption is denied, and asserts the
   canary never appears in stdout/stderr.
 - `scripts/gate-manifest.json`, `tests/workspace/verification-gates.meta.test.ts`,

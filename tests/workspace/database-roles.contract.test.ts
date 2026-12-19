@@ -29,7 +29,7 @@ async function tempTree() {
 }
 
 describe('role matrix parser', () => {
-  it('accepts the committed exact ten-role set', async () => {
+  it('accepts the committed exact eleven-role set', async () => {
     const names = await loadAndAssertMatrix(join(repoRoot, 'docs', 'db', 'role-matrix.json'));
     expect([...names].sort()).toEqual([...EXACT_ROLE_NAMES].sort());
   });
