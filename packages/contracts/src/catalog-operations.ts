@@ -182,4 +182,8 @@ export const HTTP_OPERATIONS: readonly HttpOperation[] = [
   {"method":"GET","path":"/v1/evolution/experiments","operationId":"listExperiments","response":"ExperimentPage","status":200,"auth":"client"},
   {"method":"POST","path":"/v1/processing-items/{processingId}/hold","operationId":"holdProcessingItem","response":"ProcessingItemHoldResource","status":200,"auth":"client","request":"HoldProcessingItemRequest"},
   {"method":"POST","path":"/v1/processing-items/{processingId}/release","operationId":"releaseProcessingItem","response":"ProcessingItemReleaseResource","status":200,"auth":"client"},
+  {"method":"POST","path":"/v1/business-rules/publish","operationId":"publishBusinessRule","response":"BusinessRulePublishResource","status":201,"auth":"client","request":"BusinessRulePublishRequest"},
+  {"method":"POST","path":"/v1/business-rules/bind","operationId":"bindBusinessRule","response":"BusinessRuleBindResource","status":200,"auth":"client","request":"BusinessRuleBindRequest"},
+  {"method":"POST","path":"/v1/business-rules/evaluate","operationId":"evaluateBusinessRules","response":"BusinessRuleEvaluationResource","status":200,"auth":"client","request":"BusinessRuleEvaluateRequest"},
+  {"method":"GET","path":"/v1/business-rules/active","operationId":"getActiveBusinessRules","response":"ActiveBusinessRulesResource","status":200,"auth":"client"},
 ];

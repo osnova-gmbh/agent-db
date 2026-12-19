@@ -23416,6 +23416,452 @@
           }
         }
       ]
+    },
+    "/v1/business-rules/publish": {
+      "post": {
+        "operationId": "publishBusinessRule",
+        "tags": [
+          "client"
+        ],
+        "security": [
+          {
+            "oidcBearer": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "BusinessRulePublishResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessRulePublishResource"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BusinessRulePublishRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/business-rules/bind": {
+      "post": {
+        "operationId": "bindBusinessRule",
+        "tags": [
+          "client"
+        ],
+        "security": [
+          {
+            "oidcBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "BusinessRuleBindResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessRuleBindResource"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BusinessRuleBindRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/business-rules/evaluate": {
+      "post": {
+        "operationId": "evaluateBusinessRules",
+        "tags": [
+          "client"
+        ],
+        "security": [
+          {
+            "oidcBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "BusinessRuleEvaluationResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BusinessRuleEvaluationResource"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 256
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BusinessRuleEvaluateRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/business-rules/active": {
+      "get": {
+        "operationId": "getActiveBusinessRules",
+        "tags": [
+          "client"
+        ],
+        "security": [
+          {
+            "oidcBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "ActiveBusinessRulesResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActiveBusinessRulesResource"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -23827,6 +24273,30 @@
         },
         "required": [
           "expectedVersion"
+        ]
+      },
+      "ActiveBusinessRulesResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "rules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "maxProperties": 256
+            },
+            "maxItems": 4096
+          }
+        },
+        "required": [
+          "etag",
+          "rules"
         ]
       },
       "AddTaskDependencyRequest": {
@@ -24691,6 +25161,265 @@
           "representedUserPrincipalId",
           "expectedVersion",
           "active"
+        ]
+      },
+      "BusinessRuleBindRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "setKey": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9._-]{1,127}$",
+            "minLength": 2,
+            "maxLength": 128
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2147483647
+          },
+          "system": {
+            "type": "boolean"
+          },
+          "scopeLevel": {
+            "type": "string",
+            "enum": [
+              "system",
+              "tenant",
+              "agent_group",
+              "agent",
+              "agent_user"
+            ]
+          },
+          "scopeGroupId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "scopeAgentId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "scopeUserId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          }
+        },
+        "required": [
+          "setKey",
+          "scopeLevel"
+        ]
+      },
+      "BusinessRuleBindResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "setKey": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9._-]{1,127}$",
+            "minLength": 2,
+            "maxLength": 128
+          }
+        },
+        "required": [
+          "setKey"
+        ]
+      },
+      "BusinessRuleEvaluateRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "setKey": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9._-]{1,127}$",
+            "minLength": 2,
+            "maxLength": 128
+          },
+          "agentId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
+          "groupIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid",
+              "minLength": 36,
+              "maxLength": 36
+            },
+            "maxItems": 64
+          },
+          "facts": {
+            "type": "object",
+            "additionalProperties": true,
+            "maxProperties": 256
+          },
+          "fingerprint": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "agentVersionId": {
+                "type": "string",
+                "maxLength": 256
+              },
+              "modelId": {
+                "type": "string",
+                "maxLength": 256
+              },
+              "promptDigest": {
+                "type": "string",
+                "maxLength": 256
+              }
+            }
+          }
+        },
+        "required": [
+          "requestId",
+          "facts"
+        ]
+      },
+      "BusinessRuleEvaluationResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "maxLength": 128
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "deny",
+              "require_review",
+              "require_decision",
+              "decide_and_report",
+              "allow"
+            ]
+          },
+          "etag": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "matchedRules": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "maxProperties": 256
+            },
+            "maxItems": 4096
+          },
+          "signals": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "maxProperties": 256
+            },
+            "maxItems": 4096
+          }
+        },
+        "required": [
+          "requestId",
+          "outcome",
+          "etag",
+          "matchedRules",
+          "signals"
+        ]
+      },
+      "BusinessRulePublishRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "setKey": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9._-]{1,127}$",
+            "minLength": 2,
+            "maxLength": 128
+          },
+          "displayName": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
+          "system": {
+            "type": "boolean"
+          },
+          "factsSchema": {
+            "type": "object",
+            "additionalProperties": true,
+            "maxProperties": 256
+          },
+          "ruleAst": {
+            "type": "object",
+            "additionalProperties": true,
+            "maxProperties": 256
+          },
+          "effect": {
+            "type": "string",
+            "enum": [
+              "deny",
+              "require_review",
+              "require_decision",
+              "decide_and_report",
+              "allow",
+              "signal"
+            ]
+          },
+          "isWall": {
+            "type": "boolean"
+          },
+          "rationale": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048
+          }
+        },
+        "required": [
+          "setKey",
+          "factsSchema",
+          "ruleAst",
+          "effect",
+          "rationale"
+        ]
+      },
+      "BusinessRulePublishResource": {
+        "type": "object",
+        "additionalProperties": true,
+        "properties": {
+          "setKey": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9._-]{1,127}$",
+            "minLength": 2,
+            "maxLength": 128
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "required": [
+          "setKey",
+          "version"
         ]
       },
       "CancelMessageRequest": {

@@ -110,6 +110,12 @@ class ActivateTenantRequest:
 
 
 @dataclass(frozen=True)
+class ActiveBusinessRulesResource:
+    etag: str
+    rules: list[dict[str, Any]]
+
+
+@dataclass(frozen=True)
 class AddTaskDependencyRequest:
     predecessorTaskId: str
     condition: Literal['completed', 'terminal'] | None = None
@@ -275,6 +281,60 @@ class BindUniversalPolicyRequest:
     representedUserPrincipalId: Any
     expectedVersion: int
     active: bool
+
+
+@dataclass(frozen=True)
+class BusinessRuleBindRequest:
+    setKey: str
+    scopeLevel: Literal['system', 'tenant', 'agent_group', 'agent', 'agent_user']
+    version: int | None = None
+    system: bool | None = None
+    scopeGroupId: str | None = None
+    scopeAgentId: str | None = None
+    scopeUserId: str | None = None
+
+
+@dataclass(frozen=True)
+class BusinessRuleBindResource:
+    setKey: str
+
+
+@dataclass(frozen=True)
+class BusinessRuleEvaluateRequest:
+    requestId: str
+    facts: dict[str, Any]
+    setKey: str | None = None
+    agentId: str | None = None
+    userId: str | None = None
+    groupIds: list[str] | None = None
+    fingerprint: dict[str, Any] | None = None
+
+
+@dataclass(frozen=True)
+class BusinessRuleEvaluationResource:
+    requestId: str
+    outcome: Literal['deny', 'require_review', 'require_decision', 'decide_and_report', 'allow']
+    etag: str
+    matchedRules: list[dict[str, Any]]
+    signals: list[dict[str, Any]]
+
+
+@dataclass(frozen=True)
+class BusinessRulePublishRequest:
+    setKey: str
+    factsSchema: dict[str, Any]
+    ruleAst: dict[str, Any]
+    effect: Literal['deny', 'require_review', 'require_decision', 'decide_and_report', 'allow', 'signal']
+    rationale: str
+    displayName: str | None = None
+    system: bool | None = None
+    isWall: bool | None = None
+
+
+@dataclass(frozen=True)
+class BusinessRulePublishResource:
+    setKey: str
+    version: int
 
 
 @dataclass(frozen=True)
@@ -2270,6 +2330,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'ActionReviewClaimResource': ActionReviewClaimResource,
     'ActionReviewDecisionRequest': ActionReviewDecisionRequest,
     'ActivateTenantRequest': ActivateTenantRequest,
+    'ActiveBusinessRulesResource': ActiveBusinessRulesResource,
     'AddTaskDependencyRequest': AddTaskDependencyRequest,
     'AdmitCaseIntakeTriageRequest': AdmitCaseIntakeTriageRequest,
     'AdmitMailboxAttachmentRequest': AdmitMailboxAttachmentRequest,
@@ -2288,6 +2349,12 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'AttentionResource': AttentionResource,
     'BindPolicyRequest': BindPolicyRequest,
     'BindUniversalPolicyRequest': BindUniversalPolicyRequest,
+    'BusinessRuleBindRequest': BusinessRuleBindRequest,
+    'BusinessRuleBindResource': BusinessRuleBindResource,
+    'BusinessRuleEvaluateRequest': BusinessRuleEvaluateRequest,
+    'BusinessRuleEvaluationResource': BusinessRuleEvaluationResource,
+    'BusinessRulePublishRequest': BusinessRulePublishRequest,
+    'BusinessRulePublishResource': BusinessRulePublishResource,
     'CancelMessageRequest': CancelMessageRequest,
     'CancelRunRequest': CancelRunRequest,
     'CapabilityGrantPage': CapabilityGrantPage,
@@ -3275,3 +3342,15 @@ class AgentDbClient:
 
     def releaseProcessingItem(self, processingId: str, options: AgentDbRequestOptions | None = None) -> ProcessingItemReleaseResource:
         return _decode(self._request('POST', self._path("/v1/processing-items/{processingId}/release", processingId=processingId), None, 'client', options), 'ProcessingItemReleaseResource')
+
+    def publishBusinessRule(self, body: BusinessRulePublishRequest, options: AgentDbRequestOptions | None = None) -> BusinessRulePublishResource:
+        return _decode(self._request('POST', "/v1/business-rules/publish", body, 'client', options), 'BusinessRulePublishResource')
+
+    def bindBusinessRule(self, body: BusinessRuleBindRequest, options: AgentDbRequestOptions | None = None) -> BusinessRuleBindResource:
+        return _decode(self._request('POST', "/v1/business-rules/bind", body, 'client', options), 'BusinessRuleBindResource')
+
+    def evaluateBusinessRules(self, body: BusinessRuleEvaluateRequest, options: AgentDbRequestOptions | None = None) -> BusinessRuleEvaluationResource:
+        return _decode(self._request('POST', "/v1/business-rules/evaluate", body, 'client', options), 'BusinessRuleEvaluationResource')
+
+    def getActiveBusinessRules(self, options: AgentDbRequestOptions | None = None) -> ActiveBusinessRulesResource:
+        return _decode(self._request('GET', "/v1/business-rules/active", None, 'client', options), 'ActiveBusinessRulesResource')

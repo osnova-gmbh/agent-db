@@ -38,6 +38,7 @@ import { authenticateHttpRequest, type HttpAuthPorts } from './auth-edge.js';
 import { resolveHttpAuthClass } from './auth-catalog.js';
 import { errorBody, HttpCommandError, statusFor } from './errors.js';
 import { dispatchHttp } from './routes.js';
+import { handleBusinessRulesRead } from './business-rules-read.js';
 import { parseModuleQuery } from './module-routes.js';
 import { handleModuleEvidence } from './module-evidence.js';
 import { dispatchQueueDeliveryHttp } from './queue-delivery-routes.js';
@@ -483,6 +484,26 @@ export function createAdminHttpServer(options: {
       });
       if (moduleEvidence) {
         sendJson(response, moduleEvidence.status, moduleEvidence.body);
+        return;
+      }
+      const businessRules = await handleBusinessRulesRead({
+        method,
+        path,
+        url,
+        identity,
+        ifNoneMatch: header(request, 'if-none-match'),
+        unitOfWork: options.unitOfWork,
+      });
+      if (businessRules) {
+        if (businessRules.status === 304) {
+          response.writeHead(304, businessRules.headers);
+          response.end();
+        } else sendJson(response, businessRules.status, businessRules.body, businessRules.headers);
+        options.telemetry?.record('api.latency_ms', {
+          path,
+          status: businessRules.status,
+          value: Date.now() - started,
+        });
         return;
       }
       const result = await options.unitOfWork.run(identity, async (scope) => {
