@@ -186,7 +186,7 @@ describe('PG17 module control plane (apply/list)', () => {
           await client.query(
             `INSERT INTO core.tenant_provisioner_grants
                (tenant_id, principal_id, module_key_pattern, allow_replace_function)
-             VALUES ($1, $2, 'acme.notes', true)`,
+             VALUES ($1, $2, 'acme.notes', true), ($1, $2, 'acme.bad-rls', false), ($1, $2, 'acme.bad-pk', false)`,
             [tenant, provisioner],
           );
         });

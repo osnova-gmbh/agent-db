@@ -156,7 +156,7 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
 
       const replay = await runCoreMigrations(repoRoot, migratorConfig(), { mode: 'up' });
       expect(replay.applied).toEqual([]);
-      expect(replay.verified).toHaveLength(9);
+      expect(replay.verified).toHaveLength(10);
 
       // Verify withMigratorClient & schema readiness compatibility.
       const ready = await withMigratorClient(migratorConfig(), async (client) => {
