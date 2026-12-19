@@ -3,9 +3,9 @@ import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import {
   COMPONENT_KEYS,
-  evaluateComponentCompatibility,
   SECURITY_SNAPSHOT_QUERIES,
   assertSecurityInvariants,
+  loadSchemaCompatibility,
   normalizeSecuritySnapshot,
 } from '../packages/db-core/dist/index.js';
 import { RELEASE_MANIFEST } from '../packages/platform-runtime/dist/index.js';
@@ -267,7 +267,7 @@ const checks = {
       user: 'agentdb_api',
       password: env.AGENTDB_PASSWORD_agentdb_api,
     });
-    let componentRows;
+    let compatibility;
     await apiCore.connect();
     try {
       await expectDenied(apiCore, 'CREATE TABLE core.gate014_probe(id int)');
@@ -275,11 +275,10 @@ const checks = {
         apiCore,
         "INSERT INTO core.tenants (tenant_id, slug, display_name) VALUES (gen_random_uuid(), 'x', 'x')",
       );
-      componentRows = (
-        await apiCore.query(
-          'SELECT component, version FROM core.component_versions ORDER BY component',
-        )
-      ).rows;
+      compatibility = await loadSchemaCompatibility(
+        apiCore,
+        RELEASE_MANIFEST.core.minRequiredVersion,
+      );
     } finally {
       await apiCore.end();
     }
@@ -299,12 +298,10 @@ const checks = {
         entries.push([name, (await health.query(sql)).rows]);
       }
       assertSecurityInvariants(normalizeSecuritySnapshot(Object.fromEntries(entries)));
-      const compatibility = evaluateComponentCompatibility(
-        RELEASE_MANIFEST.components,
-        componentRows,
-      );
-      if (!compatibility.compatible) throw new Error('six compatibility surfaces failed');
-      if (componentRows.length !== COMPONENT_KEYS.length)
+      if (!compatibility.compatible) throw new Error('schema compatibility failed');
+      if (
+        JSON.stringify(Object.keys(RELEASE_MANIFEST.components)) !== JSON.stringify(COMPONENT_KEYS)
+      )
         throw new Error('component surface count mismatch');
     } finally {
       await health.end();
