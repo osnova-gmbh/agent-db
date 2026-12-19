@@ -385,6 +385,90 @@ CREATE POLICY artifact_uploads_notification_owner ON core.artifact_uploads
   AS RESTRICTIVE FOR SELECT TO agentdb_api
   USING (core.notification_upload_allowed(upload_id));
 
+-- Tenant purge runs as agentdb_owner. A restrictive policy only blocks the purge
+-- when it applies to that role (or PUBLIC); the API-only policy above does not.
+CREATE OR REPLACE FUNCTION core.tenant_purge_tables()
+RETURNS SETOF regclass
+LANGUAGE plpgsql
+STABLE
+SET search_path = pg_catalog
+AS $$
+DECLARE
+  r record;
+BEGIN
+  FOR r IN
+    SELECT c.oid::regclass AS rel, c.relname::text AS name, c.relrowsecurity AS rls
+      FROM pg_class c
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+     WHERE n.nspname = 'core'
+       AND c.relkind IN ('r', 'p')
+       AND NOT c.relispartition
+       AND c.relname <> 'tenants'
+       AND EXISTS (
+         SELECT 1 FROM pg_attribute a
+          WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND a.attnum > 0 AND NOT a.attisdropped
+       )
+     ORDER BY c.relname
+  LOOP
+    IF r.rls THEN
+      IF (SELECT count(*) FROM pg_policy p
+           WHERE p.polrelid = r.rel
+             AND p.polname IN (core.tenant_purge_policy_name(r.name, 'read'),
+                               core.tenant_purge_policy_name(r.name, 'delete'))) <> 2 THEN
+        PERFORM core.fail_closed('invalid_transition', 'tenant purge policies missing on ' || r.rel::text);
+      END IF;
+      IF EXISTS (SELECT 1 FROM pg_policy p
+                  WHERE p.polrelid = r.rel AND NOT p.polpermissive
+                    AND (0::oid = ANY (p.polroles)
+                         OR 'agentdb_owner'::regrole::oid = ANY (p.polroles))) THEN
+        PERFORM core.fail_closed('invalid_transition', 'restrictive policy on ' || r.rel::text);
+      END IF;
+    END IF;
+    RETURN NEXT r.rel;
+  END LOOP;
+END;
+$$;
+ALTER FUNCTION core.tenant_purge_tables() OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.tenant_purge_tables() FROM PUBLIC;
+
+-- Tenant tables added by the invoice migrations after migration 310 get the same
+-- owner-only purge read/delete policies that migration 310 installed.
+DO $$
+DECLARE
+  r record;
+  v_name text;
+  v_action text;
+BEGIN
+  IF to_regprocedure('core.tenant_purge_policy_name(text,text)') IS NULL THEN
+    RETURN;
+  END IF;
+  FOR r IN
+    SELECT c.oid::regclass AS rel, c.relname::text AS name
+      FROM pg_class c
+      JOIN pg_namespace n ON n.oid = c.relnamespace
+     WHERE n.nspname = 'core'
+       AND c.relkind IN ('r', 'p')
+       AND NOT c.relispartition
+       AND c.relrowsecurity
+       AND c.relname <> 'tenants'
+       AND EXISTS (
+         SELECT 1 FROM pg_attribute a
+          WHERE a.attrelid = c.oid AND a.attname = 'tenant_id' AND a.attnum > 0 AND NOT a.attisdropped
+       )
+     ORDER BY c.relname
+  LOOP
+    FOREACH v_action IN ARRAY ARRAY['read', 'delete'] LOOP
+      v_name := core.tenant_purge_policy_name(r.name, v_action);
+      IF NOT EXISTS (SELECT 1 FROM pg_policy p WHERE p.polrelid = r.rel AND p.polname = v_name) THEN
+        EXECUTE format(
+          'CREATE POLICY %I ON %s AS PERMISSIVE FOR %s TO agentdb_owner '
+          'USING (tenant_id = (SELECT core.tenant_purge_target()))',
+          v_name, r.rel, CASE v_action WHEN 'read' THEN 'SELECT' ELSE 'DELETE' END);
+      END IF;
+    END LOOP;
+  END LOOP;
+END $$;
+
 -- Retain migration 300 tenant binding on both histories while skipping locked rows.
 CREATE OR REPLACE FUNCTION core.begin_request(
   p_scope text,
