@@ -411,3 +411,24 @@ export {
   parseRegistrationReadbackRequest,
   type RegistrationReadbackRequest,
 } from './registration-readback.js';
+export { parseIngestSignalRequest, parseListSignalsQuery } from './signal-v2-parse.js';
+export type {
+  IngestSignalRequest,
+  IngestSignalResponse,
+  ListSignalsQuery,
+  ProjectedSignalView,
+} from './signal-v2-types.js';
+export {
+  parseCreateLearningRequest,
+  parseListLearningsQuery,
+  parseCreateExperimentRequest,
+  parseListExperimentsQuery,
+} from './evolution-parse.js';
+export type {
+  CreateLearningRequest,
+  LearningRecord,
+  ListLearningsQuery,
+  CreateExperimentRequest,
+  ExperimentRecord,
+  ListExperimentsQuery,
+} from './evolution-types.js';
