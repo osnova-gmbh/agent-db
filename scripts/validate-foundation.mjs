@@ -11,7 +11,7 @@ import {
   SECURITY_SNAPSHOT_QUERIES,
   assertSecurityInvariants,
   discoverCoreMigrations,
-  evaluateComponentCompatibility,
+  loadSchemaCompatibility,
   normalizeSecuritySnapshot,
   runCoreMigrations,
 } from '../packages/db-core/dist/index.js';
@@ -274,10 +274,10 @@ const checks = {
       try {
         core = await pools.core.connect();
         queue = await pools.queue.connect();
-        await core.query('SELECT 1 FROM core.component_versions');
+        await core.query('SELECT 1 FROM core.schema_migrations');
         await queue.query('SELECT 1 FROM pgboss.job');
         await expectDenied(core, 'SELECT 1 FROM pgboss.job');
-        await expectDenied(queue, 'SELECT 1 FROM core.component_versions');
+        await expectDenied(queue, 'SELECT 1 FROM core.schema_migrations');
       } finally {
         queue?.release();
         core?.release();
@@ -306,16 +306,9 @@ const checks = {
     const queueVersion = await withClient('agentdb_queue_api', async (client) =>
       Number((await client.query('SELECT version FROM pgboss.version')).rows[0].version),
     );
-    const componentRows = await withClient(
-      'agentdb_api',
-      async (client) =>
-        (
-          await client.query(
-            'SELECT component, version, metadata FROM core.component_versions ORDER BY component',
-          )
-        ).rows,
+    const compatibility = await withClient('agentdb_api', (client) =>
+      loadSchemaCompatibility(client, manifest.core.minRequiredVersion),
     );
-    const compatibility = evaluateComponentCompatibility(manifest.components, componentRows);
     if (
       manifest.core.schema !== 'core' ||
       JSON.stringify(manifest.core.migrations) !== JSON.stringify(migrations)
