@@ -31,6 +31,7 @@ import { dispatchM3Http } from './routes-m3.js';
 import { dispatchM4Http } from './routes-m4.js';
 import { dispatchM5Http } from './routes-m5.js';
 import { dispatchWave1Http } from './routes-wave1.js';
+import { dispatchWave2Http, type Wave2Response } from './routes-wave2.js';
 import { dispatchProcessingHttp } from './routes-processing.js';
 import { dispatchHumanDecisionHttp } from './routes-human-decisions.js';
 import { dispatchSpecializationHttp } from './specialization-routes.js';
@@ -71,13 +72,14 @@ export async function dispatchHttp(
     purpose?: string;
   },
   rawQuery?: Readonly<Record<string, string>>,
-): Promise<{ status: number; body: unknown }> {
-  const command = async (name: string, input: object, status: number) => {
-    if (!idempotencyKey)
-      throw new HttpCommandError('validation_failed', 'Idempotency-Key required');
+  ifNoneMatch?: string,
+): Promise<Wave2Response> {
+  const command = async (name: string, input: object, status: number, keyFallback?: string) => {
+    const key = idempotencyKey ?? keyFallback;
+    if (!key) throw new HttpCommandError('validation_failed', 'Idempotency-Key required');
     return {
       status,
-      body: await scope.commands.execute({ name, input: { ...input, idempotencyKey } }),
+      body: await scope.commands.execute({ name, input: { ...input, idempotencyKey: key } }),
     };
   };
   const query = async (name: string, input: Record<string, unknown>) => ({
@@ -332,6 +334,18 @@ export async function dispatchHttp(
   if (stageEvents !== undefined) return stageEvents;
   const runtimeAudit = await dispatchRuntimeAuditHttp(method, path, body, identity, command);
   if (runtimeAudit !== undefined) return runtimeAudit;
+  const wave2 = dispatchWave2Http(
+    method,
+    path,
+    body,
+    identity,
+    idempotencyKey,
+    command,
+    query,
+    rawQuery,
+    ifNoneMatch,
+  );
+  if (wave2) return wave2;
   const wave1 = dispatchWave1Http(method, path, body, identity, command, query, rawQuery);
   if (wave1) return wave1;
   const processing = await dispatchProcessingHttp(method, path, body, command, query);
