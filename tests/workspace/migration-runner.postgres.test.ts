@@ -112,7 +112,7 @@ function runCli(args: string[], env: NodeJS.ProcessEnv, cwd: string) {
 }
 
 describe('core timestamp migration runner and v2 baseline schema', () => {
-  it('applies all 9 baseline migrations, enforces GUC RLS, PQ identities, budgets, outbox, signals NOTIFY, and is_wall', async () => {
+  it('applies all 10 baseline migrations, enforces GUC RLS, PQ identities, budgets, outbox, signals NOTIFY, and is_wall', async () => {
     const env = isolatedEnv();
     await composeReset({ paths, env }).catch(() => undefined);
     try {
@@ -156,7 +156,7 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
 
       const replay = await runCoreMigrations(repoRoot, migratorConfig(), { mode: 'up' });
       expect(replay.applied).toEqual([]);
-      expect(replay.verified).toHaveLength(9);
+      expect(replay.verified).toHaveLength(10);
 
       // Verify withMigratorClient & schema readiness compatibility.
       const ready = await withMigratorClient(migratorConfig(), async (client) => {
