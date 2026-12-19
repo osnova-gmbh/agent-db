@@ -26377,7 +26377,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "20261218020000__governance_hooks_and_business_rules"
+            "const": "20261219000000__identity_and_artifact_commands"
           },
           "queueSurface": {
             "type": "string",
@@ -37116,7 +37116,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "20261218020000__governance_hooks_and_business_rules"
+            "const": "20261219000000__identity_and_artifact_commands"
           },
           "api": {
             "type": "string",

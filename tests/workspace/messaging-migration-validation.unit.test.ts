@@ -34,7 +34,7 @@ describe('isolated messaging migration preparation', () => {
       RELEASE_MANIFEST.core.migrations,
     );
     expect(proof.migrations.at(-1).identity).toBe(
-      '20261218020000__governance_hooks_and_business_rules',
+      '20261219000000__identity_and_artifact_commands',
     );
     execFileSync(process.execPath, ['--check', join(snapshot, 'validate.cjs')]);
   });
