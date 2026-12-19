@@ -15,7 +15,7 @@ const SCOPE: JsonSchema = {
   type: 'string',
   enum: ['system', 'tenant', 'agent_group', 'agent', 'agent_user'],
 };
-const FREE_OBJECT: JsonSchema = { type: 'object', additionalProperties: true };
+const FREE_OBJECT: JsonSchema = { type: 'object', additionalProperties: true, maxProperties: 256 };
 
 export const BUSINESS_RULE_SCHEMAS = {
   BusinessRulePublishRequest: strictRequestOptional(
@@ -23,7 +23,7 @@ export const BUSINESS_RULE_SCHEMAS = {
       setKey: SET_KEY,
       displayName: { type: 'string', minLength: 1, maxLength: 128 },
       factsSchema: { ...FREE_OBJECT, maxProperties: 64 },
-      ruleAst: FREE_OBJECT,
+      ruleAst: { ...FREE_OBJECT, maxProperties: 8 },
       effect: EFFECT,
       isWall: { type: 'boolean' },
       rationale: { type: 'string', minLength: 1, maxLength: 2048 },
@@ -72,7 +72,7 @@ export const BUSINESS_RULE_SCHEMAS = {
       setKey: SET_KEY,
       scopeLevel: SCOPE,
       active: { type: 'boolean' },
-      replaced: { type: 'array', items: AGENTDB_ID },
+      replaced: { type: 'array', items: AGENTDB_ID, maxItems: 64 },
     },
     ['bindingId', 'versionId', 'setKey', 'scopeLevel', 'active', 'replaced'],
   ),
@@ -97,8 +97,8 @@ export const BUSINESS_RULE_SCHEMAS = {
         additionalProperties: true,
         properties: { setKey: SET_KEY, versionId: AGENTDB_ID },
       },
-      items: { type: 'array', items: FREE_OBJECT },
-      signals: { type: 'array', items: FREE_OBJECT },
+      items: { type: 'array', items: FREE_OBJECT, maxItems: 4096 },
+      signals: { type: 'array', items: FREE_OBJECT, maxItems: 4096 },
       etag: SHA256_SCHEMA,
     },
     ['outcome', 'decidedBy', 'items', 'signals', 'etag'],
@@ -106,7 +106,7 @@ export const BUSINESS_RULE_SCHEMAS = {
   ActiveBusinessRulesResource: responseObject(
     {
       etag: SHA256_SCHEMA,
-      items: { type: 'array', items: FREE_OBJECT },
+      items: { type: 'array', items: FREE_OBJECT, maxItems: 4096 },
     },
     ['etag', 'items'],
   ),

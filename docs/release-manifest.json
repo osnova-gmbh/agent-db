@@ -21,7 +21,7 @@
     "schema": "20261218020000__governance_hooks_and_business_rules",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "5f2d49c2427d2e7c6c45a2a0a5d5dbeb45fc2c2faf7e964116cb95d4feebadee",
+    "openapi": "3e400598ae18b0c151d7c08c546ab0a9b058a4ea0fd0d34e0fbd2ba9c1bdf76f",
     "sdk": "1/0.1.12"
   },
   "api": {

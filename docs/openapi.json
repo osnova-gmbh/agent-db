@@ -24543,8 +24543,10 @@
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": true
-            }
+              "additionalProperties": true,
+              "maxProperties": 256
+            },
+            "maxItems": 4096
           }
         },
         "required": [
@@ -25506,7 +25508,8 @@
               "format": "uuid",
               "minLength": 36,
               "maxLength": 36
-            }
+            },
+            "maxItems": 64
           }
         },
         "required": [
@@ -25552,7 +25555,8 @@
           },
           "facts": {
             "type": "object",
-            "additionalProperties": true
+            "additionalProperties": true,
+            "maxProperties": 256
           }
         },
         "required": [
@@ -25598,15 +25602,19 @@
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": true
-            }
+              "additionalProperties": true,
+              "maxProperties": 256
+            },
+            "maxItems": 4096
           },
           "signals": {
             "type": "array",
             "items": {
               "type": "object",
-              "additionalProperties": true
-            }
+              "additionalProperties": true,
+              "maxProperties": 256
+            },
+            "maxItems": 4096
           },
           "etag": {
             "type": "string",
@@ -25645,7 +25653,8 @@
           },
           "ruleAst": {
             "type": "object",
-            "additionalProperties": true
+            "additionalProperties": true,
+            "maxProperties": 8
           },
           "effect": {
             "type": "string",
