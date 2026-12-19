@@ -304,7 +304,10 @@ describe('PG17 module control plane (apply/list)', () => {
         const codes = signals.rows.flatMap((r) => r.details.violations.map((v) => v.code));
         expect(codes).toContain('MISSING_GUC_RLS_POLICY');
         expect(codes).toContain('PRIMARY_KEY_NOT_TENANT_FIRST');
-        expect(signals.rows[0]?.details.violations[0]?.hint).toContain('core.tenant_visible');
+        const policyHint = signals.rows
+          .flatMap((r) => r.details.violations)
+          .find((v) => v.code === 'MISSING_GUC_RLS_POLICY')?.hint;
+        expect(policyHint).toContain('core.tenant_visible');
 
         // Rolled-back violations leave no schema objects or installations behind.
         const listed = await withReadOnlyTenantGucTransaction(
