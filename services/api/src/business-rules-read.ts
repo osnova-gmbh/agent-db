@@ -33,8 +33,9 @@ export function etagMatches(ifNoneMatch: string | undefined, etag: string): bool
 }
 
 /**
- * Read-only business-rule routes: the deterministic evaluation (POST, no state change) and the
- * ETag-cached effective-rules GET. Both run in `runReadOnly`: zero XID, zero WAL.
+ * Read-only business-rule routes: the deterministic evaluation (POST) and the ETag-cached
+ * effective-rules GET. Both run in `runReadOnly` (zero XID, zero WAL); an evaluation that
+ * matches a shadow (`signal`) rule additionally records its signals in a write transaction.
  * Returns undefined for any other path.
  */
 export async function handleBusinessRulesRead(input: {
@@ -49,9 +50,24 @@ export async function handleBusinessRulesRead(input: {
   const { method, path } = input;
   if (method === 'POST' && path === '/v1/business-rules/evaluations') {
     const request = parseEvaluateBusinessRulesRequest(input.body);
-    const body = await readOnly(input.unitOfWork, input.identity, (scope) =>
+    const evaluated = (await readOnly(input.unitOfWork, input.identity, (scope) =>
       scope.queries.execute({ name: 'business_rules.evaluate', input: { ...request } }),
-    );
+    )) as { signals?: readonly unknown[] };
+    // Common path stays zero-XID. Only a matched `effect = 'signal'` shadow trial re-evaluates
+    // in a write transaction that records deduplicated `policy.shadow_hit` signals.
+    const body =
+      (evaluated.signals?.length ?? 0) === 0
+        ? evaluated
+        : await input.unitOfWork.run(input.identity, (scope) =>
+            scope.commands.execute({
+              name: 'business_rules.record_shadow_hits',
+              input: {
+                ...request,
+                requestId: input.identity.requestId,
+                idempotencyKey: `business-rule-shadow:${input.identity.requestId}`,
+              },
+            }),
+          );
     return { status: 200, body, headers: { 'cache-control': 'no-store' } };
   }
   const active = method === 'GET' ? ACTIVE_PATH.exec(path) : null;

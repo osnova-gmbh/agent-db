@@ -17,6 +17,7 @@ import {
   evaluateBusinessRules,
   getActiveBusinessRules,
   publishBusinessRule,
+  recordShadowHits,
   type PublishBusinessRuleInput,
 } from '../../packages/database/src/commands/business-rules.ts';
 
@@ -331,6 +332,94 @@ describe('PG typed business rules', () => {
         await expect(
           inA((c) => bindBusinessRule(c, { versionId: v1.versionId, scopeLevel: 'system' })),
         ).rejects.toThrow();
+
+        // --- 5a. Shadow effect = 'signal' trials (ported from #422): never gate; the read-only
+        // evaluation lists them, and the write path emits one fingerprinted, deduplicated
+        // policy.shadow_hit governance signal per (request, rule version). ---
+        const SHADOW_KEY = `${SET_KEY}.shadow`;
+        const shadowV = await inA((c) =>
+          publishBusinessRule(
+            c,
+            version({
+              setKey: SHADOW_KEY,
+              ruleAst: over(250_000),
+              effect: 'signal',
+              rationale: 'shadow trial of a lower limit (test)',
+            }),
+          ),
+        );
+        await inA((c) =>
+          bindBusinessRule(c, { versionId: shadowV.versionId, scopeLevel: 'tenant' }),
+        );
+        const shadowFacts = { amount: 299_999, currency: 'EUR' };
+        const shadowRead = await evalA(shadowFacts, { setKey: SHADOW_KEY });
+        expect(shadowRead.result.outcome).toBe('allow');
+        expect(shadowRead.result.decidedBy).toBeNull();
+        expect(shadowRead.result.signals).toEqual([
+          { setKey: SHADOW_KEY, versionId: shadowV.versionId },
+        ]);
+        expect(shadowRead.xid ?? null).toBeNull();
+        const requestId = `r-shadow-${randomUUID()}`;
+        const recorded = await inA((c) =>
+          recordShadowHits(c, { requestId, setKey: SHADOW_KEY, facts: shadowFacts }),
+        );
+        expect(recorded.outcome).toBe('allow');
+        expect(recorded.etag).toBe(shadowRead.result.etag);
+        expect(recorded.signals).toHaveLength(1);
+        expect(recorded.signals[0]).toMatchObject({
+          setKey: SHADOW_KEY,
+          versionId: shadowV.versionId,
+          typeKey: 'policy.shadow_hit',
+          ruleId: SHADOW_KEY,
+          deduplicated: false,
+        });
+        const dup = await inA((c) =>
+          recordShadowHits(c, { requestId, setKey: SHADOW_KEY, facts: shadowFacts }),
+        );
+        expect(dup.signals[0]).toMatchObject({
+          deduplicated: true,
+          signalId: recorded.signals[0]?.signalId,
+        });
+        const signalRows = await inA((c) =>
+          c.query<{
+            signal_type_key: string;
+            config_fingerprint: Record<string, string>;
+            source_evidence: Record<string, unknown>;
+            details: Record<string, unknown>;
+          }>(
+            `SELECT signal_type_key, config_fingerprint, source_evidence, details
+               FROM core.signals WHERE rule_id = $1 AND request_id = $2`,
+            [SHADOW_KEY, requestId],
+          ),
+        );
+        expect(signalRows.rows).toHaveLength(1);
+        const signalRow = signalRows.rows[0]!;
+        expect(signalRow.signal_type_key).toBe('policy.shadow_hit');
+        expect(signalRow.config_fingerprint['policy_set_digest']).toBe(recorded.etag);
+        expect(signalRow.config_fingerprint['hook_spec_digest']).toMatch(/^[0-9a-f]{64}$/);
+        expect(signalRow.details).toMatchObject({ mode: 'shadow', versionId: shadowV.versionId });
+        expect(JSON.stringify(signalRow.source_evidence)).not.toContain('299999');
+        // Another tenant cannot see the signal; a non-matching evaluation emits nothing.
+        expect(
+          (
+            await inB((c) =>
+              c.query('SELECT 1 FROM core.signals WHERE request_id = $1', [requestId]),
+            )
+          ).rows,
+        ).toHaveLength(0);
+        const quiet = await inA((c) =>
+          recordShadowHits(c, {
+            requestId: `${requestId}-quiet`,
+            setKey: SHADOW_KEY,
+            facts: { amount: 5, currency: 'EUR' },
+          }),
+        );
+        expect(quiet.signals).toEqual([]);
+        await expect(
+          inA((c) =>
+            recordShadowHits(c, { requestId: '', setKey: SHADOW_KEY, facts: shadowFacts }),
+          ),
+        ).rejects.toMatchObject({ code: 'validation_failed' });
 
         // --- 5. Command dispatcher used by the HTTP layer. ---
         const viaDispatch = (await inA(

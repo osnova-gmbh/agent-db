@@ -335,3 +335,152 @@ describe('business-rules contracts and routes', () => {
     expect(etagMatches(undefined, etag)).toBe(false);
   });
 });
+
+/**
+ * Cases ported from #422's parallel 3B engine, translated to this engine's AST. Not ported,
+ * because this engine's closed language deliberately omits them: first-hit decision tables,
+ * scaled `decimal` facts, `prefix` matching and nested dotted fact paths.
+ */
+describe('ported #422 engine cases', () => {
+  const RATED = parseFactsSchema({
+    amountCents: { type: 'integer' },
+    express: { type: 'boolean' },
+    sku: { type: 'string', required: false },
+    rating: { type: 'enum', values: ['A', 'B', 'C'] },
+  });
+  const rated = (value: unknown): RuleExpr => parseRuleAst(value, RATED);
+  const AMOUNT_AND_RATING = {
+    op: 'and',
+    args: [
+      { op: 'lt', left: { fact: 'amountCents' }, right: { literal: 300000 } },
+      { op: 'eq', left: { fact: 'rating' }, right: { literal: 'A' } },
+    ],
+  };
+
+  it('evaluates amountCents < 300000 AND rating == "A" exactly at the boundary', () => {
+    const rule = rated(AMOUNT_AND_RATING);
+    const f = (amountCents: number, rating: string) => ({ amountCents, rating, express: false });
+    expect(evaluateRuleAst(rule, f(299999, 'A'))).toBe(true);
+    expect(evaluateRuleAst(rule, f(300000, 'A'))).toBe(false);
+    expect(evaluateRuleAst(rule, f(10, 'B'))).toBe(false);
+  });
+
+  it('rejects mistyped literals, enum misuse, unknown operators and unbounded shapes', () => {
+    const cmp = (op: string, fact: string, literal: unknown) => ({
+      op,
+      left: { fact },
+      right: { literal },
+    });
+    for (const node of [
+      cmp('lt', 'amountCents', '300000'),
+      cmp('lt', 'amountCents', 1.5),
+      cmp('lt', 'rating', 'A'),
+      cmp('gt', 'express', true),
+      cmp('eq', 'rating', 'Z'),
+      cmp('eq', 'express', 'yes'),
+      cmp('regex', 'sku', 'a'),
+      { op: 'in', left: { fact: 'rating' }, values: [] },
+      { op: 'and', args: [] },
+    ])
+      expect(() => rated(node), JSON.stringify(node)).toThrow('validation_failed');
+    const wide = {
+      op: 'and',
+      args: Array.from({ length: 20 }, () => ({
+        op: 'or',
+        args: Array.from({ length: 30 }, () => cmp('eq', 'express', true)),
+      })),
+    };
+    expect(() => rated(wide)).toThrow('validation_failed');
+  });
+
+  it('supports or/not/in/ne composites and fails closed on missing optional facts', () => {
+    const composite = rated({
+      op: 'or',
+      args: [
+        { op: 'not', arg: { op: 'in', left: { fact: 'rating' }, values: ['A', 'B'] } },
+        { op: 'eq', left: { fact: 'sku' }, right: { literal: 'EU-1' } },
+        { op: 'ne', left: { fact: 'express' }, right: { literal: false } },
+      ],
+    });
+    const base = { amountCents: 1, express: false };
+    expect(evaluateRuleAst(composite, { ...base, rating: 'C' })).toBe(true);
+    expect(evaluateRuleAst(composite, { ...base, rating: 'A', sku: 'EU-1' })).toBe(true);
+    expect(evaluateRuleAst(composite, { ...base, rating: 'A', express: true })).toBe(true);
+    expect(evaluateRuleAst(composite, { ...base, rating: 'B', sku: 'US-1' })).toBe(false);
+    expect(evaluateRuleAst(composite, { ...base, rating: 'B' })).toBe(false);
+    expect(() => validateFacts(RATED, { ...base, amountCents: '5', rating: 'A' })).toThrow();
+  });
+
+  it('a matched signal rule never gates, alone or beside a live gate', () => {
+    const v = (setKey: string, effect: EffectiveVersion['effect'], n: number) =>
+      version(setKey, 'tenant', n, {
+        effect,
+        factsSchema: RATED,
+        ruleAst: rated(AMOUNT_AND_RATING),
+      });
+    const f = { amountCents: 1, rating: 'A', express: false };
+    const alone = evaluateEffective([v('order.shadow', 'signal', 1)], f);
+    expect(alone).toMatchObject({ outcome: 'allow', decidedBy: null });
+    expect(alone.signals).toHaveLength(1);
+    const beside = evaluateEffective(
+      [v('order.limit', 'deny', 2), v('order.shadow', 'signal', 3)],
+      f,
+    );
+    expect(beside.outcome).toBe('deny');
+    expect(beside.decidedBy?.setKey).toBe('order.limit');
+    expect(beside.signals.map((s) => s.setKey)).toEqual(['order.shadow']);
+  });
+});
+
+describe('shadow-hit recording on the evaluation route', () => {
+  it('stays read-only without signals and records matched signals in one write unit', async () => {
+    const etag = 'c'.repeat(64);
+    const calls: string[] = [];
+    let signals: unknown[] = [];
+    const unitOfWork = {
+      capability: 'api-request-unit-of-work' as const,
+      runReadOnly: async (_identity: unknown, work: (scope: never) => Promise<unknown>) =>
+        work({
+          queries: {
+            capability: 'api-core-query',
+            execute: async (q: { name: string }) => {
+              calls.push(`read:${q.name}`);
+              return { outcome: 'allow', decidedBy: null, items: [], signals, etag };
+            },
+          },
+        } as never),
+      run: async (_identity: unknown, work: (scope: never) => Promise<unknown>) =>
+        work({
+          commands: {
+            capability: 'api-core-command',
+            execute: async (c: { name: string; input: Record<string, unknown> }) => {
+              calls.push(`write:${c.name}:${String(c.input['requestId'])}`);
+              expect(c.input['idempotencyKey']).toBe('business-rule-shadow:req-1');
+              expect(c.input['facts']).toEqual({ amount: 1 });
+              return { outcome: 'allow', decidedBy: null, items: [], signals: ['s'], etag };
+            },
+          },
+        } as never),
+    };
+    const call = () =>
+      handleBusinessRulesRead({
+        method: 'POST',
+        path: '/v1/business-rules/evaluations',
+        url: new URL('http://x/v1/business-rules/evaluations'),
+        body: { facts: { amount: 1 } },
+        identity: { requestId: 'req-1' } as never,
+        ifNoneMatch: undefined,
+        unitOfWork: unitOfWork as never,
+      });
+    expect((await call())?.body).toMatchObject({ signals: [] });
+    expect(calls).toEqual(['read:business_rules.evaluate']);
+    signals = [{ setKey: 'order.shadow', versionId: ID(1) }];
+    const recorded = await call();
+    expect(recorded).toMatchObject({ status: 200, body: { signals: ['s'] } });
+    expect(calls).toEqual([
+      'read:business_rules.evaluate',
+      'read:business_rules.evaluate',
+      'write:business_rules.record_shadow_hits:req-1',
+    ]);
+  });
+});

@@ -7,6 +7,7 @@ import {
   parseFactsSchema,
   parseRuleAst,
   resolveEffective,
+  sha256Hex,
   versionEtag,
   type EffectiveVersion,
   type FactBag,
@@ -445,7 +446,89 @@ export async function evaluateBusinessRules(
   }
 }
 
-export const BUSINESS_RULE_COMMANDS = ['business_rules.publish', 'business_rules.bind'] as const;
+/** Versioned identity of the evaluation semantics; part of every shadow-hit fingerprint. */
+export const BUSINESS_RULE_ENGINE_SPEC = 'agentdb.business-rules.v1';
+
+export interface RecordShadowHitsInput extends EvaluateBusinessRulesInput {
+  /** Request identity of the evaluation; dedupes one signal per (request, rule version). */
+  readonly requestId: string;
+}
+export interface ShadowHitSignal {
+  readonly setKey: string;
+  readonly versionId: string;
+  readonly signalId: string;
+  readonly typeKey: string;
+  readonly ruleId: string | null;
+  readonly sourceIdentity: string;
+  readonly deduplicated: boolean;
+}
+export interface RecordedEvaluationResult extends Omit<RuleEvaluationResult, 'signals'> {
+  readonly signals: readonly ShadowHitSignal[];
+  readonly configFingerprint: Readonly<Record<string, string>>;
+}
+
+/**
+ * Write-path evaluation for `effect = 'signal'` shadow trials: re-evaluates the effective rules
+ * inside the write transaction (so callers cannot forge hits) and emits one deduplicated,
+ * fingerprinted `policy.shadow_hit` governance signal per matched signal rule version.
+ * Gate outcomes are identical to {@link evaluateBusinessRules}; signal rules never gate.
+ */
+export async function recordShadowHits(
+  client: SqlClient,
+  input: RecordShadowHitsInput,
+): Promise<RecordedEvaluationResult> {
+  if (
+    typeof input.requestId !== 'string' ||
+    input.requestId.length < 1 ||
+    input.requestId.length > 128
+  )
+    throw new CommandError('validation_failed', 'requestId');
+  const effective = await loadEffectiveRules(client, input);
+  let result: RuleEvaluationResult;
+  try {
+    result = evaluateEffective(effective, input.facts);
+  } catch (error) {
+    return invalid(error);
+  }
+  const configFingerprint: Record<string, string> = {
+    policy_set_digest: result.etag,
+    hook_spec_digest: sha256Hex(BUSINESS_RULE_ENGINE_SPEC),
+  };
+  const signals: ShadowHitSignal[] = [];
+  for (const item of result.items) {
+    if (!item.matched || item.effect !== 'signal') continue;
+    const emitted = await queryOne<{ result: Omit<ShadowHitSignal, 'setKey' | 'versionId'> }>(
+      client,
+      `SELECT core.emit_governance_signal(
+         core.current_tenant_id(), 'policy.shadow_hit', $1, 'low', 'automatic_retry',
+         ARRAY['policy_audit', 'learning'], 'owner_audit', 'BUSINESS_RULE_SHADOW_HIT',
+         $2, $3, $4::jsonb, $5::jsonb, $6::jsonb
+       ) AS result`,
+      [
+        `business-rule:${item.setKey}:v${item.version}:${input.requestId}`,
+        input.requestId,
+        item.setKey,
+        JSON.stringify(configFingerprint),
+        JSON.stringify({
+          mode: 'shadow',
+          ruleVersion: item.version,
+          versionId: item.versionId,
+          scopeLevel: item.scopeLevel,
+        }),
+        JSON.stringify({ ruleEtag: item.etag, facts: 'withheld' }),
+      ],
+    );
+    if (emitted)
+      signals.push({ setKey: item.setKey, versionId: item.versionId, ...emitted.result });
+  }
+  return { ...result, signals, configFingerprint };
+}
+
+export const BUSINESS_RULE_COMMANDS = [
+  'business_rules.publish',
+  'business_rules.bind',
+  'business_rules.record_shadow_hits',
+] as const;
 export const BUSINESS_RULE_QUERIES = ['business_rules.active', 'business_rules.evaluate'] as const;
 
 export function dispatchBusinessRuleCommand(
@@ -459,6 +542,8 @@ export function dispatchBusinessRuleCommand(
     return publishBusinessRule(client, payload as unknown as PublishBusinessRuleInput);
   if (name === 'business_rules.bind')
     return bindBusinessRule(client, payload as unknown as BindBusinessRuleInput);
+  if (name === 'business_rules.record_shadow_hits')
+    return recordShadowHits(client, payload as unknown as RecordShadowHitsInput);
   return undefined;
 }
 
