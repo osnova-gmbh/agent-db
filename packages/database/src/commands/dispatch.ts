@@ -19,10 +19,14 @@ import { dispatchProcessingEventsCommand } from './processing-events.js';
 import { dispatchRuntimeAuditCommand } from './runtime-audit.js';
 import { dispatchGovernanceCommand, dispatchGovernanceQuery } from './governance.js';
 import { dispatchUniversalPolicyCommand } from './universal-policy.js';
-import { dispatchBusinessRuleCommand } from './business-rules.js';
 import { dispatchM5Command } from './dispatch-m5.js';
 import { dispatchWave1Command, dispatchWave1Query } from './wave1-http.js';
 import { dispatchModelSpendCommand } from './model-spend.js';
+import {
+  dispatchWave2Command,
+  dispatchWave2Query,
+  type Wave2CommandOptions,
+} from './wave2-http.js';
 import { getAuthorizedTimeline, type TimelineQuery } from './event-timelines.js';
 import { readRecoveryMode } from './recovery.js';
 import { listDeadLetterWork, listQueueItems, redriveDeadWork } from './queue.js';
@@ -97,7 +101,10 @@ function graphQuery(input: Record<string, unknown>): CaseGraphQuery {
   return query;
 }
 
-export function createCommandPort(client: SqlClient): ApiCoreCommandPort {
+export function createCommandPort(
+  client: SqlClient,
+  options: Wave2CommandOptions = {},
+): ApiCoreCommandPort {
   return {
     capability: 'api-core-command',
     async execute(command) {
@@ -214,7 +221,6 @@ export function createCommandPort(client: SqlClient): ApiCoreCommandPort {
           const handled =
             dispatchModuleCommand(client, command.name, input, idempotencyKey) ??
             dispatchUniversalPolicyCommand(client, command.name, input, idempotencyKey, hash) ??
-            dispatchBusinessRuleCommand(client, command.name, input) ??
             dispatchGovernanceCommand(client, command.name, input, idempotencyKey, hash) ??
             dispatchSpecializationCommand(client, command.name, input, idempotencyKey, hash) ??
             dispatchProcessingEventsCommand(client, command.name, input, idempotencyKey, hash) ??
@@ -226,6 +232,7 @@ export function createCommandPort(client: SqlClient): ApiCoreCommandPort {
             dispatchM5Command(client, command.name, input, idempotencyKey, hash) ??
             dispatchModelSpendCommand(client, command.name, input) ??
             dispatchWave1Command(client, command.name, input) ??
+            dispatchWave2Command(client, command.name, input, options) ??
             dispatchProcessingCommand(client, command.name, input, idempotencyKey, hash) ??
             dispatchHumanDecisionCommand(client, command.name, input, idempotencyKey, hash);
           if (handled) return handled;
@@ -246,6 +253,8 @@ export function createQueryPort(client: SqlClient): ApiCoreQueryPort {
       if (query.name === 'admin.tenants.purge_status') {
         return getTenantPurgeStatus(client, text(input, 'tenantId'));
       }
+      const wave2 = dispatchWave2Query(client, query.name, input);
+      if (wave2 !== undefined) return wave2;
       const module = dispatchModuleQuery(client, query.name, input);
       if (module !== undefined) return module;
       if (query.name === 'objects.get') {
@@ -313,11 +322,6 @@ export function createQueryPort(client: SqlClient): ApiCoreQueryPort {
         return listDeadLetterWork(client, timelineQuery(input));
       }
       const provider = await dispatchProviderQuery(client, query.name, input);
-      const businessRules =
-        query.name === 'businessRules.active'
-          ? dispatchBusinessRuleCommand(client, query.name, input)
-          : undefined;
-      if (businessRules !== undefined) return businessRules;
       const governance = dispatchGovernanceQuery(client, query.name, input);
       if (governance !== undefined) return governance;
       const specialization = dispatchSpecializationQuery(client, query.name, input);

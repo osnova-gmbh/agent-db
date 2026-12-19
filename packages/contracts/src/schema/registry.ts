@@ -25,12 +25,12 @@ import { PROCESSING_EVENTS_SCHEMAS } from './processing-events-schemas.js';
 import { RUNTIME_AUDIT_SCHEMAS } from './runtime-audit-schemas.js';
 import { GOVERNANCE_SCHEMAS } from './governance-schemas.js';
 import { UNIVERSAL_POLICY_SCHEMAS } from './universal-policy-schemas.js';
-import { BUSINESS_RULE_SCHEMAS } from './business-rule-schemas.js';
 import { MODULE_SCHEMAS } from './module-schemas.js';
 import { INTAKE_SCHEMAS } from './intake-schemas.js';
 import { MAILBOX_QUEUE_SCHEMAS } from './mailbox-queue-schemas.js';
 import { MODEL_SPEND_SCHEMAS } from './model-spend-schemas.js';
 import { SIGNAL_EVOLUTION_SCHEMAS } from './signal-evolution-schemas.js';
+import { WAVE2_SCHEMAS } from './wave2-schemas.js';
 import { HUMAN_DECISION_SCHEMAS } from './human-decision-schemas.js';
 import type { ContractSchemaRegistry, JsonSchema } from './types.js';
 
@@ -56,9 +56,9 @@ const DOMAIN_REGISTRIES: readonly ContractSchemaRegistry[] = [
   RUNTIME_AUDIT_SCHEMAS,
   GOVERNANCE_SCHEMAS,
   UNIVERSAL_POLICY_SCHEMAS,
-  BUSINESS_RULE_SCHEMAS,
   MAILBOX_QUEUE_SCHEMAS,
   MODEL_SPEND_SCHEMAS,
+  WAVE2_SCHEMAS,
   HUMAN_DECISION_SCHEMAS,
   CASE_TYPE_SCHEMAS,
   RELATIONSHIP_SCHEMAS,

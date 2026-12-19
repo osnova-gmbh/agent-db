@@ -286,16 +286,7 @@ export interface ApiRequestScope {
  * the callback. Success commits; any thrown/rejected error rolls back. Scoped
  * capabilities are invalid after the callback settles and must never be cached.
  */
-/** Query-only capability handed to zero-XID, zero-WAL read-only request work. */
-export interface ApiReadOnlyRequestScope {
-  readonly queries: ApiCoreQueryPort;
-}
 export interface ApiRequestUnitOfWorkPort {
   readonly capability: 'api-request-unit-of-work';
   run<T>(identity: RequestIdentity, work: (scope: ApiRequestScope) => Promise<T>): Promise<T>;
-  /** Implemented by the PostgreSQL adapter; GET-style reads must prefer it when present. */
-  runReadOnly?<T>(
-    identity: RequestIdentity,
-    work: (scope: ApiReadOnlyRequestScope) => Promise<T>,
-  ): Promise<T>;
 }
