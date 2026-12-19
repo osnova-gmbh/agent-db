@@ -9,3 +9,22 @@ export {
   type SchemaCompatibilityResult,
   type SchemaVersionQuery,
 } from './evaluate.js';
+export {
+  COHORT_SURFACES,
+  InstallationCompatibilityError,
+  assertInstallationsProtected,
+  compareVersions,
+  evaluateInstallationCompatibility,
+  type CeilingViolation,
+  type CohortSurface,
+  type EvaluateInstallationOptions,
+  type InstallationAction,
+  type InstallationCompatibilityReport,
+  type InstallationInventory,
+  type InstallationReason,
+  type InstallationReasonCode,
+  type InstallationRecord,
+  type InstallationVerdict,
+  type ProposedCohort,
+  type SurfaceRange,
+} from './installations.js';
