@@ -43,6 +43,7 @@ const BASELINE_IDENTITIES = [
   '20261218000800__shared_outbox_messaging',
   '20261218000900__event_envelopes_signals_and_evolution',
   '20261218010000__module_control_plane',
+  '20261218020000__governance_hooks_and_business_rules',
 ];
 
 afterEach(async () => {
@@ -112,7 +113,7 @@ function runCli(args: string[], env: NodeJS.ProcessEnv, cwd: string) {
 }
 
 describe('core timestamp migration runner and v2 baseline schema', () => {
-  it('applies all 9 baseline migrations, enforces GUC RLS, PQ identities, budgets, outbox, signals NOTIFY, and is_wall', async () => {
+  it('applies all 10 baseline migrations, enforces GUC RLS, PQ identities, budgets, outbox, signals NOTIFY, and is_wall', async () => {
     const env = isolatedEnv();
     await composeReset({ paths, env }).catch(() => undefined);
     try {
@@ -156,7 +157,7 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
 
       const replay = await runCoreMigrations(repoRoot, migratorConfig(), { mode: 'up' });
       expect(replay.applied).toEqual([]);
-      expect(replay.verified).toHaveLength(10);
+      expect(replay.verified).toHaveLength(11);
 
       // Verify withMigratorClient & schema readiness compatibility.
       const ready = await withMigratorClient(migratorConfig(), async (client) => {
@@ -166,7 +167,7 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       });
       expect(ready).toMatchObject({
         compatible: true,
-        currentVersion: '20261218010000',
+        currentVersion: '20261218020000',
         minRequiredVersion: RELEASE_MANIFEST.core.minRequiredVersion,
       });
 

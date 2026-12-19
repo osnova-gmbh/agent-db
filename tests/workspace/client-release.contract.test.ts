@@ -48,8 +48,8 @@ describe('client release coordination', () => {
 
   it('registers baseline timestamped migrations matching schema readiness', () => {
     const manifest = JSON.parse(readFileSync(join(repoRoot, 'docs/release-manifest.json'), 'utf8'));
-    expect(manifest.core.minRequiredVersion).toBe('20261218010000');
-    expect(manifest.core.migrations).toHaveLength(10);
+    expect(manifest.core.minRequiredVersion).toBe('20261218020000');
+    expect(manifest.core.migrations).toHaveLength(11);
     expect(manifest.core.migrations.at(-1)).toBe(manifest.components.schema);
     for (const identity of manifest.core.migrations as string[]) {
       const sql = readFileSync(join(repoRoot, `migrations/core/${identity}.sql`), 'utf8');
