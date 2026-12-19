@@ -82,13 +82,14 @@ async function execute(manifest) {
     const ledgerSql =
       'SELECT version, slug, sha256, applied_at FROM core.schema_migrations ORDER BY version';
     const prefix = (await admin.query(ledgerSql)).rows;
-    phase = 'upgrade through 20261218000900';
+    phase = 'upgrade through 20261218020000';
     const upgrade = await runCoreMigrations(join(root, 'current'), migrator, { mode: 'up' });
     assert.deepEqual(
       upgrade.applied.map((item) => item.identity),
       [
         '20261218000800__shared_outbox_messaging',
         '20261218000900__event_envelopes_signals_and_evolution',
+        '20261218020000__governance_hooks_and_business_rules',
       ],
     );
     assert.deepEqual(upgrade.pending, []);

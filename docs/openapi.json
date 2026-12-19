@@ -26377,7 +26377,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "20261218000900__event_envelopes_signals_and_evolution"
+            "const": "20261218020000__governance_hooks_and_business_rules"
           },
           "queueSurface": {
             "type": "string",
@@ -37116,7 +37116,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "20261218000900__event_envelopes_signals_and_evolution"
+            "const": "20261218020000__governance_hooks_and_business_rules"
           },
           "api": {
             "type": "string",
