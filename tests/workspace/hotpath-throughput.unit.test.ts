@@ -205,7 +205,7 @@ describe('3-round-trip worker steps and single in-transaction attempt verificati
       connect: vi.fn(async () => ({
         query: vi.fn(async (sql: string, values?: unknown[]) => {
           calls.push({ sql, ...(values ? { values } : {}) });
-          if (sql.includes('FROM core.work_attempts')) {
+          if (sql.includes('core.verify_worker_attempt')) {
             expect(values?.[0]).toBe(ATTEMPT_1);
             expect(Buffer.isBuffer(values?.[1])).toBe(true);
             expect((values?.[1] as Buffer).equals(expectedHash)).toBe(true);
@@ -253,7 +253,7 @@ describe('3-round-trip worker steps and single in-transaction attempt verificati
     expect(calls.some((c) => c.sql.includes('bind_worker_attempt'))).toBe(false);
     expect(calls.some((c) => c.sql.includes('queue_delivery_target'))).toBe(false);
     expect(calls.some((c) => c.sql.includes('SET LOCAL ROLE'))).toBe(false);
-    expect(calls.filter((c) => c.sql.includes('FROM core.work_attempts'))).toHaveLength(1);
+    expect(calls.filter((c) => c.sql.includes('core.verify_worker_attempt'))).toHaveLength(1);
     expect(calls.at(-1)?.sql).toBe('COMMIT');
     expect(queue.ensureQueue).not.toHaveBeenCalled();
   });

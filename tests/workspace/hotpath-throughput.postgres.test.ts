@@ -556,7 +556,7 @@ describe('hot-path pool sizing, zero-WAL reads, GUC RLS, auth cache invalidation
       expect(executedSql.some((s) => s.includes('to_regprocedure'))).toBe(false);
       expect(executedSql.some((s) => s.includes('bind_worker_attempt'))).toBe(false);
       expect(executedSql.some((s) => s.includes('begin_request'))).toBe(false);
-      expect(executedSql.filter((s) => s.includes('FROM core.work_attempts'))).toHaveLength(1);
+      expect(executedSql.filter((s) => s.includes('core.verify_worker_attempt'))).toHaveLength(1);
 
       // Invalid attempt token fails closed in-transaction with stale_attempt.
       await expect(

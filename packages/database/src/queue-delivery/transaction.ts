@@ -25,6 +25,8 @@ export interface QueueTransactionOptions {
   readonly timeoutMs?: number;
   readonly extraGucs?: ReadonlyArray<readonly [string, string]>;
   readonly expectedGeneration?: number;
+  /** Code for an unknown or expired attempt credential; HTTP mutation routes answer 401. */
+  readonly missingAttemptCode?: 'stale_attempt' | 'authentication_required';
 }
 
 export async function withQueueTransaction<T>(
@@ -82,7 +84,11 @@ export async function withQueueTransaction<T>(
         verifyResult && verifyResult.status === 'fulfilled'
           ? (verifyResult.value as { rows: VerifiedAttemptRow[] }).rows[0]
           : undefined;
-      verifiedAttempt = assertVerifiedAttemptRow(row, options?.expectedGeneration);
+      verifiedAttempt = assertVerifiedAttemptRow(
+        row,
+        options?.expectedGeneration,
+        options?.missingAttemptCode,
+      );
     } else {
       await pipelineTransactionContext(client, identity, {
         ...(options?.timeoutMs !== undefined ? { statementTimeoutMs: options.timeoutMs } : {}),
