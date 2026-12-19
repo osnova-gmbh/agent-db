@@ -30,5 +30,5 @@ the existing 64 KiB root-checkpoint limit remains in force.
 
 The candidate policy manifest digest after its `minSchema: 202` change is
 `141e0989cbf89d08052db9c578cf4e083d41f63754e7ec91000069bc8b72ab80`.
-The immutable policy SQL is unchanged. Historical invoice package compatibility
+The immutable policy SQL is unchanged. Historical package compatibility
 ceilings are unchanged.

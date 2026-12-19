@@ -155,6 +155,7 @@ describe('verification and CI wiring contract', () => {
       'hotpath-throughput.unit.test.ts',
       'installation-control.postgres.test.ts',
       'migration-runner.postgres.test.ts',
+      'modules-generic-policy.postgres.test.ts',
       'named-database-install.postgres.test.ts',
       'postgres-baseline.postgres.test.ts',
       'queue-boundary.postgres.test.ts',
