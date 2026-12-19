@@ -126,6 +126,40 @@ async function expectStored(env: NodeJS.ProcessEnv, artifact: UploadedArtifact, 
   else await expectStoredObject(env, bucket, artifact);
 }
 
+/**
+ * The PG17 baseline no longer seeds a bootstrap administrator, so bind the test-only
+ * `platform-admin` token (AGENTDB_TEST_IDENTITY_TOKENS) to an active platform_admin
+ * principal through the database superuser before the gates create tenants.
+ */
+async function seedPlatformAdmin(env: NodeJS.ProcessEnv): Promise<void> {
+  const sql = `
+    INSERT INTO core.principals (principal_id, kind, display_name)
+    VALUES ('11111111-1111-4111-8111-111111111111', 'platform_admin', 'Packaged runtime test administrator')
+    ON CONFLICT (principal_id) DO NOTHING;
+    INSERT INTO core.principal_identities (principal_id, issuer, subject, key_id, key_algorithm)
+    VALUES ('11111111-1111-4111-8111-111111111111', 'agentdb.local', 'platform-admin',
+            'packaged-runtime-test-admin', 'ML-DSA-65')
+    ON CONFLICT (issuer, subject) DO NOTHING;`;
+  await runCompose(
+    [
+      'exec',
+      '-T',
+      'postgres',
+      'psql',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-U',
+      env['POSTGRES_USER'] ?? 'postgres',
+      '-d',
+      env['POSTGRES_DB'] ?? 'agentdb',
+      '-c',
+      sql,
+    ],
+    false,
+    env,
+  );
+}
+
 describe(`packaged runtime acceptance (${artifactStore} artifact store)`, () => {
   it('verifies the standalone stack and passes packaged runtime gates', async () => {
     if (!filesystem) await ensureS3TestServerImage();
@@ -156,6 +190,7 @@ describe(`packaged runtime acceptance (${artifactStore} artifact store)`, () => 
         env,
       });
       expect(verify.stdout.trim()).toBe('verify ok');
+      await seedPlatformAdmin(env);
 
       const gateUpload = gateArtifact(await runGates(env));
       await expectStored(env, gateUpload);
