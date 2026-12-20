@@ -142,8 +142,13 @@ async function activeRules(
     notModified: boolean;
     etag: string;
     rules?: unknown;
+    ruleSets?: unknown;
   };
   const headers = { etag: result.etag, 'cache-control': 'private, no-cache' };
   if (result.notModified) return { status: 304, body: undefined, headers };
-  return { status: 200, body: { etag: result.etag, rules: result.rules }, headers };
+  return {
+    status: 200,
+    body: { etag: result.etag, rules: result.rules, ruleSets: result.ruleSets },
+    headers,
+  };
 }

@@ -299,6 +299,37 @@ describe('PG typed deterministic business rules', () => {
           'tenant:order.limit:v2',
           'agent:order.table:v1',
         ]);
+        expect(active.ruleSets).toMatchObject([
+          {
+            decisionKey: 'order.limit',
+            ruleSetId: 'order.limit',
+            version: 2,
+            scope: 'tenant',
+            rules: [{ ruleId: 'order.limit', predicate: { op: 'all', args: LIMIT.when.all } }],
+          },
+          {
+            decisionKey: 'order.table',
+            scope: 'agent',
+            rules: [
+              {
+                priority: 0,
+                effect: 'deny',
+                predicate: {
+                  op: 'all',
+                  args: [{ field: 'customer.rating', op: 'eq', value: 'C' }],
+                },
+              },
+              {
+                priority: 1,
+                effect: 'require_review',
+                predicate: {
+                  op: 'all',
+                  args: [{ field: 'order.amount_cents', op: 'gte', value: 1000000 }],
+                },
+              },
+            ],
+          },
+        ]);
         expect(active.etag).toMatch(/^"[0-9a-f]{64}"$/);
         const cached = await readA((c) =>
           getActiveBusinessRules(c, { agentId: agent, ifNoneMatch: active.etag }),

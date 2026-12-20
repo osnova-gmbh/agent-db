@@ -81,10 +81,18 @@ export async function authenticateHttpRequest(
       requestId: ids.requestId,
       correlationId: ids.correlationId,
     });
+    const binding = worker.binding
+      ? {
+          tenantId: worker.binding.tenantId,
+          workerId: worker.binding.workerId,
+          workerPoolId: worker.binding.poolId,
+        }
+      : {};
     if (authClass === 'poolWorker') {
       return {
         scope: 'worker',
         principalId: worker.workerPrincipalId,
+        ...binding,
         requestId: ids.requestId,
         correlationId: ids.correlationId,
       };
@@ -103,6 +111,7 @@ export async function authenticateHttpRequest(
     return {
       scope: 'worker',
       principalId: worker.workerPrincipalId,
+      ...binding,
       requestId: ids.requestId,
       correlationId: ids.correlationId,
       attemptId: verified.attemptId,

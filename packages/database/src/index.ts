@@ -181,4 +181,11 @@ export {
   type SignedReceipt,
 } from './messaging/receipts.js';
 export { dispatchWave2Command, dispatchWave2Query } from './commands/wave2-http.js';
+export { createWorkerResolver } from './worker-resolver.js';
+export {
+  applyTenantModule,
+  adaptMigratorClient,
+  type ApplyTenantModuleInput,
+} from './commands/module-control.js';
 export type { ModuleControlRuntime, Wave2CommandOptions } from './commands/wave2-http.js';
+export { bootstrapLocalTestAdmin } from './commands/local-test-admin.js';

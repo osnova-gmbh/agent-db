@@ -238,6 +238,12 @@ export async function succeedInstallation(
   );
   if (!newDep) throw new CommandError('internal_error');
 
+  await client.query(
+    `INSERT INTO core.agent_installation_modules(tenant_id,installation_id,module_key)
+     SELECT tenant_id,$3,module_key FROM core.agent_installation_modules
+      WHERE tenant_id=$1 AND installation_id=$2`,
+    [input.tenantId, input.installationId, inst.installation_id],
+  );
   // Carry forward capability grants when the agent principal changes.
   let carriedGrants = 0;
   if (principalId !== old.principal_id) {

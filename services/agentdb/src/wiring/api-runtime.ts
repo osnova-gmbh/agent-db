@@ -5,7 +5,9 @@ import type {
   MessageTracer,
 } from '@agentdb/application';
 import {
+  bootstrapLocalTestAdmin,
   createApiRequestUnitOfWork,
+  createWorkerResolver,
   createApiQueueDelivery,
   createApiActionReview,
   createApiMailboxQueue,
@@ -31,6 +33,7 @@ import {
   artifactStoreReadinessCheck,
   buildArtifactStoreRuntime,
 } from './artifact-store-runtime.js';
+import { moduleControlRuntime } from './module-control.js';
 import { runtimeEnvFromConfig } from './env.js';
 import { applyStartupRecoveryMode, readDispatchFrozenFromDb } from './recovery-startup.js';
 import {
@@ -108,6 +111,7 @@ export function buildApiRuntime(
     env,
     directory,
     workerPrincipalId,
+    resolveWorker: createWorkerResolver(pools.core as Pool),
     ...(adminBinding ? { platformAdminBinding: adminBinding } : {}),
   });
   const requestAuthentication =
@@ -134,6 +138,15 @@ export function buildApiRuntime(
     async start() {
       await startServiceTelemetry(telemetryRuntime);
       await pools.connect();
+      if (
+        config.mode === 'test' &&
+        config.oidc.issuer === 'agentdb.local' &&
+        [...testMappings.values()].some(
+          ({ issuer, subject }) => issuer === 'agentdb.local' && subject === 'platform-admin',
+        )
+      ) {
+        await bootstrapLocalTestAdmin(pools.core as Pool);
+      }
       await queue.start();
       await applyStartupRecoveryMode(pools.core as Pool, config.recoveryMode);
       await artifactStore.assertReady();
@@ -153,6 +166,7 @@ export function buildApiRuntime(
         ...(options.messageTracer ? { messageTracer: options.messageTracer } : {}),
         unitOfWork: createApiRequestUnitOfWork(pools.core as Pool, {
           fenceQueueAttempts: true,
+          moduleControl: moduleControlRuntime(config, process.env),
           queue,
           telemetry: telemetryRuntime.telemetry,
         }),

@@ -22,6 +22,7 @@ export interface RequestAuthenticationPort {
 
 /** Verified pool-worker identity derived from configured service credentials. */
 export interface VerifiedPoolWorkerContext {
+  readonly binding?: { tenantId: AgentDbId; workerId: AgentDbId; poolId: AgentDbId };
   readonly workerPrincipalId: AgentDbId;
   readonly requestId: AgentDbId;
   readonly correlationId: AgentDbId;

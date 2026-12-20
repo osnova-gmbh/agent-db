@@ -120,6 +120,24 @@ services:
       agentdb.purpose: standalone-migrator
     restart: 'no'
 
+  module-control:
+    image: ${AGENTDB_SERVICE_IMAGE:-agentdb-service:local}
+    command: ['module-control']
+    environment:
+      <<: *agentdb-core-env
+      AGENTDB_PASSWORD_agentdb_migrator: ${AGENTDB_PASSWORD_agentdb_migrator}
+      AGENTDB_MODULE_SOCKET: /var/lib/agentdb/control/apply.sock
+    volumes:
+      - module_control:/var/lib/agentdb/control
+    depends_on:
+      migrator:
+        condition: service_completed_successfully
+    networks:
+      - agentdb
+    labels:
+      <<: *agentdb-labels
+      agentdb.purpose: standalone-module-control
+
   api:
     image: ${AGENTDB_SERVICE_IMAGE:-agentdb-service:local}
     build:
@@ -128,8 +146,10 @@ services:
     command: ['api']
     volumes:
       - artifact_data:/var/lib/agentdb/artifacts
+      - module_control:/var/lib/agentdb/control
     environment:
       <<: *agentdb-api-env
+      AGENTDB_MODULE_SOCKET: /var/lib/agentdb/control/apply.sock
       AGENTDB_TELEMETRY_EXPORTER: ${AGENTDB_TELEMETRY_EXPORTER:-none}
       AGENTDB_TELEMETRY_ENDPOINT: ${AGENTDB_TELEMETRY_ENDPOINT:-127.0.0.1:9090}
     ports:
@@ -139,6 +159,8 @@ services:
     depends_on:
       migrator:
         condition: service_completed_successfully
+      module-control:
+        condition: service_started
     networks:
       - agentdb
     labels:
@@ -194,6 +216,9 @@ services:
     restart: 'no'
 
 volumes:
+  module_control:
+    labels:
+      <<: *agentdb-labels
   pg_data:
     name: ${AGENTDB_PG_VOLUME:-hndb_pg_data}
     labels:

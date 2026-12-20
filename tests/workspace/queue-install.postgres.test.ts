@@ -85,6 +85,8 @@ describe('production queue install and catalog audit', () => {
         '20261218010000__module_control_plane',
         '20261218020000__governance_hooks_and_business_rules',
         '20261219000000__identity_and_artifact_commands',
+        '20261220000100__publication_commands',
+        '20261220000200__worker_and_module_control',
       ]);
       const second = await runCoreMigrations(
         repoRoot,
