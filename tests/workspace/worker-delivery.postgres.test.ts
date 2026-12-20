@@ -126,6 +126,35 @@ it('binds one continuation across restart and fences module authority across ten
       );
       expect(lease.rowCount).toBe(1);
     };
+    // A forged latest checkpoint must roll back the fetch and lease fence.
+    // In particular, do not silently select the valid older checkpoint.
+    const rejectedDispatch = await admit();
+    const rejected = await start(rejectedDispatch);
+    await rejected.checkpoint('valid');
+    await rejected.checkpoint('foreign', {
+      format,
+      original_work_id: rejectedDispatch,
+      execution_id: randomUUID(),
+      identity: { tenant_id: tenantA, run_id: rejected.work.runId },
+      artifacts: [],
+    });
+    await expire(rejected.work.attemptId);
+    const refused = await stack.withOnlyFixtureDispatch(rejectedDispatch, () =>
+      claim(randomUUID()),
+    );
+    expect(refused.status).toBe(409);
+    expect(refused.body).toMatchObject({ code: 'invalid_transition' });
+    const fence = await stack.ownerQuery(
+      `SELECT a.lifecycle, i.generation, j.state FROM core.work_attempts a
+       JOIN core.work_items i USING(tenant_id,work_item_id,run_id)
+       JOIN pgboss.job j ON j.id=i.job_id AND j.name=i.queue_name
+       WHERE a.tenant_id=$1 AND a.attempt_id=$2`,
+      [tenantA, rejected.work.attemptId],
+    );
+    expect(fence.rows).toEqual([
+      { lifecycle: 'active', generation: rejected.work.generation, state: 'retry' },
+    ]);
+
     const dispatch = await admit();
     const crashed = await start(dispatch);
     const committed = await crashed.command();
