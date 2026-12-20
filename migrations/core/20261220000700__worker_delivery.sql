@@ -198,6 +198,9 @@ BEGIN
     'token',token,'leaseExpiresAt',to_char(deadline AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"'),'runId',item.run_id,'parentShape','run',
     'parents',jsonb_build_object('parentShape','run','runId',item.run_id),
     'input',item.payload->'input','context',item.payload->'context','release',item.payload->'release');
+  IF item.payload ? 'resume' THEN
+    result := result || jsonb_build_object('resume',item.payload->'resume');
+  END IF;
   IF item.task_id IS NOT NULL THEN
     result := result || jsonb_build_object('parentShape','run_plus_task','parents',
       jsonb_build_object('parentShape','run_plus_task','runId',item.run_id,'caseId',item.case_id,'taskId',item.task_id));
@@ -208,5 +211,187 @@ BEGIN
   IF NOT FOUND THEN PERFORM core.fail_closed('not_found','run spend snapshot'); END IF;
   PERFORM core.finish_idempotency(t,actor,'queue_claim',p_key,201,result-'token','attempt',p_attempt);
   RETURN result;
+END;
+$$;
+
+-- Never infer a checkpoint's execution from the attempt's most recent execution.
+-- Pre-upgrade checkpoints lack that proof and cannot authorize a continuation.
+ALTER TABLE core.checkpoints ADD COLUMN execution_id uuid,
+  ADD FOREIGN KEY (tenant_id,execution_id) REFERENCES core.executions(tenant_id,execution_id);
+
+CREATE OR REPLACE FUNCTION core.cmd_create_checkpoint(p_id uuid, p_execution uuid, p_generation integer, p_state jsonb)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE
+  e core.executions := core.live_worker_execution(p_execution,p_generation);
+BEGIN
+  INSERT INTO core.checkpoints(tenant_id,checkpoint_id,run_id,work_item_id,attempt_id,generation,execution_id,state,state_sha256)
+    VALUES(e.tenant_id,p_id,e.run_id,e.work_item_id,e.attempt_id,p_generation,p_execution,p_state,
+      sha256(convert_to(p_state::text,'UTF8')));
+  RETURN jsonb_build_object('checkpointId',p_id,'executionId',p_execution,'format',p_state->>'format');
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION core.cmd_park_attempt(p_attempt uuid, p_generation integer, p_checkpoint uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE
+  a core.work_attempts := core.live_worker_attempt(p_attempt,p_generation);
+  item core.work_items;
+  cp core.checkpoints;
+  waiting boolean;
+  successor uuid;
+  resume jsonb;
+BEGIN
+  PERFORM core.queue_require_recovery_active();
+  SELECT * INTO item FROM core.work_items WHERE tenant_id=a.tenant_id AND run_id=a.run_id
+    AND work_item_id=a.work_item_id AND generation=p_generation AND lifecycle='claimed' FOR UPDATE;
+  IF NOT FOUND THEN PERFORM core.fail_closed('stale_attempt','park predecessor'); END IF;
+  SELECT c.* INTO cp FROM core.checkpoints c
+    JOIN core.executions e USING(tenant_id,run_id,work_item_id,attempt_id,generation,execution_id)
+    WHERE c.tenant_id=a.tenant_id AND c.attempt_id=p_attempt AND c.run_id=a.run_id
+      AND c.work_item_id=a.work_item_id AND c.generation=p_generation AND e.status='running'
+    ORDER BY c.created_at DESC,c.checkpoint_id DESC LIMIT 1 FOR UPDATE OF e;
+  IF NOT FOUND OR cp.checkpoint_id IS DISTINCT FROM p_checkpoint OR cp.format_version<>2
+    OR cp.state->>'format' IS DISTINCT FROM 'agentdb.checkpoint.v2'
+    OR cp.state->>'resumeFormat' IS DISTINCT FROM 'agentdb.checkpoint.v2'
+    OR octet_length(convert_to(cp.state::text,'UTF8'))>65536 THEN
+    PERFORM core.fail_closed('invalid_transition','current checkpoint v2 required');
+  END IF;
+  waiting := cp.state->'pendingWaits' IS DISTINCT FROM '[]'::jsonb OR EXISTS (
+    SELECT FROM core.waits w WHERE w.tenant_id=a.tenant_id AND w.status='waiting'
+      AND (w.run_id=a.run_id OR w.case_id=item.case_id OR w.task_id=item.task_id));
+  resume := jsonb_build_object('checkpointId',p_checkpoint,'artifactId',p_checkpoint,
+    'priorExecutionId',cp.execution_id,'checkpointFormat','agentdb.checkpoint.v2',
+    'sha256',encode(cp.state_sha256,'hex'),'byteLength',octet_length(convert_to(cp.state::text,'UTF8')),
+    'mediaType','application/json','classification','internal','classificationRegistryVersion',1,
+    'delivery',jsonb_build_object('inlineUtf8',cp.state::text));
+  UPDATE core.executions SET status='parked',finished_at=clock_timestamp()
+    WHERE tenant_id=a.tenant_id AND execution_id=cp.execution_id;
+  UPDATE core.work_attempts SET lifecycle='parked',finished_at=clock_timestamp()
+    WHERE tenant_id=a.tenant_id AND attempt_id=p_attempt;
+  UPDATE core.work_items SET lifecycle=CASE WHEN waiting THEN 'parked' ELSE 'settled' END,
+    settlement_kind=CASE WHEN NOT waiting THEN 'continued' END,
+    payload=item.payload||jsonb_build_object('resume',resume),updated_at=clock_timestamp()
+    WHERE tenant_id=a.tenant_id AND work_item_id=a.work_item_id;
+  UPDATE core.runs SET lifecycle=CASE WHEN waiting THEN 'waiting' ELSE 'queued' END,
+    version=version+1,updated_at=clock_timestamp()
+    WHERE tenant_id=a.tenant_id AND run_id=a.run_id AND lifecycle='running';
+  IF NOT FOUND THEN PERFORM core.fail_closed('invalid_transition','park run'); END IF;
+  IF NOT waiting THEN
+    IF item.job_id IS NOT NULL AND nullif(current_setting('agentdb.queue_transaction_nonce',true),'') IS NULL THEN
+      PERFORM core.fail_closed('invalid_transition','broker transaction required');
+    END IF;
+    INSERT INTO core.work_items(tenant_id,run_id,task_id,case_id,definition_id,queue_name,parent_work_item_id,
+      root_work_item_id,generation,priority,max_attempts,payload)
+      VALUES(a.tenant_id,a.run_id,item.task_id,item.case_id,item.definition_id,item.queue_name,item.work_item_id,
+        coalesce(item.root_work_item_id,item.work_item_id),item.generation+1,item.priority,item.max_attempts,
+        item.payload||jsonb_build_object('resume',resume)) RETURNING work_item_id INTO successor;
+  END IF;
+  RETURN jsonb_strip_nulls(jsonb_build_object('attemptId',p_attempt,'lifecycle','parked','checkpointId',p_checkpoint,
+    'priorExecutionId',cp.execution_id,'waiting',waiting,'successorDispatchId',successor));
+END;
+$$;
+
+-- The queue role can bind only the child inserted by its own park transaction.
+CREATE FUNCTION core.queue_bind_transaction_job(p_dispatch uuid,p_job uuid)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+BEGIN
+  PERFORM core.require_scope('worker');
+  UPDATE core.work_items i SET job_id=p_job,updated_at=clock_timestamp()
+    FROM core.work_attempts a
+    WHERE i.tenant_id=core.current_tenant_id() AND i.work_item_id=p_dispatch
+      AND i.xmin=pg_current_xact_id()::xid AND i.lifecycle='queued' AND i.job_id IS NULL AND p_job IS NOT NULL
+      AND a.tenant_id=i.tenant_id AND a.work_item_id=i.parent_work_item_id AND a.run_id=i.run_id
+      AND a.attempt_id=current_setting('agentdb.attempt_id')::uuid AND a.lifecycle='parked';
+  IF NOT FOUND THEN PERFORM core.fail_closed('invalid_transition','park dispatch'); END IF;
+END;
+$$;
+ALTER FUNCTION core.queue_bind_transaction_job(uuid,uuid) OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.queue_bind_transaction_job(uuid,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION core.queue_bind_transaction_job(uuid,uuid) TO agentdb_queue_api;
+
+CREATE FUNCTION core.queue_transaction_fair_priority(p_dispatch uuid)
+RETURNS integer
+LANGUAGE plpgsql STABLE SECURITY DEFINER
+SET search_path = pg_catalog
+AS $$
+DECLARE
+  item core.work_items;
+  backlog bigint;
+  seconds bigint;
+BEGIN
+  PERFORM core.require_scope('worker');
+  SELECT * INTO item FROM core.work_items
+   WHERE tenant_id = core.current_tenant_id() AND work_item_id = p_dispatch
+     AND xmin=pg_current_xact_id()::xid AND lifecycle='queued' AND job_id IS NULL;
+  IF NOT FOUND THEN
+    PERFORM core.fail_closed('not_found', 'dispatch');
+  END IF;
+  SELECT count(*) INTO backlog FROM core.work_items
+   WHERE tenant_id = item.tenant_id AND queue_name = item.queue_name
+     AND work_item_id <> item.work_item_id AND lifecycle IN ('queued', 'claimed')
+     AND job_id IS NOT NULL;
+  seconds := GREATEST(0, floor(extract(epoch FROM clock_timestamp() - timestamptz '2026-01-01 00:00:00+00')))::bigint;
+  RETURN -LEAST(seconds + 60 * backlog, 2147483647)::integer;
+END;
+$$;
+ALTER FUNCTION core.queue_transaction_fair_priority(uuid) OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.queue_transaction_fair_priority(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION core.queue_transaction_fair_priority(uuid)
+  TO agentdb_queue_api;
+
+CREATE OR REPLACE FUNCTION core.queue_delivery_target(p_attempt uuid, p_principal uuid, p_token text)
+RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog
+AS $$
+DECLARE
+  target jsonb;
+BEGIN
+  PERFORM core.bind_worker_attempt(p_attempt,p_token);
+  SELECT jsonb_build_object('queueName',wi.queue_name,'retryLimit',wi.max_attempts-1,'jobId',wi.job_id,'attemptGeneration',wa.generation,
+    'expirationDeadline',wa.lease_expires_at,'heartbeatDeadline',wa.lease_expires_at) INTO target
+    FROM core.work_attempts wa JOIN core.work_items wi USING(tenant_id,work_item_id)
+    WHERE wa.tenant_id=core.current_tenant_id() AND wa.attempt_id=p_attempt
+      AND core.current_principal_id()=p_principal AND wi.job_id IS NOT NULL;
+  RETURN target;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION core.queue_replay_claim(p_key text, p_hash bytea)
+RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog
+AS $$
+DECLARE
+  replay core.idempotency_records%ROWTYPE;
+BEGIN
+  PERFORM core.require_scope('worker');
+  SELECT * INTO replay FROM core.idempotency_records
+    WHERE tenant_id=core.current_tenant_id() AND principal_id=core.current_principal_id()
+      AND operation='queue_claim' AND idempotency_key=p_key;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  IF replay.request_sha256 <> p_hash THEN PERFORM core.fail_closed('idempotency_conflict','claim'); END IF;
+  -- Keep bearer material out of idempotency records. Reissue only for the
+  -- same active lease and worker, invalidating the previous attempt bearer.
+  IF replay.status <> 'completed' THEN PERFORM core.fail_closed('conflict','claim in progress'); END IF;
+  DECLARE
+    token text := replace(gen_random_uuid()::text||gen_random_uuid()::text,'-','');
+  BEGIN
+    UPDATE core.work_attempts SET attempt_token_sha256=sha256(convert_to(token,'UTF8'))
+      WHERE tenant_id=replay.tenant_id AND attempt_id=replay.resource_id AND lifecycle='active'
+        AND lease_expires_at>clock_timestamp() AND worker_id=nullif(current_setting('agentdb.worker_id',true),'')::uuid;
+    IF NOT FOUND THEN PERFORM core.fail_closed('stale_attempt','claim expired'); END IF;
+    IF NOT (core.get_module_readiness((replay.response#>>'{route,installationId}')::uuid)->>'ready')::boolean
+      OR replay.response->'effectiveCapabilities' IS DISTINCT FROM (
+        SELECT coalesce(jsonb_agg(jsonb_build_object('name',capability,'scope',jsonb_build_object('moduleKey',module_key))
+          ORDER BY capability,module_key),'[]') FROM core.worker_module_grants(replay.tenant_id,
+            (replay.response#>>'{route,installationId}')::uuid) WHERE allowed) THEN
+      PERFORM core.fail_closed('permission_denied','claim authority changed');
+    END IF;
+    RETURN jsonb_set(replay.response,'{token}',to_jsonb(token)) ||
+      CASE WHEN replay.response ? 'delivery' THEN
+        jsonb_build_object('delivery',(replay.response->'delivery')||jsonb_build_object('token',token))
+      ELSE '{}'::jsonb END;
+  END;
 END;
 $$;

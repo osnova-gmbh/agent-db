@@ -541,7 +541,7 @@ class ClaimModelSpend:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['20261220000600__parented_model_spend']
+    schemaSurface: Literal['20261220000700__worker_delivery']
     queueSurface: Literal['12.27.0/37']
     sdkSurface: Literal['1/0.1.12']
     claimPayloadVersion: Literal[2]
@@ -2415,7 +2415,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['20261220000600__parented_model_spend']
+    schema: Literal['20261220000700__worker_delivery']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str
