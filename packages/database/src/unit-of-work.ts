@@ -7,6 +7,7 @@ import type {
   ApiTransactionalQueuePort,
   TelemetryPort,
 } from '@agentdb/application';
+import { readCompletionReceipt } from './queue-delivery/completion-receipt.js';
 import { checkoutTimed } from './request-timing.js';
 import { createCommandPort, createQueryPort } from './commands/dispatch.js';
 import type { Wave2CommandOptions } from './commands/wave2-http.js';
@@ -136,6 +137,14 @@ export function createApiRequestUnitOfWork(
 ): ApiRequestUnitOfWork {
   return {
     capability: 'api-request-unit-of-work',
+    readCompletionReceipt(identity, attemptId, input, key) {
+      return readOnlyUnitOfWork(
+        pool,
+        identity,
+        ({ client }) => readCompletionReceipt(client, identity, attemptId, input, key),
+        options,
+      );
+    },
     runReadOnly<T>(
       identity: TransactionContextIdentity,
       work: (scope: ReadOnlyRequestScope) => Promise<T>,

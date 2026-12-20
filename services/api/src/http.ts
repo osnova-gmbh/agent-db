@@ -368,6 +368,7 @@ export function createAdminHttpServer(options: {
         idempotencyKey,
         body,
         options.queueDelivery,
+        options.unitOfWork,
       );
       if (queued) {
         if (queued.status === 204) {
