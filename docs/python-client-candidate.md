@@ -42,7 +42,7 @@ Construct `ApiClient(Configuration(host=url, access_token=worker_token, retries=
 Set `X-AgentDb-Api-Version: 0.1.0` using `set_default_header`; the package version
 `0.2.18` and HTTP API version `0.1.0` are distinct. Supply the stable
 `Idempotency-Key` in each operation's `_headers` dictionary. Also set
-`X-AgentDb-Sdk: 1/0.1.10`; generated clients do not add AgentDb version headers or
+`X-AgentDb-Sdk: 1/0.1.12`; generated clients do not add AgentDb version headers or
 perform a compatibility preflight automatically.
 
 - `PublicApi(client).get_version()` returns a typed version response.

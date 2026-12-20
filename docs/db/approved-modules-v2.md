@@ -89,10 +89,30 @@ Run the repository gate for the exact committed candidate:
 pnpm pre-pr
 ```
 
-After #428 and this dependency are merged and their target-branch checks pass,
-merge the Template port, then update Core #304 to the actual merged AgentDB and
-Template revisions. Regenerate its release cohort/module receipt from those
-sources; preserve the SDK/runtime/client wheel receipts unless their actual
-producer bytes change. Run the full cohort validator and the unchanged trusted
-SDK/runtime workflow on that new Core head. No compatibility or merge readiness
-is inferred from the source pins alone.
+The new physical head is `20261220000500__approved_module_dispatch`. The
+previous canonical client 0.2.17 rejects that exact wire enum. This candidate
+therefore regenerates strict client **0.2.18** from the committed authoritative
+OpenAPI with the existing pinned generator and unchanged hardened templates.
+The client rejects both the old timestamp head and an unreviewed future head.
+Its real loopback transport suite must pass; no enum is widened to hide a
+cohort mismatch.
+
+Release order:
+
+1. Merge the reviewed AgentDB candidate (including the restricted executor),
+   then verify the actual target-branch run.
+2. Release a Runtime cohort using `agentdb-client==0.2.18`. Runtime 0.3.42 pins
+   0.2.17 exactly, so its dependency and package version must advance; retain the
+   existing strict checks and select the actual merged AgentDB source.
+3. Update Template PR #44's vendored client and Runtime wheels, package metadata,
+   provenance and lockfile from the reviewed producer archives, then verify its
+   Linux, Windows and container gates. The module artifact remains 2.0.0 with
+   the commitment recorded above.
+4. Update Core #304 to the actual merged AgentDB, Runtime and Template revisions,
+   render the release cohort/module/client receipts from those sources, and
+   refresh the integration wheel locks. Preserve the actual producer and
+   generator identities; they are different stages. Keep the original W4 report
+   tied to its recorded revisions, and distinguish this compatibility work from
+   that earlier live PQ/model rerun.
+5. Run the full cohort validator and the unchanged trusted SDK/runtime workflow
+   on the new Core head. No merge readiness is inferred from source pins alone.
