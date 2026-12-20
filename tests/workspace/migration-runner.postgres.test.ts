@@ -50,6 +50,8 @@ const BASELINE_IDENTITIES = [
   '20261220000300__query_admission_and_claim_payload',
   '20261220000400__recover_expired_delivery',
   '20261220000500__approved_module_dispatch',
+  '20261220000600__parented_model_spend',
+  '20261220000700__worker_delivery',
 ];
 
 afterEach(async () => {
@@ -134,22 +136,28 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
 
       let predecessorLoc = 0;
       let approvedModuleLoc = 0;
+      let spendLoc = 0;
+      let deliveryLoc = 0;
       for (const migration of discovered) {
         const sql = await readFile(migration.path, 'utf8');
         const lines = sql.split(/\r?\n/).length;
         if (migration.identity === '20261220000500__approved_module_dispatch') {
           approvedModuleLoc += lines;
+        } else if (migration.identity === '20261220000600__parented_model_spend') {
+          spendLoc += lines;
+        } else if (migration.identity === '20261220000700__worker_delivery') {
+          deliveryLoc += lines;
         } else {
           predecessorLoc += lines;
         }
         expect(sql).not.toMatch(/pg_catalog\.(nullif|coalesce)\s*\(/i);
         expect(sql).not.toMatch(/\brl_signals\b/i);
       }
-      // Preserve the original bound for all predecessor migrations. The exact
-      // new approved-module ABI has its own bounded allowance; the identity
-      // inventory above prevents additional files escaping either budget.
+      // Preserve both previous limits and bound the forward ledger separately.
       expect(predecessorLoc).toBeLessThan(6_500);
       expect(approvedModuleLoc).toBeLessThan(300);
+      expect(spendLoc).toBeLessThan(900);
+      expect(predecessorLoc + approvedModuleLoc + spendLoc + deliveryLoc).toBeLessThanOrEqual(8000);
 
       // Apply migrations 1..7 first, then upgrade through 8..9.
       const partialFiles: Record<string, string> = {};
@@ -183,7 +191,7 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       });
       expect(ready).toMatchObject({
         compatible: true,
-        currentVersion: '20261220000500',
+        currentVersion: '20261220000700',
         minRequiredVersion: RELEASE_MANIFEST.core.minRequiredVersion,
       });
 

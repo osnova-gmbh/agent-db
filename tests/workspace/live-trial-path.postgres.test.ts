@@ -318,7 +318,13 @@ describe('PG17 live trial path (T1444)', () => {
         expect(claim.context.snapshot.delivery).toEqual({
           inlineUtf8: '{"contextVersion":1,"items":[]}',
         });
-        expect(claim.release.schemaSurface).toBe('20261220000500__approved_module_dispatch');
+        expect(claim.release.schemaSurface).toBe('20261220000700__worker_delivery');
+        expect(claim.modelSpend).toMatchObject({
+          settingsVersionId: null,
+          priceVersion: null,
+          cap: '0.000000000000',
+          available: '0.000000000000',
+        });
         expect(claim.delivery).toMatchObject({ jobId: job['id'], deliveryGeneration: 0 });
 
         // The worker can drive the claimed attempt to completion.
@@ -383,7 +389,7 @@ describe('PG17 live trial path (T1444)', () => {
           lifecycle: 'completed',
         });
 
-        // Unsupported admission inputs fail closed instead of being dropped.
+        // A caller cannot grant spend authority without an installation policy.
         await expect(
           admitQueueWork(
             queuePool,
