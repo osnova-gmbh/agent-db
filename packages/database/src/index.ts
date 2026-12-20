@@ -74,7 +74,6 @@ export {
   AUTH_REVOCATION_CHANNEL,
   DEFAULT_AUTH_CACHE_MAX_ENTRIES,
   DEFAULT_AUTH_CACHE_TTL_MS,
-  bootstrapLocalTestAdmin,
   createPrincipalMembershipDirectory,
   lookupPrincipalMemberships,
   type AuthRevocationNotification,
@@ -189,3 +188,4 @@ export {
   type ApplyTenantModuleInput,
 } from './commands/module-control.js';
 export type { ModuleControlRuntime, Wave2CommandOptions } from './commands/wave2-http.js';
+export { bootstrapLocalTestAdmin } from './commands/local-test-admin.js';
