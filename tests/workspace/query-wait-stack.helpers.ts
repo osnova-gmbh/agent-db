@@ -19,6 +19,7 @@ import {
   runCoreMigrations,
 } from '../../packages/db-core/src/index.ts';
 import {
+  bootstrapLocalTestAdmin,
   createApiRequestUnitOfWork,
   createApiQueueDelivery,
   createApiActionReview,
@@ -26,6 +27,7 @@ import {
   createCoordinatorActionQueue,
   createCoordinatorCommandPort,
 } from '../../packages/database/src/index.ts';
+import { withTenantGucTransaction } from '../../packages/database/src/signals.ts';
 import { createPgBossAdapters } from '../../packages/queue-pgboss/src/index.ts';
 import { withQueueTransaction } from '../../packages/database/src/queue-delivery/transaction.ts';
 import {
@@ -262,6 +264,11 @@ export async function startQueryWaitStack(options: {
       max: 2,
     });
     runtimeCleanup.inspect = () => inspect.end();
+    const ownerQuery = (text: string, values: unknown[] = []) =>
+      withTenantGucTransaction(inspect, { scope: 'platform' }, async (client) => {
+        await client.query('SET LOCAL ROLE agentdb_owner');
+        return client.query(text, values);
+      });
     pool.on('error', () => undefined);
     coordinatorPool.on('error', () => undefined);
     queuePool.on('error', () => undefined);
@@ -458,6 +465,10 @@ export async function startQueryWaitStack(options: {
       );
       await applyStartupRecoveryMode(pool, 'freeze');
     }
+    if (options.historicalMigrationCeiling === undefined) {
+      // Match the packaged test-mode API before the first authenticated seed request.
+      await bootstrapLocalTestAdmin(pool);
+    }
     await listenApi();
     // Existing fixture callers model a worker pinned to the seeded pool.
     // The explicit negative tests use httpJson directly to send an empty body.
@@ -503,18 +514,12 @@ export async function startQueryWaitStack(options: {
         platformHeaders(`query-wait-approver-member-${randomUUID()}`),
       );
       if (membership.status !== 201) throw new Error('approver membership setup failed');
-      const client = await inspect.connect();
-      try {
-        await client.query('SET ROLE agentdb_owner');
-        await client.query(
-          `INSERT INTO core.capability_grants
+      await ownerQuery(
+        `INSERT INTO core.capability_grants
         (tenant_id,grant_id,principal_id,capability,scope)
         VALUES($1,gen_random_uuid(),$2,'action.approve','{}'::jsonb)`,
-          [ids.tenantA, ids.approver],
-        );
-      } finally {
-        client.release();
-      }
+        [ids.tenantA, ids.approver],
+      );
       for (const [subject, role] of [
         ['a2-scanner', 'member'],
         ['a2-mailbox-admin', 'tenant_admin'],
@@ -538,18 +543,12 @@ export async function startQueryWaitStack(options: {
         );
         if (membership.status !== 201) throw new Error(`${subject} membership setup failed`);
       }
-      const scannerGrants = await inspect.connect();
-      try {
-        await scannerGrants.query('SET ROLE agentdb_owner');
-        await scannerGrants.query(
-          `INSERT INTO core.capability_grants
+      await ownerQuery(
+        `INSERT INTO core.capability_grants
         (tenant_id,grant_id,principal_id,capability,scope)
         VALUES($1,gen_random_uuid(),$2,'discovery.scan','{}'::jsonb)`,
-          [ids.tenantA, ids['a2-scanner']],
-        );
-      } finally {
-        scannerGrants.release();
-      }
+        [ids.tenantA, ids['a2-scanner']],
+      );
     }
     const { tenantA, tenantB, ada, bev } = ids;
     if (!tenantA || !tenantB || !ada || !bev)
@@ -860,15 +859,7 @@ export async function startQueryWaitStack(options: {
         }
         throw new Error('postgres did not accept connections after restart');
       },
-      async ownerQuery(text, values = []) {
-        const client = await inspect.connect();
-        try {
-          await client.query('SET ROLE agentdb_owner');
-          return await client.query(text, values);
-        } finally {
-          client.release();
-        }
-      },
+      ownerQuery,
       async coordinatorQuery(text, values = []) {
         const client = await coordinatorPool.connect();
         try {

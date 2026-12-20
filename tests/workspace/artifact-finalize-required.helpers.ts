@@ -148,17 +148,32 @@ export async function seedWorkerSettlementArtifacts(
   ownerQuery: (text: string, values?: unknown[]) => Promise<pg.QueryResult>,
   tenantId: string,
 ): Promise<{ evidence: FinalizedArtifactSeed; result: FinalizedArtifactSeed }> {
-  const evidence = await seedFinalizedArtifact(ownerQuery, tenantId, {
-    sha256: EVIDENCE_SHA,
-    byteLength: 32,
-    mediaType: 'application/octet-stream',
-  });
-  const result = await seedFinalizedArtifact(ownerQuery, tenantId, {
-    sha256: RESULT_SHA,
-    byteLength: 32,
-    mediaType: 'application/json',
-  });
-  return { evidence, result };
+  // The timestamp catalog stores finalized uploads directly in core.artifacts.
+  const seed = async (sha256: string, mediaType: string): Promise<FinalizedArtifactSeed> => {
+    const artifactId = randomUUID();
+    const handle = `t/${tenantId}/u/${artifactId}/g/1`;
+    await ownerQuery(
+      `INSERT INTO core.artifacts (
+         tenant_id,artifact_id,content_sha256,byte_size,media_type,
+         classification,storage_backend,storage_handle,status,finalized_at
+       ) VALUES ($1,$2,decode($3,'hex'),32,$4,'internal','filesystem',$5,
+                 'finalized',clock_timestamp())`,
+      [tenantId, artifactId, sha256, mediaType, handle],
+    );
+    return {
+      artifactId,
+      uploadId: artifactId,
+      sha256,
+      byteLength: 32,
+      mediaType,
+      classification: 'internal',
+      handle,
+    };
+  };
+  return {
+    evidence: await seed(EVIDENCE_SHA, 'application/octet-stream'),
+    result: await seed(RESULT_SHA, 'application/json'),
+  };
 }
 
 export async function finalizeArtifactViaApi(

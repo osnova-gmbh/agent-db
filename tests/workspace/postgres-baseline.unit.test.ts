@@ -88,8 +88,8 @@ it('keeps every PostgreSQL file runnable and migration/lifecycle proofs cold', a
   const cold = files.filter((file) => !reused.has(file));
   expect(REUSABLE_POSTGRES_FILES).toHaveLength(0);
   expect(reused.size).toBe(1);
-  expect(files).toHaveLength(18);
-  expect(cold).toHaveLength(17);
+  expect(files).toHaveLength(19);
+  expect(cold).toHaveLength(18);
   expect([...reused].every((file) => files.includes(file))).toBe(true);
   for (const proof of [
     'business-rules',
@@ -99,6 +99,7 @@ it('keeps every PostgreSQL file runnable and migration/lifecycle proofs cold', a
     'hotpath-throughput',
     'migration-runner',
     'modules-generic-policy',
+    'publication-fixture',
     'named-database-install',
     'queue-boundary',
     'queue-install',
