@@ -1,7 +1,7 @@
 {
   "core": {
     "schema": "core",
-    "minRequiredVersion": "20261220000200",
+    "minRequiredVersion": "20261220000300",
     "migrations": [
       "20261218000100__extensions_roles_and_guc_context",
       "20261218000200__identity_tenants_groups_and_pq_principals",
@@ -16,12 +16,13 @@
       "20261218020000__governance_hooks_and_business_rules",
       "20261219000000__identity_and_artifact_commands",
       "20261220000100__publication_commands",
-      "20261220000200__worker_and_module_control"
+      "20261220000200__worker_and_module_control",
+      "20261220000300__query_admission_and_claim_payload"
     ]
   },
   "components": {
     "product": "0.1.0",
-    "schema": "20261220000200__worker_and_module_control",
+    "schema": "20261220000300__query_admission_and_claim_payload",
     "api": "0.1.0",
     "queue": "12.27.0/37",
     "openapi": "58274ee0ed1f608029a67d47a6bfa044c91da04bd521318d7e03858f8b0721c3",

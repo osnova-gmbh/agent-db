@@ -47,6 +47,7 @@ const BASELINE_IDENTITIES = [
   '20261219000000__identity_and_artifact_commands',
   '20261220000100__publication_commands',
   '20261220000200__worker_and_module_control',
+  '20261220000300__query_admission_and_claim_payload',
 ];
 
 afterEach(async () => {
@@ -160,7 +161,7 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
 
       const replay = await runCoreMigrations(repoRoot, migratorConfig(), { mode: 'up' });
       expect(replay.applied).toEqual([]);
-      expect(replay.verified).toHaveLength(14);
+      expect(replay.verified).toHaveLength(15);
 
       // Verify withMigratorClient & schema readiness compatibility.
       const ready = await withMigratorClient(migratorConfig(), async (client) => {
@@ -170,7 +171,7 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       });
       expect(ready).toMatchObject({
         compatible: true,
-        currentVersion: '20261220000200',
+        currentVersion: '20261220000300',
         minRequiredVersion: RELEASE_MANIFEST.core.minRequiredVersion,
       });
 

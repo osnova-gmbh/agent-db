@@ -4,7 +4,7 @@ defined core.begin_request
 missing core.bind_message
 defined core.bind_worker_attempt
 missing core.cmd_accept_case_intake
-missing core.cmd_accept_query
+defined core.cmd_accept_query
 missing core.cmd_accept_universal_policy_evidence
 missing core.cmd_add_task_dependency
 missing core.cmd_admit_case_intake_triage
@@ -192,7 +192,7 @@ missing core.queue_action_delivery_target
 missing core.queue_action_fair_priority
 missing core.queue_action_review_cancellations
 missing core.queue_action_transaction_targets
-missing core.queue_admission_fair_priority
+defined core.queue_admission_fair_priority
 defined core.queue_admission_target
 missing core.queue_bind_action_job
 defined core.queue_bind_job

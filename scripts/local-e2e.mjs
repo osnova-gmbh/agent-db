@@ -1,4 +1,5 @@
 /** Disposable loopback AgentDb for trials with real workers and model providers. */
+import { LOCAL_ADMIN_SEED_SQL } from './local-admin-seed.mjs';
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import {
@@ -212,7 +213,32 @@ async function start(name, subnet) {
   );
   if (!built) await compose(session, ['build', 'postgres', 'migrator']);
   await compose(session, ['up', '-d', '--no-build', '--pull', 'never', '--wait']);
+  await seedPlatformAdmin(session);
   return readEndpoints(session);
+}
+
+// Binds the test-only admin token to a platform_admin principal (see local-admin-seed.mjs).
+async function seedPlatformAdmin(session) {
+  await compose(
+    session,
+    [
+      'exec',
+      '-T',
+      'postgres',
+      'psql',
+      '-X',
+      '-v',
+      'ON_ERROR_STOP=1',
+      '-U',
+      session.env.POSTGRES_USER || 'agentdb_local',
+      '-d',
+      'agentdb',
+    ],
+    {
+      stdin: 'SET ROLE agentdb_owner;\n' + LOCAL_ADMIN_SEED_SQL + '\n',
+      timeoutMs: 30_000,
+    },
+  );
 }
 
 async function port(session, service, containerPort) {
@@ -314,7 +340,7 @@ async function seedPrice(session, model) {
       '-v',
       'ON_ERROR_STOP=1',
       '-U',
-      'postgres',
+      session.env.POSTGRES_USER || 'agentdb_local',
       '-d',
       'agentdb',
     ],

@@ -54,6 +54,8 @@ export interface InstallationSuccessorRequest {
   readonly installationId: string;
   readonly semanticVersion: string;
   readonly artifactDigest?: string;
+  /** Manifest digest of the new cohort; defaults to the predecessor version's. */
+  readonly manifestSha256?: string;
   readonly policySetDigest: string;
   readonly hookSpecDigest: string;
   readonly modelId: string;
@@ -149,6 +151,7 @@ export function parseInstallationSuccessorRequest(
     [
       'semanticVersion',
       'artifactDigest',
+      'manifestSha256',
       'policySetDigest',
       'hookSpecDigest',
       'modelId',
@@ -185,6 +188,8 @@ export function parseInstallationSuccessorRequest(
   };
   if (obj['artifactDigest'] !== undefined)
     out.artifactDigest = text(obj, 'artifactDigest', HEX64_RE);
+  if (obj['manifestSha256'] !== undefined)
+    out.manifestSha256 = text(obj, 'manifestSha256', HEX64_RE);
   if (obj['principalId'] !== undefined)
     out.principalId = parseUuid(obj['principalId'], 'principalId');
   return out;
