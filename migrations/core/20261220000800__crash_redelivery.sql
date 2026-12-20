@@ -81,15 +81,16 @@ BEGIN
       'metadata',jsonb_build_object('hash',encode(ar.content_sha256,'hex'))) AS ref) evidence
     WHERE wa.tenant_id=core.current_tenant_id() AND wa.attempt_id=p_attempt AND ar.artifact_id=p_artifact
       AND ar.status='finalized' AND wa.worker_id=coalesce(nullif(current_setting('agentdb.worker_id',true),'')::uuid,wa.worker_id)
-      AND ((ar.work_item_id=i.work_item_id AND (e.attempt_id=wa.attempt_id OR NOT ar.metadata ? 'executionId'))
+      AND ((ar.work_item_id=i.work_item_id AND (e.attempt_id=wa.attempt_id OR
+        ar.artifact_id::text IN (i.payload#>>'{input,artifactId}',i.payload#>>'{context,snapshot,artifactId}')))
         OR (ar.work_item_id=i.parent_work_item_id AND EXISTS (SELECT FROM jsonb_path_query(cp.state,
           'strict $.runtime.pipelines.*.steps.* ? (@.phase == "completed").result','{}',true) step WHERE step @> ref))
         OR (ar.work_item_id=i.work_item_id AND e.status='failed' AND e.generation<wa.generation AND (
-          cp.state#>'{runtime,index}' @> ref OR (ar.media_type='application/json' AND
+          cp.state#>'{runtime,index}' @> ref OR (cp.state#>>'{runtime,format}'='cogit.runtime.continuation.v2' AND ar.media_type='application/json' AND
             cp.state#>'{runtime,artifacts}' @> jsonb_build_array(jsonb_build_array(ar.artifact_id,encode(ar.content_sha256,'hex'),ar.byte_size)))
-          OR EXISTS (SELECT FROM unnest(ARRAY['model_slots.*.response','pipelines.*.steps.*.result','loops.*.initial',
+          OR (NOT (cp.state->'runtime' ? 'index') AND EXISTS (SELECT FROM unnest(ARRAY['model_slots.*.response','pipelines.*.steps.*.result','loops.*.initial',
             'loops.*.snapshot','loop_tools.*.request','loop_tools.*.result']) path,
-            LATERAL jsonb_path_query(cp.state,('strict $.runtime.'||path)::jsonpath,'{}',true) obj WHERE obj @> ref))));
+            LATERAL jsonb_path_query(cp.state,('strict $.runtime.'||path)::jsonpath,'{}',true) obj WHERE obj @> ref)))));
   IF NOT FOUND THEN PERFORM core.fail_closed('not_found','claim artifact'); END IF;
   RETURN result;
 END $$;
