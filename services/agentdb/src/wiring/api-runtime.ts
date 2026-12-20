@@ -6,6 +6,7 @@ import type {
 } from '@agentdb/application';
 import {
   createApiRequestUnitOfWork,
+  createWorkerResolver,
   createApiQueueDelivery,
   createApiActionReview,
   createApiMailboxQueue,
@@ -31,6 +32,7 @@ import {
   artifactStoreReadinessCheck,
   buildArtifactStoreRuntime,
 } from './artifact-store-runtime.js';
+import { moduleControlRuntime } from './module-control.js';
 import { runtimeEnvFromConfig } from './env.js';
 import { applyStartupRecoveryMode, readDispatchFrozenFromDb } from './recovery-startup.js';
 import {
@@ -108,6 +110,7 @@ export function buildApiRuntime(
     env,
     directory,
     workerPrincipalId,
+    resolveWorker: createWorkerResolver(pools.core as Pool),
     ...(adminBinding ? { platformAdminBinding: adminBinding } : {}),
   });
   const requestAuthentication =
@@ -153,6 +156,7 @@ export function buildApiRuntime(
         ...(options.messageTracer ? { messageTracer: options.messageTracer } : {}),
         unitOfWork: createApiRequestUnitOfWork(pools.core as Pool, {
           fenceQueueAttempts: true,
+          moduleControl: moduleControlRuntime(config, process.env),
           queue,
           telemetry: telemetryRuntime.telemetry,
         }),

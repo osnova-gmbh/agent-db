@@ -98,3 +98,5 @@ export {
   type ProductionAuthAdapters,
   type TestOnlyRequestAuthenticationPort,
 } from './auth/index.js';
+
+export { withMigratorClient } from '@agentdb/db-core';

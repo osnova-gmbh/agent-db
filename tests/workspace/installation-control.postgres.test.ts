@@ -1,3 +1,14 @@
+import {
+  createCommandPort,
+  createWorkerResolver,
+  createApiRequestUnitOfWork,
+  withQueueTransaction,
+} from '../../packages/database/src/index.ts';
+import {
+  loadDeploymentConfig,
+  createPoolWorkerCredentialVerifier,
+} from '../../packages/deployment/src/index.ts';
+import { moduleControlRuntime } from '../../services/agentdb/src/wiring/module-control.ts';
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { promisify } from 'node:util';
@@ -421,4 +432,156 @@ describe('PG17 admin model prices and atomic installation successor (2B)', () =>
         await execFileAsync(dockerBin, ['rm', '-f', containerName]).catch(() => undefined);
     }
   }, 180_000);
+  it('provisions through command ports, applies a module and authenticates a rotated worker', async () => {
+    const containerName = 'agentdb-deploy-' + randomUUID().slice(0, 8);
+    const pool = new pg.Pool(roleConfig('agentdb_api'));
+    const queue = new pg.Pool(roleConfig('agentdb_queue_api'));
+    try {
+      if (!external) await startEphemeralPostgres(containerName);
+      await adminSql([
+        ...provisionRoleStatements({ ...process.env, [ROLE_CANARY_ENV]: CANARY }),
+        'GRANT CREATE ON DATABASE agentdb TO agentdb_owner',
+      ]);
+      await runCoreMigrations(repoRoot, roleConfig('agentdb_migrator'), { mode: 'up' });
+      const tenantId = randomUUID(),
+        actorPrincipalId = randomUUID(),
+        agentPrincipalId = randomUUID(),
+        principalId = randomUUID();
+      const platform = { scope: 'platform' as const, principalId: actorPrincipalId, tenantId };
+      await withTenantGucTransaction(pool, platform, async (c) => {
+        await c.query(
+          "INSERT INTO core.tenants(tenant_id,slug,display_name) VALUES($1,$2,'Deployment')",
+          [tenantId, 'test-' + tenantId],
+        );
+        await c.query(
+          "INSERT INTO core.principals(principal_id,kind,display_name) VALUES($1,'platform_admin','Admin'),($2,'agent','Agent'),($3,'service','Worker')",
+          [actorPrincipalId, agentPrincipalId, principalId],
+        );
+      });
+      const config = loadDeploymentConfig({
+        env: { AGENTDB_PG_HOST: '127.0.0.1', POSTGRES_HOST_PORT: testPort, POSTGRES_DB: 'agentdb' },
+      }).config;
+      const moduleControl = moduleControlRuntime(config, {
+        AGENTDB_PASSWORD_agentdb_migrator: CANARY,
+      });
+      const command = (name: string, input: Row, key = randomUUID()) =>
+        withTenantGucTransaction(
+          pool,
+          platform,
+          (c) =>
+            createCommandPort(c, { moduleControl }).execute({
+              name: 'admin.' + name,
+              input: { ...input, idempotencyKey: key },
+            }) as Promise<Row>,
+        );
+      const pub = { slug: 'sample', displayName: 'Sample' };
+      const key = randomUUID();
+      const { publisherId } = await command('publishers.create', pub, key);
+      expect(await command('publishers.create', pub, key)).toMatchObject({ publisherId });
+      const { definitionId } = await command('definitions.create', {
+        publisherId,
+        stableKey: 'sample',
+        displayName: 'Sample',
+      });
+      const { versionId } = await command('versions.create', {
+        definitionId,
+        versionLabel: '1',
+        executableSha256: 'a'.repeat(64),
+        manifestSha256: 'b'.repeat(64),
+      });
+      const { installationId } = await command('installations.create', {
+        tenantId,
+        definitionId,
+        versionId,
+        agentPrincipalId,
+      });
+      const { poolId } = await command('pools.create', { definitionId, versionId, name: 'sample' });
+      const { workerId } = await command('pool_workers.create', { poolId, principalId });
+      await command('deployments.create', { tenantId, installationId, poolId });
+      expect(
+        await command('modules.apply', {
+          tenantId,
+          actorPrincipalId,
+          moduleKey: 'sample',
+          version: '1',
+          sql: 'CREATE VIEW sample AS SELECT 1 AS n',
+          installationIds: [installationId],
+        }),
+      ).toMatchObject({ status: 'applied' });
+      const rotation = planWorkerRotation(['cogit-worker']);
+      const digest = 'sha256:' + 'c'.repeat(64);
+      const successor = await command('installations.successor', {
+        installationId,
+        semanticVersion: '2',
+        policySetDigest: digest,
+        hookSpecDigest: digest,
+        promptDigest: digest,
+        modelId: 'disabled',
+        workerTokens: rotation.rotation,
+      });
+      const verifier = createPoolWorkerCredentialVerifier(
+        { credential: randomUUID(), workerPrincipalId: randomUUID() },
+        createWorkerResolver(pool),
+      );
+      const verify = (token: string) =>
+        verifier.verify({
+          authorizationHeader: 'Bearer ' + token,
+          requestId: randomUUID(),
+          correlationId: randomUUID(),
+        });
+      await expect(verify(randomUUID())).rejects.toThrow();
+      const token = rotation.tokens['cogit-worker']!;
+      const worker = await verify(token);
+      expect(worker).toMatchObject({
+        workerPrincipalId: principalId,
+        binding: { tenantId, poolId, workerId },
+      });
+      const identity = {
+        scope: 'worker' as const,
+        principalId,
+        tenantId,
+        workerId: String(workerId),
+        requestId: randomUUID(),
+        correlationId: randomUUID(),
+      };
+      const readiness = await createApiRequestUnitOfWork(pool).runReadOnly(identity, (s) =>
+        s.queries.execute({
+          name: 'module.readiness',
+          input: { installationId: successor['installationId'] },
+        }),
+      );
+      expect(readiness).toMatchObject({
+        ready: true,
+        poolId,
+        databasePackages: [{ moduleKey: 'sample' }],
+      });
+      await withQueueTransaction(queue, identity, async ({ client }) => {
+        expect(
+          (await client.query('SELECT core.worker_queue_names($1) AS names', [poolId])).rows[0]
+            .names,
+        ).toHaveLength(1);
+        expect(
+          (
+            await client.query('SELECT core.queue_replay_claim($1,$2) AS claim', [
+              key,
+              Buffer.alloc(32),
+            ])
+          ).rows[0].claim,
+        ).toBeNull();
+      });
+      const cohort = {
+        tenantId,
+        installationId: successor['installationId'],
+        deploymentId: successor['deploymentId'],
+      };
+      expect(await command('cohorts.retain', cohort)).toMatchObject({ status: 'retained' });
+      await expect(verify(token)).rejects.toThrow();
+      expect(await command('cohorts.retire', cohort)).toMatchObject({ status: 'disabled' });
+    } finally {
+      await pool.end();
+      await queue.end();
+      if (!external)
+        await execFileAsync(dockerBin, ['rm', '-f', containerName]).catch(() => undefined);
+    }
+  }, 180000);
 });

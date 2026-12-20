@@ -28560,7 +28560,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "20261219000000__identity_and_artifact_commands"
+            "const": "20261220000200__worker_and_module_control"
           },
           "queueSurface": {
             "type": "string",
@@ -40286,7 +40286,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "20261219000000__identity_and_artifact_commands"
+            "const": "20261220000200__worker_and_module_control"
           },
           "api": {
             "type": "string",

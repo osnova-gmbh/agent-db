@@ -194,6 +194,11 @@ async function authorize(
         AND (module_key_pattern = '*' OR module_key_pattern = $3)`,
     [input.tenantId, input.actorPrincipalId, input.moduleKey],
   );
+  const admin = await client.query(
+    "SELECT 1 FROM core.principals WHERE principal_id=$1::uuid AND kind='platform_admin' AND status='active'",
+    [input.actorPrincipalId],
+  );
+  if (admin.rows.length > 0) return;
   const isProvisioner = grants.rows.length > 0;
   if (!isProvisioner && mode !== 'dev')
     throw new CommandError('forbidden', 'principal is not an authorized tenant provisioner');

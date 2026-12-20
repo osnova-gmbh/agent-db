@@ -8,6 +8,8 @@ export interface RequestIdentity {
   requestId: AgentDbId;
   correlationId: AgentDbId;
   tenantId?: AgentDbId;
+  workerId?: AgentDbId;
+  workerPoolId?: AgentDbId;
   attemptId?: AgentDbId;
   attemptToken?: string;
   providerToken?: string;

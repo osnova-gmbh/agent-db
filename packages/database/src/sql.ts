@@ -182,6 +182,10 @@ export function buildTransactionContextQuery(
     "set_config('agentdb.group_ids', $4, true)",
   ];
   const gucValues: unknown[] = [...baseValues];
+  if (identity.scope === 'worker' && identity.workerId) {
+    gucValues.push(identity.workerId);
+    clauses.push("set_config('agentdb.worker_id', $5, true)");
+  }
 
   if (options.statementTimeoutMs !== undefined) {
     if (

@@ -15,7 +15,13 @@ export function createApiQueueDelivery(
     admit: (identity, command, input, key) =>
       admitQueueWork(pool, queue, identity, command, input, key),
     claim: (identity, poolId, key) =>
-      claimQueueWork(pool, queue, identity, poolId ?? legacyDefaultPoolId?.(), key),
+      claimQueueWork(
+        pool,
+        queue,
+        identity,
+        poolId ?? identity.workerPoolId ?? legacyDefaultPoolId?.(),
+        key,
+      ),
     cancelRun: (identity, runId, version, key) =>
       cancelQueueRun(pool, queue, identity, runId, version, key),
     mutate: (identity, action, attemptId, input, key) =>

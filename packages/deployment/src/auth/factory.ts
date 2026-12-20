@@ -16,7 +16,7 @@ import type {
   ProviderCallbackRuntimeConfig,
   WorkerAuthRuntimeConfig,
 } from './types.js';
-import { createPoolWorkerCredentialVerifier } from './worker-credential.js';
+import { createPoolWorkerCredentialVerifier, type ResolveWorker } from './worker-credential.js';
 
 const DEFAULT_JWKS_CACHE_TTL_MS = 300_000;
 const DEFAULT_JWKS_CACHE_MAX_ENTRIES = 8;
@@ -27,6 +27,7 @@ export interface CreateProductionAuthAdaptersInput {
   readonly env: NodeJS.ProcessEnv;
   readonly directory: PrincipalMembershipDirectory;
   readonly workerPrincipalId: string;
+  readonly resolveWorker?: ResolveWorker;
   readonly platformAdminBinding?: PlatformAdminBinding;
   readonly providerId?: string;
   readonly fetchImpl?: typeof fetch;
@@ -81,7 +82,7 @@ export function createProductionAuthAdapters(
   const providerId = input.providerId ?? 'default';
   return {
     requestAuthentication,
-    poolWorkerCredential: createPoolWorkerCredentialVerifier(workerRuntime),
+    poolWorkerCredential: createPoolWorkerCredentialVerifier(workerRuntime, input.resolveWorker),
     providerCallbackVerification: createProviderCallbackVerifier({
       ...callbackRuntime,
       resolveProviderId: defaultProviderIdResolver(providerId),
