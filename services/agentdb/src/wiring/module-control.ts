@@ -86,4 +86,8 @@ export async function serveModuleControl(config: AgentDbDeploymentConfig, env: N
     }
   });
   server.listen(socket);
+  // As container PID 1, drain in-flight module applications on Docker stop.
+  process.once('SIGTERM', () => {
+    server.close();
+  });
 }
