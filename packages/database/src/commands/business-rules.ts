@@ -736,6 +736,7 @@ async function loadActive(
        JOIN core.business_rule_versions v ON v.version_id = b.version_id
        JOIN core.business_rule_sets s ON s.set_id = v.set_id
       WHERE b.active AND v.status = 'published'
+        AND NOT (starts_with(s.set_key,'cogit.universal-policy.') AND v.rationale='universal-policy.v1')
         AND ($1::text IS NULL OR s.set_key = $1)
         AND (
           b.scope_level = 'system'
@@ -966,6 +967,11 @@ export function dispatchBusinessRuleCommand(
   name: string,
   input: Record<string, unknown>,
 ): Promise<unknown> | undefined {
+  if (
+    (name === 'businessRules.publish' || name === 'businessRules.bind') &&
+    String(input['setKey']).startsWith('cogit.universal-policy.')
+  )
+    throw new CommandError('permission_denied');
   switch (name) {
     case 'businessRules.publish':
       return publishBusinessRule(client, input as unknown as BusinessRulePublishInput);

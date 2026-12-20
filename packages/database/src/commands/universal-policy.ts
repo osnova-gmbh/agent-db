@@ -1,11 +1,9 @@
+import { administerPolicy } from './protected-policy.js';
 import { queryOne, type SqlClient } from '../sql.js';
 const COMMANDS: Readonly<Record<string, string>> = {
   'universal.policy.evaluate': 'cmd_evaluate_universal_policy',
-  'universal.policy.publish': 'cmd_publish_universal_policy',
-  'universal.policy.bind': 'cmd_bind_universal_policy',
   'universal.policy.evidence': 'cmd_accept_universal_policy_evidence',
   'universal.policy.delegate': 'cmd_delegate_universal_policy',
-  'universal.policy.target': 'cmd_register_universal_policy_target',
   'universal.policy.review': 'cmd_review_universal_policy',
 };
 export function dispatchUniversalPolicyCommand(
@@ -15,6 +13,10 @@ export function dispatchUniversalPolicyCommand(
   key: string,
   hash: Buffer,
 ): Promise<unknown> | undefined {
+  if (
+    ['universal.policy.publish', 'universal.policy.bind', 'universal.policy.target'].includes(name)
+  )
+    return administerPolicy(client, name, input, key, hash);
   const fn = COMMANDS[name];
   if (!fn) return undefined;
   const payload = { ...input };

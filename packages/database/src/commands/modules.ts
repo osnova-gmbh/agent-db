@@ -1,6 +1,8 @@
 import { createHash } from 'node:crypto';
 import { platformContractDigest, platformContractSnapshot } from '@agentdb/module-kit';
 import { CommandError, queryOne, type SqlClient } from '../sql.js';
+import { bindPolicyFacts } from './protected-policy.js';
+
 export function dispatchModuleCommand(
   client: SqlClient,
   name: string,
@@ -17,7 +19,13 @@ export function dispatchModuleCommand(
         : 'module_resource_dispatch';
   const payload = { ...input };
   delete payload['idempotencyKey'];
-  if (name === 'module.command' && Object.hasOwn(payload, 'workerRequestId'))
+  if (
+    name === 'module.command' &&
+    (Object.hasOwn(payload, 'workerRequestId') ||
+      (payload['moduleKey'] === 'cogit.universal-policy' &&
+        payload['exportKey'] === 'action.evaluate' &&
+        payload['attemptId']))
+  )
     return dispatchWorkerCommand(client, payload, key);
   return rawModuleCommand(client, fn, payload, key);
 }
@@ -55,6 +63,11 @@ async function dispatchWorkerCommand(
   );
   if (abi?.legacy) return rawModuleCommand(client, 'module_dispatch', payload, key);
 
+  if (
+    payload['moduleKey'] === 'cogit.universal-policy' &&
+    payload['exportKey'] === 'action.evaluate'
+  )
+    await bindPolicyFacts(client, payload);
   // The attempt check in the request transaction has already bound the tenant.
   // Reserve its transport key and dispatch in one statement. A conflict or a
   // rejected command rolls back the binding. Only module_dispatch may return a
