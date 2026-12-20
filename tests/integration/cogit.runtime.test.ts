@@ -9,6 +9,7 @@ import pg from 'pg';
 import { PgBoss } from '../../packages/queue-pgboss/node_modules/pg-boss/dist/index.js';
 import { expect, it } from 'vitest';
 import { disposableComposeProjectName } from '../../packages/deployment/src/index.ts';
+import { planWorkerRotation } from '../../packages/deployment/src/installations/index.ts';
 import { ensureEnv, envFile, readEnvFile, runCompose } from '../../scripts/hndb.mjs';
 import { seedPublication } from '../workspace/query-wait.seed.ts';
 import {
@@ -25,6 +26,7 @@ type ProbeCohort = {
   agentEntrypoint: string;
   installationId: string;
   poolId: string;
+  workerCredential: string;
 };
 
 function pythonProbe(
@@ -232,7 +234,7 @@ async function publishProbeCohort(
   await db.query("UPDATE core.pool_workers SET status='revoked' WHERE principal_id=$1", [
     ids['worker1'],
   ]);
-  await admin(
+  const worker = await admin(
     `/v1/admin/pools/${pool['poolId']}/workers`,
     {
       principalId: ids['worker1'],
@@ -258,6 +260,53 @@ async function publishProbeCohort(
     },
     'deployment',
   );
+  // Publication enrolls an unusable placeholder; the supported successor command
+  // installs a per-pool credential and resolves tenant authority from the installation.
+  const rotation = planWorkerRotation(['cogit-worker']);
+  const enrolled = await db.query(
+    `SELECT tenant_id,pool_id,principal_id,status,revoked_at,
+       token_sha256=decode($2,'hex') AS credential_installed
+       FROM core.pool_workers WHERE worker_id=$1`,
+    [worker['workerId'], rotation.rotation[0]!.tokenSha256],
+  );
+  expect(enrolled.rows).toEqual([
+    {
+      tenant_id: ids['tenantA'],
+      pool_id: pool['poolId'],
+      principal_id: ids['worker1'],
+      status: 'active',
+      revoked_at: null,
+      credential_installed: false,
+    },
+  ]);
+  const fingerprint = `sha256:${prepared.manifestSha256}`;
+  const successor = await admin(
+    `/v1/admin/installations/${installation['installationId']}/successor`,
+    {
+      semanticVersion: '1.0.1',
+      artifactDigest: prepared.executableSha256,
+      manifestSha256: prepared.manifestSha256,
+      policySetDigest: fingerprint,
+      hookSpecDigest: fingerprint,
+      promptDigest: fingerprint,
+      modelId: 'disabled',
+      workerTokens: rotation.rotation,
+    },
+    'successor',
+  );
+  expect(successor).toMatchObject({
+    predecessorInstallationId: installation['installationId'],
+    definitionId: definition['definitionId'],
+    rotatedWorkers: ['cogit-worker'],
+    predecessorLifecycle: 'retired',
+  });
+  expect(
+    (
+      await db.query('SELECT lifecycle FROM core.agent_deployments WHERE deployment_id=$1', [
+        deployment['deploymentId'],
+      ])
+    ).rows,
+  ).toEqual([{ lifecycle: 'retired' }]);
   const cohortReceipt = join(prepared.root, 'cohort.json');
   await writeFile(
     cohortReceipt,
@@ -265,10 +314,10 @@ async function publishProbeCohort(
       contractVersion: 'cogit.worker-cohort.v1',
       tenantId: ids['tenantA'],
       route: {
-        installationId: installation['installationId'],
+        installationId: successor['installationId'],
         definitionId: definition['definitionId'],
-        versionId: version['versionId'],
-        deploymentId: deployment['deploymentId'],
+        versionId: successor['versionId'],
+        deploymentId: successor['deploymentId'],
         poolId: pool['poolId'],
         agentPrincipalId: ids['agent'],
         executableSha256: prepared.executableSha256,
@@ -283,8 +332,9 @@ async function publishProbeCohort(
     cohortReceipt,
     manifestPath: prepared.manifestPath,
     agentEntrypoint: prepared.agentEntrypoint,
-    installationId: String(installation['installationId']),
+    installationId: String(successor['installationId']),
     poolId: String(pool['poolId']),
+    workerCredential: rotation.tokens['cogit-worker']!,
   };
 }
 
@@ -336,11 +386,59 @@ it('executes through a real Runtime process and preserves recovery across contai
     db = new pg.Client(databaseConfig);
     await db.connect();
     const cohort = await publishProbeCohort(root, project, ids, db, post);
+    const tenants = await db.query("SELECT tenant_id FROM core.tenants WHERE lifecycle='active'");
+    expect(tenants.rows.map((row) => row.tenant_id).sort()).toEqual(
+      [ids.tenantA, ids.tenantB].sort(),
+    );
+    const ambiguous = await httpJson(
+      base,
+      'POST',
+      '/v1/admin/publishers',
+      { slug: 'ambiguous-probe', displayName: 'Ambiguous probe' },
+      platformHeaders(randomUUID()),
+    );
+    expect(ambiguous.status).toBe(400);
+    expect(ambiguous.body).toMatchObject({ code: 'validation_failed' });
+    const readinessPath = `/v1/worker/module-readiness?installationId=${cohort.installationId}`;
+    const legacy = await httpJson(
+      base,
+      'GET',
+      readinessPath,
+      {},
+      {
+        authorization: `Bearer ${env.AGENTDB_WORKER_CREDENTIAL}`,
+      },
+    );
+    expect(legacy.status).toBe(403);
+    expect(legacy.body).toMatchObject({ code: 'permission_denied' });
+    const resolved = await db.query('SELECT core.resolve_worker_credential($1::bytea) AS worker', [
+      createHash('sha256').update(cohort.workerCredential).digest(),
+    ]);
+    expect(resolved.rows[0].worker).toMatchObject({
+      tenantId: ids.tenantA,
+      poolId: cohort.poolId,
+      workerPrincipalId: ids.worker1,
+    });
+    const readiness = await httpJson(
+      base,
+      'GET',
+      readinessPath,
+      {},
+      {
+        authorization: `Bearer ${cohort.workerCredential}`,
+      },
+    );
+    expect(readiness.status, JSON.stringify(readiness.body)).toBe(200);
+    expect(readiness.body).toMatchObject({
+      ready: true,
+      installationId: cohort.installationId,
+      poolId: cohort.poolId,
+    });
     const config = {
       url: base,
       pool_id: cohort.poolId,
       installation_id: cohort.installationId,
-      worker_token: env.AGENTDB_WORKER_CREDENTIAL,
+      worker_token: cohort.workerCredential,
       api_version: '0.1.0',
       cohort_receipt: cohort.cohortReceipt,
     };
@@ -409,7 +507,7 @@ it('executes through a real Runtime process and preserves recovery across contai
       `/v1/worker/attempts/${abandoned['attemptId']}/heartbeat`,
       { generation: abandoned['generation'] },
       {
-        authorization: `Bearer ${env.AGENTDB_WORKER_CREDENTIAL}`,
+        authorization: `Bearer ${cohort.workerCredential}`,
         'x-agentdb-attempt-token': String(abandoned['token']),
         'idempotency-key': randomUUID(),
       },
