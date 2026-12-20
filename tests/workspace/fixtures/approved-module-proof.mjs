@@ -260,7 +260,7 @@ try {
 
   const api = new pg.Client({ ...base, user: 'agentdb_api', password: 'CANARY_t1523_local_roles' });
   await api.connect();
-  async function call(key, body, alter = {}) {
+  async function call(key, body, alter = {}, httpKey = 'proof-worker-key') {
     const ex = manifest.exports.find((e) => e.key === key);
     const envelope = {
       generation: 1,
@@ -278,6 +278,8 @@ try {
         "SELECT set_config('agentdb.scope','worker',true),set_config('agentdb.principal_id',$1,true),set_config('agentdb.worker_id',$2,true)",
         [id.workerPrincipal, id.worker],
       );
+      // HTTP binds the verified worker's tenant before module dispatch.
+      await api.query("SELECT set_config('agentdb.tenant_id',$1,true)", [id.tenant]);
       const path = `/v1/worker/attempts/${id.attempt}/modules/${manifest.moduleKey}/${ex.kind === 'command' ? 'commands' : 'queries'}/${key}`;
       const identity = {
         scope: 'worker',
@@ -293,7 +295,7 @@ try {
         identity,
         async (name, p, status) => ({
           status,
-          body: await dispatchModuleCommand(api, name, p, 'proof-worker-key'),
+          body: await dispatchModuleCommand(api, name, p, httpKey),
         }),
         async (name, p) => ({ status: 200, body: await dispatchModuleQuery(api, name, p) }),
       );
@@ -413,6 +415,34 @@ try {
     assert.equal(catalog.resources[0].key, 'reference-case-agent-requests');
     await api.query('COMMIT');
     console.log('PASS resource facade projection and catalog');
+    const command = { requestId: 'retry-proof', description: 'one business operation' };
+    const logical = { workerRequestId: 'stable-worker-command' };
+    const original = await call('requests.put', command, logical, 'first-http-key');
+    const replay = await call(
+      'requests.put',
+      { description: command.description, requestId: command.requestId },
+      logical,
+      'next-http-key',
+    );
+    assert.deepEqual(replay, original);
+    await assert.rejects(
+      call('requests.put', { ...command, description: 'changed' }, logical, 'third-http-key'),
+      /idempotency_conflict/,
+    );
+    await assert.rejects(
+      call('requests.put', command, { workerRequestId: 'another-intent' }, 'first-http-key'),
+      /idempotency_conflict/,
+    );
+    await assert.rejects(
+      call('requests.put', command, { ...logical, executionId: randomUUID() }, 'stale-http-key'),
+      /stale_attempt/,
+    );
+    await assert.rejects(
+      call('requests.put', command, { workerRequestId: ' ' }, 'bad-request-id'),
+      /validation_failed/,
+    );
+    assert.deepEqual(await call('requests.put', command, logical, 'first-http-key'), original);
+    console.log('PASS worker business receipt rechecks authority and preserves HTTP key scope');
 
     const resolution = await call('resolutions.apply', {
       case_id: 'proof-case',

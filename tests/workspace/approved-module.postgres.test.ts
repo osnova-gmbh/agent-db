@@ -16,6 +16,7 @@ it(
       'read-only evidence preflight for approved commands and resources',
       'real worker API adapter command/query and readback',
       'resource facade projection and catalog',
+      'worker business receipt rechecks authority and preserves HTTP key scope',
       'runtime readiness and admitted export envelope',
       'repeat installation preserves a revoked capability',
       'wrong immutable pin rejected',
