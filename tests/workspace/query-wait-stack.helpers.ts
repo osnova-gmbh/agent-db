@@ -38,6 +38,7 @@ import {
 import { createCoordinator } from '../../services/coordinator/src/main.ts';
 import type { ApiArtifactTransferPort } from '../../packages/application/src/index.ts';
 import { createAdminHttpServer } from '../../services/api/src/main.ts';
+import { authenticationRequired } from '@agentdb/deployment/auth';
 import { createIntegrationTestAuthPorts } from './test-auth-helpers.ts';
 import {
   composePaths,
@@ -296,6 +297,10 @@ export async function startQueryWaitStack(options: {
         : await createLocalArtifactStore(await mkdtemp(join(tmpdir(), 'agentdb-query-wait-'))));
     const artifacts = options.artifacts ?? (store ? createApiTransfer(store) : undefined);
     const ids: Record<string, string> = {};
+    const auth = createIntegrationTestAuthPorts(pool);
+    // Test credentials identify principals. Resolve the one live enrollment on
+    // every request so replacement and revocation also apply after an API restart.
+    const fixtureWorker = auth.poolWorkerCredential;
     const server = createAdminHttpServer({
       unitOfWork: createApiRequestUnitOfWork(
         pool,
@@ -312,7 +317,34 @@ export async function startQueryWaitStack(options: {
             mailboxQueue: createApiMailboxQueue(queuePool, transactionalQueue),
           }
         : {}),
-      auth: createIntegrationTestAuthPorts(pool),
+      auth: {
+        ...auth,
+        poolWorkerCredential: {
+          capability: 'pool-worker-credential',
+          async verify(input) {
+            const verified = await fixtureWorker.verify(input);
+            if (options.historicalMigrationCeiling !== undefined) return verified;
+            const enrollment = await ownerQuery(
+              `SELECT w.tenant_id,w.worker_id,w.pool_id FROM core.pool_workers w
+                JOIN core.deployment_pools p USING(tenant_id,pool_id)
+                JOIN core.tenants t USING(tenant_id)
+                JOIN core.principals a ON a.principal_id=w.principal_id
+                WHERE w.principal_id=$1 AND w.status='active' AND w.revoked_at IS NULL
+                  AND a.status='active' AND p.lifecycle='active' AND t.lifecycle='active'
+                  AND EXISTS (SELECT FROM core.agent_deployments d
+                    WHERE d.tenant_id=w.tenant_id AND d.pool_id=w.pool_id AND d.lifecycle='active')`,
+              [verified.workerPrincipalId],
+            );
+            if (enrollment.rows.length !== 1)
+              throw authenticationRequired('missing or ambiguous fixture enrollment');
+            const row = enrollment.rows[0]!;
+            return {
+              ...verified,
+              binding: { tenantId: row.tenant_id, workerId: row.worker_id, poolId: row.pool_id },
+            };
+          },
+        },
+      },
       port: pilot ? 0 : options.adminPort,
       ...(artifacts ? { artifacts } : {}),
       telemetry,
@@ -579,18 +611,13 @@ export async function startQueryWaitStack(options: {
       async admitFixtureDispatch(dispatchId) {
         // Several lineage tests create work directly with owner SQL. Give those
         // fixtures the same queue binding that an API admission commits.
-        const owner = await inspect.connect();
-        let tenantId = '';
-        try {
-          await owner.query('SET ROLE agentdb_owner');
-          const selected = await owner.query(
-            'SELECT tenant_id FROM core.queue_dispatches WHERE dispatch_id=$1::uuid',
-            [dispatchId],
-          );
-          tenantId = String(selected.rows[0]?.['tenant_id'] ?? '');
-        } finally {
-          owner.release();
-        }
+        const selected = await ownerQuery(
+          options.historicalMigrationCeiling === undefined
+            ? 'SELECT tenant_id FROM core.work_items WHERE work_item_id=$1::uuid'
+            : 'SELECT tenant_id FROM core.queue_dispatches WHERE dispatch_id=$1::uuid',
+          [dispatchId],
+        );
+        const tenantId = String(selected.rows[0]?.['tenant_id'] ?? '');
         if (!tenantId) throw new Error(`fixture dispatch ${dispatchId} is absent`);
         const principalId = tenantId === tenantA ? ada : bev;
         await withQueueTransaction(
@@ -633,21 +660,14 @@ export async function startQueryWaitStack(options: {
         // Worker claims are deliberately untargeted. Older integration cases
         // often leave other ready jobs in this same test pool; temporarily
         // defer them so the case exercises its own admitted dispatch.
-        const owner = await inspect.connect();
-        let queueName = '';
-        let jobId = '';
-        try {
-          await owner.query('SET ROLE agentdb_owner');
-          const selected = await owner.query(
-            `SELECT queue_name,pgboss_job_id FROM core.queue_dispatches
-           WHERE dispatch_id=$1::uuid`,
-            [dispatchId],
-          );
-          queueName = String(selected.rows[0]?.['queue_name'] ?? '');
-          jobId = String(selected.rows[0]?.['pgboss_job_id'] ?? '');
-        } finally {
-          owner.release();
-        }
+        const selected = await ownerQuery(
+          options.historicalMigrationCeiling === undefined
+            ? 'SELECT queue_name,job_id FROM core.work_items WHERE work_item_id=$1::uuid'
+            : 'SELECT queue_name,pgboss_job_id AS job_id FROM core.queue_dispatches WHERE dispatch_id=$1::uuid',
+          [dispatchId],
+        );
+        const queueName = String(selected.rows[0]?.['queue_name'] ?? '');
+        const jobId = String(selected.rows[0]?.['job_id'] ?? '');
         if (!queueName || !jobId) throw new Error(`fixture dispatch ${dispatchId} is not bound`);
         const queueClient = await queuePool.connect();
         let deferred: Array<{ id: string; start_after: Date }> = [];
@@ -686,32 +706,28 @@ export async function startQueryWaitStack(options: {
         }
       },
       async expireFixtureAttempt(attemptId) {
-        const owner = await inspect.connect();
-        let queueName = '';
-        let jobId = '';
-        let originalExpireSeconds = 0;
-        try {
-          await owner.query('SET ROLE agentdb_owner');
-          const job = await owner.query<{ id: string; name: string; expire_seconds: number }>(
-            `SELECT j.id,j.name,j.expire_seconds FROM pgboss.job j
-             JOIN core.work_attempts a ON a.pgboss_job_id=j.id
-            WHERE a.attempt_id=$1::uuid AND j.state='active'`,
-            [attemptId],
-          );
-          queueName = job.rows[0]?.name ?? '';
-          jobId = job.rows[0]?.id ?? '';
-          originalExpireSeconds = Number(job.rows[0]?.expire_seconds ?? 0);
-          if (!queueName || !jobId || !originalExpireSeconds) {
-            throw new Error(`fixture attempt ${attemptId} has no active queue job`);
-          }
-          await owner.query(
-            `UPDATE pgboss.job SET started_on=clock_timestamp()-interval '3 seconds',
-             expire_seconds=1,retry_delay=0 WHERE id=$1::uuid AND state='active'`,
-            [jobId],
-          );
-        } finally {
-          owner.release();
+        const job = await ownerQuery(
+          options.historicalMigrationCeiling === undefined
+            ? `SELECT j.id,j.name,j.expire_seconds FROM pgboss.job j
+               JOIN core.work_items wi ON wi.job_id=j.id AND wi.queue_name=j.name
+               JOIN core.work_attempts a USING(tenant_id,work_item_id)
+              WHERE a.attempt_id=$1::uuid AND j.state='active'`
+            : `SELECT j.id,j.name,j.expire_seconds FROM pgboss.job j
+               JOIN core.work_attempts a ON a.pgboss_job_id=j.id
+              WHERE a.attempt_id=$1::uuid AND j.state='active'`,
+          [attemptId],
+        );
+        const queueName = String(job.rows[0]?.['name'] ?? '');
+        const jobId = String(job.rows[0]?.['id'] ?? '');
+        const originalExpireSeconds = Number(job.rows[0]?.['expire_seconds'] ?? 0);
+        if (!queueName || !jobId || !originalExpireSeconds) {
+          throw new Error(`fixture attempt ${attemptId} has no active queue job`);
         }
+        await ownerQuery(
+          `UPDATE pgboss.job SET started_on=clock_timestamp()-interval '3 seconds',
+             expire_seconds=1,retry_delay=0 WHERE id=$1::uuid AND name=$2 AND state='active'`,
+          [jobId, queueName],
+        );
         await queuePool.query(
           "UPDATE pgboss.queue SET monitor_on=clock_timestamp()-interval '2 minutes' WHERE name=$1",
           [queueName],

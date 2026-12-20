@@ -11,7 +11,7 @@ import { createIntegrationTestAuthPorts } from './test-auth-helpers.ts';
 import { seedPublication } from './query-wait.seed.ts';
 import { httpJson, platformHeaders } from './publication-stack.helpers.ts';
 import { freeResourcePort } from './resource-abi-fixture.helpers.ts';
-import { startWorkLineageStack } from './work-lineage-settlement-kind.helpers.ts';
+import { acceptRunQuery, startWorkLineageStack } from './work-lineage-settlement-kind.helpers.ts';
 
 it('seeds publication before tenant ambiguity and preserves two-tenant isolation', async () => {
   const baseline = await startPostgresBaseline();
@@ -164,6 +164,29 @@ it('bootstraps the cold shared replay fixture without reviving an administrator 
       ).status,
     ).toBe(403);
     expect((await publish({ authorization: 'Bearer unknown-admin' })).status).toBe(401);
+
+    // Replay fixtures must resolve the job bound by current HTTP admission.
+    const admitted = await acceptRunQuery(stack, 'cold-dispatch');
+    expect(admitted.status, JSON.stringify(admitted.body)).toBe(202);
+    const dispatch = String(admitted.body['dispatchId']);
+    expect(dispatch).toBe(admitted.body['workItemId']);
+    await stack.admitFixtureDispatch(dispatch);
+    const claim = await stack.withOnlyFixtureDispatch(dispatch, () =>
+      stack.post(
+        '/v1/worker/claims',
+        { poolId: stack.ids.pool },
+        stack.worker('worker-1', randomUUID()),
+      ),
+    );
+    expect(claim.status, JSON.stringify(claim.body)).toBe(201);
+    expect(claim.body['workItemId']).toBe(dispatch);
+    await stack.expireFixtureAttempt(String(claim.body['attemptId']));
+    const redelivery = await stack.ownerQuery(
+      `SELECT j.state FROM pgboss.job j JOIN core.work_items wi
+         ON wi.job_id=j.id AND wi.queue_name=j.name WHERE wi.work_item_id=$1::uuid`,
+      [dispatch],
+    );
+    expect(redelivery.rows).toEqual([{ state: 'retry' }]);
 
     await stack.ownerQuery(
       `UPDATE core.principal_identities SET revoked_at=clock_timestamp()
