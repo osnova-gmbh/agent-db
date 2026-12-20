@@ -88,21 +88,15 @@ export type EvaluateInstallationOptions = {
   approvedCeilingRaises?: readonly CohortSurface[];
 };
 
-/** Parse a version into numeric segments. `1/0.1.12`, `000217__x`, `1.11` all work. */
+/** Parse complete numeric, SDK and named migration versions without repairing malformed input. */
 function parseSegments(version: string): number[] | undefined {
-  const parts = version
-    .trim()
-    .split(/[./_-]+/)
-    .filter((p) => p.length > 0);
-  const numeric: number[] = [];
-  for (const part of parts) {
-    if (!/^\d+$/.test(part)) {
-      if (numeric.length === 0) return undefined;
-      break; // trailing label such as `operator_bootstrap`
-    }
-    numeric.push(Number(part));
-  }
-  return numeric.length > 0 ? numeric : undefined;
+  const value = version.trim();
+  // Manifest schema versions may carry a migration name; API/SDK suffixes are not migration names.
+  const migration = /^(\d+)_{1,2}[A-Za-z][A-Za-z0-9_]*$/.exec(value);
+  const numericVersion = migration?.[1] ?? value;
+  if (!/^(?:\d+(?:\.\d+)*|\d+\/\d+(?:\.\d+)*)$/.test(numericVersion)) return undefined;
+  const numeric = numericVersion.split(/[./]/).map(Number);
+  return numeric.every(Number.isSafeInteger) ? numeric : undefined;
 }
 
 export function compareVersions(a: string, b: string): number | undefined {
