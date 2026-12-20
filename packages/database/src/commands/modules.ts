@@ -1,3 +1,4 @@
+import { bindPolicyFacts } from './protected-policy.js';
 import { createHash } from 'node:crypto';
 import { platformContractDigest, platformContractSnapshot } from '@agentdb/module-kit';
 import { CommandError, queryOne, type SqlClient } from '../sql.js';
@@ -55,6 +56,11 @@ async function dispatchWorkerCommand(
   );
   if (abi?.legacy) return rawModuleCommand(client, 'module_dispatch', payload, key);
 
+  if (
+    payload['moduleKey'] === 'cogit.universal-policy' &&
+    payload['exportKey'] === 'action.evaluate'
+  )
+    await bindPolicyFacts(client, payload);
   // The attempt check in the request transaction has already bound the tenant.
   // Reserve its transport key and dispatch in one statement. A conflict or a
   // rejected command rolls back the binding. Only module_dispatch may return a
