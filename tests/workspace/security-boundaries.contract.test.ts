@@ -293,6 +293,7 @@ describe('bootstrap and queue install contracts', () => {
       '20261220000500__approved_module_dispatch',
       '20261220000600__parented_model_spend',
       '20261220000700__worker_delivery',
+      '20261220000800__crash_redelivery',
     ]);
   });
 
