@@ -82,7 +82,7 @@ async function expirePgBossAttempt(
   attemptId: string,
   database: string,
   queuePassword: string,
-): Promise<void> {
+): Promise<string> {
   const bound = await db.query<{ id: string; name: string; expire_seconds: number }>(
     `SELECT j.id,j.name,j.expire_seconds FROM pgboss.job j
        JOIN core.work_items wi ON wi.job_id=j.id AND wi.queue_name=j.name
@@ -130,6 +130,20 @@ async function expirePgBossAttempt(
   ]);
   // pg-boss increments retry_count when the next worker fetches this retry.
   expect(expired.rows[0]).toMatchObject({ state: 'retry', retry_count: 0 });
+  // Broker expiry alone must not revoke a still-live application lease. Wait for
+  // the real lease deadline; let the production redelivery command perform fencing.
+  const deadline = Date.now() + 65_000;
+  for (;;) {
+    const lease = await db.query<{ expired: boolean }>(
+      'SELECT lease_expires_at<=clock_timestamp() AS expired FROM core.work_attempts WHERE attempt_id=$1',
+      [attemptId],
+    );
+    expect(lease.rows).toHaveLength(1);
+    if (lease.rows[0]!.expired) break;
+    if (Date.now() >= deadline) throw new Error('Abandoned worker lease did not expire');
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  return job.id;
 }
 
 async function publishProbeCohort(
@@ -482,7 +496,7 @@ it('executes through a real Runtime process and preserves recovery across contai
 
     const runId = await enqueue('Persist a deterministic answer');
     const abandoned = await pythonProbe(root, cohort, config, true);
-    await expirePgBossAttempt(
+    const abandonedJobId = await expirePgBossAttempt(
       db,
       String(abandoned['attemptId']),
       String(env.POSTGRES_DB),
@@ -500,8 +514,9 @@ it('executes through a real Runtime process and preserves recovery across contai
          JOIN core.work_items wi USING(tenant_id,work_item_id)
          JOIN pgboss.job j ON j.id=wi.job_id AND j.name=wi.queue_name
         WHERE prior.attempt_id=$1::uuid AND next.attempt_id<>prior.attempt_id
-          AND next.delivery_generation=1 AND j.retry_count=1`,
-      [abandoned['attemptId']],
+          AND next.generation=prior.generation+1
+          AND next.delivery_generation=1 AND j.retry_count=1 AND j.id=$2::uuid`,
+      [abandoned['attemptId'], abandonedJobId],
     );
     expect(redelivery.rows[0].n).toBe(1);
     const stale = await httpJson(
@@ -532,9 +547,16 @@ it('executes through a real Runtime process and preserves recovery across contai
     await db.connect();
     const result = await httpJson(base, 'GET', `/v1/runs/${runId}/result`, {}, ada(randomUUID()));
     expect(result.status).toBe(200);
-    const artifact = await db.query('SELECT result_artifact_id FROM core.runs WHERE run_id = $1', [
-      runId,
-    ]);
+    const artifact = await db.query(
+      `SELECT a.artifact_id AS result_artifact_id FROM core.runs r
+       JOIN core.artifacts a USING(tenant_id,run_id)
+       JOIN core.executions e ON e.tenant_id=r.tenant_id AND e.run_id=r.run_id
+         AND e.execution_id::text=a.metadata->>'executionId' AND e.status='succeeded'
+       WHERE r.tenant_id=$1 AND r.run_id=$2 AND r.lifecycle='succeeded'
+         AND a.status='finalized' AND encode(a.content_sha256,'hex')=r.output->>'sha256'`,
+      [ids.tenantA, runId],
+    );
+    expect(artifact.rows).toEqual([{ result_artifact_id: result.body['resultArtifactId'] }]);
     const stored = await httpJson(
       base,
       'GET',
@@ -542,6 +564,7 @@ it('executes through a real Runtime process and preserves recovery across contai
       {},
       ada(randomUUID()),
     );
+    expect(stored.status).toBe(200);
     expect(JSON.parse(String(stored.body['content']))).toMatchObject({
       status: 'completed',
       output: { answer: 42 },
