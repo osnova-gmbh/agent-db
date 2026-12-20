@@ -1,14 +1,18 @@
 # Clean CI checkout is the pnpm verify:pristine precondition. Do not run
 # verify during ordinary suite jobs; it must not dirty the worktree.
 #
-# Pull requests exercise tenant isolation against PostgreSQL and object storage.
-# Full stack and backup recovery run on main and manual dispatch.
+# Staging pull requests use staging.yml. Promotions run every required suite
+# against the candidate merge tree before entering main.
 name: ci
 
 on:
   push:
     branches: [main]
   pull_request:
+    branches-ignore: [staging]
+    types: [opened, synchronize, reopened, edited]
+  merge_group:
+    types: [checks_requested]
   workflow_dispatch:
 
 # A newer push to the same pull request supersedes its run. Main runs are not
@@ -19,7 +23,52 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  promotion:
+    name: Verify the promoted tree
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      reuse: ${{ steps.verify.outputs.result }}
+    steps:
+      # Trust only the successful staging PR workflow for the same head AND
+      # identical merge tree. Direct, rebased or unverifiable pushes run in full.
+      - id: verify
+        uses: actions/github-script@v7
+        with:
+          script: |
+            if (context.eventName === 'merge_group' &&
+                context.payload.merge_group.base_ref === 'refs/heads/staging') return true
+            if (context.eventName !== 'push') return false
+            const repo = context.repo
+            try {
+              const {data: commit} = await github.rest.git.getCommit({...repo, commit_sha: context.sha})
+              if (commit.parents.length !== 2) return false
+              const head = commit.parents[1].sha
+              const {data} = await github.rest.actions.listWorkflowRuns({
+                ...repo, workflow_id: 'ci.yml', event: 'pull_request', status: 'success',
+                branch: 'staging', head_sha: head, per_page: 10
+              })
+              for (const run of data.workflow_runs) {
+                if (run.head_repository?.full_name !== context.payload.repository.full_name ||
+                    !run.pull_requests.some(pr => pr.base.ref === 'main' && pr.head.sha === head)) continue
+                const {data: proof} = await github.rest.actions.listWorkflowRunArtifacts({
+                  ...repo, run_id: run.id, name: 'validated-tree-' + commit.tree.sha
+                })
+                if (proof.artifacts.some(a => !a.expired && a.name === 'validated-tree-' + commit.tree.sha)) {
+                  core.info('Reusing the full promotion checks from run ' + run.id)
+                  return true
+                }
+              }
+            } catch (error) {
+              core.warning('No verified promotion receipt. Running full CI. ' + error.message)
+            }
+            return false
+
   dependency-audit:
+    needs: promotion
+    if: needs.promotion.outputs.reuse == 'false'
     name: dependency-audit
     runs-on: ubuntu-latest
     permissions:
@@ -87,6 +136,8 @@ jobs:
             '
 
   unit:
+    needs: promotion
+    if: needs.promotion.outputs.reuse == 'false'
     name: unit
     runs-on: ubuntu-latest
     steps:
@@ -114,6 +165,8 @@ jobs:
       - run: pnpm test:suite-failures
 
   contract:
+    needs: promotion
+    if: needs.promotion.outputs.reuse == 'false'
     name: contract
     runs-on: ubuntu-latest
     steps:
@@ -136,6 +189,8 @@ jobs:
       - run: pnpm test:contract
 
   architecture:
+    needs: promotion
+    if: needs.promotion.outputs.reuse == 'false'
     name: architecture
     runs-on: ubuntu-latest
     steps:
@@ -208,7 +263,6 @@ jobs:
 
   backup-restore:
     name: backup-restore
-    if: github.event_name != 'pull_request'
     needs: architecture
     runs-on: ubuntu-latest
     steps:
@@ -225,8 +279,6 @@ jobs:
       - name: Build the pinned PostgreSQL 17 image before timed fixture startup
         run: docker build -t agentdb-postgres:17 infra/postgres
       - uses: ./.github/actions/s3-test-server
-      - name: Build the pinned PostgreSQL 17 image before timed fixture startup
-        run: docker build -t agentdb-postgres:17 infra/postgres
       - name: Backup and restore with the filesystem artifact store
         run: pnpm vitest run --project postgres tests/workspace/recovery-freeze-backup.postgres.test.ts
         env:
@@ -243,7 +295,6 @@ jobs:
   # Protected context name retained; the underlying Vitest project is "stack".
   end-to-end:
     name: end-to-end
-    if: github.event_name != 'pull_request'
     needs: architecture
     runs-on: ubuntu-latest
     steps:
@@ -272,8 +323,9 @@ jobs:
 
   validate:
     name: validate
-    if: always()
+    if: always() && github.event.merge_group.base_ref != 'refs/heads/staging'
     needs:
+      - promotion
       - dependency-audit
       - unit
       - contract
@@ -294,20 +346,36 @@ jobs:
           OBJECT_STORE_RESULT: ${{ needs.object-store.result }}
           BACKUP_RESTORE_RESULT: ${{ needs.backup-restore.result }}
           STACK_RESULT: ${{ needs.end-to-end.result }}
-          EVENT_NAME: ${{ github.event_name }}
+          PROMOTION_RESULT: ${{ needs.promotion.result }}
+          VERIFIED_TREE: ${{ needs.promotion.outputs.reuse }}
         run: |
           set -eu
+          test "$PROMOTION_RESULT" = success
+          if [ "$VERIFIED_TREE" = true ]; then exit 0; fi
+          test "$VERIFIED_TREE" = false
           test "$AUDIT_RESULT" = success
           test "$UNIT_RESULT" = success
           test "$CONTRACT_RESULT" = success
           test "$ARCHITECTURE_RESULT" = success
-          # Only backup and stack checks are deferred on pull requests.
-          if [ "$EVENT_NAME" = pull_request ]; then
-            heavy=skipped
-          else
-            heavy=success
-          fi
           test "$POSTGRES_RESULT" = success
           test "$OBJECT_STORE_RESULT" = success
-          test "$BACKUP_RESTORE_RESULT" = "$heavy"
-          test "$STACK_RESULT" = "$heavy"
+          test "$BACKUP_RESTORE_RESULT" = success
+          test "$STACK_RESULT" = success
+      - uses: actions/checkout@v4
+        if: github.event_name == 'pull_request' && github.head_ref == 'staging' && github.base_ref == 'main'
+        with:
+          persist-credentials: false
+      - name: Record the exact tested tree
+        id: receipt
+        if: github.event_name == 'pull_request' && github.head_ref == 'staging' && github.base_ref == 'main'
+        run: |
+          git rev-parse 'HEAD^{tree}' > "$RUNNER_TEMP/tree.txt"
+          echo "tree=$(cat "$RUNNER_TEMP/tree.txt")" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        if: steps.receipt.outcome == 'success'
+        with:
+          name: validated-tree-${{ steps.receipt.outputs.tree }}
+          path: ${{ runner.temp }}/tree.txt
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
