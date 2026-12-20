@@ -1,6 +1,6 @@
 # Canonical Python client candidate
 
-`clients/python-canonical` contains the unpublished `agentdb-client==0.2.20`
+`clients/python-canonical` contains the unpublished `agentdb-client==0.2.21`
 candidate, importing `agentdb_client`. It is generated from AgentDb's authoritative
 `docs/openapi.json` by OpenAPI Generator 7.16.0 using the existing vendored Python
 templates. `clients/python/agentdb` remains available for interim consumers.
@@ -40,7 +40,7 @@ retry; callers must reconcile uncertain mutations before trying again.
 
 Construct `ApiClient(Configuration(host=url, access_token=worker_token, retries=0))`.
 Set `X-AgentDb-Api-Version: 0.1.0` using `set_default_header`; the package version
-`0.2.20` and HTTP API version `0.1.0` are distinct. Supply the stable
+`0.2.21` and HTTP API version `0.1.0` are distinct. Supply the stable
 `Idempotency-Key` in each operation's `_headers` dictionary. Also set
 `X-AgentDb-Sdk: 1/0.1.12`; generated clients do not add AgentDb version headers or
 perform a compatibility preflight automatically.
