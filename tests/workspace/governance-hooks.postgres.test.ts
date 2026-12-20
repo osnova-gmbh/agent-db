@@ -593,7 +593,8 @@ describe('PG lifecycle governance hooks', () => {
         expect(sysHits.rows[0]?.['n']).toBe(2);
 
         // --- 6. Hierarchical token & EUR budgets: agent, agent_group, tenant, system. ---
-        const winStart = "date_trunc('day', clock_timestamp())";
+        // Keep tier assertions below the 10% elapsed forecast trigger at every UTC hour.
+        const winStart = "clock_timestamp() - interval '1 hour'";
         const addCounter = (
           ctx: typeof ctxA | typeof platform,
           scopeType: string,
