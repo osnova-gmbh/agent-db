@@ -101,6 +101,8 @@ it('keeps every PostgreSQL file runnable and migration/lifecycle proofs cold', a
     'modules-generic-policy',
     'publication-fixture',
     'named-database-install',
+    'parented-model-spend',
+    'worker-delivery',
     'queue-boundary',
     'queue-install',
     'recovery-freeze-backup',
