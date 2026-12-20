@@ -218,6 +218,7 @@ export async function mutateQueueDelivery(
     },
     {
       expectedGeneration: generation,
+      missingAttemptCode: 'authentication_required',
       extraGucs: [['agentdb.queue_transaction_nonce', randomUUID()]],
     },
   );

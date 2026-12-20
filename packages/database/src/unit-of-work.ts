@@ -9,6 +9,7 @@ import type {
 } from '@agentdb/application';
 import { checkoutTimed } from './request-timing.js';
 import { createCommandPort, createQueryPort } from './commands/dispatch.js';
+import type { Wave2CommandOptions } from './commands/wave2-http.js';
 import {
   buildTransactionContextQuery,
   CommandError,
@@ -130,6 +131,7 @@ export function createApiRequestUnitOfWork(
     queue?: ApiTransactionalQueuePort;
     telemetry?: TelemetryPort;
     statementTimeoutMs?: number;
+    moduleControl?: Wave2CommandOptions['moduleControl'];
   } = {},
 ): ApiRequestUnitOfWork {
   return {
@@ -213,7 +215,9 @@ export function createApiRequestUnitOfWork(
         }
 
         let dispatchesCreated = 0;
-        const commandPort = createCommandPort(client);
+        const commandPort = createCommandPort(client, {
+          ...(options.moduleControl ? { moduleControl: options.moduleControl } : {}),
+        });
         const queryPort = createQueryPort(client);
         const scope: ApiRequestScope = {
           commands: {

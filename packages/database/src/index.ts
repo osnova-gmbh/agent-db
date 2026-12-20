@@ -180,3 +180,5 @@ export {
   type ReceiptSigner,
   type SignedReceipt,
 } from './messaging/receipts.js';
+export { dispatchWave2Command, dispatchWave2Query } from './commands/wave2-http.js';
+export type { ModuleControlRuntime, Wave2CommandOptions } from './commands/wave2-http.js';

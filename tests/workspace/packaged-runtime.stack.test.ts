@@ -192,7 +192,23 @@ describe(`packaged runtime acceptance (${artifactStore} artifact store)`, () => 
       expect(verify.stdout.trim()).toBe('verify ok');
       await seedPlatformAdmin(env);
 
-      const gateUpload = gateArtifact(await runGates(env));
+      let gateLines: GateLine[];
+      try {
+        gateLines = await runGates(env);
+      } catch (error) {
+        // A failed gate names only the HTTP status; the service logs say why.
+        const logs = await runCompose(['logs', '--no-color', '--tail', '120'], false, env).catch(
+          (logError) => ({
+            stdout: '',
+            stderr: logError instanceof Error ? logError.message : String(logError),
+          }),
+        );
+        throw new Error(
+          `${error instanceof Error ? error.message : String(error)}\n--- service logs ---\n${logs.stdout}\n${logs.stderr}`,
+          { cause: error },
+        );
+      }
+      const gateUpload = gateArtifact(gateLines);
       await expectStored(env, gateUpload);
       if (!filesystem) await expectEmptyArtifactRoot(env);
 
