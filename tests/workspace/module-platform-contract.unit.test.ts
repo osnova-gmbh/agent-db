@@ -16,7 +16,7 @@ import {
   type ModuleManifest,
 } from '../../packages/module-kit/src/index.ts';
 
-const latest = MODULE_PLATFORM_CONTRACT_SNAPSHOTS.at(-1)!;
+const latest = MODULE_PLATFORM_CONTRACT_SNAPSHOTS.find((s) => s.major === 1 && s.minor === 0)!;
 const published = { major: 1, minor: 0, sha256: platformContractDigest(latest) };
 
 function formatTwo(platform: unknown = { contract: { major: 1, minor: 0 } }): unknown {

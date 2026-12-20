@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { approvedV2, isApprovedV2 } from './approved-v2.js';
 import { performance } from 'node:perf_hooks';
 import type pg from 'pg';
 
@@ -318,7 +319,11 @@ export async function planModule(
 ): Promise<ModulePlan> {
   const p = parseInstall(value);
   const bundle = await loadModuleBundle(p.bundlePath, p.approvedArtifactSha256);
-  requireApproval(bundle, approvals);
+  const approved = requireApproval(bundle, approvals);
+  if (isApprovedV2(bundle)) {
+    if (approved.maintenance) throw new ModuleContractError('unsupported approved v2 maintenance');
+    return approvedV2(config, p, bundle, false, options);
+  }
   const refs = p.installationId
     ? dependencyExports(p.requirements, bundle.manifest, bundle.artifactSha256)
     : [];
@@ -342,6 +347,10 @@ export async function applyModule(
   const p = parseInstall(value);
   const bundle = await loadModuleBundle(p.bundlePath, p.approvedArtifactSha256);
   const approved = requireApproval(bundle, approvals);
+  if (isApprovedV2(bundle)) {
+    if (approved.maintenance) throw new ModuleContractError('unsupported approved v2 maintenance');
+    return approvedV2(config, p, bundle, true, options);
+  }
   for (const migration of bundle.manifest.migrations)
     assertTransactionalModuleSql(
       Buffer.from(bundle.files.get(migration.path)!).toString('utf8'),
