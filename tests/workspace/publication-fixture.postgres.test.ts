@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';
 import pg from 'pg';
 import { withReadOnlyTenantGucTransaction } from '../../packages/database/src/signals.ts';
@@ -9,6 +10,8 @@ import { createPilotDatabase, withPilotAdmin } from './postgres-baseline.helpers
 import { createIntegrationTestAuthPorts } from './test-auth-helpers.ts';
 import { seedPublication } from './query-wait.seed.ts';
 import { httpJson, platformHeaders } from './publication-stack.helpers.ts';
+import { freeResourcePort } from './resource-abi-fixture.helpers.ts';
+import { startWorkLineageStack } from './work-lineage-settlement-kind.helpers.ts';
 
 it('seeds publication before tenant ambiguity and preserves two-tenant isolation', async () => {
   const baseline = await startPostgresBaseline();
@@ -127,3 +130,55 @@ it('seeds publication before tenant ambiguity and preserves two-tenant isolation
     await stopPostgresBaseline(baseline);
   }
 }, 180_000);
+
+it('bootstraps the cold shared replay fixture without reviving an administrator identity', async () => {
+  const stack = await startWorkLineageStack({
+    project: `publication-cold-${randomUUID()}`,
+    port: await freeResourcePort(),
+    adminPort: await freeResourcePort(),
+  });
+  try {
+    const tenants = await stack.ownerQuery(
+      "SELECT tenant_id FROM core.tenants WHERE lifecycle='active' ORDER BY tenant_id",
+    );
+    expect(tenants.rows.map((row) => row.tenant_id).sort()).toEqual(
+      [stack.ids.tenantA, stack.ids.tenantB].sort(),
+    );
+    expect(
+      (await stack.ownerQuery('SELECT tenant_id,publisher_id FROM core.publishers')).rows,
+    ).toEqual([{ tenant_id: stack.ids.tenantA, publisher_id: stack.ids.publisher }]);
+    const publish = (headers: Record<string, string>) =>
+      stack.post(
+        '/v1/admin/publishers',
+        { slug: 'cold-probe', displayName: 'Cold probe' },
+        headers,
+      );
+    expect((await publish(platformHeaders('cold-ambiguous'))).status).toBe(400);
+    expect(
+      (
+        await stack.post(
+          '/v1/admin/publishers',
+          { slug: 'cold-forged', displayName: 'Forged', tenantId: stack.ids.tenantA },
+          platformHeaders('cold-forged'),
+        )
+      ).status,
+    ).toBe(403);
+    expect((await publish({ authorization: 'Bearer unknown-admin' })).status).toBe(401);
+
+    await stack.ownerQuery(
+      `UPDATE core.principal_identities SET revoked_at=clock_timestamp()
+       WHERE issuer='agentdb.local' AND subject='platform-admin'`,
+    );
+    const pool = new pg.Pool(stack.apiConnection);
+    try {
+      await bootstrapLocalTestAdmin(pool);
+    } finally {
+      await pool.end();
+    }
+    const revoked = await publish(platformHeaders('cold-revoked-admin'));
+    expect(revoked.status).toBe(401);
+    expect(revoked.body).toMatchObject({ code: 'authentication_required' });
+  } finally {
+    await stack.stop();
+  }
+}, 240_000);
