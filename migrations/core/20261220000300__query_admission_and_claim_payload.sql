@@ -81,8 +81,7 @@ AS $$
 $$;
 ALTER FUNCTION core.claim_release_compatibility() OWNER TO agentdb_owner;
 REVOKE ALL ON FUNCTION core.claim_release_compatibility() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION core.claim_release_compatibility()
-  TO agentdb_api, agentdb_queue_api, agentdb_coordinator;
+GRANT EXECUTE ON FUNCTION core.claim_release_compatibility() TO agentdb_api, agentdb_coordinator;
 
 CREATE FUNCTION core.cmd_accept_query(
   p_run_id uuid,

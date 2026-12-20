@@ -137,7 +137,9 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
         expect(sql).not.toMatch(/pg_catalog\.(nullif|coalesce)\s*\(/i);
         expect(sql).not.toMatch(/\brl_signals\b/i);
       }
-      expect(totalLoc).toBeLessThan(6_000);
+      // The baseline stays compact; the restored command layers (20261219*, 20261220*) that
+      // the API calls add to it, so the budget covers them too.
+      expect(totalLoc).toBeLessThan(6_500);
 
       // Apply migrations 1..7 first, then upgrade through 8..9.
       const partialFiles: Record<string, string> = {};
