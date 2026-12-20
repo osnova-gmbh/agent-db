@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { queryOne, type SqlClient } from '../sql.js';
+import { platformContractDigest, platformContractSnapshot } from '@agentdb/module-kit';
+import { CommandError, queryOne, type SqlClient } from '../sql.js';
 export function dispatchModuleCommand(
   client: SqlClient,
   name: string,
@@ -50,15 +51,48 @@ export function dispatchModuleQuery(
   )
     return undefined;
   const fn = name.startsWith('module.resource') ? 'module_resource_dispatch' : 'module_dispatch';
-  const materialOnly = name.endsWith('material');
-  const payload = { ...input };
-  const key = payload['idempotencyKey'];
-  delete payload['idempotencyKey'];
-  return queryOne<{ result: unknown }>(
+  if (name.endsWith('material')) return moduleMaterials(client, fn, input);
+  return queryOne<{ result: unknown }>(client, `SELECT core.${fn}($1::jsonb,NULL,NULL) AS result`, [
+    input,
+  ]).then((row) => row?.result);
+}
+
+async function moduleMaterials(
+  client: SqlClient,
+  fn: 'module_dispatch' | 'module_resource_dispatch',
+  input: Record<string, unknown>,
+): Promise<unknown> {
+  const abi = await queryOne<{ material: boolean; dispatch: boolean }>(
     client,
-    materialOnly
-      ? `SELECT core.${fn}($1::jsonb,$2,NULL,true) AS result`
-      : `SELECT core.${fn}($1::jsonb,NULL,NULL) AS result`,
-    materialOnly ? [payload, key] : [input],
-  ).then((row) => row?.result);
+    `SELECT to_regprocedure('core.${fn}(jsonb,text,bytea,boolean)') IS NOT NULL AS material,
+            to_regprocedure('core.${fn}(jsonb,text,bytea)') IS NOT NULL AS dispatch`,
+  );
+  if (abi?.material === true) {
+    // Older ledgers support evidence and must perform their own metadata lookup.
+    const { idempotencyKey, ...payload } = input;
+    const row = await queryOne<{ result: unknown }>(
+      client,
+      `SELECT core.${fn}($1::jsonb,$2,NULL,true) AS result`,
+      [payload, idempotencyKey],
+    );
+    return row?.result;
+  }
+  if (abi?.dispatch === true) {
+    // Approved ABI 2.0 rejects evidence and hooks at install time. Its three-argument
+    // entry point executes commands; never call it to look up metadata. The real
+    // command still authenticates, fences and checks the immutable module binding.
+    const published = await queryOne<{ major: number; minor: number; sha256: string }>(
+      client,
+      'SELECT major,minor,sha256 FROM core.module_platform_contracts ORDER BY major DESC,minor DESC LIMIT 1',
+    );
+    const supported = platformContractSnapshot({ major: 2, minor: 0 });
+    if (
+      supported &&
+      published?.major === 2 &&
+      published.minor === 0 &&
+      published.sha256 === platformContractDigest(supported)
+    )
+      return { materials: [], maxBytes: 1048576 };
+  }
+  throw new CommandError('internal_error', 'unsupported module evidence contract');
 }
