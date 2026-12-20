@@ -55,10 +55,9 @@ function transactionGucs(ctx: TenantGucContext) {
   };
 }
 
-// Only track successful preparation of the two constant statements. All
-// identity values are freshly bound on every transaction.
+// Track only preparation of the fixed context statement. Bind fresh identity
+// values for each transaction. Keep BEGIN unnamed for PG17 utility tracking.
 const preparedReads = new WeakSet<PoolClient>();
-const beginStatement = 'agentdb-read-begin-v1';
 const contextStatement = 'agentdb-read-context-v1';
 
 // Send both extended-protocol statements before a single Sync. PostgreSQL skips
@@ -85,15 +84,12 @@ function beginRead(client: PoolClient, ctx: TenantGucContext): Promise<void> {
     setup.submit = (connection) => {
       connection.stream.cork();
       try {
+        connection.parse({ name: '', text: 'BEGIN TRANSACTION READ ONLY', types: [] }, true);
+        connection.bind({}, true);
+        connection.execute({}, true);
         if (!preparedReads.has(client)) {
-          connection.parse(
-            { name: beginStatement, text: 'BEGIN TRANSACTION READ ONLY', types: [] },
-            true,
-          );
           connection.parse({ name: contextStatement, text, types: [] }, true);
         }
-        connection.bind({ statement: beginStatement }, true);
-        connection.execute({}, true);
         connection.bind({ statement: contextStatement, values }, true);
         connection.describe({ type: 'P', name: '' }, true);
         connection.execute({}, true);
