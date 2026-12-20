@@ -68,6 +68,7 @@ export async function proveSharedInvoiceIdentity(options: {
       ],
     },
     [{ moduleKey: manifest.moduleKey, artifactSha256: digest }],
+    { principalId: '11111111-1111-1111-1111-111111111111' },
   );
   const { values: settings, configured } = await configureInvoiceProducer({
     stack,

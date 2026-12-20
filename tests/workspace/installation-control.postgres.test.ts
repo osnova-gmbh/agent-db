@@ -1,3 +1,4 @@
+import { verifyDeploymentIdentity } from './deployment-identity.helpers.ts';
 import {
   createCommandPort,
   bootstrapLocalTestAdmin,
@@ -646,3 +647,9 @@ describe('PG17 admin model prices and atomic installation successor (2B)', () =>
     }
   }, 180000);
 });
+
+it(
+  'uses an explicit active administrator for real module transactions and local setup',
+  verifyDeploymentIdentity,
+  120_000,
+);

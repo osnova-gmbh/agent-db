@@ -55,7 +55,7 @@ export async function initializeApplication(
   return moduleSession(
     config,
     (client, deadlineAt, restoreStatementTimeoutMs) =>
-      transaction(client, async () => {
+      transaction(client, options.principalId, async () => {
         await transactionInstallLock(client, applicationKey, deadlineAt, restoreStatementTimeoutMs);
         const prior = await client.query(
           'SELECT b.*,s.schema_name,t.lifecycle FROM core.application_bindings b JOIN core.tenant_domain_schemas s USING(tenant_id) JOIN core.tenants t USING(tenant_id) WHERE application_key=$1',

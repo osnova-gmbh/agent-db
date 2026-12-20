@@ -64,7 +64,10 @@ try {
   )
     throw new Error('validation_failed');
   const config = { connectionString };
-  const lockOptions = { timeoutMs: lockTimeoutMs };
+  const lockOptions = {
+    timeoutMs: lockTimeoutMs,
+    principalId: process.env.AGENTDB_DEPLOYMENT_PRINCIPAL_ID,
+  };
   const result =
     operation === 'initializeApplication'
       ? await initializeApplication(config, input, lockOptions)

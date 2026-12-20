@@ -59,6 +59,7 @@ export async function proveCrossTenantInvoiceFence(options: {
       ],
     },
     [{ moduleKey: manifest.moduleKey, artifactSha256: digest }],
+    { principalId: '11111111-1111-1111-1111-111111111111' },
   );
   const { values, configured } = await configureInvoiceProducer({
     stack,

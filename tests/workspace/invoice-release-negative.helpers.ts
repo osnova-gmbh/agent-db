@@ -48,6 +48,7 @@ export async function rejectUnapprovedFirstArtifacts(
         approvedArtifactSha256: current.bundle.artifactSha256,
       },
       [],
+      { principalId: '11111111-1111-1111-1111-111111111111' },
     ),
   ).rejects.toThrow('permission_denied');
   const variants: Array<(manifest: ModuleManifest) => void> = [
@@ -72,6 +73,7 @@ export async function rejectUnapprovedFirstArtifacts(
             approvedArtifactSha256: artifactSha256,
           },
           [{ moduleKey: 'cogit.invoice', artifactSha256 }],
+          { principalId: '11111111-1111-1111-1111-111111111111' },
         ),
       ).rejects.toMatchObject({ code: 'validation_failed', detail: 'object type collision' });
     });
@@ -125,7 +127,11 @@ export async function rejectMalformedStoredSeed(
           stack.ids['a2-mailbox-admin'],
         ],
       );
-      await expect(applyModule(config, request, approval)).rejects.toMatchObject({
+      await expect(
+        applyModule(config, request, approval, {
+          principalId: '11111111-1111-1111-1111-111111111111',
+        }),
+      ).rejects.toMatchObject({
         code: 'validation_failed',
         detail: 'object type collision',
       });

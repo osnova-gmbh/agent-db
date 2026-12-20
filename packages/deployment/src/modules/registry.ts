@@ -13,7 +13,7 @@ import {
 } from '@agentdb/module-kit';
 import { assertObjectContracts } from './object-types.js';
 import { compatibleLegacySchema } from './settings-schema.js';
-import { DEPLOYMENT_PRINCIPAL, record } from './session.js';
+import { record } from './session.js';
 async function registerSettingsContract(
   client: pg.Client,
   m: ModuleManifest,
@@ -71,6 +71,7 @@ async function writeBundle(
   bundle: ModuleBundle,
   missingTypes: ReadonlySet<string>,
 ): Promise<void> {
+  const principalId = await deploymentPrincipal(client);
   const { manifest: m, artifactSha256: digest } = bundle;
   await client.query(
     "INSERT INTO core.modules(module_key,publication_authority) VALUES($1,'approved_first_party') ON CONFLICT DO NOTHING",
@@ -83,7 +84,7 @@ async function writeBundle(
       m.version,
       digest,
       m,
-      DEPLOYMENT_PRINCIPAL,
+      principalId,
       generateModuleContractBundle(m, digest, bundle.semanticContract),
     ],
   );
@@ -173,6 +174,7 @@ export async function installPolicyBindings(
   m: ModuleManifest,
   installationId?: string,
 ): Promise<void> {
+  const principalId = await deploymentPrincipal(client);
   for (const policy of m.policies) {
     await client.query(
       'INSERT INTO core.policies(tenant_id,policy_key) VALUES($1,$2) ON CONFLICT DO NOTHING',
@@ -201,7 +203,7 @@ export async function installPolicyBindings(
             policy.defaults,
             canonicalJson(policy),
             'UTF8',
-            DEPLOYMENT_PRINCIPAL,
+            principalId,
             m.moduleKey,
             m.version,
             evaluator.version,
@@ -220,7 +222,7 @@ export async function installPolicyBindings(
               policyVersionId: versionId,
               moduleKey: m.moduleKey,
               moduleVersion: m.version,
-              actorPrincipalId: DEPLOYMENT_PRINCIPAL,
+              actorPrincipalId: principalId,
             },
           ],
         );
@@ -253,7 +255,7 @@ export async function installPolicyBindings(
         );
       await client.query(
         'INSERT INTO core.policy_binding_versions(tenant_id,binding_id,version,policy_version_id,required,active,actor_principal_id) VALUES($1,$2,$3,$4,true,true,$5)',
-        [tenantId, bindingId, revision, versionId, DEPLOYMENT_PRINCIPAL],
+        [tenantId, bindingId, revision, versionId, principalId],
       );
       await client.query(
         "SELECT core.append_event($1,$2,'policy.binding.changed',$3,NULL,NULL,core.tenant_audit_stream_id($1),NULL,NULL,NULL)",
@@ -268,7 +270,7 @@ export async function installPolicyBindings(
             required: true,
             active: true,
             moduleKey: m.moduleKey,
-            actorPrincipalId: DEPLOYMENT_PRINCIPAL,
+            actorPrincipalId: principalId,
           },
         ],
       );
@@ -423,4 +425,12 @@ export async function grantExports(
         );
     }
   }
+}
+
+// Attribution must come from the request context validated by core.begin_request.
+async function deploymentPrincipal(client: pg.Client): Promise<string> {
+  const result = await client.query('SELECT core.current_principal_id() AS principal_id');
+  const principalId = result.rows[0]?.principal_id;
+  if (!principalId) throw new Error('authentication_required');
+  return String(principalId);
 }

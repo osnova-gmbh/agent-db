@@ -17,7 +17,24 @@ or execute package DDL. Tenant functions are owner-owned SECURITY DEFINER with
 has no schema, table or function access. Deployment validates the actual catalog.
 
 The CLI reads its database URL only from
-`AGENTDB_DEPLOYMENT_DATABASE_URL`. Supply operator-approved immutable artifacts
+`AGENTDB_DEPLOYMENT_DATABASE_URL`. Also set `AGENTDB_DEPLOYMENT_PRINCIPAL_ID`
+to the UUID of an existing, active `platform_admin`, selected by the trusted
+release operator. The migrator credential authorizes the deployment caller to
+select this audit actor; request JSON cannot select it. Every transaction calls
+`core.begin_request` and rechecks existence, status and platform authority.
+The TypeScript APIs accept the same UUID as `options.principalId` alongside
+`timeoutMs`. There is no default identity and no automatic administrator creation.
+Registry approval, policy attribution and audit use the validated request actor.
+
+For an explicitly configured local test installation only,
+`bootstrapLocalTestAdmin` creates `11111111-1111-4111-8111-111111111111` on an
+empty principal directory. Select that UUID explicitly for local module setup;
+it is never a production fallback. The helper does not revive or rebind identities.
+Ordinary deployments must provision their administrator through their supported
+identity administration process before invoking module setup. The application
+operator is a separate tenant identity and does not receive platform authority.
+
+Supply operator-approved immutable artifacts
 separately through `AGENTDB_DEPLOYMENT_APPROVED_ARTIFACTS`, a JSON array of
 `{moduleKey,artifactSha256}`. A request's declared hash does not approve a
 publisher or artifact. The allowlist is an operator-controlled deployment input;

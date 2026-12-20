@@ -478,7 +478,7 @@ async function execWithSession(session, args) {
   const env = Object.fromEntries(
     Object.entries(process.env).filter(
       ([key]) =>
-        !/^(COGIT_AGENTDB_|AGENTDB_CLIENT_TOKEN$|AGENTDB_DEPLOYMENT_DATABASE_URL$|DATABASE_URL$)/i.test(
+        !/^(COGIT_AGENTDB_|AGENTDB_CLIENT_TOKEN$|AGENTDB_DEPLOYMENT_DATABASE_URL$|AGENTDB_DEPLOYMENT_PRINCIPAL_ID$|DATABASE_URL$)/i.test(
           key,
         ),
     ),
@@ -496,6 +496,8 @@ async function execWithSession(session, args) {
     ...(receipt ? { COGIT_AGENTDB_COHORT_RECEIPT: plain(resolve(receipt)) } : {}),
     ...(moduleOperator
       ? {
+          // Explicit local test mapping bootstrapped by this launcher.
+          AGENTDB_DEPLOYMENT_PRINCIPAL_ID: '11111111-1111-4111-8111-111111111111',
           AGENTDB_DEPLOYMENT_DATABASE_URL:
             'postgresql://agentdb_migrator:' +
             session.env.AGENTDB_PASSWORD_agentdb_migrator +

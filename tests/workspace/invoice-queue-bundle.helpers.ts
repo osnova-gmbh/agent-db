@@ -58,17 +58,22 @@ export async function installQueueFixture(stack: GovernanceStack, source: string
   });
   await writeFile(join(root, 'manifest.json'), JSON.stringify(manifest));
   const config = { ...stack.apiConnection, user: 'agentdb_migrator' };
-  await initializeApplication(config, {
-    applicationKey: 'test.queue-' + randomUUID(),
-    mode: 'attach',
-    tenantId: stack.ids.tenantA,
-    operatorPrincipalId: stack.ids.ada,
-  });
+  await initializeApplication(
+    config,
+    {
+      applicationKey: 'test.queue-' + randomUUID(),
+      mode: 'attach',
+      tenantId: stack.ids.tenantA,
+      operatorPrincipalId: stack.ids.ada,
+    },
+    { principalId: '11111111-1111-1111-1111-111111111111' },
+  );
   const digest = manifestDigest(manifest);
   await applyModule(
     config,
     { tenantId: stack.ids.tenantA, bundlePath: root, approvedArtifactSha256: digest },
     [{ moduleKey: manifest.moduleKey, artifactSha256: digest }],
+    { principalId: '11111111-1111-1111-1111-111111111111' },
   );
   await stack.ownerQuery(
     `INSERT INTO core.capability_grants(tenant_id,grant_id,principal_id,capability,scope)

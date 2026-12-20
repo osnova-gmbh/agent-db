@@ -18,6 +18,7 @@ import {
   tenantInstallLock,
   transactionInstallLock,
   transaction,
+  beginDeploymentRequest,
   record,
   uuid,
   safeCode,
@@ -332,7 +333,7 @@ export async function planModule(
   return moduleSession(
     config,
     (c) =>
-      transaction(c, async () => {
+      transaction(c, options.principalId, async () => {
         const plan = await readPlan(c, p, bundle);
         await assertReplacementDrained(c, p, bundle, refs);
         return plan;
@@ -370,7 +371,7 @@ export async function applyModule(
         async () => {
           const attemptId = randomUUID();
           let plan: ModulePlan;
-          await transaction(client, async () => {
+          await transaction(client, options.principalId, async () => {
             await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,168))', [
               p.tenantId,
             ]);
@@ -385,7 +386,7 @@ export async function applyModule(
               [p.tenantId, bundle.manifest.moduleKey],
             );
           });
-          await transaction(client, async () => {
+          await transaction(client, options.principalId, async () => {
             await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,168))', [
               p.tenantId,
             ]);
@@ -412,7 +413,7 @@ export async function applyModule(
             );
           });
           try {
-            return await transaction(client, async () => {
+            return await transaction(client, options.principalId, async () => {
               await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,168))', [
                 p.tenantId,
               ]);
@@ -503,7 +504,7 @@ export async function applyModule(
               return result;
             });
           } catch (error) {
-            await transaction(client, async () => {
+            await transaction(client, options.principalId, async () => {
               await client.query(
                 "UPDATE core.module_installation_runs SET status='failed',error_code=$3,finished_at=clock_timestamp() WHERE tenant_id=$1 AND attempt_id=$2",
                 [p.tenantId, attemptId, safeCode(error)],
@@ -545,8 +546,8 @@ export async function inspectModules(
     config,
     async (c) => {
       if ((await readPublishedPlatformContract(c))?.major === 2)
-        return inspectApprovedV2(c, tenantId, p['moduleKey'], p['attemptId']);
-      return transaction(c, async () => ({
+        return inspectApprovedV2(c, tenantId, p['moduleKey'], p['attemptId'], options.principalId);
+      return transaction(c, options.principalId, async () => ({
         tenantId,
         modules: (
           await c.query(
@@ -620,6 +621,7 @@ async function approvedV2(
     async (c, deadlineAt, restoreStatementTimeoutMs) => {
       await c.query('BEGIN');
       try {
+        await beginDeploymentRequest(c, options.principalId);
         await c.query(
           `SELECT set_config('agentdb.scope','platform',true),
         set_config('agentdb.tenant_id',$1,true)`,
@@ -817,8 +819,8 @@ async function approvedV2(
         )
           throw new ModuleContractError('module authority collision');
         await c.query(
-          `INSERT INTO core.module_versions(module_key,version,artifact_sha256,manifest,contract_bundle)
-        VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`,
+          `INSERT INTO core.module_versions(module_key,version,artifact_sha256,manifest,contract_bundle,approved_by)
+        VALUES($1,$2,$3,$4,$5,core.current_principal_id()::text) ON CONFLICT DO NOTHING`,
           [
             m.moduleKey,
             m.version,
@@ -923,9 +925,11 @@ async function inspectApprovedV2(
   tenantId: string,
   moduleKey: unknown,
   attemptId: unknown,
+  principalId: string | undefined,
 ): Promise<Record<string, unknown>> {
   await c.query('BEGIN');
   try {
+    await beginDeploymentRequest(c, principalId);
     await c.query(
       "SELECT set_config('agentdb.scope','platform',true),set_config('agentdb.tenant_id',$1,true)",
       [tenantId],

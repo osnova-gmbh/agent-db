@@ -31,12 +31,16 @@ export async function installPolicy(
   installationId = stack.ids['installationA']!,
 ) {
   const config = { ...stack.apiConnection, user: 'agentdb_migrator' };
-  await initializeApplication(config, {
-    applicationKey: 'cogit.runtime-policy-proof',
-    mode: 'attach',
-    tenantId: stack.ids['tenantA'],
-    operatorPrincipalId: stack.ids['ada'],
-  });
+  await initializeApplication(
+    config,
+    {
+      applicationKey: 'cogit.runtime-policy-proof',
+      mode: 'attach',
+      tenantId: stack.ids['tenantA'],
+      operatorPrincipalId: stack.ids['ada'],
+    },
+    { principalId: '11111111-1111-1111-1111-111111111111' },
+  );
   await applyModule(
     config,
     {
@@ -47,6 +51,7 @@ export async function installPolicy(
       requirements: [requirement],
     },
     [{ moduleKey: manifest.moduleKey, artifactSha256: digest }],
+    { principalId: '11111111-1111-1111-1111-111111111111' },
   );
 }
 
