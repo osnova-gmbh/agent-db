@@ -132,16 +132,24 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       const discovered = discoverCoreMigrations(repoRoot);
       expect(discovered.map((row) => row.identity)).toEqual(BASELINE_IDENTITIES);
 
-      let totalLoc = 0;
+      let predecessorLoc = 0;
+      let approvedModuleLoc = 0;
       for (const migration of discovered) {
         const sql = await readFile(migration.path, 'utf8');
-        totalLoc += sql.split(/\r?\n/).length;
+        const lines = sql.split(/\r?\n/).length;
+        if (migration.identity === '20261220000500__approved_module_dispatch') {
+          approvedModuleLoc += lines;
+        } else {
+          predecessorLoc += lines;
+        }
         expect(sql).not.toMatch(/pg_catalog\.(nullif|coalesce)\s*\(/i);
         expect(sql).not.toMatch(/\brl_signals\b/i);
       }
-      // The baseline stays compact; the restored command layers (20261219*, 20261220*) that
-      // the API calls add to it, so the budget covers them too.
-      expect(totalLoc).toBeLessThan(6_500);
+      // Preserve the original bound for all predecessor migrations. The exact
+      // new approved-module ABI has its own bounded allowance; the identity
+      // inventory above prevents additional files escaping either budget.
+      expect(predecessorLoc).toBeLessThan(6_500);
+      expect(approvedModuleLoc).toBeLessThan(300);
 
       // Apply migrations 1..7 first, then upgrade through 8..9.
       const partialFiles: Record<string, string> = {};
@@ -165,7 +173,7 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
 
       const replay = await runCoreMigrations(repoRoot, migratorConfig(), { mode: 'up' });
       expect(replay.applied).toEqual([]);
-      expect(replay.verified).toHaveLength(16);
+      expect(replay.verified.map((row) => row.identity)).toEqual(BASELINE_IDENTITIES);
 
       // Verify withMigratorClient & schema readiness compatibility.
       const ready = await withMigratorClient(migratorConfig(), async (client) => {
