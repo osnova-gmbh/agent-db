@@ -5,9 +5,9 @@
  * SDK cohort. Pure and side-effect free: it never edits a cohort, so a ceiling
  * can only ever be raised by an explicit, reviewed cohort change.
  *
- * Component keys and their string-valued versions reuse the semantics of
- * `evaluateComponentCompatibility` (`COMPONENT_KEYS`, `ComponentManifest`):
- * blank or missing declarations are never treated as a match.
+ * Component keys follow `ComponentKey` and the manifest's version formats:
+ * numeric or named migration schemas, dotted API versions and protocol/SDK versions.
+ * Blank or missing declarations are never treated as a match.
  */
 import type { ComponentKey } from './evaluate.js';
 
@@ -88,21 +88,15 @@ export type EvaluateInstallationOptions = {
   approvedCeilingRaises?: readonly CohortSurface[];
 };
 
-/** Parse a version into numeric segments. `1/0.1.12`, `000217__x`, `1.11` all work. */
+/** Parse complete numeric, SDK and named migration versions without repairing malformed input. */
 function parseSegments(version: string): number[] | undefined {
-  const parts = version
-    .trim()
-    .split(/[./_-]+/)
-    .filter((p) => p.length > 0);
-  const numeric: number[] = [];
-  for (const part of parts) {
-    if (!/^\d+$/.test(part)) {
-      if (numeric.length === 0) return undefined;
-      break; // trailing label such as `operator_bootstrap`
-    }
-    numeric.push(Number(part));
-  }
-  return numeric.length > 0 ? numeric : undefined;
+  const value = version.trim();
+  // Manifest schema versions may carry a migration name; API/SDK suffixes are not migration names.
+  const migration = /^(\d+)_{1,2}[A-Za-z][A-Za-z0-9_]*$/.exec(value);
+  const numericVersion = migration?.[1] ?? value;
+  if (!/^(?:\d+(?:\.\d+)*|\d+\/\d+(?:\.\d+)*)$/.test(numericVersion)) return undefined;
+  const numeric = numericVersion.split(/[./]/).map(Number);
+  return numeric.every(Number.isSafeInteger) ? numeric : undefined;
 }
 
 export function compareVersions(a: string, b: string): number | undefined {
@@ -115,6 +109,18 @@ export function compareVersions(a: string, b: string): number | undefined {
     if (diff !== 0) return diff < 0 ? -1 : 1;
   }
   return 0;
+}
+
+const SURFACE_VERSION_PATTERNS: Record<CohortSurface, RegExp> = {
+  schema: /^\d+(?:_{1,2}[A-Za-z][A-Za-z0-9_]*)?$/,
+  api: /^\d+(?:\.\d+)*$/,
+  sdk: /^\d+\/\d+(?:\.\d+)*$/,
+};
+
+function compareSurfaceVersions(surface: CohortSurface, a: string, b: string): number | undefined {
+  const pattern = SURFACE_VERSION_PATTERNS[surface];
+  if (!pattern.test(a.trim()) || !pattern.test(b.trim())) return undefined;
+  return compareVersions(a, b);
 }
 
 function evaluateOne(record: InstallationRecord, cohort: ProposedCohort): InstallationVerdict {
@@ -143,8 +149,8 @@ function evaluateOne(record: InstallationRecord, cohort: ProposedCohort): Instal
       });
       continue;
     }
-    const low = compareVersions(raw, floor);
-    const high = compareVersions(raw, ceiling);
+    const low = compareSurfaceVersions(surface, raw, floor);
+    const high = compareSurfaceVersions(surface, raw, ceiling);
     if (low === undefined || high === undefined) {
       reasons.push({
         surface,
@@ -226,7 +232,7 @@ export function evaluateInstallationCompatibility(
     for (const surface of COHORT_SURFACES) {
       const previous = options.previousCohort[surface].ceiling;
       const proposed = cohort[surface].ceiling;
-      const cmp = compareVersions(proposed, previous);
+      const cmp = compareSurfaceVersions(surface, proposed, previous);
       if ((cmp === undefined && proposed !== previous) || (cmp !== undefined && cmp > 0)) {
         if (!approved.has(surface)) {
           ceilingViolations.push({

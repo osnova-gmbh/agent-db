@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { RELEASE_MANIFEST } from '../../packages/platform-runtime/src/index.ts';
 import {
   InstallationCompatibilityError,
   assertInstallationsProtected,
@@ -186,6 +187,104 @@ describe('installation compatibility evaluator', () => {
     } catch (error) {
       expect((error as InstallationCompatibilityError).report.blocked).toHaveLength(3);
     }
+  });
+
+  it.each([
+    ['schema', '20260301000000..'],
+    ['schema', '.20260301000000'],
+    ['schema', '20260301000000___operator_bootstrap'],
+    ['schema', '9007199254740993'],
+    ['api', '0..1.0'],
+    ['api', '0.1.0.'],
+    ['api', '0.1.0-invalid'],
+    ['api', '0.1.0_invalid'],
+    ['sdk', '1//0.1.12'],
+    ['sdk', '/1/0.1.12'],
+    ['sdk', '1/0.1.12/'],
+    ['sdk', '1/0.1.12_invalid'],
+  ] as const)(
+    'rejects malformed %s declaration %s instead of preserving it',
+    (surface, version) => {
+      const record = structuredClone(nine[0]!);
+      record.declared![surface] = version;
+      const inventory = { installations: [record] };
+      const report = evaluateInstallationCompatibility(inventory, cohort);
+      expect(report.allowed).toBe(false);
+      expect(report.evidence[record.installationId]).toMatchObject({
+        outcome: 'unknown',
+        reasons: [{ surface, code: 'unparseable-version', declared: version }],
+        actions: ['collect-declaration'],
+      });
+      expect(() => assertInstallationsProtected(inventory, cohort)).toThrow(
+        InstallationCompatibilityError,
+      );
+      expect(compareVersions(version, version)).toBeUndefined();
+      expect(compareVersions(version, cohort[surface].ceiling)).toBeUndefined();
+      expect(compareVersions(cohort[surface].ceiling, version)).toBeUndefined();
+    },
+  );
+
+  it.each(['floor', 'ceiling'] as const)('fails closed for a malformed cohort %s', (bound) => {
+    const malformed = structuredClone(cohort);
+    malformed.api[bound] = '0..1.0';
+    const report = evaluateInstallationCompatibility({ installations: [nine[0]!] }, malformed);
+    expect(report.allowed).toBe(false);
+    expect(report.evidence[nine[0]!.installationId]).toMatchObject({
+      outcome: 'unknown',
+      reasons: [{ surface: 'api', code: 'unparseable-version' }],
+    });
+  });
+
+  it.each([
+    ['schema', '20260301000000.0'],
+    ['api', '0/1.0'],
+    ['sdk', '1.0.1.12'],
+  ] as const)(
+    'rejects wrong-surface %s syntax in declarations and bounds: %s',
+    (surface, version) => {
+      const record = structuredClone(nine[0]!);
+      record.declared![surface] = version;
+      expect(evaluateInstallationCompatibility({ installations: [record] }, cohort)).toMatchObject({
+        allowed: false,
+        unknown: [record.installationId],
+        installations: [{ reasons: [{ surface, code: 'unparseable-version' }] }],
+      });
+      expect(() => assertInstallationsProtected({ installations: [record] }, cohort)).toThrow(
+        InstallationCompatibilityError,
+      );
+      for (const bound of ['floor', 'ceiling'] as const) {
+        const malformed = structuredClone(cohort);
+        malformed[surface][bound] = version;
+        const inventory = { installations: [nine[0]!] };
+        const report = evaluateInstallationCompatibility(inventory, malformed);
+        expect(report.allowed).toBe(false);
+        expect(report.evidence[nine[0]!.installationId]).toMatchObject({
+          outcome: 'unknown',
+          reasons: [{ surface, code: 'unparseable-version' }],
+        });
+        expect(() => assertInstallationsProtected(inventory, malformed)).toThrow(
+          InstallationCompatibilityError,
+        );
+      }
+    },
+  );
+
+  it('accepts current manifest versions and retains named migration and numeric ordering semantics', () => {
+    const { schema, api, sdk } = RELEASE_MANIFEST.components;
+    const current: ProposedCohort = {
+      schema: { floor: schema, ceiling: schema },
+      api: { floor: api, ceiling: api },
+      sdk: { floor: sdk, ceiling: sdk },
+    };
+    const report = assertInstallationsProtected(
+      { installations: [inst('current-manifest', schema, api, sdk)] },
+      current,
+    );
+    expect(report.compatible).toEqual(['current-manifest']);
+    expect(compareVersions('000217__operator_bootstrap', '000217')).toBe(0);
+    expect(compareVersions(schema, RELEASE_MANIFEST.core.minRequiredVersion)).toBe(0);
+    expect(compareVersions('1/0.1.9', '1/0.1.10')).toBe(-1);
+    expect(compareVersions('1.11', '1.9')).toBe(1);
   });
 
   it('orders versions numerically per segment and rejects unorderable input', () => {
