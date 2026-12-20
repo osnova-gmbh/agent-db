@@ -11,8 +11,10 @@ format-1 artifact retain their original meaning; neither is accepted as 2.0.
 AgentDB PR #428's restricted tenant SQL executor must be merged and the combined
 candidate verified before this path is released. The current tenant apply path
 runs SQL as `agentdb_owner`; artifact approval cannot establish live catalog
-integrity while another tenant SQL route can mutate owner-owned objects. This
-port does not duplicate that security correction. It adds the separate shared
+integrity while another tenant SQL route can mutate owner-owned objects. The feature branch composes the existing #428 commits, including
+`d5b1cd223b8065be9159176baf0c92f8c61094ee`, without changing that PR's branch
+or duplicating its executor implementation. Prefer landing #428 first, then
+updating this branch from the actual main result before release. It adds the separate shared
 publication lock and rejects tenant apply for an `approved_first_party` module
 key before executing SQL or granting authority.
 
@@ -68,7 +70,10 @@ operator installer, worker HTTP route decoder and database adapters on fresh
 PostgreSQL 17. Its fixture checks installation/replay, request and resolution
 exports, pin/binding/capability/fence denial, two-tenant isolation, direct export
 denial, numeric/value bounds, lock timeout, immutable publication, drain,
-rollback and additive Day-2 evolution. This establishes local database behavior,
+rollback and additive Day-2 evolution. It also attempts an authorized tenant
+module replacement of an approved export under a different module key, and
+requires the restricted executor to reject it with the function definition and
+core privileges unchanged. This establishes local database behavior,
 not a live model run, deployment or post-quantum transport rerun.
 
 Run the repository gate for the exact committed candidate:

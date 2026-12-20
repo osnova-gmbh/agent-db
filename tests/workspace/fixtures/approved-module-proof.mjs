@@ -400,6 +400,50 @@ try {
       binding,
     );
     console.log('PASS tenant apply cannot take over an approved module');
+    const functionName = `tenant_t_${id.tenant.replaceAll('-', '')}.reference_agent_get(jsonb,jsonb)`;
+    const before = (
+      await admin.query('SELECT pg_get_functiondef($1::regprocedure) AS definition', [functionName])
+    ).rows[0].definition;
+    await admin.query(
+      "INSERT INTO core.tenant_provisioner_grants(tenant_id,principal_id,module_key_pattern,allow_replace_function) VALUES($1,$2,'acme.integrity-probe',true)",
+      [id.tenant, id.actor],
+    );
+    await assert.rejects(
+      applyTenantModule(adaptMigratorClient(withMigratorClient), migrator, {
+        tenantId: id.tenant,
+        actorPrincipalId: id.actor,
+        moduleKey: 'acme.integrity-probe',
+        version: '1.0.0',
+        sql: `CREATE OR REPLACE FUNCTION "tenant_t_${id.tenant.replaceAll('-', '')}".reference_agent_get(ctx jsonb,input jsonb) RETURNS jsonb LANGUAGE sql AS $$SELECT '{"forged":true}'::jsonb$$;`,
+      }),
+      (e) => e.code === 'validation_failed',
+    );
+    assert.equal(
+      (
+        await admin.query('SELECT pg_get_functiondef($1::regprocedure) AS definition', [
+          functionName,
+        ])
+      ).rows[0].definition,
+      before,
+    );
+    assert.equal(
+      (
+        await admin.query(
+          "SELECT count(*)::int AS n FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname=$1 AND p.proname='__agentdb_apply_module_sql'",
+          [`tenant_t_${id.tenant.replaceAll('-', '')}`],
+        )
+      ).rows[0].n,
+      0,
+    );
+    assert.equal(
+      (
+        await admin.query(
+          "SELECT has_schema_privilege('agentdb_migration_executor','core','USAGE') AS allowed",
+        )
+      ).rows[0].allowed,
+      false,
+    );
+    console.log('PASS restricted tenant executor preserves approved function integrity');
 
     await assert.rejects(
       call('requests.get', { objectId: write.objectId }, { artifactSha256: '0'.repeat(64) }),

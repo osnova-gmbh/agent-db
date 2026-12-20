@@ -22,6 +22,7 @@ it(
       'installation-scoped resolution exports',
       'missing binding and wrong execution rejected',
       'tenant apply cannot take over an approved module',
+      'restricted tenant executor preserves approved function integrity',
       'tenant isolation and direct export entry denied',
       'nullable integer, safe integer and serialized value bounds',
       'bounded activation lock wait',
