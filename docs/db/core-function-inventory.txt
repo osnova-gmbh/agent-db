@@ -75,8 +75,6 @@ defined core.cmd_get_execution_artifact_upload
 missing core.cmd_get_provider_artifact
 missing core.cmd_get_provider_dispatch
 missing core.cmd_get_provider_evidence_upload
-missing core.cmd_get_run
-missing core.cmd_get_run_result
 missing core.cmd_get_worker_action
 missing core.cmd_grant_capability
 missing core.cmd_grant_run_access
@@ -108,9 +106,7 @@ missing core.cmd_record_action_result
 missing core.cmd_record_case_resolution_candidate
 missing core.cmd_record_compiled_context
 defined core.cmd_record_evidence
-missing core.cmd_record_processing_event
 missing core.cmd_record_projection_rebuild_failure
-missing core.cmd_record_runtime_audit
 missing core.cmd_recovery_unfreeze
 missing core.cmd_redrive_dead_work
 missing core.cmd_register_universal_policy_target
@@ -140,6 +136,8 @@ missing core.cmd_transition_task
 defined core.cmd_transition_tenant
 missing core.cmd_validate_provider_dispatch
 missing core.cmd_wake_human_decision
+defined core.current_principal_id
+defined core.current_scope
 defined core.current_tenant_id
 defined core.emit_governance_signal
 missing core.enter_recovery_freeze

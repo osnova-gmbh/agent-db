@@ -223,8 +223,8 @@ export function createCommandPort(
             dispatchUniversalPolicyCommand(client, command.name, input, idempotencyKey, hash) ??
             dispatchGovernanceCommand(client, command.name, input, idempotencyKey, hash) ??
             dispatchSpecializationCommand(client, command.name, input, idempotencyKey, hash) ??
-            dispatchProcessingEventsCommand(client, command.name, input, idempotencyKey, hash) ??
-            dispatchRuntimeAuditCommand(client, command.name, input, idempotencyKey, hash) ??
+            dispatchProcessingEventsCommand(client, command.name, input, idempotencyKey) ??
+            dispatchRuntimeAuditCommand(client, command.name, input, idempotencyKey) ??
             dispatchProviderCommand(client, command.name, input, idempotencyKey, hash) ??
             dispatchM2Command(client, command.name, input, idempotencyKey, hash) ??
             dispatchM3Command(client, command.name, input, idempotencyKey, hash) ??
