@@ -13,6 +13,7 @@ import {
   toolPatternToPythonRegex,
 } from './canonical.js';
 import {
+  createDefaultCoreDmlSqlRules,
   HOOK_SPEC_SCHEMA_VERSION,
   LIFECYCLE_HOOKS,
   validateHookSpec,
@@ -396,7 +397,12 @@ _WORD_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ012
 _RE_MOD = None
 _RX_CACHE = {}
 _GLOB_CACHE = {}
-_REQ_LIT_CACHE = {}
+# The generic literal scan ignores nested groups. Every branch of the
+# built-in SQL wall requires "core", even with quotes and mixed case.
+# Key by exact pattern, since a custom rule can reuse the same rule ID.
+_REQ_LIT_CACHE = {
+    ${renderPythonStringLiteral(createDefaultCoreDmlSqlRules()[0]!.pattern)}: ("core",),
+}
 _SIMPLE_PAT_CACHE = {}
 
 
