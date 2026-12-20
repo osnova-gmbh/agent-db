@@ -337,6 +337,23 @@ export async function approvedV2(
               [p.tenantId, p.installationId, e.capability],
             );
         }
+        const attemptId = randomUUID();
+        await c.query(
+          `INSERT INTO core.approved_module_receipts
+          (tenant_id,attempt_id,module_key,module_version,artifact_sha256,revision,installation_id,exports,reused)
+          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
+          [
+            p.tenantId,
+            attemptId,
+            m.moduleKey,
+            m.version,
+            b.artifactSha256,
+            next,
+            p.installationId ?? null,
+            JSON.stringify(refs),
+            version === m.version,
+          ],
+        );
         await c.query('COMMIT');
         return {
           tenantId: p.tenantId,
@@ -344,7 +361,7 @@ export async function approvedV2(
           moduleVersion: m.version,
           artifactSha256: b.artifactSha256,
           ...(p.installationId && { installationId: p.installationId }),
-          attemptId: randomUUID(),
+          attemptId,
           status: 'installed',
           revision: next,
           ledger: m.migrations.map((f) => ({ id: f.id, sha256: f.sha256 })),
@@ -364,4 +381,47 @@ export async function approvedV2(
     },
     options,
   );
+}
+
+export async function inspectApprovedV2(
+  c: pg.Client,
+  tenantId: string,
+  moduleKey: unknown,
+  attemptId: unknown,
+): Promise<Record<string, unknown>> {
+  await c.query('BEGIN');
+  try {
+    await c.query(
+      "SELECT set_config('agentdb.scope','platform',true),set_config('agentdb.tenant_id',$1,true)",
+      [tenantId],
+    );
+    const modules = (
+      await c.query(
+        `SELECT t.module_key AS "moduleKey",t.module_version AS "moduleVersion",
+      t.artifact_sha256 AS "artifactSha256",t.revision,
+      CASE t.status WHEN 'active' THEN 'installed' ELSE t.status END AS status,
+      NULL::uuid AS "admissionHold",v.contract_bundle AS contracts
+      FROM core.tenant_module_installations t JOIN core.module_versions v
+        ON v.module_key=t.module_key AND v.version=t.module_version AND v.artifact_sha256=t.artifact_sha256
+      JOIN core.modules m ON m.module_key=t.module_key
+      WHERE t.tenant_id=$1 AND ($2::text IS NULL OR t.module_key=$2)
+        AND m.publication_authority='approved_first_party' AND v.manifest#>>'{platform,contract,major}'='2'`,
+        [tenantId, moduleKey ?? null],
+      )
+    ).rows;
+    const attempts = (
+      await c.query(
+        `SELECT attempt_id AS "attemptId",module_key AS "moduleKey",module_version AS "targetVersion",
+      artifact_sha256 AS "artifactSha256",'installed'::text AS status,NULL::text AS "errorCode",reused
+      FROM core.approved_module_receipts WHERE tenant_id=$1 AND ($2::text IS NULL OR module_key=$2)
+        AND ($3::uuid IS NULL OR attempt_id=$3) ORDER BY created_at DESC LIMIT 100`,
+        [tenantId, moduleKey ?? null, attemptId ?? null],
+      )
+    ).rows;
+    await c.query('COMMIT');
+    return { tenantId, modules, attempts };
+  } catch (error) {
+    await c.query('ROLLBACK');
+    throw error;
+  }
 }

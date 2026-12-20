@@ -12,6 +12,7 @@ it(
     for (const proof of [
       'fresh migration and platform catalog parity',
       'exact approval, installation and repeat installation',
+      'durable installation receipt and operator inspection',
       'real worker API adapter command/query and readback',
       'resource facade projection and catalog',
       'runtime readiness and admitted export envelope',
@@ -21,13 +22,17 @@ it(
       'expired lease rejected',
       'installation-scoped resolution exports',
       'missing binding and wrong execution rejected',
+      'live binding replacement drains and preserves admitted exports',
       'tenant apply cannot take over an approved module',
       'restricted tenant executor preserves approved function integrity',
       'tenant isolation and direct export entry denied',
       'nullable integer, safe integer and serialized value bounds',
       'bounded activation lock wait',
       'immutable version cannot be republished',
+      'cross-module function and resource collisions rejected',
       'active run blocks upgrade and invalid SQL catalog rolls back',
+      'concurrent run admission serializes binding replacement',
+      'immutable prefix and retained function mutation rejected',
       'additive Day-2 upgrade preserves approved interfaces',
     ]) {
       expect(result.stdout).toContain(`PASS ${proof}`);

@@ -26,7 +26,9 @@ alter an owner-owned approved export through the restricted executor.
 ## Supported boundary
 
 The deployment operator supplies an exact approved module key and canonical
-manifest SHA-256. `planModule` and `applyModule` select the new path only for
+manifest SHA-256. `planModule`, `applyModule`, and operator inspection support the new path.
+Successful installs have immutable, tenant-scoped receipts backing their returned
+attempt IDs, including explicit repeat attempts. The installer selects it only for
 format-2 manifests declaring major 2. Runtime callers cannot publish SQL or
 change the approved list. Approved SQL is reviewed first-party code, not a
 third-party sandbox. The separate tenant-provisioner executor stays restricted.

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { approvedV2, isApprovedV2 } from './approved-v2.js';
+import { approvedV2, isApprovedV2, inspectApprovedV2 } from './approved-v2.js';
 import { performance } from 'node:perf_hooks';
 import type pg from 'pg';
 
@@ -538,10 +538,13 @@ export async function inspectModules(
   const tenantId = uuid(p['tenantId']);
   if (p['moduleKey'] !== undefined && !MODULE_KEY.test(String(p['moduleKey'])))
     throw new ModuleContractError('module key');
+  if (p['attemptId'] !== undefined) uuid(p['attemptId']);
   return moduleSession(
     config,
-    (c) =>
-      transaction(c, async () => ({
+    async (c) => {
+      if ((await readPublishedPlatformContract(c))?.major === 2)
+        return inspectApprovedV2(c, tenantId, p['moduleKey'], p['attemptId']);
+      return transaction(c, async () => ({
         tenantId,
         modules: (
           await c.query(
@@ -555,7 +558,8 @@ export async function inspectModules(
             [tenantId, p['moduleKey'] ?? null, p['attemptId'] ?? null],
           )
         ).rows,
-      })),
+      }));
+    },
     options,
   );
 }

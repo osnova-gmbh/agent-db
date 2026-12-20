@@ -5,7 +5,11 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import pg from '../../../node_modules/pg/lib/index.js';
-import { applyModule, planModule } from '../../../packages/deployment/dist/index.js';
+import {
+  applyModule,
+  planModule,
+  inspectModules,
+} from '../../../packages/deployment/dist/index.js';
 import {
   manifestDigest,
   MODULE_PLATFORM_CONTRACT_SNAPSHOTS,
@@ -183,7 +187,18 @@ try {
   const migrator = { ...base, user: 'agentdb_migrator', password: 'CANARY_t1523_local_roles' };
   assert.equal((await planModule(migrator, input, approvals)).status, 'ready');
   await assert.rejects(applyModule(migrator, input, []), /permission_denied/);
-  assert.equal((await applyModule(migrator, input, approvals)).reused, false);
+  const installed = await applyModule(migrator, input, approvals);
+  assert.equal(installed.reused, false);
+  const inspection = await inspectModules(migrator, {
+    tenantId: id.tenant,
+    moduleKey: manifest.moduleKey,
+    attemptId: installed.attemptId,
+  });
+  assert.equal(inspection.modules[0].artifactSha256, digest);
+  assert.equal(inspection.modules[0].status, 'installed');
+  assert.equal(inspection.attempts[0].attemptId, installed.attemptId);
+  assert.equal(inspection.attempts[0].targetVersion, manifest.version);
+  console.log('PASS durable installation receipt and operator inspection');
   assert.equal((await applyModule(migrator, input, approvals)).reused, true);
   console.log('PASS exact approval, installation and repeat installation');
   await admin.query(
@@ -360,6 +375,29 @@ try {
       [id.tenant, id.installation, JSON.stringify(binding)],
     );
     console.log('PASS missing binding and wrong execution rejected');
+    const reducedRequirements = [
+      {
+        ...requirements[0],
+        exports: requirements[0].exports.filter((e) => e.key !== 'resolutions.list'),
+      },
+    ];
+    await assert.rejects(
+      applyModule(migrator, { ...input, requirements: reducedRequirements }, approvals),
+      (e) =>
+        e.code === 'validation_failed' &&
+        e.detail === 'module binding replacement requires drained runs',
+    );
+    assert.deepEqual(
+      (
+        await admin.query(
+          'SELECT approved_exports FROM core.agent_installation_modules WHERE tenant_id=$1 AND installation_id=$2 AND module_key=$3',
+          [id.tenant, id.installation, manifest.moduleKey],
+        )
+      ).rows[0].approved_exports,
+      binding,
+    );
+    console.log('PASS live binding replacement drains and preserves admitted exports');
+
     await admin.query(
       'INSERT INTO core.tenant_provisioner_grants(tenant_id,principal_id,module_key_pattern,allow_replace_function) VALUES($1,$2,$3,true)',
       [id.tenant, id.actor, manifest.moduleKey],
@@ -584,6 +622,37 @@ try {
         (e) => e.code === 'validation_failed' && e.detail === 'immutable module artifact',
       );
       console.log('PASS immutable version cannot be republished');
+      const collision = structuredClone(manifest);
+      collision.moduleKey = 'cogit.collision-probe';
+      collision.version = '1.0.0';
+      collision.upgradeFrom = [];
+      for (const distinctFunctions of [false, true]) {
+        if (distinctFunctions)
+          collision.exports = collision.exports.map((e) => ({
+            ...e,
+            functionName: e.functionName + '_other',
+          }));
+        writeFileSync(join(scratch, 'manifest.json'), JSON.stringify(collision));
+        const collisionDigest = manifestDigest(collision);
+        await assert.rejects(
+          applyModule(
+            migrator,
+            { tenantId: id.tenant, bundlePath: scratch, approvedArtifactSha256: collisionDigest },
+            [{ moduleKey: collision.moduleKey, artifactSha256: collisionDigest }],
+          ),
+          (e) => e.code === 'validation_failed' && e.detail === 'module interface collision',
+        );
+        assert.equal(
+          (
+            await admin.query('SELECT count(*)::int AS n FROM core.modules WHERE module_key=$1', [
+              collision.moduleKey,
+            ])
+          ).rows[0].n,
+          0,
+        );
+      }
+      console.log('PASS cross-module function and resource collisions rejected');
+
       const upgrade = structuredClone(manifest);
       upgrade.version = '2.0.1';
       upgrade.upgradeFrom = ['2.0.0'];
@@ -651,6 +720,95 @@ try {
         0,
       );
       console.log('PASS active run blocks upgrade and invalid SQL catalog rolls back');
+      const admission = new pg.Client({
+        ...base,
+        user: 'agentdb_api',
+        password: 'CANARY_t1523_local_roles',
+      });
+      const concurrentRun = randomUUID();
+      await admission.connect();
+      try {
+        await admission.query('BEGIN');
+        await admission.query(
+          "SELECT set_config('agentdb.scope','tenant',true),set_config('agentdb.tenant_id',$1,true),set_config('agentdb.principal_id',$2,true)",
+          [id.tenant, id.actor],
+        );
+        await admission.query(
+          "INSERT INTO core.runs(tenant_id,run_id,installation_id,definition_id,version_id,lifecycle) VALUES($1,$2,$3,$4,$5,'queued')",
+          [id.tenant, concurrentRun, id.installation, id.definition, id.version],
+        );
+        await assert.rejects(
+          applyModule(migrator, { ...input, requirements: reducedRequirements }, approvals, {
+            timeoutMs: 100,
+          }),
+          /deployment_busy/,
+        );
+        await admission.query('COMMIT');
+      } finally {
+        await admission.end();
+      }
+      await assert.rejects(
+        applyModule(migrator, { ...input, requirements: reducedRequirements }, approvals),
+        (e) =>
+          e.code === 'validation_failed' &&
+          e.detail === 'module binding replacement requires drained runs',
+      );
+      assert.deepEqual(
+        (
+          await admin.query(
+            'SELECT approved_exports FROM core.agent_installation_modules WHERE tenant_id=$1 AND installation_id=$2 AND module_key=$3',
+            [id.tenant, id.installation, manifest.moduleKey],
+          )
+        ).rows[0].approved_exports,
+        binding,
+      );
+      await admin.query(
+        "UPDATE core.runs SET lifecycle='cancelled' WHERE tenant_id=$1 AND run_id=$2",
+        [id.tenant, concurrentRun],
+      );
+      console.log('PASS concurrent run admission serializes binding replacement');
+      const first = upgrade.migrations[0];
+      const originalFirst = readFileSync(join(bundlePath, first.path));
+      const changedPrefix = Buffer.concat([
+        originalFirst,
+        Buffer.from('\n-- changed immutable prefix\n'),
+      ]);
+      writeFileSync(join(scratch, first.path), changedPrefix);
+      first.sha256 = createHash('sha256').update(changedPrefix).digest('hex');
+      writeFileSync(join(scratch, 'manifest.json'), JSON.stringify(upgrade));
+      await assert.rejects(
+        applyModule(migrator, candidateInput(), candidateApproval()),
+        (e) => e.code === 'validation_failed' && e.detail === 'module migration prefix diverged',
+      );
+      writeFileSync(join(scratch, first.path), originalFirst);
+      first.sha256 = manifest.migrations[0].sha256;
+      const replacement = `CREATE OR REPLACE FUNCTION {{tenantSchema}}.reference_agent_get(ctx jsonb,input jsonb) RETURNS jsonb LANGUAGE sql AS $$SELECT '{"changed":true}'::jsonb$$;`;
+      writeFileSync(join(scratch, migrationPath), replacement);
+      upgrade.migrations.at(-1).sha256 = createHash('sha256').update(replacement).digest('hex');
+      writeFileSync(join(scratch, 'manifest.json'), JSON.stringify(upgrade));
+      await assert.rejects(
+        applyModule(migrator, candidateInput(), candidateApproval()),
+        (e) => e.code === 'validation_failed' && e.detail === 'retained module function changed',
+      );
+      assert.equal(
+        (
+          await admin.query('SELECT pg_get_functiondef($1::regprocedure) AS definition', [
+            functionName,
+          ])
+        ).rows[0].definition,
+        before,
+      );
+      assert.equal(
+        (
+          await admin.query(
+            'SELECT count(*)::int AS n FROM core.module_versions WHERE module_key=$1 AND version=$2',
+            [manifest.moduleKey, upgrade.version],
+          )
+        ).rows[0].n,
+        0,
+      );
+      console.log('PASS immutable prefix and retained function mutation rejected');
+
       const goodSql = `CREATE TABLE {{tenantSchema}}.reference_extension(tenant_id uuid NOT NULL REFERENCES core.tenants(tenant_id), key text NOT NULL, PRIMARY KEY(tenant_id,key));
 ALTER TABLE {{tenantSchema}}.reference_extension OWNER TO agentdb_owner;
 REVOKE ALL ON {{tenantSchema}}.reference_extension FROM PUBLIC;

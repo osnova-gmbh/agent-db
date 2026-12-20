@@ -260,3 +260,28 @@ ALTER FUNCTION core.lock_approved_module_admission() OWNER TO agentdb_owner;
 REVOKE ALL ON FUNCTION core.lock_approved_module_admission() FROM PUBLIC;
 CREATE TRIGGER runs_approved_module_admission BEFORE INSERT ON core.runs
   FOR EACH ROW EXECUTE FUNCTION core.lock_approved_module_admission();
+
+-- Durable success receipts back the install result's attemptId and inspection.
+CREATE TABLE core.approved_module_receipts (
+  tenant_id uuid NOT NULL REFERENCES core.tenants(tenant_id),
+  attempt_id uuid NOT NULL,
+  module_key text NOT NULL,
+  module_version text NOT NULL,
+  artifact_sha256 text NOT NULL CHECK (artifact_sha256 ~ '^[0-9a-f]{64}$'),
+  revision bigint NOT NULL CHECK (revision > 0),
+  installation_id uuid,
+  exports jsonb NOT NULL CHECK (jsonb_typeof(exports)='array'),
+  reused boolean NOT NULL,
+  database_principal text NOT NULL DEFAULT session_user,
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  PRIMARY KEY (tenant_id,attempt_id),
+  FOREIGN KEY (module_key,module_version) REFERENCES core.module_versions(module_key,version),
+  FOREIGN KEY (tenant_id,installation_id) REFERENCES core.agent_installations(tenant_id,installation_id)
+);
+ALTER TABLE core.approved_module_receipts OWNER TO agentdb_owner;
+REVOKE ALL ON core.approved_module_receipts FROM PUBLIC;
+SELECT core.apply_forced_rls('core.approved_module_receipts');
+CREATE POLICY approved_module_receipts_isolation ON core.approved_module_receipts
+  USING(core.tenant_visible(tenant_id)) WITH CHECK(core.tenant_visible(tenant_id));
+CREATE TRIGGER approved_module_receipts_immutable BEFORE UPDATE OR DELETE
+  ON core.approved_module_receipts FOR EACH ROW EXECUTE FUNCTION core.reject_immutable_mutation();
