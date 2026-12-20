@@ -591,6 +591,12 @@ describe('PG17 admin model prices and atomic installation successor (2B)', () =>
           [tenantId, workId, runId, definitionId, successor['queueName'], jobId],
         );
       });
+      // This fixture inserts a run directly. Mirror the zero-authority spend
+      // snapshot normally recorded by query admission before testing delivery.
+      await adminSql([
+        `INSERT INTO core.run_model_spend(tenant_id,run_id,installation_id,cap)
+         SELECT tenant_id,run_id,installation_id,0 FROM core.runs WHERE run_id='${runId}'`,
+      ]);
       const claim = await withQueueTransaction(
         queue,
         identity,

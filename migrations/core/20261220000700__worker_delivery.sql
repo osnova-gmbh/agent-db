@@ -54,6 +54,21 @@ BEGIN
     'databasePackages',core.installation_packages(deployment.tenant_id,p_inst),'failures',failures);
 END;
 $$;
+-- A bound agent using the tenant resource facade must present the same
+-- exact module scope. Preserve the existing tenant policy only for non-agents.
+CREATE FUNCTION core.tenant_export_allowed(t uuid, actor uuid, module text, required_cap text)
+RETURNS boolean LANGUAGE sql STABLE SET search_path = pg_catalog AS $$
+  SELECT EXISTS (
+    SELECT FROM core.capability_grants g
+    WHERE g.tenant_id=t AND g.principal_id=actor AND g.revoked_at IS NULL
+      AND CASE WHEN EXISTS (SELECT FROM core.agent_installations i
+        WHERE i.tenant_id=t AND i.principal_id=actor)
+      THEN g.scope=jsonb_build_object('moduleKey',module) AND g.capability=required_cap
+      ELSE g.scope='{}' AND g.capability IN(required_cap,module||'.*','admin.*') END)
+$$;
+ALTER FUNCTION core.tenant_export_allowed(uuid,uuid,text,text) OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.tenant_export_allowed(uuid,uuid,text,text) FROM PUBLIC;
+
 CREATE OR REPLACE FUNCTION core.module_dispatch(p jsonb, p_key text, p_hash bytea)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE
@@ -114,9 +129,7 @@ BEGIN
       IF p->>'kind'='command' THEN PERFORM core.fail_closed('not_found','module export'); END IF;
       PERFORM core.fail_closed('permission_denied','module capability');
     END IF;
-  ELSIF NOT EXISTS (SELECT FROM core.capability_grants g WHERE g.tenant_id=t AND g.principal_id=actor
-      AND g.revoked_at IS NULL AND g.scope='{}'::jsonb
-      AND g.capability IN (ex->>'capability',installed.module_key||'.*','admin.*')) THEN
+  ELSIF NOT core.tenant_export_allowed(t,actor,installed.module_key,ex->>'capability') THEN
     PERFORM core.fail_closed('permission_denied','module capability'); END IF;
   PERFORM core.assert_module_value(ex->'inputSchema',p->'input');
   IF p->>'kind'='command' THEN
@@ -393,5 +406,53 @@ BEGIN
         jsonb_build_object('delivery',(replay.response->'delivery')||jsonb_build_object('token',token))
       ELSE '{}'::jsonb END;
   END;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION core.module_catalog()
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE resources jsonb;
+BEGIN
+  PERFORM core.require_scope('tenant');
+  PERFORM core.require_active_tenant(core.current_tenant_id());
+  SELECT coalesce(jsonb_agg(r.value || jsonb_build_object('moduleKey',i.module_key,
+    'moduleVersion',i.module_version,'artifactSha256',i.artifact_sha256) ORDER BY i.module_key,r.value->>'key'),'[]')
+    INTO resources
+    FROM core.tenant_module_installations i JOIN core.module_versions v
+      ON v.module_key=i.module_key AND v.version=i.module_version AND v.artifact_sha256=i.artifact_sha256
+    JOIN core.modules m ON m.module_key=i.module_key
+    CROSS JOIN LATERAL jsonb_array_elements(v.manifest->'resources') r(value)
+    WHERE i.tenant_id=core.current_tenant_id() AND i.status='active'
+      AND m.publication_authority='approved_first_party' AND v.manifest#>>'{platform,contract,major}'='2'
+      AND EXISTS(SELECT FROM jsonb_array_elements(v.manifest->'exports') e(value)
+        WHERE e.value->>'key'=r.value->>'list' AND e.value->'callerKinds' ? 'tenant_client'
+          AND core.tenant_export_allowed(i.tenant_id,core.current_principal_id(),i.module_key,e.value->>'capability'));
+  RETURN jsonb_build_object('formatVersion',1,'resources',resources,'packageContracts','[]'::jsonb);
+END $$;
+
+-- A new attempt may read the completed step's evidence only when its exact
+-- checkpoint commits the predecessor execution, artifact, digest, size and MIME.
+CREATE OR REPLACE FUNCTION core.cmd_get_claim_artifact(p_attempt uuid, p_artifact uuid, p_token text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE result jsonb;
+BEGIN
+  PERFORM core.bind_worker_attempt(p_attempt,p_token);
+  SELECT core.artifact_resource(ar)||jsonb_build_object('handle',ar.storage_handle) INTO result
+    FROM core.work_attempts wa JOIN core.work_items i USING(tenant_id,work_item_id,run_id)
+    JOIN core.artifacts ar USING(tenant_id,run_id)
+    WHERE wa.tenant_id=core.current_tenant_id() AND wa.attempt_id=p_attempt AND ar.artifact_id=p_artifact
+      AND ar.status='finalized' AND wa.worker_id=coalesce(nullif(current_setting('agentdb.worker_id',true),'')::uuid,wa.worker_id)
+      AND (ar.work_item_id=i.work_item_id OR (ar.work_item_id=i.parent_work_item_id AND EXISTS (
+        SELECT FROM core.checkpoints cp
+          CROSS JOIN LATERAL jsonb_path_query(cp.state,
+            'strict $.runtime.pipelines.*.steps.* ? (@.phase == "completed").result','{}',true) evidence
+        WHERE cp.tenant_id=i.tenant_id AND cp.run_id=i.run_id AND cp.work_item_id=i.parent_work_item_id
+          AND cp.checkpoint_id=(i.payload#>>'{resume,checkpointId}')::uuid
+          AND cp.execution_id::text=i.payload#>>'{resume,priorExecutionId}'
+          AND ar.metadata->>'executionId'=cp.execution_id::text
+          AND evidence @> jsonb_build_object('id',ar.artifact_id,'size',ar.byte_size,'mime_type',ar.media_type,
+            'metadata',jsonb_build_object('hash',encode(ar.content_sha256,'hex'))))));
+  IF NOT FOUND THEN PERFORM core.fail_closed('not_found','claim artifact'); END IF;
+  RETURN result;
 END;
 $$;

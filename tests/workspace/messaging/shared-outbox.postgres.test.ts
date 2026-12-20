@@ -92,7 +92,7 @@ describe('shared cross-caller outbox messaging and 15-minute pg-boss retention (
       },
       { mode: 'up' },
     );
-    expect(migrated.applied).toHaveLength(17);
+    expect(migrated.applied).toHaveLength(19);
 
     for (const sql of queueInstallPreludeStatements()) {
       await composeQuery(sql, { paths, env });
