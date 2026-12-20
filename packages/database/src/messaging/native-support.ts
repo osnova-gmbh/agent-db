@@ -10,6 +10,7 @@ export type Binding = Record<string, unknown> & {
   intent_sha256: Buffer;
   installation_id: string;
   admission_principal_id: string;
+  task_version?: string;
 };
 export function requireTenant(identity: RequestIdentity): void {
   if (identity.scope !== 'tenant' || !identity.tenantId)
@@ -40,6 +41,26 @@ export async function asPrincipal<T>(
 export async function authorize(db: SqlClient, recipient: string, action: string): Promise<void> {
   await queryOne(db, 'SELECT core.require_message_capability($1,$2)', [recipient, action]);
 }
+// Native GETs run on the API role in a read-only transaction. Check the current
+// membership and the exact recipient grant on every request, including empty lists.
+export async function authorizeRead(db: SqlClient, recipient: string): Promise<void> {
+  const grant = await queryOne(
+    db,
+    `SELECT 1 FROM core.memberships m
+      JOIN core.tenants t USING (tenant_id)
+      JOIN core.principals p USING (principal_id)
+      JOIN core.capability_grants g USING (tenant_id, principal_id)
+      WHERE core.current_scope()='tenant' AND m.tenant_id=core.current_tenant_id()
+        AND m.principal_id=core.current_principal_id()
+        AND t.lifecycle='active' AND p.status='active'
+        AND m.revoked_at IS NULL AND m.valid_from<=statement_timestamp()
+        AND (m.valid_until IS NULL OR m.valid_until>statement_timestamp())
+        AND g.revoked_at IS NULL AND g.capability='messages.read'
+        AND g.scope=jsonb_build_object('recipientId',$1::text) LIMIT 1`,
+    [recipient],
+  );
+  if (!grant) throw new CommandError('permission_denied', 'message recipient');
+}
 export async function find(
   db: SqlClient,
   recipient: string,
@@ -64,17 +85,43 @@ export async function taskBinding(
   if (!row) throw new CommandError('not_found', 'message task');
   return row;
 }
+// Keep the read role's projection separate from transactional queue commands.
+// A continuation may have multiple messages for the same underlying run.
+export async function readTaskBinding(
+  db: SqlClient,
+  recipient: string,
+  taskId: string,
+): Promise<Binding> {
+  const row = await queryOne<Binding>(
+    db,
+    `WITH owned AS (
+       SELECT * FROM core.message_bindings WHERE tenant_id=core.current_tenant_id()
+         AND principal_id=core.current_principal_id() AND recipient_id=$1 AND task_id=$2::uuid
+     )
+     SELECT owned.*, (
+       SELECT sum(r.version)::text FROM core.runs r
+       JOIN (SELECT DISTINCT tenant_id,run_id FROM owned) b USING (tenant_id,run_id)
+     ) AS task_version FROM owned ORDER BY created_at DESC,message_id DESC LIMIT 1`,
+    [recipient, taskId],
+  );
+  if (!row?.task_version) throw new CommandError('not_found', 'message task');
+  return row;
+}
 export async function project(
   db: SqlClient,
   row: Binding,
   identity: RequestIdentity,
   projector?: (native: Readonly<Record<string, unknown>>) => unknown,
 ): Promise<MessageTask> {
-  const count = await queryOne<{ count: string }>(
-    db,
-    'SELECT core.message_task_version($1,$2::uuid)::text AS count',
-    [row['recipient_id'], row.task_id],
-  );
+  const version =
+    row.task_version ??
+    (
+      await queryOne<{ count: string }>(
+        db,
+        'SELECT core.message_task_version($1,$2::uuid)::text AS count',
+        [row['recipient_id'], row.task_id],
+      )
+    )?.count;
   return asPrincipal(db, identity, row.admission_principal_id, async () => {
     const port = createQueryPort(db);
     const native = (await port.execute({
@@ -101,7 +148,7 @@ export async function project(
       taskId: row.task_id,
       contextId: row.context_id,
       state: states[state]!,
-      version: Number(count?.count ?? native['version'] ?? 1),
+      version: Number(version ?? native['version'] ?? 1),
       nativeWorkId: row.processing_id ?? row.run_id,
     };
     if (typeof native['reasonCode'] === 'string') task.reason = native['reasonCode'];

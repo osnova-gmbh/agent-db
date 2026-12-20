@@ -4,6 +4,8 @@ import {
   requireTenant,
   asPrincipal,
   authorize,
+  authorizeRead,
+  readTaskBinding,
   find,
   taskBinding,
   project as projectNative,
@@ -24,6 +26,7 @@ import {
 } from '@agentdb/application';
 import { createQueryPort } from '../commands/dispatch.js';
 import { CommandError, queryOne, type SqlClient } from '../sql.js';
+import { readOnlyUnitOfWork } from '../unit-of-work.js';
 import { admitQueueWorkInTransaction } from '../queue-delivery/admission.js';
 import {
   notifySpend,
@@ -61,6 +64,8 @@ export function createApiMessaging(
   recipients: readonly MessageRecipient[],
   limits: MessagingLimits,
   options: {
+    /** Core API pool for tenant reads. Queue mutations retain their separate role. */
+    readPool?: Pool;
     spendObserver?: SpendObserver;
     /** Minimum time between admission-triggered retention purges per tenant (default 1 hour). */
     retentionPurgeIntervalMs?: number;
@@ -105,6 +110,22 @@ export function createApiMessaging(
   const read = <T>(identity: RequestIdentity, work: (db: SqlClient) => Promise<T>) => {
     requireTenant(identity);
     return transact(identity, (tx) => work(tx.client));
+  };
+  const readTasks = <T>(
+    identity: RequestIdentity,
+    recipientId: string,
+    work: (db: SqlClient) => Promise<T>,
+  ) => {
+    requireTenant(identity);
+    return readOnlyUnitOfWork(
+      options.readPool ?? pool,
+      identity,
+      async ({ client }) => {
+        await authorizeRead(client, recipientId);
+        return work(client);
+      },
+      { statementTimeoutMs: limits.admissionTimeoutMs },
+    );
   };
   const api = boundAdmissions(
     {
@@ -283,29 +304,33 @@ export function createApiMessaging(
         });
       },
       get: (identity, recipientId, taskId, context) =>
-        read(identity, async (db) => {
-          await authorize(db, recipientId, 'read');
+        readTasks(identity, recipientId, async (db) => {
           return project(
             db,
-            noteTrace(await taskBinding(db, recipientId, taskId), context),
+            noteTrace(await readTaskBinding(db, recipientId, taskId), context),
             identity,
           );
         }),
       list: (identity, recipientId, limit, after) =>
-        read(identity, async (db) => {
-          await authorize(db, recipientId, 'read');
+        readTasks(identity, recipientId, async (db) => {
           if (!Number.isSafeInteger(limit) || limit < 1 || limit > limits.maxPageSize)
             throw new CommandError('validation_failed', 'message page');
           const rows = await db.query<{ task_id: string }>(
-            'SELECT DISTINCT task_id FROM core.message_bindings WHERE recipient_id=$1 AND ($2::uuid IS NULL OR task_id>$2::uuid) ORDER BY task_id LIMIT $3',
+            `SELECT DISTINCT task_id FROM core.message_bindings WHERE tenant_id=core.current_tenant_id()
+              AND principal_id=core.current_principal_id() AND recipient_id=$1
+              AND ($2::uuid IS NULL OR task_id>$2::uuid) ORDER BY task_id LIMIT $3`,
             [recipientId, after ?? null, limit + 1],
           );
           const tasks = [];
           for (const r of rows.rows.slice(0, limit))
-            tasks.push(await project(db, await taskBinding(db, recipientId, r.task_id), identity));
+            tasks.push(
+              await project(db, await readTaskBinding(db, recipientId, r.task_id), identity),
+            );
           const total = await queryOne<{ count: string }>(
             db,
-            'SELECT count(DISTINCT task_id)::text AS count FROM core.message_bindings WHERE recipient_id=$1',
+            `SELECT count(DISTINCT task_id)::text AS count FROM core.message_bindings
+              WHERE tenant_id=core.current_tenant_id() AND principal_id=core.current_principal_id()
+              AND recipient_id=$1`,
             [recipientId],
           );
           return {
