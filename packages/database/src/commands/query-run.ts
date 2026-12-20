@@ -73,26 +73,24 @@ export async function getRunEvents(
    ORDER BY seq LIMIT $3`,
     [runId, cursor, limit + 1],
   );
-  const items = rows
-    .slice(0, limit)
-    .map(({ digest, position, ...event }) => ({
-      ...event,
-      position: Number(position),
-      typeVersion: 1,
-      classification: 'internal',
-      classificationRegistryVersion: 1,
-      retentionRegistryVersion: 1,
-      retentionProfileVersion: 1,
-      objectLinks: [],
-      streamKey: 'run:' + runId,
-      redaction: {
-        policyVersion: 1,
-        payloadRedacted: false,
-        linksRedacted: false,
-        payloadArtifactRedacted: false,
-        digest,
-      },
-    }));
+  const items = rows.slice(0, limit).map(({ digest, position, ...event }) => ({
+    ...event,
+    position: Number(position),
+    typeVersion: 1,
+    classification: 'internal',
+    classificationRegistryVersion: 1,
+    retentionRegistryVersion: 1,
+    retentionProfileVersion: 1,
+    objectLinks: [],
+    streamKey: 'run:' + runId,
+    redaction: {
+      policyVersion: 1,
+      payloadRedacted: false,
+      linksRedacted: false,
+      payloadArtifactRedacted: false,
+      digest,
+    },
+  }));
   return {
     scopeId: runId,
     scopeKind: 'run',

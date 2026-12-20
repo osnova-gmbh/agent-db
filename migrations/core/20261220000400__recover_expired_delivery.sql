@@ -16,6 +16,17 @@ BEGIN
   -- lease for the same tenant, job, dispatch and generation. A failed claim
   -- rolls back the fence together with the broker fetch.
   PERFORM core.require_scope('worker');
+  PERFORM core.queue_require_recovery_active();
+  -- Older servers could commit completion without settling pg-boss. Drain
+  -- only the exact job on this worker's active queue, without a new attempt.
+  IF EXISTS (
+    SELECT FROM core.work_items i JOIN core.agent_deployments d USING(tenant_id,definition_id,queue_name)
+      JOIN core.pool_workers w USING(tenant_id,pool_id)
+     WHERE i.tenant_id=t AND i.work_item_id=p_dispatch AND i.job_id=p_job
+       AND i.lifecycle='settled' AND d.lifecycle='active'
+       AND w.worker_id=nullif(current_setting('agentdb.worker_id',true),'')::uuid
+       AND w.principal_id=core.current_principal_id() AND w.status='active' AND w.revoked_at IS NULL
+  ) THEN RETURN jsonb_build_object('settled',true); END IF;
   SELECT a.attempt_id INTO expired
     FROM core.work_items i JOIN core.work_attempts a USING (tenant_id,work_item_id,generation)
    WHERE i.tenant_id=t AND i.work_item_id=p_dispatch AND i.job_id=p_job
@@ -35,7 +46,7 @@ BEGIN
   IF result IS NULL THEN PERFORM core.fail_closed('stale_attempt','delivery'); END IF;
   UPDATE core.work_attempts SET delivery_generation=p_retry WHERE tenant_id=t AND attempt_id=attempt;
   result := result||jsonb_build_object('delivery',jsonb_build_object('contractVersion','pgboss-1','jobId',p_job,
-    'deliveryGeneration',p_retry,'businessKey',p_dispatch::text,'attemptId',attempt,'token',result->'token'));
+    'deliveryGeneration',p_retry,'businessKey','work:'||p_dispatch::text,'attemptId',attempt,'token',result->'token'));
   PERFORM core.finish_idempotency(t,core.current_principal_id(),'queue_claim',p_key,201,
     (result-'token')#-'{delivery,token}','attempt',attempt);
   RETURN result;
