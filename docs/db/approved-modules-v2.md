@@ -8,15 +8,20 @@ format-1 artifact retain their original meaning; neither is accepted as 2.0.
 
 ## Required prerequisite
 
-AgentDB PR #428's restricted tenant SQL executor must be merged and the combined
-candidate verified before this path is released. The current tenant apply path
-runs SQL as `agentdb_owner`; artifact approval cannot establish live catalog
-integrity while another tenant SQL route can mutate owner-owned objects. The feature branch composes the existing #428 commits, including
-`d5b1cd223b8065be9159176baf0c92f8c61094ee`, without changing that PR's branch
-or duplicating its executor implementation. Prefer landing #428 first, then
-updating this branch from the actual main result before release. It adds the separate shared
-publication lock and rejects tenant apply for an `approved_first_party` module
-key before executing SQL or granting authority.
+The release needs the restricted tenant SQL executor from AgentDB PR #428.
+Before that correction, tenant apply runs as `agentdb_owner`, so artifact
+approval cannot establish live catalog integrity while another SQL route can
+mutate owner-owned objects. This feature branch composes #428's existing
+commits, including `d5b1cd223b8065be9159176baf0c92f8c61094ee`, without changing
+that PR's branch or duplicating its executor implementation. The combined
+candidate is verified together. The supervisor may land #428 first and update
+this branch from the resulting main, or review the composed dependency as part
+of this candidate; the release must include the restricted executor.
+
+This port adds the separate shared publication lock and rejects tenant apply
+for an `approved_first_party` module key before SQL execution or authority
+changes. Its regression also checks that a different tenant module key cannot
+alter an owner-owned approved export through the restricted executor.
 
 ## Supported boundary
 

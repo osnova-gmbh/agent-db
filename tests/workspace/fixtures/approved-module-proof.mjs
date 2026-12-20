@@ -416,7 +416,10 @@ try {
         version: '1.0.0',
         sql: `CREATE OR REPLACE FUNCTION "tenant_t_${id.tenant.replaceAll('-', '')}".reference_agent_get(ctx jsonb,input jsonb) RETURNS jsonb LANGUAGE sql AS $$SELECT '{"forged":true}'::jsonb$$;`,
       }),
-      (e) => e.code === 'validation_failed',
+      (e) =>
+        e.code === 'module_contract_violation' &&
+        e.detail.includes('MODULE_SQL_REJECTED') &&
+        e.detail.includes('(42501)'),
     );
     assert.equal(
       (
