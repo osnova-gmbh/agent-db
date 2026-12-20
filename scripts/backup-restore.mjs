@@ -77,6 +77,16 @@ BEGIN
     JOIN pg_namespace n ON n.oid = c.relnamespace
     WHERE n.nspname IN ('core', 'pgboss')
       AND c.relkind IN ('r', 'p', 'S', 'v', 'm', 'f')
+      -- ALTER TABLE transfers its owned sequences. Replaying a separate owner
+      -- change for an identity sequence is rejected by PostgreSQL.
+      AND NOT (c.relkind = 'S' AND EXISTS (
+        SELECT 1 FROM pg_depend d
+        JOIN pg_class parent ON parent.oid = d.refobjid
+        JOIN pg_namespace parent_ns ON parent_ns.oid = parent.relnamespace
+        WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid
+          AND d.refclassid = 'pg_class'::regclass AND d.deptype IN ('a', 'i')
+          AND parent_ns.nspname IN ('core', 'pgboss')
+      ))
       AND pg_get_userbyid(c.relowner) IS DISTINCT FROM CASE n.nspname
         WHEN 'core' THEN 'agentdb_owner'
         ELSE 'agentdb_queue_owner'
