@@ -735,7 +735,8 @@ async function loadActive(
        FROM core.business_rule_bindings b
        JOIN core.business_rule_versions v ON v.version_id = b.version_id
        JOIN core.business_rule_sets s ON s.set_id = v.set_id
-      WHERE b.active AND v.status = 'published' AND NOT starts_with(s.set_key,'cogit.universal-policy.')
+      WHERE b.active AND v.status = 'published'
+        AND NOT (starts_with(s.set_key,'cogit.universal-policy.') AND v.rationale='universal-policy.v1')
         AND ($1::text IS NULL OR s.set_key = $1)
         AND (
           b.scope_level = 'system'

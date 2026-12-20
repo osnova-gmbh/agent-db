@@ -54,6 +54,8 @@ export async function grantPolicyCapability(client: SqlClient, input: Data, hash
     canonicalJson(input['scope']) !== canonicalJson({ moduleKey })
   )
     throw new CommandError('validation_failed');
+  if (capability !== 'action.execute' && capability !== 'universal.policy.target')
+    throw new CommandError('permission_denied');
   const actor = await queryOne(
     client,
     `SELECT 1 FROM core.principals p WHERE p.principal_id=$2 AND p.status='active'
@@ -106,6 +108,7 @@ export async function prepareProtectedAction(
  JOIN core.agent_installations i USING(tenant_id,installation_id)
  WHERE core.current_scope()='worker' AND e.tenant_id=core.current_tenant_id()
  AND a.attempt_id=nullif(current_setting('agentdb.attempt_id',true),'')::uuid
+ AND w.worker_id=coalesce(nullif(current_setting('agentdb.worker_id',true),'')::uuid,w.worker_id)
  AND w.principal_id=core.current_principal_id() AND w.status='active' AND w.revoked_at IS NULL
  AND e.execution_id=$1 AND e.generation=$2 AND e.status='running' AND a.lifecycle='active'
  AND a.lease_expires_at>clock_timestamp() AND i.lifecycle IN ('active','draining','retained')
@@ -113,6 +116,8 @@ export async function prepareProtectedAction(
     [p['executionId'], p['generation']],
   );
   if (!e) throw new CommandError('stale_attempt');
+  // The operator's action capability and the installation's approved module
+  // binding are independent. Neither one conveys permission to dispatch.
   const allowed = await queryOne(
     client,
     `SELECT 1 FROM core.capability_grants g
@@ -120,7 +125,10 @@ export async function prepareProtectedAction(
  JOIN core.runs r USING(tenant_id,installation_id)
  JOIN core.agent_installation_modules b USING(tenant_id,installation_id)
  JOIN core.tenant_module_installations m USING(tenant_id,module_key)
- WHERE g.tenant_id=$1 AND r.run_id=$2 AND g.principal_id=$3 AND g.capability='action.execute'
+ JOIN core.modules catalog USING(module_key)
+ JOIN core.module_versions v ON v.module_key=m.module_key AND v.version=m.module_version AND v.artifact_sha256=m.artifact_sha256
+ WHERE catalog.publication_authority='approved_first_party' AND v.manifest#>>'{platform,contract,major}'='2'
+ AND g.tenant_id=$1 AND r.run_id=$2 AND g.principal_id=$3 AND g.capability='action.execute'
  AND g.revoked_at IS NULL AND m.module_key=$4 AND m.status='active'
  AND g.scope=jsonb_build_object('moduleKey',$4::text)
  AND b.approved_exports @> '[{"kind":"command","key":"action.evaluate","contractId":"universal-policy.v1"}]'
@@ -150,7 +158,7 @@ export async function prepareProtectedAction(
       client,
       `INSERT INTO core.actions AS a
  (tenant_id,run_id,work_item_id,execution_id,action_type,idempotency_key,intent,intent_sha256,lifecycle)
- VALUES($1,$2,$3,$4,'invoice.approve',$5,$6,decode($7,'hex'),'review_required')
+ VALUES($1,$2,$3,$4,'provider.approve',$5,$6,decode($7,'hex'),'review_required')
  ON CONFLICT(tenant_id,run_id,idempotency_key) DO UPDATE SET updated_at=clock_timestamp()
  WHERE a.intent=excluded.intent AND a.execution_id=excluded.execution_id AND a.lifecycle='review_required'
  RETURNING action_id`,
@@ -182,7 +190,7 @@ export async function readProtectedAction(client: SqlClient, id: string) {
  a.intent->>'inputSha256' AS "inputSha256", true AS "requiresApproval"
  FROM core.actions a JOIN core.idempotency_records r ON r.tenant_id=a.tenant_id AND r.resource_id=a.run_id
  WHERE core.current_scope()='tenant' AND a.tenant_id=core.current_tenant_id() AND a.action_id=$1
- AND a.lifecycle='review_required' AND a.action_type='invoice.approve'
+ AND a.lifecycle='review_required' AND a.action_type='provider.approve'
  AND r.operation='queries.accept' AND r.resource_kind='run' AND r.principal_id=core.current_principal_id()`,
     [id],
   );

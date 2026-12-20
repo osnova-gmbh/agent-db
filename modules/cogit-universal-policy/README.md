@@ -1,4 +1,35 @@
-# Universal policy contract v1
+# Protected action preflight
+
+The official 2.0.0 package uses platform contract 2.0 and exposes the
+`action.evaluate` worker command with the frozen `universal-policy.v1` wire
+schema. Install it through the approved module path with the exact manifest
+digest and export requirement. The original bundle is in [legacy/1.0.0](legacy/1.0.0/).
+
+The operator separately grants `action.execute` to the installed agent and
+`universal.policy.target` to a trusted tenant member using the platform
+capability-grants API. Both grants require the exact module scope
+`{ "moduleKey": "cogit.universal-policy" }`. Installation supplies the scoped
+evaluation grant. Only tenant administrators publish and bind organization
+policies. This version supports `deny.v1` with empty parameters. It rejects
+other evaluators and scopes.
+
+The request host checks the execution, finalized run input and immutable
+action before replay. It resolves the complete binding set from the reserved
+`cogit.universal-policy.` business rule namespace and passes verified facts
+through transaction-local `agentdb.protected_action`. Callers supply only
+the contract version and action ID. The module checks the dispatched tenant,
+installation and attempt. The dispatcher verifies the live lease, exact
+artifact and export pins and persists the decision in its command receipt.
+Use a fresh worker request ID for each new observation. A matching retry
+replays the original decision.
+
+A review-only action can receive an explicit empty-set allow. Active bindings
+require a registered target. Incomplete coverage fails closed. Preflight
+never approves, queues or dispatches the action. The v1 subject literal
+`invoice.approve` identifies the approval transition on the wire. The action
+intent retains the actual provider, account, operation and input commitment.
+
+## Historical 1.0.0 contract
 
 `cogit.universal-policy` version `1.0.0` exposes the `universal-policy.v1`
 complete-set preflight through the normal immutable module registry. It requires
