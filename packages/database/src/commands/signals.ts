@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { CommandError, queryOne, queryRows, type SqlClient } from '../sql.js';
+import pg from 'pg';
+import { CommandError, queryOne, throwIfPostgres, type SqlClient } from '../sql.js';
 
 export const SIGNAL_INSTANCE_V2_CONTRACT_VERSION = 'agentdb.signal-instance.v2' as const;
 export const SIGNAL_NOTIFY_CHANNEL = 'agentdb_signals' as const;
@@ -930,15 +931,27 @@ export async function listSignalsForRole(
   }
 
   values.push(limit);
-  const rows = await queryRows<RawSignalDbRow>(
-    client,
-    `SELECT *
+  const text = `SELECT *
        FROM core.signals
       WHERE ${conditions.join(' AND ')}
       ORDER BY recorded_at DESC, signal_id DESC
-      LIMIT $${values.length}`,
-    values,
-  );
+      LIMIT $${values.length}`;
+  // Bound prepared statements to the three fixed visibility predicates.
+  // Optional filters keep their parameterized, unnamed plans.
+  let rows: RawSignalDbRow[];
+  try {
+    if (client instanceof pg.Client && values.length === 2) {
+      const visibility =
+        query.role === 'worker' || query.role === 'orchestrator' ? query.role : 'full';
+      rows = (
+        await client.query<RawSignalDbRow>({ name: `signals-list-v1-${visibility}`, text, values })
+      ).rows;
+    } else {
+      rows = (await client.query<RawSignalDbRow>(text, values)).rows;
+    }
+  } catch (error) {
+    throwIfPostgres(error);
+  }
 
   const projected: ProjectedSignalRow[] = [];
   for (const row of rows) {
