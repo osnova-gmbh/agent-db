@@ -63,6 +63,9 @@ const RUNTIME_ROLES = [
 ] as const;
 
 const OWNER_ROLES = ['agentdb_owner', 'agentdb_queue_owner'] as const;
+// Tenant module SQL runs as this role; at rest it may own nothing in core/pgboss,
+// hold no privilege there and reach no owner role.
+const MODULE_EXECUTOR_ROLE = 'agentdb_migration_executor';
 const EXACT_ROLE_SQL = EXACT_ROLE_NAMES.map((name) => `'${name}'`).join(', ');
 
 const CORE_ROLES = [
@@ -72,6 +75,7 @@ const CORE_ROLES = [
   'agentdb_api',
   'agentdb_coordinator',
   'agentdb_health',
+  'agentdb_migration_executor',
 ] as const;
 
 const QUEUE_ROLES = [
@@ -299,6 +303,23 @@ export function assertSecurityInvariants(snapshot: SecuritySnapshot): void {
       if ((OWNER_ROLES as readonly string[]).includes(role)) {
         throw new Error(`runtime transitive membership in owner: ${member} -> ${role}`);
       }
+    }
+  }
+  for (const role of closure.get(MODULE_EXECUTOR_ROLE) ?? []) {
+    if ((OWNER_ROLES as readonly string[]).includes(role)) {
+      throw new Error(`module executor transitive membership in owner: ${role}`);
+    }
+  }
+  for (const owner of snapshot.owners) {
+    if (owner.owner === MODULE_EXECUTOR_ROLE) {
+      throw new Error(`module executor owns ${owner.schema}.${owner.name}`);
+    }
+  }
+  for (const priv of snapshot.privileges) {
+    if (priv.grantee === MODULE_EXECUTOR_ROLE && priv.schema !== 'public') {
+      throw new Error(
+        `module executor holds ${priv.privilege} on ${priv.schema}.${priv.name} at rest`,
+      );
     }
   }
   for (const priv of snapshot.privileges) {

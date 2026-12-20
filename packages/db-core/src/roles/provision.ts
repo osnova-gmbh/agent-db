@@ -40,8 +40,11 @@ $role$;
         `ALTER ROLE ${ident} PASSWORD ${literal(resolveRolePassword(role.name, env))};`,
       );
     }
+  }
+  // Memberships run after every role exists, so plan order does not matter.
+  for (const role of rolePlan()) {
     for (const parent of role.memberships) {
-      statements.push(`GRANT ${quoteIdent(parent)} TO ${ident};`);
+      statements.push(`GRANT ${quoteIdent(parent)} TO ${quoteIdent(role.name)};`);
     }
   }
   return statements;

@@ -15,7 +15,7 @@
 """  # noqa: E501
 
 
-__version__ = "0.2.17"
+__version__ = "0.2.18"
 
 # Define package exports
 __all__ = [
@@ -47,6 +47,7 @@ __all__ = [
     "ActionReviewClaimResource",
     "ActionReviewDecisionRequest",
     "ActivateTenantRequest",
+    "ActiveBusinessRules",
     "AddTaskDependencyRequest",
     "AdmitCaseIntakeTriageRequest",
     "AdmitMailboxAttachmentRequest",
@@ -61,14 +62,23 @@ __all__ = [
     "AgentSpecializationResource",
     "AllocateArtifactUploadRequest",
     "AllocateExecutionArtifactUploadRequest",
+    "ApplyTenantModuleRequest",
+    "ApplyTenantModuleResponse",
     "ArtifactContent",
     "ArtifactResource",
     "ArtifactUploadContentResult",
     "AssignTaskRequest",
     "AttemptResource",
     "AttentionResource",
+    "BindBusinessRuleRequest",
     "BindPolicyRequest",
     "BindUniversalPolicyRequest",
+    "BusinessRuleBindingResource",
+    "BusinessRuleEvaluation",
+    "BusinessRuleEvaluationSignalsInner",
+    "BusinessRuleEvaluationWinningRuleId",
+    "BusinessRuleEvaluationWinningScope",
+    "BusinessRuleVersionResource",
     "CancelMessageRequest",
     "CancelRunRequest",
     "CapabilityGrantPage",
@@ -138,8 +148,16 @@ __all__ = [
     "CreateContextManifestRequest",
     "CreateDefinitionRequest",
     "CreateDeploymentRequest",
+    "CreateExperimentRequest",
+    "CreateExperimentRequestControlFingerprint",
+    "CreateExperimentRequestLearningId",
+    "CreateExperimentRequestPredictionInterval",
+    "CreateExperimentRequestStartedAt",
     "CreateGovernanceSnapshotRequest",
     "CreateInstallationRequest",
+    "CreateLearningRequest",
+    "CreateLearningRequestPredictionInterval",
+    "CreateLearningRequestRuleId",
     "CreateMembershipRequest",
     "CreatePoolRequest",
     "CreatePoolWorkerRequest",
@@ -153,6 +171,8 @@ __all__ = [
     "DefinitionResource",
     "DeploymentResource",
     "DiscoveryCheckpointResource",
+    "EvaluateBusinessRulesRequest",
+    "EvaluateBusinessRulesRequestFingerprint",
     "EvaluateGovernanceRequest",
     "EvaluateUniversalPolicyRequest",
     "EventObjectLink",
@@ -164,6 +184,8 @@ __all__ = [
     "EvidenceResource",
     "ExecutionResource",
     "ExpectedVersionRequest",
+    "ExperimentPage",
+    "ExperimentResource",
     "FailAttemptRequest",
     "FinalizeArtifactUploadRequest",
     "FinalizeExecutionArtifactUploadRequest",
@@ -171,8 +193,22 @@ __all__ = [
     "GovernanceCoverageRequest",
     "GovernanceCoverageResource",
     "GovernanceCoverageResourcePoliciesInner",
+    "GovernanceDecisionRequest",
+    "GovernanceDecisionRequestHumanResolution",
+    "GovernanceDecisionRequestHumanResolutionAnswer",
+    "GovernanceDecisionRequestPredictedAnswer",
+    "GovernanceDecisionResource",
+    "GovernanceDecisionResourceAuditMiss",
+    "GovernanceDecisionResourceSignalsInner",
     "GovernanceEvaluationResource",
     "GovernanceEvaluationResourceEvaluationsInner",
+    "GovernanceHookRequest",
+    "GovernanceHookRequestFingerprint",
+    "GovernanceHookRequestUsage",
+    "GovernanceHookResult",
+    "GovernanceHookResultDecisionsInner",
+    "GovernanceHookResultMatchedRulesInner",
+    "GovernanceHookResultReason",
     "GovernanceSnapshotResource",
     "GovernanceSnapshotResourcePoliciesInner",
     "GrantCapabilityRequest",
@@ -190,13 +226,20 @@ __all__ = [
     "GrantCapabilityRequestOneOfScope",
     "GrantRunAccessRequest",
     "HealthResponse",
+    "HoldProcessingItemRequest",
     "HumanDecisionResource",
     "HumanDecisionResourcePackagePinsInner",
     "ImportProcessingItemRequest",
+    "IngestSignalRequest",
+    "IngestSignalResponse",
     "InputAttachment",
     "InstallationResource",
+    "InstallationSuccessorResponse",
     "IntakeReceiptResource",
     "IntakeReceiptResourceArtifact",
+    "LearningPage",
+    "LearningResource",
+    "ListTenantModulesResponse",
     "LookupAgentSettingsRequest",
     "LookupAgentSpecializationRequest",
     "LookupCaseIntakeRequest",
@@ -249,13 +292,21 @@ __all__ = [
     "ProcessingBatchRun",
     "ProcessingClaim",
     "ProcessingEventReceipt",
+    "ProcessingItemHoldResource",
+    "ProcessingItemReleaseResource",
     "ProcessingItemResource",
+    "ProjectedSignalPage",
+    "ProjectedSignalResource",
     "ProviderCallbackRequest",
     "ProviderConsumeResource",
     "ProviderDispatchRequest",
     "ProviderDispatchResource",
     "ProviderEvidenceRequest",
     "ProviderValidationResource",
+    "PublishBusinessRuleRequest",
+    "PublishModelPriceRequest",
+    "PublishModelPriceRequestRatesValue",
+    "PublishModelPriceResponse",
     "PublishPolicyRequest",
     "PublishUniversalPolicyRequest",
     "PublishUniversalPolicyRequestParameters",
@@ -320,10 +371,14 @@ __all__ = [
     "SpecializationExtensionFieldOneOf",
     "SpecializationExtensionFieldOneOf1",
     "StoreExecutionArtifactRequest",
+    "SucceedInstallationRequest",
+    "SucceedInstallationRequestWorkerTokensInner",
     "TaskResource",
     "TenantModuleQueryRequest",
+    "TenantModuleSummary",
     "TenantPurgeResource",
     "TenantPurgeResourcePurge",
+    "TenantPurgeResourcePurgeReceipt",
     "TenantResource",
     "TransitionCaseRequest",
     "TransitionTaskRequest",
@@ -387,6 +442,7 @@ from agentdb_client.models.action_resource import ActionResource as ActionResour
 from agentdb_client.models.action_review_claim_resource import ActionReviewClaimResource as ActionReviewClaimResource
 from agentdb_client.models.action_review_decision_request import ActionReviewDecisionRequest as ActionReviewDecisionRequest
 from agentdb_client.models.activate_tenant_request import ActivateTenantRequest as ActivateTenantRequest
+from agentdb_client.models.active_business_rules import ActiveBusinessRules as ActiveBusinessRules
 from agentdb_client.models.add_task_dependency_request import AddTaskDependencyRequest as AddTaskDependencyRequest
 from agentdb_client.models.admit_case_intake_triage_request import AdmitCaseIntakeTriageRequest as AdmitCaseIntakeTriageRequest
 from agentdb_client.models.admit_mailbox_attachment_request import AdmitMailboxAttachmentRequest as AdmitMailboxAttachmentRequest
@@ -401,14 +457,23 @@ from agentdb_client.models.agent_specialization_contract import AgentSpecializat
 from agentdb_client.models.agent_specialization_resource import AgentSpecializationResource as AgentSpecializationResource
 from agentdb_client.models.allocate_artifact_upload_request import AllocateArtifactUploadRequest as AllocateArtifactUploadRequest
 from agentdb_client.models.allocate_execution_artifact_upload_request import AllocateExecutionArtifactUploadRequest as AllocateExecutionArtifactUploadRequest
+from agentdb_client.models.apply_tenant_module_request import ApplyTenantModuleRequest as ApplyTenantModuleRequest
+from agentdb_client.models.apply_tenant_module_response import ApplyTenantModuleResponse as ApplyTenantModuleResponse
 from agentdb_client.models.artifact_content import ArtifactContent as ArtifactContent
 from agentdb_client.models.artifact_resource import ArtifactResource as ArtifactResource
 from agentdb_client.models.artifact_upload_content_result import ArtifactUploadContentResult as ArtifactUploadContentResult
 from agentdb_client.models.assign_task_request import AssignTaskRequest as AssignTaskRequest
 from agentdb_client.models.attempt_resource import AttemptResource as AttemptResource
 from agentdb_client.models.attention_resource import AttentionResource as AttentionResource
+from agentdb_client.models.bind_business_rule_request import BindBusinessRuleRequest as BindBusinessRuleRequest
 from agentdb_client.models.bind_policy_request import BindPolicyRequest as BindPolicyRequest
 from agentdb_client.models.bind_universal_policy_request import BindUniversalPolicyRequest as BindUniversalPolicyRequest
+from agentdb_client.models.business_rule_binding_resource import BusinessRuleBindingResource as BusinessRuleBindingResource
+from agentdb_client.models.business_rule_evaluation import BusinessRuleEvaluation as BusinessRuleEvaluation
+from agentdb_client.models.business_rule_evaluation_signals_inner import BusinessRuleEvaluationSignalsInner as BusinessRuleEvaluationSignalsInner
+from agentdb_client.models.business_rule_evaluation_winning_rule_id import BusinessRuleEvaluationWinningRuleId as BusinessRuleEvaluationWinningRuleId
+from agentdb_client.models.business_rule_evaluation_winning_scope import BusinessRuleEvaluationWinningScope as BusinessRuleEvaluationWinningScope
+from agentdb_client.models.business_rule_version_resource import BusinessRuleVersionResource as BusinessRuleVersionResource
 from agentdb_client.models.cancel_message_request import CancelMessageRequest as CancelMessageRequest
 from agentdb_client.models.cancel_run_request import CancelRunRequest as CancelRunRequest
 from agentdb_client.models.capability_grant_page import CapabilityGrantPage as CapabilityGrantPage
@@ -478,8 +543,16 @@ from agentdb_client.models.create_context_item_request import CreateContextItemR
 from agentdb_client.models.create_context_manifest_request import CreateContextManifestRequest as CreateContextManifestRequest
 from agentdb_client.models.create_definition_request import CreateDefinitionRequest as CreateDefinitionRequest
 from agentdb_client.models.create_deployment_request import CreateDeploymentRequest as CreateDeploymentRequest
+from agentdb_client.models.create_experiment_request import CreateExperimentRequest as CreateExperimentRequest
+from agentdb_client.models.create_experiment_request_control_fingerprint import CreateExperimentRequestControlFingerprint as CreateExperimentRequestControlFingerprint
+from agentdb_client.models.create_experiment_request_learning_id import CreateExperimentRequestLearningId as CreateExperimentRequestLearningId
+from agentdb_client.models.create_experiment_request_prediction_interval import CreateExperimentRequestPredictionInterval as CreateExperimentRequestPredictionInterval
+from agentdb_client.models.create_experiment_request_started_at import CreateExperimentRequestStartedAt as CreateExperimentRequestStartedAt
 from agentdb_client.models.create_governance_snapshot_request import CreateGovernanceSnapshotRequest as CreateGovernanceSnapshotRequest
 from agentdb_client.models.create_installation_request import CreateInstallationRequest as CreateInstallationRequest
+from agentdb_client.models.create_learning_request import CreateLearningRequest as CreateLearningRequest
+from agentdb_client.models.create_learning_request_prediction_interval import CreateLearningRequestPredictionInterval as CreateLearningRequestPredictionInterval
+from agentdb_client.models.create_learning_request_rule_id import CreateLearningRequestRuleId as CreateLearningRequestRuleId
 from agentdb_client.models.create_membership_request import CreateMembershipRequest as CreateMembershipRequest
 from agentdb_client.models.create_pool_request import CreatePoolRequest as CreatePoolRequest
 from agentdb_client.models.create_pool_worker_request import CreatePoolWorkerRequest as CreatePoolWorkerRequest
@@ -493,6 +566,8 @@ from agentdb_client.models.decide_human_request import DecideHumanRequest as Dec
 from agentdb_client.models.definition_resource import DefinitionResource as DefinitionResource
 from agentdb_client.models.deployment_resource import DeploymentResource as DeploymentResource
 from agentdb_client.models.discovery_checkpoint_resource import DiscoveryCheckpointResource as DiscoveryCheckpointResource
+from agentdb_client.models.evaluate_business_rules_request import EvaluateBusinessRulesRequest as EvaluateBusinessRulesRequest
+from agentdb_client.models.evaluate_business_rules_request_fingerprint import EvaluateBusinessRulesRequestFingerprint as EvaluateBusinessRulesRequestFingerprint
 from agentdb_client.models.evaluate_governance_request import EvaluateGovernanceRequest as EvaluateGovernanceRequest
 from agentdb_client.models.evaluate_universal_policy_request import EvaluateUniversalPolicyRequest as EvaluateUniversalPolicyRequest
 from agentdb_client.models.event_object_link import EventObjectLink as EventObjectLink
@@ -504,6 +579,8 @@ from agentdb_client.models.evidence_request import EvidenceRequest as EvidenceRe
 from agentdb_client.models.evidence_resource import EvidenceResource as EvidenceResource
 from agentdb_client.models.execution_resource import ExecutionResource as ExecutionResource
 from agentdb_client.models.expected_version_request import ExpectedVersionRequest as ExpectedVersionRequest
+from agentdb_client.models.experiment_page import ExperimentPage as ExperimentPage
+from agentdb_client.models.experiment_resource import ExperimentResource as ExperimentResource
 from agentdb_client.models.fail_attempt_request import FailAttemptRequest as FailAttemptRequest
 from agentdb_client.models.finalize_artifact_upload_request import FinalizeArtifactUploadRequest as FinalizeArtifactUploadRequest
 from agentdb_client.models.finalize_execution_artifact_upload_request import FinalizeExecutionArtifactUploadRequest as FinalizeExecutionArtifactUploadRequest
@@ -511,8 +588,22 @@ from agentdb_client.models.finish_execution_request import FinishExecutionReques
 from agentdb_client.models.governance_coverage_request import GovernanceCoverageRequest as GovernanceCoverageRequest
 from agentdb_client.models.governance_coverage_resource import GovernanceCoverageResource as GovernanceCoverageResource
 from agentdb_client.models.governance_coverage_resource_policies_inner import GovernanceCoverageResourcePoliciesInner as GovernanceCoverageResourcePoliciesInner
+from agentdb_client.models.governance_decision_request import GovernanceDecisionRequest as GovernanceDecisionRequest
+from agentdb_client.models.governance_decision_request_human_resolution import GovernanceDecisionRequestHumanResolution as GovernanceDecisionRequestHumanResolution
+from agentdb_client.models.governance_decision_request_human_resolution_answer import GovernanceDecisionRequestHumanResolutionAnswer as GovernanceDecisionRequestHumanResolutionAnswer
+from agentdb_client.models.governance_decision_request_predicted_answer import GovernanceDecisionRequestPredictedAnswer as GovernanceDecisionRequestPredictedAnswer
+from agentdb_client.models.governance_decision_resource import GovernanceDecisionResource as GovernanceDecisionResource
+from agentdb_client.models.governance_decision_resource_audit_miss import GovernanceDecisionResourceAuditMiss as GovernanceDecisionResourceAuditMiss
+from agentdb_client.models.governance_decision_resource_signals_inner import GovernanceDecisionResourceSignalsInner as GovernanceDecisionResourceSignalsInner
 from agentdb_client.models.governance_evaluation_resource import GovernanceEvaluationResource as GovernanceEvaluationResource
 from agentdb_client.models.governance_evaluation_resource_evaluations_inner import GovernanceEvaluationResourceEvaluationsInner as GovernanceEvaluationResourceEvaluationsInner
+from agentdb_client.models.governance_hook_request import GovernanceHookRequest as GovernanceHookRequest
+from agentdb_client.models.governance_hook_request_fingerprint import GovernanceHookRequestFingerprint as GovernanceHookRequestFingerprint
+from agentdb_client.models.governance_hook_request_usage import GovernanceHookRequestUsage as GovernanceHookRequestUsage
+from agentdb_client.models.governance_hook_result import GovernanceHookResult as GovernanceHookResult
+from agentdb_client.models.governance_hook_result_decisions_inner import GovernanceHookResultDecisionsInner as GovernanceHookResultDecisionsInner
+from agentdb_client.models.governance_hook_result_matched_rules_inner import GovernanceHookResultMatchedRulesInner as GovernanceHookResultMatchedRulesInner
+from agentdb_client.models.governance_hook_result_reason import GovernanceHookResultReason as GovernanceHookResultReason
 from agentdb_client.models.governance_snapshot_resource import GovernanceSnapshotResource as GovernanceSnapshotResource
 from agentdb_client.models.governance_snapshot_resource_policies_inner import GovernanceSnapshotResourcePoliciesInner as GovernanceSnapshotResourcePoliciesInner
 from agentdb_client.models.grant_capability_request import GrantCapabilityRequest as GrantCapabilityRequest
@@ -530,13 +621,20 @@ from agentdb_client.models.grant_capability_request_one_of7 import GrantCapabili
 from agentdb_client.models.grant_capability_request_one_of_scope import GrantCapabilityRequestOneOfScope as GrantCapabilityRequestOneOfScope
 from agentdb_client.models.grant_run_access_request import GrantRunAccessRequest as GrantRunAccessRequest
 from agentdb_client.models.health_response import HealthResponse as HealthResponse
+from agentdb_client.models.hold_processing_item_request import HoldProcessingItemRequest as HoldProcessingItemRequest
 from agentdb_client.models.human_decision_resource import HumanDecisionResource as HumanDecisionResource
 from agentdb_client.models.human_decision_resource_package_pins_inner import HumanDecisionResourcePackagePinsInner as HumanDecisionResourcePackagePinsInner
 from agentdb_client.models.import_processing_item_request import ImportProcessingItemRequest as ImportProcessingItemRequest
+from agentdb_client.models.ingest_signal_request import IngestSignalRequest as IngestSignalRequest
+from agentdb_client.models.ingest_signal_response import IngestSignalResponse as IngestSignalResponse
 from agentdb_client.models.input_attachment import InputAttachment as InputAttachment
 from agentdb_client.models.installation_resource import InstallationResource as InstallationResource
+from agentdb_client.models.installation_successor_response import InstallationSuccessorResponse as InstallationSuccessorResponse
 from agentdb_client.models.intake_receipt_resource import IntakeReceiptResource as IntakeReceiptResource
 from agentdb_client.models.intake_receipt_resource_artifact import IntakeReceiptResourceArtifact as IntakeReceiptResourceArtifact
+from agentdb_client.models.learning_page import LearningPage as LearningPage
+from agentdb_client.models.learning_resource import LearningResource as LearningResource
+from agentdb_client.models.list_tenant_modules_response import ListTenantModulesResponse as ListTenantModulesResponse
 from agentdb_client.models.lookup_agent_settings_request import LookupAgentSettingsRequest as LookupAgentSettingsRequest
 from agentdb_client.models.lookup_agent_specialization_request import LookupAgentSpecializationRequest as LookupAgentSpecializationRequest
 from agentdb_client.models.lookup_case_intake_request import LookupCaseIntakeRequest as LookupCaseIntakeRequest
@@ -589,13 +687,21 @@ from agentdb_client.models.processing_batch_response import ProcessingBatchRespo
 from agentdb_client.models.processing_batch_run import ProcessingBatchRun as ProcessingBatchRun
 from agentdb_client.models.processing_claim import ProcessingClaim as ProcessingClaim
 from agentdb_client.models.processing_event_receipt import ProcessingEventReceipt as ProcessingEventReceipt
+from agentdb_client.models.processing_item_hold_resource import ProcessingItemHoldResource as ProcessingItemHoldResource
+from agentdb_client.models.processing_item_release_resource import ProcessingItemReleaseResource as ProcessingItemReleaseResource
 from agentdb_client.models.processing_item_resource import ProcessingItemResource as ProcessingItemResource
+from agentdb_client.models.projected_signal_page import ProjectedSignalPage as ProjectedSignalPage
+from agentdb_client.models.projected_signal_resource import ProjectedSignalResource as ProjectedSignalResource
 from agentdb_client.models.provider_callback_request import ProviderCallbackRequest as ProviderCallbackRequest
 from agentdb_client.models.provider_consume_resource import ProviderConsumeResource as ProviderConsumeResource
 from agentdb_client.models.provider_dispatch_request import ProviderDispatchRequest as ProviderDispatchRequest
 from agentdb_client.models.provider_dispatch_resource import ProviderDispatchResource as ProviderDispatchResource
 from agentdb_client.models.provider_evidence_request import ProviderEvidenceRequest as ProviderEvidenceRequest
 from agentdb_client.models.provider_validation_resource import ProviderValidationResource as ProviderValidationResource
+from agentdb_client.models.publish_business_rule_request import PublishBusinessRuleRequest as PublishBusinessRuleRequest
+from agentdb_client.models.publish_model_price_request import PublishModelPriceRequest as PublishModelPriceRequest
+from agentdb_client.models.publish_model_price_request_rates_value import PublishModelPriceRequestRatesValue as PublishModelPriceRequestRatesValue
+from agentdb_client.models.publish_model_price_response import PublishModelPriceResponse as PublishModelPriceResponse
 from agentdb_client.models.publish_policy_request import PublishPolicyRequest as PublishPolicyRequest
 from agentdb_client.models.publish_universal_policy_request import PublishUniversalPolicyRequest as PublishUniversalPolicyRequest
 from agentdb_client.models.publish_universal_policy_request_parameters import PublishUniversalPolicyRequestParameters as PublishUniversalPolicyRequestParameters
@@ -660,10 +766,14 @@ from agentdb_client.models.specialization_extension_field import SpecializationE
 from agentdb_client.models.specialization_extension_field_one_of import SpecializationExtensionFieldOneOf as SpecializationExtensionFieldOneOf
 from agentdb_client.models.specialization_extension_field_one_of1 import SpecializationExtensionFieldOneOf1 as SpecializationExtensionFieldOneOf1
 from agentdb_client.models.store_execution_artifact_request import StoreExecutionArtifactRequest as StoreExecutionArtifactRequest
+from agentdb_client.models.succeed_installation_request import SucceedInstallationRequest as SucceedInstallationRequest
+from agentdb_client.models.succeed_installation_request_worker_tokens_inner import SucceedInstallationRequestWorkerTokensInner as SucceedInstallationRequestWorkerTokensInner
 from agentdb_client.models.task_resource import TaskResource as TaskResource
 from agentdb_client.models.tenant_module_query_request import TenantModuleQueryRequest as TenantModuleQueryRequest
+from agentdb_client.models.tenant_module_summary import TenantModuleSummary as TenantModuleSummary
 from agentdb_client.models.tenant_purge_resource import TenantPurgeResource as TenantPurgeResource
 from agentdb_client.models.tenant_purge_resource_purge import TenantPurgeResourcePurge as TenantPurgeResourcePurge
+from agentdb_client.models.tenant_purge_resource_purge_receipt import TenantPurgeResourcePurgeReceipt as TenantPurgeResourcePurgeReceipt
 from agentdb_client.models.tenant_resource import TenantResource as TenantResource
 from agentdb_client.models.transition_case_request import TransitionCaseRequest as TransitionCaseRequest
 from agentdb_client.models.transition_task_request import TransitionTaskRequest as TransitionTaskRequest

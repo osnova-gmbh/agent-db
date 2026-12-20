@@ -1,7 +1,7 @@
 {
   "id": "agentdb-slice-a-role-matrix",
   "profile": "canonical-stage-0-subset",
-  "exactRoleCount": 10,
+  "exactRoleCount": 11,
   "sources": [
     {
       "path": "init-slice-a.md",
@@ -119,6 +119,21 @@
       "schemaExposure": "pgboss send/schedule/maintenance; cannot read or write core",
       "statedPrivileges": ["pg-boss send/schedule/maintenance operations"],
       "privilegeSource": "agent.db -- full spec.md §22.2; init-slice-a.md"
+    },
+    {
+      "name": "agentdb_migration_executor",
+      "class": "ownership",
+      "login": false,
+      "owns": ["tenant module objects inside tenant_t_<hex> schemas"],
+      "processExposure": "none — NOLOGIN; reached only through the module control plane's transaction-scoped SECURITY DEFINER entry point",
+      "schemaExposure": "USAGE/CREATE on one tenant schema plus USAGE on core and EXECUTE on core.tenant_visible(uuid), granted and revoked inside the apply transaction; nothing on core at rest",
+      "statedPrivileges": [
+        "NOLOGIN",
+        "applies tenant module SQL",
+        "no write access to core",
+        "member of no owner role; agentdb_owner is a member of it"
+      ],
+      "privilegeSource": "agent.db -- full spec.md §22.2 (agentdb_migration_executor: apply one approved immutable revision)"
     }
   ]
 }

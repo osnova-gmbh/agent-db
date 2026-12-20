@@ -1,8 +1,16 @@
 /**
- * Exact ten-role foundation from docs/agentdb-build-spec.md §9.2.
+ * Exact eleven-role foundation from docs/agentdb-build-spec.md §9.2 plus
+ * `agentdb_migration_executor` from the canonical specification §22.2.
  *
  * agentdb_health is named for probes. LOGIN is set so a probe can connect;
  * it receives no memberships.
+ *
+ * agentdb_migration_executor is NOLOGIN and holds no privilege on `core` at
+ * rest. Tenant module SQL runs as this role (through a transaction-scoped
+ * SECURITY DEFINER entry point), so it can neither write `core.*` nor change
+ * RLS on core tables, and `SET ROLE`/`RESET ROLE` are refused inside it.
+ * agentdb_owner is a member so the module control plane can hand tenant
+ * objects to it; the executor is never a member of an owner role.
  */
 export const EXACT_ROLE_NAMES = [
   'agentdb_owner',
@@ -15,6 +23,7 @@ export const EXACT_ROLE_NAMES = [
   'agentdb_queue_api',
   'agentdb_coordinator',
   'agentdb_queue_coordinator',
+  'agentdb_migration_executor',
 ] as const;
 
 export type ExactRoleName = (typeof EXACT_ROLE_NAMES)[number];
@@ -51,7 +60,7 @@ export function rolePlan(): RoleAttributes[] {
       createdb: false,
       replication: false,
       bypassrls: false,
-      memberships: [],
+      memberships: ['agentdb_migration_executor'],
     },
     {
       name: 'agentdb_migrator',
@@ -144,6 +153,17 @@ export function rolePlan(): RoleAttributes[] {
     {
       name: 'agentdb_queue_coordinator',
       login: true,
+      superuser: false,
+      inherit: true,
+      createrole: false,
+      createdb: false,
+      replication: false,
+      bypassrls: false,
+      memberships: [],
+    },
+    {
+      name: 'agentdb_migration_executor',
+      login: false,
       superuser: false,
       inherit: true,
       createrole: false,

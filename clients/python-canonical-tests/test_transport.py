@@ -71,12 +71,12 @@ class CanonicalTransportTests(unittest.TestCase):
     def test_version_and_package_identity(self) -> None:
         response(200, version_payload())
         version = PublicApi(self.client).get_version()
-        self.assertEqual(agentdb_client.__version__, "0.2.17")
+        self.assertEqual(agentdb_client.__version__, "0.2.18")
         self.assertEqual(version.api, "0.1.0")
         self.assertEqual(version.to_dict()["schema"], version_payload()["schema"])
         self.assertEqual(
             version.to_dict()["schema"],
-            "20261220000400__recover_expired_delivery",
+            "20261220000500__approved_module_dispatch",
         )
         self.assertEqual(version.sdk, "1/0.1.12")
         self.assertEqual(Handler.requests[0][2]["X-AgentDb-Api-Version"], "0.1.0")
@@ -88,6 +88,18 @@ class CanonicalTransportTests(unittest.TestCase):
         response(200, old_release)
         with self.assertRaises(ValueError):
             PublicApi(self.client).get_version()
+
+    def test_rejects_other_timestamp_schema_heads(self) -> None:
+        for schema in (
+            "20261220000400__recover_expired_delivery",
+            "20261220000600__unreviewed_future_head",
+        ):
+            with self.subTest(schema=schema):
+                incompatible = version_payload()
+                incompatible["schema"] = schema
+                response(200, incompatible)
+                with self.assertRaises(ValueError):
+                    PublicApi(self.client).get_version()
 
     def test_pool_credential_and_error_mapping(self) -> None:
         self.error(401, "authentication_required")

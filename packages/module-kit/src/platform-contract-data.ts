@@ -490,4 +490,110 @@ export const MODULE_PLATFORM_CONTRACT_SNAPSHOTS: readonly PlatformContractSnapsh
       },
     ],
   },
+  {
+    major: 2,
+    minor: 0,
+    functions: [
+      {
+        name: 'require_module_context',
+        arguments: 'ctx jsonb, module_key text, capability text, callers text[]',
+        result: 'void',
+      },
+      {
+        name: 'tenant_visible',
+        arguments: 'p_tenant_id uuid',
+        result: 'boolean',
+      },
+    ],
+    relations: [
+      {
+        name: 'agent_installations',
+        kind: 'table',
+        columns: [
+          {
+            name: 'config_fingerprint',
+            type: 'jsonb',
+          },
+          {
+            name: 'created_at',
+            type: 'timestamp with time zone',
+          },
+          {
+            name: 'definition_id',
+            type: 'uuid',
+          },
+          {
+            name: 'installation_id',
+            type: 'uuid',
+          },
+          {
+            name: 'lifecycle',
+            type: 'text',
+          },
+          {
+            name: 'principal_id',
+            type: 'uuid',
+          },
+          {
+            name: 'successor_of_installation_id',
+            type: 'uuid',
+          },
+          {
+            name: 'tenant_id',
+            type: 'uuid',
+          },
+          {
+            name: 'updated_at',
+            type: 'timestamp with time zone',
+          },
+          {
+            name: 'version',
+            type: 'bigint',
+          },
+          {
+            name: 'version_id',
+            type: 'uuid',
+          },
+        ],
+      },
+      {
+        name: 'tenants',
+        kind: 'table',
+        columns: [
+          {
+            name: 'created_at',
+            type: 'timestamp with time zone',
+          },
+          {
+            name: 'display_name',
+            type: 'text',
+          },
+          {
+            name: 'external_revision',
+            type: 'bigint',
+          },
+          {
+            name: 'lifecycle',
+            type: 'text',
+          },
+          {
+            name: 'slug',
+            type: 'text',
+          },
+          {
+            name: 'tenant_id',
+            type: 'uuid',
+          },
+          {
+            name: 'updated_at',
+            type: 'timestamp with time zone',
+          },
+          {
+            name: 'version',
+            type: 'bigint',
+          },
+        ],
+      },
+    ],
+  },
 ];

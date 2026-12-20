@@ -157,6 +157,13 @@ describe('recovery freeze and backup restore', () => {
     const sourceDb = await createOwnerQuery(SOURCE_PORT);
     let restoredDb: Awaited<ReturnType<typeof createOwnerQuery>> | undefined;
     try {
+      await sourceDb.ownerQuery(`
+        CREATE SEQUENCE core.restore_standalone_seq;
+        CREATE TABLE core.restore_sequence_fixture (
+          id bigint GENERATED ALWAYS AS IDENTITY,
+          serial_id bigserial
+        );
+      `);
       const tenantId = randomUUID();
       const payload = Buffer.from(JSON.stringify({ kind: 'backup-proof', ok: true }), 'utf8');
       const sha256 = createHash('sha256').update(payload).digest('hex');
@@ -242,6 +249,19 @@ describe('recovery freeze and backup restore', () => {
       await reapplySecurityCatalog({ paths, env: restoreEnv, repoRoot });
 
       restoredDb = await createOwnerQuery(RESTORE_PORT);
+      const sequenceOwners = await restoredDb.ownerQuery(`
+        SELECT c.relname, pg_get_userbyid(c.relowner) AS owner
+        FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+        WHERE n.nspname = 'core' AND c.relname IN (
+          'restore_standalone_seq', 'restore_sequence_fixture_id_seq',
+          'restore_sequence_fixture_serial_id_seq'
+        ) ORDER BY c.relname
+      `);
+      expect(sequenceOwners.rows).toEqual([
+        { relname: 'restore_sequence_fixture_id_seq', owner: 'agentdb_owner' },
+        { relname: 'restore_sequence_fixture_serial_id_seq', owner: 'agentdb_owner' },
+        { relname: 'restore_standalone_seq', owner: 'agentdb_owner' },
+      ]);
       const targetSnapshot = await captureCommitmentSnapshot(restoredDb.ownerQuery);
       expect(targetSnapshot).toEqual(sourceSnapshot);
 
