@@ -91,9 +91,11 @@ export async function admitQueueWorkInTransaction(
   const priority = await fairQueuePriority(client, 'core.queue_admission_fair_priority($1::uuid)', [
     dispatchId,
   ]);
+  // PG17 returns the bare work UUID. The shared broker accepts only work:<uuid>.
+  const businessKey = field(target, 'businessKey');
   const jobId = await queue.send(
     queueName,
-    { dispatchId, businessKey: field(target, 'businessKey') },
+    { dispatchId, businessKey: businessKey === dispatchId ? `work:${dispatchId}` : businessKey },
     {
       retryLimit: integer(target, 'retryLimit'),
       retryDelay: integer(target, 'retryDelay'),

@@ -330,7 +330,13 @@ export async function dispatchHttp(
   const modelSpend = dispatchModelSpendHttp(method, path, body, identity, command);
   if (modelSpend !== undefined) return modelSpend;
   if (specialization !== undefined) return specialization;
-  const stageEvents = await dispatchProcessingEventsHttp(method, path, body, command);
+  const stageEvents = await dispatchProcessingEventsHttp(
+    method,
+    path,
+    body,
+    command,
+    identity.attemptToken,
+  );
   if (stageEvents !== undefined) return stageEvents;
   const runtimeAudit = await dispatchRuntimeAuditHttp(method, path, body, identity, command);
   if (runtimeAudit !== undefined) return runtimeAudit;

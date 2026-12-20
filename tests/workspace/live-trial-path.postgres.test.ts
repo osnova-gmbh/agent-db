@@ -261,7 +261,7 @@ describe('PG17 live trial path (T1444)', () => {
         expect(job['queue']).toBe(successor['queueName']);
         expect(job['data']).toEqual({
           dispatchId: accepted['dispatchId'],
-          businessKey: accepted['dispatchId'],
+          businessKey: `work:${accepted['dispatchId']}`,
         });
         expect((job['policy'] as Row)['priority']).toBeLessThan(0);
         // An idempotent replay returns the receipt without a second job.
@@ -318,9 +318,7 @@ describe('PG17 live trial path (T1444)', () => {
         expect(claim.context.snapshot.delivery).toEqual({
           inlineUtf8: '{"contextVersion":1,"items":[]}',
         });
-        expect(claim.release.schemaSurface).toBe(
-          '20261220000300__query_admission_and_claim_payload',
-        );
+        expect(claim.release.schemaSurface).toBe('20261220000400__recover_expired_delivery');
         expect(claim.delivery).toMatchObject({ jobId: job['id'], deliveryGeneration: 0 });
 
         // The worker can drive the claimed attempt to completion.
@@ -344,6 +342,43 @@ describe('PG17 live trial path (T1444)', () => {
               }) as Promise<Row>,
           );
         expect(await step('heartbeat')).toMatchObject({ alive: true });
+        const { executionId } = await step('executions.start');
+        const record = (name: string, body: Row) =>
+          createApiRequestUnitOfWork(pool).run(attempt, (s) =>
+            s.commands.execute({
+              name,
+              input: {
+                executionId,
+                attemptToken: claim.token,
+                generation: claim.generation,
+                idempotencyKey: randomUUID(),
+                ...body,
+              },
+            }),
+          );
+        const audit = { kind: 'lifecycle', phase: 'started', eventKey: 'start', details: {} };
+        expect(await record('runtime.audit.record', audit)).toMatchObject({
+          executionId,
+          replayed: false,
+        });
+        expect(await record('runtime.audit.record', audit)).toMatchObject({
+          executionId,
+          replayed: true,
+        });
+        await expect(
+          record('runtime.audit.record', { ...audit, phase: 'failed' }),
+        ).rejects.toMatchObject({ code: 'idempotency_conflict' });
+        const stage = {
+          stageKey: 'check',
+          stageOrder: 1,
+          status: 'started',
+          details: {},
+          evidence: [],
+        };
+        expect(await record('processing.events.record', stage)).toMatchObject({
+          executionId,
+          replayed: false,
+        });
         expect(await step('complete', { resultSha256: 'e'.repeat(64) })).toMatchObject({
           lifecycle: 'completed',
         });

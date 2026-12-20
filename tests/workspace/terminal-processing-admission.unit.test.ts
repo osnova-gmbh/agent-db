@@ -12,7 +12,7 @@ vi.mock('../../packages/database/src/commands/dispatch.js', () => ({
 const dispatchId = '2cf54aac-611f-4057-bdd8-7ed5d93bd6a5';
 const jobId = 'ca3396b2-5e20-4f5b-8810-0c13bd98a8b6';
 
-function fixture(result: Record<string, unknown>) {
+function fixture(result: Record<string, unknown>, businessKey = 'work:test') {
   const execute = vi.fn().mockResolvedValue(result);
   vi.mocked(createCommandPort).mockReturnValue({ capability: 'api-core-command', execute });
   const query = vi.fn().mockImplementation(async (sql: string) => ({
@@ -22,7 +22,7 @@ function fixture(result: Record<string, unknown>) {
             target: {
               queueName: 'agentdb.work.test',
               dispatchId,
-              businessKey: 'work:test',
+              businessKey,
               jobId: null,
               retryLimit: 2,
               retryDelay: 60,
@@ -68,6 +68,20 @@ describe('terminal processing receipt admission', () => {
       expect(query).toHaveBeenCalledExactlyOnceWith('SELECT core.queue_require_recovery_active()');
       expect(queue.ensureQueue).not.toHaveBeenCalled();
       expect(queue.send).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([dispatchId, `work:${dispatchId}`])(
+    'publishes canonical work key for %s',
+    async (key) => {
+      const { queue, tx } = fixture({ dispatchId }, key);
+      await admitQueueWorkInTransaction(queue, tx, 'queries.accept', {}, 'query');
+      expect(queue.send).toHaveBeenCalledWith(
+        'agentdb.work.test',
+        { dispatchId, businessKey: `work:${dispatchId}` },
+        expect.anything(),
+        tx.db,
+      );
     },
   );
 

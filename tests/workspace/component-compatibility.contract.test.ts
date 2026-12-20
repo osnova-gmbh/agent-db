@@ -18,9 +18,9 @@ describe('schema version readiness compatibility', () => {
       minRequiredVersion,
       failures: [],
     });
-    expect(evaluateSchemaCompatibility(minRequiredVersion, '20261220000300')).toEqual({
+    expect(evaluateSchemaCompatibility(minRequiredVersion, '20261220000400')).toEqual({
       compatible: true,
-      currentVersion: '20261220000300',
+      currentVersion: '20261220000400',
       minRequiredVersion,
       failures: [],
     });
