@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
@@ -432,6 +432,187 @@ describe('PG17 module control plane (apply/list)', () => {
       }
     } finally {
       await execFileAsync(dockerBin, ['rm', '-f', containerName]).catch(() => undefined);
+    }
+  }, 240_000);
+
+  it('repairs only reviewed legacy objects before a restricted Day-2 upgrade', async () => {
+    const container = `agentdb-legacy-module-${randomUUID().slice(0, 8)}`;
+    const tenant = randomUUID();
+    const actor = randomUUID();
+    const schema = tenantSchemaName(tenant);
+    const legacy =
+      DAY0_SQL +
+      `
+      ALTER TABLE notes ADD COLUMN serial_id bigserial,
+        ADD COLUMN identity_id bigint GENERATED ALWAYS AS IDENTITY;
+      REVOKE EXECUTE ON FUNCTION note_count() FROM PUBLIC;
+      GRANT SELECT ON notes TO agentdb_api;`;
+    const digest = createHash('sha256').update(legacy).digest('hex');
+    const manifest = {
+      tenant_id: tenant,
+      module_key: 'acme.notes',
+      version: '1.0.0',
+      artifact_sha256: digest,
+      tables: ['notes'],
+      functions: ['note_count'],
+    };
+    const inDb = (...args: string[]) => execFileAsync(dockerBin, ['exec', container, ...args]);
+    const repair = (changes: Partial<typeof manifest> = {}) =>
+      inDb(
+        'psql',
+        '-X',
+        '-U',
+        'agentdb_migrator',
+        '-d',
+        'agentdb',
+        '-v',
+        `manifest=${JSON.stringify({ ...manifest, ...changes })}`,
+        '-f',
+        '/tmp/repair.sql',
+      );
+    const upgrade = () =>
+      applyTenantModule(adaptMigratorClient(withMigratorClient), roleConfig('agentdb_migrator'), {
+        tenantId: tenant,
+        actorPrincipalId: actor,
+        moduleKey: manifest.module_key,
+        version: '1.1.0',
+        sql: DAY2_SQL,
+      });
+    const catalog = async (database = 'agentdb') => {
+      const result = await inDb(
+        'psql',
+        '-XAt',
+        '-U',
+        'agentdb_local',
+        '-d',
+        database,
+        '-c',
+        `
+        SELECT json_build_object(
+          'objects', (SELECT json_object_agg(relname, pg_get_userbyid(relowner))
+            FROM pg_class WHERE relnamespace = '${schema}'::regnamespace AND relkind IN ('r','S')),
+          'function', (SELECT pg_get_userbyid(proowner) FROM pg_proc WHERE oid = '${schema}.note_count()'::regprocedure),
+          'schema', (SELECT pg_get_userbyid(nspowner) FROM pg_namespace WHERE nspname = '${schema}'),
+          'core', has_schema_privilege('agentdb_migration_executor', 'core', 'USAGE'),
+          'tenant', has_schema_privilege('agentdb_migration_executor', '${schema}', 'USAGE,CREATE'),
+          'select', has_table_privilege('agentdb_api', '${schema}.notes', 'SELECT'),
+          'execute', has_function_privilege('agentdb_api', '${schema}.note_count()', 'EXECUTE'),
+          'rows', (SELECT count(*) FROM ${schema}.notes WHERE body = 'preserve me'),
+          'value', ${schema}.note_count()
+        )`,
+      );
+      return JSON.parse(result.stdout);
+    };
+    try {
+      await startEphemeralPostgres(container);
+      for (const sql of provisionRoleStatements({ ...process.env, [ROLE_CANARY_ENV]: CANARY }))
+        await execAdminSql(container, sql);
+      await execAdminSql(container, 'GRANT CREATE ON DATABASE agentdb TO agentdb_owner;');
+      await runCoreMigrations(repoRoot, roleConfig('agentdb_migrator'), { mode: 'up' });
+      await execFileAsync(dockerBin, [
+        'cp',
+        fileURLToPath(new URL('../../scripts/repair-tenant-module-ownership.sql', import.meta.url)),
+        `${container}:/tmp/repair.sql`,
+      ]);
+
+      // Install using the pre-executor Day-0 role and the real installation receipt format.
+      await execAdminSql(
+        container,
+        `
+        BEGIN;
+        SET LOCAL ROLE agentdb_owner;
+        SET LOCAL agentdb.scope = 'platform';
+        INSERT INTO core.tenants (tenant_id, slug, display_name) VALUES ('${tenant}', 'legacy', 'Legacy');
+        INSERT INTO core.principals (principal_id, kind, display_name) VALUES ('${actor}', 'agent', 'Provisioner');
+        INSERT INTO core.tenant_provisioner_grants
+          (tenant_id, principal_id, module_key_pattern, allow_replace_function)
+          VALUES ('${tenant}', '${actor}', 'acme.notes', true);
+        INSERT INTO core.modules (module_key, publication_authority) VALUES ('acme.notes', 'tenant_provisioner');
+        INSERT INTO core.module_versions (module_key, version, artifact_sha256)
+          VALUES ('acme.notes', '1.0.0', '${digest}');
+        INSERT INTO core.tenant_module_installations
+          (tenant_id, module_key, module_version, schema_name, artifact_sha256, applied_by)
+          VALUES ('${tenant}', 'acme.notes', '1.0.0', '${schema}', '${digest}', '${actor}');
+        CREATE SCHEMA ${schema};
+        SET LOCAL search_path = ${schema}, pg_catalog;
+        ${legacy}
+        INSERT INTO notes (tenant_id, body) VALUES ('${tenant}', 'preserve me');
+        CREATE SEQUENCE unlisted;
+        COMMIT;`,
+      );
+
+      await expect(upgrade()).rejects.toMatchObject({
+        code: 'module_contract_violation',
+        detail: expect.stringMatching(/42501.*must be owner of table notes/),
+      });
+      const before = await catalog();
+      expect(before).toMatchObject({
+        objects: { notes: 'agentdb_owner' },
+        function: 'agentdb_owner',
+        value: 1,
+      });
+      await expect(repair({ artifact_sha256: '0'.repeat(64) })).rejects.toThrow(
+        /receipt does not match/,
+      );
+      await expect(repair({ version: '1.0.1' })).rejects.toThrow(/receipt does not match/);
+      await expect(repair({ tables: ['notes', 'core.modules'] })).rejects.toThrow(
+        /ineligible tenant table/,
+      );
+      expect(await catalog()).toEqual(before);
+
+      await repair();
+      await repair();
+      const executor = 'agentdb_migration_executor';
+      const repaired = await catalog();
+      expect(repaired).toEqual({
+        objects: {
+          notes: executor,
+          notes_serial_id_seq: executor,
+          notes_identity_id_seq: executor,
+          unlisted: 'agentdb_owner',
+        },
+        function: executor,
+        schema: 'agentdb_owner',
+        core: false,
+        tenant: false,
+        select: true,
+        execute: false,
+        rows: 1,
+        value: 1,
+      });
+      await expect(upgrade()).resolves.toMatchObject({ status: 'applied', revision: 2 });
+      expect(await catalog()).toEqual({ ...repaired, value: 2 });
+      await expect(repair()).rejects.toThrow(/receipt does not match/);
+
+      // A native dump retaining ownership and ACLs must also retain the restricted boundary.
+      await inDb('pg_dump', '-U', 'agentdb_local', '-Fc', '-f', '/tmp/module.dump', 'agentdb');
+      await inDb('createdb', '-U', 'agentdb_local', 'restored');
+      await inDb(
+        'pg_restore',
+        '-U',
+        'agentdb_local',
+        '--exit-on-error',
+        '-d',
+        'restored',
+        '/tmp/module.dump',
+      );
+      expect(await catalog('restored')).toEqual(await catalog());
+
+      await execAdminSql(
+        container,
+        `
+        INSERT INTO core.modules(module_key) VALUES ('approved.other');
+        INSERT INTO core.approved_module_migrations VALUES ('${tenant}', 'approved.other', 'one', '${digest}');`,
+      );
+      await expect(
+        repair({
+          version: '1.1.0',
+          artifact_sha256: createHash('sha256').update(DAY2_SQL).digest('hex'),
+        }),
+      ).rejects.toThrow(/cannot separate approved package/);
+      expect(await catalog()).toEqual({ ...repaired, value: 2 });
+    } finally {
+      await execFileAsync(dockerBin, ['rm', '-f', container]).catch(() => undefined);
     }
   }, 240_000);
 });

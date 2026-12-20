@@ -2,6 +2,8 @@
 
 Use this runbook when applied migration checksums, schema head, or component versions disagree with the release manifest.
 
+For a legacy tenant upgrade that reports `42501` and “must be owner of table”, follow the [tenant module ownership repair](tenant-module-ownership.md).
+
 ## Symptoms
 
 - `compatibility.migration_drift` or `compatibility.component_drift` metrics increase.
