@@ -3,7 +3,7 @@ import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { selection } from '../../../scripts/staging-check.mjs';
+import { selection, selectTests } from '../../../scripts/staging-check.mjs';
 
 const read = (file: string) => readFileSync(file, 'utf8');
 
@@ -54,7 +54,7 @@ describe('staging and batch promotion checks', () => {
     const test = 'tests/workspace/module-control.unit.test.ts';
     expect(selection([test], [])).toEqual([test]);
     expect(selection(['README.md'], [])).toEqual([]);
-    expect(selection(['packages/deployment/src/modules/session.ts'], [test])).toEqual([
+    expect(selection(['packages/deployment/src/modules/catalog.ts'], [test])).toEqual([
       'tests/workspace/approved-module.postgres.test.ts',
       test,
     ]);
@@ -65,6 +65,37 @@ describe('staging and batch promotion checks', () => {
       'tests/workspace/migration-runner.postgres.test.ts',
     );
   });
+
+  it('limits deployment modules without losing mixed PR coverage', async () => {
+    const deployment = ['install', 'initialize', 'registry', 'session'].map(
+      (name) => `packages/deployment/src/modules/${name}.ts`,
+    );
+    const focused = [
+      'tests/workspace/approved-module.postgres.test.ts',
+      'tests/workspace/installation-control.postgres.test.ts',
+      'tests/workspace/module-contract.unit.test.ts',
+      'tests/workspace/module-maintenance.unit.test.ts',
+    ];
+    for (const path of deployment) expect(await selectTests([path])).toEqual(focused);
+    expect(await selectTests(deployment)).toEqual(focused);
+
+    // Exercise the real Vitest graph for unrelated sources in the same diff.
+    const edited = 'tests/workspace/module-control.unit.test.ts';
+    const mixed = await selectTests([
+      ...deployment,
+      'packages/artifact-store/src/s3-store.ts',
+      'tests/workspace/packaged-runtime-artifacts.helpers.ts',
+      edited,
+    ]);
+    expect(mixed).toEqual(
+      expect.arrayContaining([
+        ...focused,
+        edited,
+        'tests/workspace/artifact-store-s3.object-store.test.ts',
+        'tests/workspace/packaged-runtime.stack.test.ts',
+      ]),
+    );
+  }, 90_000);
 
   it('checks the merge result for staging and requires full pre-merge qualification for main', () => {
     const staging = read('.github/workflows/staging.yml');
