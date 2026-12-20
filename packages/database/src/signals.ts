@@ -55,12 +55,19 @@ function transactionGucs(ctx: TenantGucContext) {
   };
 }
 
+// Only track successful preparation of the two constant statements. All
+// identity values are freshly bound on every transaction.
+const preparedReads = new WeakSet<PoolClient>();
+const beginStatement = 'agentdb-read-begin-v1';
+const contextStatement = 'agentdb-read-context-v1';
+
 // Send both extended-protocol statements before a single Sync. PostgreSQL skips
 // through Sync on either error. No caller SQL runs until ReadyForQuery confirms
 // the transaction is active and both commands have completed.
 function beginRead(client: PoolClient, ctx: TenantGucContext): Promise<void> {
   return new Promise((resolve, reject) => {
-    const setup = new pg.Query(transactionGucs(ctx), (error, results) => {
+    const { text, values } = transactionGucs(ctx);
+    const setup = new pg.Query({ text }, (error, results) => {
       if (error) return reject(error);
       if (
         !Array.isArray(results) ||
@@ -72,16 +79,25 @@ function beginRead(client: PoolClient, ctx: TenantGucContext): Promise<void> {
       ) {
         return reject(new Error('Read transaction setup failed'));
       }
+      preparedReads.add(client);
       resolve();
     });
-    const submit = setup.submit.bind(setup);
     setup.submit = (connection) => {
       connection.stream.cork();
       try {
-        connection.parse({ name: '', text: 'BEGIN TRANSACTION READ ONLY', types: [] }, true);
-        connection.bind({}, true);
+        if (!preparedReads.has(client)) {
+          connection.parse(
+            { name: beginStatement, text: 'BEGIN TRANSACTION READ ONLY', types: [] },
+            true,
+          );
+          connection.parse({ name: contextStatement, text, types: [] }, true);
+        }
+        connection.bind({ statement: beginStatement }, true);
         connection.execute({}, true);
-        return submit(connection);
+        connection.bind({ statement: contextStatement, values }, true);
+        connection.describe({ type: 'P', name: '' }, true);
+        connection.execute({}, true);
+        connection.sync();
       } finally {
         connection.stream.uncork();
       }

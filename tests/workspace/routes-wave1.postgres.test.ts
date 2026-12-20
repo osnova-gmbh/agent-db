@@ -271,6 +271,17 @@ describe('PG17 Wave 1 HTTP routes through wave1-http.ts', () => {
         const otherTenantSignals = await httpB('GET', '/v1/signals', undefined, { role: 'owner' });
         expect(itemsOf(otherTenantSignals.body)).toHaveLength(0);
 
+        // Compare the composite row with the ordinary filtered query, including
+        // bytea, timestamps, arrays and nested JSON for each projection.
+        for (const role of ['owner', 'orchestrator', 'worker', 'auditor']) {
+          const full = await httpA('GET', '/v1/signals', undefined, { role });
+          const filtered = await httpA('GET', '/v1/signals', undefined, {
+            role,
+            requestId: 'req-w1-1',
+          });
+          expect(full).toEqual(filtered);
+        }
+
         // Saturate the pool and reuse each prepared plan across tenant boundaries.
         await Promise.all(
           Array.from({ length: 60 }, async (_, i) => {

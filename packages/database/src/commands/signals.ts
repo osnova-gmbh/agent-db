@@ -319,7 +319,7 @@ export function resolveSignalVisibilityTier(input: {
   return TIER_RANK[requested] >= TIER_RANK[minimum] ? requested : minimum;
 }
 
-interface RawSignalDbRow extends Record<string, unknown> {
+interface RawSignalDbRow<Hash = Buffer> extends Record<string, unknown> {
   tenant_id: string;
   signal_id: string;
   contract_version: SignalContractVersion;
@@ -339,7 +339,7 @@ interface RawSignalDbRow extends Record<string, unknown> {
   normalized_code: string;
   details: Record<string, unknown>;
   provenance: Record<string, unknown>;
-  output_hash: Buffer;
+  output_hash: Hash;
   classification: SignalClassification;
   retention: Record<string, unknown>;
   status: SignalStatus;
@@ -931,8 +931,7 @@ export async function listSignalsForRole(
   }
 
   values.push(limit);
-  const text = `SELECT *
-       FROM core.signals
+  const from = `FROM core.signals s
       WHERE ${conditions.join(' AND ')}
       ORDER BY recorded_at DESC, signal_id DESC
       LIMIT $${values.length}`;
@@ -943,11 +942,22 @@ export async function listSignalsForRole(
     if (client instanceof pg.Client && values.length === 2) {
       const visibility =
         query.role === 'worker' || query.role === 'orchestrator' ? query.role : 'full';
-      rows = (
-        await client.query<RawSignalDbRow>({ name: `signals-list-v1-${visibility}`, text, values })
-      ).rows;
+      // A single composite JSON column avoids describing and parsing every
+      // field individually. Decode bytea with the same parser as SELECT *.
+      const result = await client.query<{
+        to_json: RawSignalDbRow<string>;
+      }>({
+        name: `signals-list-json-v1-${visibility}`,
+        text: `SELECT to_json(s) ${from}`,
+        values,
+      });
+      const decodeHash = pg.types.getTypeParser(pg.types.builtins.BYTEA);
+      rows = result.rows.map(({ to_json }) => ({
+        ...to_json,
+        output_hash: decodeHash(to_json.output_hash),
+      }));
     } else {
-      rows = (await client.query<RawSignalDbRow>(text, values)).rows;
+      rows = (await client.query<RawSignalDbRow>(`SELECT * ${from}`, values)).rows;
     }
   } catch (error) {
     throwIfPostgres(error);
