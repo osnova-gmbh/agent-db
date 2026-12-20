@@ -9,6 +9,10 @@ import { createVitest } from 'vitest/node';
 const workspaceTest =
   /^tests\/workspace\/.+\.(unit|meta|static|contract|arch|postgres|object-store|stack)\.test\.ts$/;
 const executable = /\.[cm]?[jt]sx?$/;
+// The deployment index re-exports these modules alongside unrelated storage and stack
+// entry points. Cover their actual consumers explicitly, even for mixed diffs.
+const deploymentModule =
+  /^packages\/deployment\/src\/modules\/(?:install|initialize|registry|session)\.ts$/;
 const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trimEnd();
 const run = (bin, ...args) => execFileSync(bin, args, { stdio: 'inherit' });
 const node = (bin, ...args) => run(process.execPath, 'node_modules/' + bin, ...args);
@@ -34,6 +38,8 @@ export function explicitTests(paths) {
       add('migration-input.contract', 'migration-runner.postgres');
     if (/^packages\/deployment\/src\/modules\/|\/local-test-admin\.ts$|^modules\//.test(path))
       add('approved-module.postgres');
+    if (deploymentModule.test(path))
+      add('installation-control.postgres', 'module-contract.unit', 'module-maintenance.unit');
     if (/^scripts\/repair-tenant-module-ownership\.sql$/.test(path)) add('module-control.postgres');
     if (/^tests\/integration\/.*\.runtime\.test\.ts$/.test(path))
       add('publication.contract', 'publication-repairs.unit');
@@ -44,7 +50,9 @@ export function explicitTests(paths) {
 }
 
 async function relatedTests(paths) {
-  const sources = paths.filter((p) => executable.test(p) && !p.endsWith('.test.ts'));
+  const sources = paths.filter(
+    (p) => executable.test(p) && !p.endsWith('.test.ts') && !deploymentModule.test(p),
+  );
   if (!sources.length) return [];
   const related = sources.flatMap((p) => [p, p.replace('/src/', '/dist/').replace(/\.ts$/, '.js')]);
   const ctx = await createVitest('test', {
@@ -71,6 +79,10 @@ export function selection(paths, related) {
       'No affected test found for product code. Include a focused regression in this PR.',
     );
   return [...tests].sort();
+}
+
+export async function selectTests(paths) {
+  return selection(paths, await relatedTests(paths));
 }
 
 function checkFiles(base, paths) {
@@ -103,7 +115,7 @@ async function main() {
     return;
   }
   node('typescript/bin/tsc', '-b');
-  const tests = selection(paths, await relatedTests(paths));
+  const tests = await selectTests(paths);
   console.log('[staging] Selected workspace tests', tests);
   if (paths.some((p) => /\.(runtime|cross-repo)\.test\.ts$/.test(p)))
     console.log(
