@@ -1,0 +1,42 @@
+name: staging
+
+on:
+  push:
+    branches: [staging]
+  pull_request:
+    branches: [staging]
+    types: [opened, synchronize, reopened, edited]
+  merge_group:
+    types: [checks_requested]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  staging-checks:
+    # Consumers require a validate context on the exact staging commit they pin.
+    name: ${{ github.event_name == 'push' && 'validate' || 'staging-checks' }}
+    if: github.event_name != 'merge_group' || github.event.merge_group.base_ref == 'refs/heads/staging'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.23.0'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Check changed files and affected tests on the candidate merge
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: pnpm check:staging "$BASE_SHA"

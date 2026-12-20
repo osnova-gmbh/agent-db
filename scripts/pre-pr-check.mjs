@@ -4,9 +4,7 @@
 // Runs the same suites as the CI jobs (unit, contract, architecture and, when a
 // Docker daemon is reachable, database-integration on PostgreSQL 17). On a full
 // pass it records .git/pre-pr-pass.json keyed by the HEAD tree SHA. The
-// .githooks/pre-push hook and the Claude Code PreToolUse hook in
-// .claude/settings.json refuse `git push` and `gh pr create` unless that record
-// matches the commit being pushed.
+// .githooks/pre-push hook checks a complete receipt only on a direct push to main.
 //
 //   node scripts/pre-pr-check.mjs            run the gate and record a pass
 //   node scripts/pre-pr-check.mjs --verify   exit 0 only if HEAD already passed
@@ -40,6 +38,8 @@ function verify() {
   } catch {
     return 'the recorded pre-PR pass is unreadable';
   }
+  if (args.has('--postgres') && rec.postgres !== 'ran')
+    return 'a direct push to main requires the full PostgreSQL suite';
   if (!trackedClean())
     return 'tracked files have uncommitted changes; commit them and rerun the gate';
   const tree = headTree();
