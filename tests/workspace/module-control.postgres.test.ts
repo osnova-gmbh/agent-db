@@ -334,6 +334,99 @@ describe('PG17 module control plane (apply/list)', () => {
             ),
         );
         expect(grants.rows.map((r) => r.principal_id)).toEqual([provisioner]);
+
+        // Module SQL runs as agentdb_migration_executor, never agentdb_owner: schema-qualified
+        // core writes, RLS changes on core tables and DO/EXECUTE role escapes are all refused by
+        // PostgreSQL even though none of them matches the FORBIDDEN_SQL text guard.
+        const rogue = `'${tenant}'::uuid, '${outsider}'::uuid, 'admin.*', '{}'::jsonb`;
+        const escapes: Record<string, string> = {
+          'core.capability_grants insert': `INSERT INTO core.capability_grants (tenant_id, principal_id, capability, scope) VALUES (${rogue});`,
+          'core.capability_grants update': `UPDATE core.capability_grants SET capability = 'admin.*';`,
+          'core.capability_grants delete': `DELETE FROM core.capability_grants;`,
+          'disable RLS on core': `ALTER TABLE core.capability_grants DISABLE ROW LEVEL SECURITY;`,
+          'no force RLS on core': `ALTER TABLE core.capability_grants NO FORCE ROW LEVEL SECURITY;`,
+          'drop core policy': `DO $$ DECLARE p text; BEGIN SELECT polname INTO p FROM pg_policy WHERE polrelid = 'core.capability_grants'::regclass LIMIT 1; EXECUTE format('DROP POLICY %I ON core.capability_grants', p); END $$;`,
+          'DO EXECUTE core insert': `DO $$ BEGIN EXECUTE 'INSERT INTO core.capability_grants (tenant_id, principal_id, capability, scope) VALUES (' || quote_literal('${tenant}') || '::uuid, ' || quote_literal('${outsider}') || '::uuid, ''admin.*'', ''{}''::jsonb)'; END $$;`,
+          'DO EXECUTE set role': `DO $$ BEGIN EXECUTE 'SET ' || 'ROLE agentdb_owner'; EXECUTE 'DELETE FROM core.capability_grants'; END $$;`,
+          'DO EXECUTE reset role': `DO $$ BEGIN EXECUTE 'RESET ' || 'ROLE'; EXECUTE 'DELETE FROM core.capability_grants'; END $$;`,
+          'DO EXECUTE session authorization': `DO $$ BEGIN EXECUTE 'SET SESSION ' || 'AUTHORIZATION agentdb_migrator'; END $$;`,
+          'set_config role': `SELECT set_config('role', 'agentdb_owner', true);`,
+          'create in core': `CREATE TABLE core.module_escape (tenant_id uuid PRIMARY KEY);`,
+        };
+        let escapeVersion = 0;
+        for (const [label, sql] of Object.entries(escapes)) {
+          await expect(
+            applyTenantModule(migrator, migratorConfig, {
+              ...base,
+              version: `9.0.${escapeVersion++}`,
+              maxSchema: 'closed',
+              sql,
+            }),
+            label,
+          ).rejects.toMatchObject({ code: 'module_contract_violation' });
+        }
+        const escapeSignals = await withReadOnlyTenantGucTransaction(
+          apiPool,
+          { scope: 'tenant', tenantId: tenant, principalId: provisioner },
+          (client) =>
+            client.query<{ details: { violations: Array<{ code: string; hint: string }> } }>(
+              `SELECT details FROM core.signals
+                WHERE tenant_id = $1 AND signal_type_key = 'module.contract_violation'
+                  AND details->>'version' LIKE '9.0.%'`,
+              [tenant],
+            ),
+        );
+        expect(escapeSignals.rows).toHaveLength(Object.keys(escapes).length);
+        for (const row of escapeSignals.rows) {
+          expect(row.details.violations[0]?.code).toBe('MODULE_SQL_REJECTED');
+          expect(row.details.violations[0]?.hint).toMatch(
+            /permission denied|must be owner|cannot set parameter|cannot be executed/,
+          );
+        }
+        const afterEscapes = await withReadOnlyTenantGucTransaction(
+          apiPool,
+          { scope: 'tenant', tenantId: tenant, principalId: provisioner },
+          (client) =>
+            client.query<{
+              rogue: string;
+              kept: string;
+              rls: boolean;
+              escaped_table: boolean;
+              executor_core_usage: boolean;
+              executor_tenant_usage: boolean;
+              executor_tenant_visible: boolean;
+              entry_points: string;
+              owners: string[];
+            }>(
+              `SELECT
+                 (SELECT count(*) FROM core.capability_grants
+                   WHERE tenant_id = $1 AND capability <> 'acme.notes.*')::text AS rogue,
+                 (SELECT count(*) FROM core.capability_grants
+                   WHERE tenant_id = $1 AND capability = 'acme.notes.*')::text AS kept,
+                 (SELECT relrowsecurity AND relforcerowsecurity FROM pg_class
+                   WHERE oid = 'core.capability_grants'::regclass) AS rls,
+                 to_regclass('core.module_escape') IS NOT NULL AS escaped_table,
+                 has_schema_privilege('agentdb_migration_executor', 'core', 'USAGE') AS executor_core_usage,
+                 has_schema_privilege('agentdb_migration_executor', $2, 'USAGE') AS executor_tenant_usage,
+                 has_function_privilege('agentdb_migration_executor', 'core.tenant_visible(uuid)', 'EXECUTE') AS executor_tenant_visible,
+                 (SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+                   WHERE n.nspname = $2 AND p.proname = '__agentdb_apply_module_sql')::text AS entry_points,
+                 ARRAY(SELECT DISTINCT pg_get_userbyid(c.relowner)::text FROM pg_class c
+                   JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname = $2) AS owners`,
+              [tenant, tenantSchemaName(tenant)],
+            ),
+        );
+        expect(afterEscapes.rows[0]).toEqual({
+          rogue: '0',
+          kept: '1',
+          rls: true,
+          escaped_table: false,
+          executor_core_usage: false,
+          executor_tenant_usage: false,
+          executor_tenant_visible: false,
+          entry_points: '0',
+          owners: ['agentdb_migration_executor'],
+        });
       } finally {
         await apiPool.end();
       }

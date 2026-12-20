@@ -28,9 +28,9 @@ function isolatedEnv() {
 }
 
 describe('role plan', () => {
-  it('is exactly the ten normative names with no aliases', () => {
+  it('is exactly the eleven normative names with no aliases', () => {
     expect(rolePlan().map((role) => role.name)).toEqual([...EXACT_ROLE_NAMES]);
-    expect(EXACT_ROLE_NAMES).toHaveLength(10);
+    expect(EXACT_ROLE_NAMES).toHaveLength(11);
     expect(FORBIDDEN_ROLE_ALIASES).toEqual(['agentdb_deploy', 'agentdb_queue']);
     expect(rolePlan().every((role) => role.superuser === false && role.bypassrls === false)).toBe(
       true,
@@ -42,6 +42,14 @@ describe('role plan', () => {
       'agentdb_queue_owner',
     ]);
     expect(rolePlan().find((role) => role.name === 'agentdb_health')?.memberships).toEqual([]);
+    // Tenant module SQL runs as the executor: the owner may act as it, never the reverse.
+    expect(rolePlan().find((role) => role.name === 'agentdb_owner')?.memberships).toEqual([
+      'agentdb_migration_executor',
+    ]);
+    expect(rolePlan().find((role) => role.name === 'agentdb_migration_executor')).toMatchObject({
+      login: false,
+      memberships: [],
+    });
   });
 
   it('redacts the canary secret', () => {
@@ -72,9 +80,9 @@ describe('real PostgreSQL role provision', () => {
       }
       expect(catalog.stdout).not.toMatch(/agentdb_deploy|agentdb_queue\b/);
 
-      // Exactly the ten roles exist in the catalog — no more, no fewer.
+      // Exactly the eleven roles exist in the catalog — no more, no fewer.
       // agentdb_local is the Compose bootstrap superuser from .env, not one
-      // of the ten normative roles, so it is excluded from the exact-set check.
+      // of the eleven normative roles, so it is excluded from the exact-set check.
       const roleNames = catalog.stdout
         .split(/\r?\n/)
         .map((line) => line.trim())
@@ -100,6 +108,8 @@ describe('real PostgreSQL role provision', () => {
       const members = await composeQuery(VERIFY_MEMBERSHIP_SQL, { paths, env });
       expect(members.stdout).toMatch(/agentdb_migrator\s+\|\s+agentdb_owner/);
       expect(members.stdout).toMatch(/agentdb_queue_migrator\s+\|\s+agentdb_queue_owner/);
+      expect(members.stdout).toMatch(/agentdb_owner\s+\|\s+agentdb_migration_executor/);
+      expect(members.stdout).not.toMatch(/agentdb_migration_executor\s+\|\s+agentdb_owner/);
       expect(members.stdout).not.toMatch(/agentdb_api/);
 
       await composeQuery('SET SESSION AUTHORIZATION agentdb_migrator; SET ROLE agentdb_owner;', {
@@ -111,6 +121,12 @@ describe('real PostgreSQL role provision', () => {
           paths,
           env,
         }),
+      ).rejects.toThrow();
+      await expect(
+        composeQuery(
+          'SET SESSION AUTHORIZATION agentdb_migration_executor; SET ROLE agentdb_owner;',
+          { paths, env },
+        ),
       ).rejects.toThrow();
       await expect(
         composeQuery('SET SESSION AUTHORIZATION agentdb_api; SET ROLE agentdb_owner;', {

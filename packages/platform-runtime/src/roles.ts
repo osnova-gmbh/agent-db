@@ -12,6 +12,7 @@ export function assertNotDeploymentRole(role: string): void {
     'agentdb_extension_owner',
     'agentdb_queue_owner',
     'agentdb_queue_migrator',
+    'agentdb_migration_executor',
   ]);
   if (forbidden.has(role)) {
     throw new Error(`runtime process rejected deployment or alias role: ${role}`);

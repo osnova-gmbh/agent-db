@@ -134,7 +134,7 @@ describe('verification and CI wiring contract', () => {
     const result = await run(process.execPath, [join(repoRoot, 'scripts/check-role-contract.mjs')]);
     expect(result.code).toBe(0);
     expect(result.stdout).toMatch(/role contract ok/);
-    expect(EXACT_ROLE_NAMES).toHaveLength(10);
+    expect(EXACT_ROLE_NAMES).toHaveLength(11);
   });
 
   it('fails closed when the Docker executable exists but the daemon command fails', async () => {
