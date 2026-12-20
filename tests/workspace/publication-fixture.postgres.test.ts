@@ -170,14 +170,31 @@ it('bootstraps the cold shared replay fixture without reviving an administrator 
        WHERE issuer='agentdb.local' AND subject='platform-admin'`,
     );
     const pool = new pg.Pool(stack.apiConnection);
+    // Use a fresh authenticator to test bootstrap persistence, not cache expiry.
+    const server = createAdminHttpServer({
+      unitOfWork: createApiRequestUnitOfWork(pool),
+      auth: createIntegrationTestAuthPorts(pool),
+      port: 0,
+    });
     try {
       await bootstrapLocalTestAdmin(pool);
+      await server.listen();
+      const revoked = await httpJson(
+        server.address()!,
+        'POST',
+        '/v1/admin/publishers',
+        { slug: 'cold-revoked', displayName: 'Revoked' },
+        platformHeaders('cold-revoked-admin'),
+      );
+      expect(revoked.status).toBe(401);
+      expect(revoked.body).toMatchObject({ code: 'authentication_required' });
     } finally {
-      await pool.end();
+      try {
+        await server.close();
+      } finally {
+        await pool.end();
+      }
     }
-    const revoked = await publish(platformHeaders('cold-revoked-admin'));
-    expect(revoked.status).toBe(401);
-    expect(revoked.body).toMatchObject({ code: 'authentication_required' });
   } finally {
     await stack.stop();
   }
