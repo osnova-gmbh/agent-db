@@ -42,6 +42,9 @@ async function prepareS3TestServerImage() {
     dockerBin(),
     [
       'build',
+      ...(process.env.AGENTDB_BUILD_CA
+        ? ['--secret', `id=proxy_ca,src=${process.env.AGENTDB_BUILD_CA}`]
+        : []),
       '--label',
       `${recipeLabel}=${recipe}`,
       '-t',

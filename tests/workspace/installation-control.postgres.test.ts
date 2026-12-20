@@ -462,6 +462,7 @@ describe('PG17 admin model prices and atomic installation successor (2B)', () =>
         env: { AGENTDB_PG_HOST: '127.0.0.1', POSTGRES_HOST_PORT: testPort, POSTGRES_DB: 'agentdb' },
       }).config;
       const moduleControl = moduleControlRuntime(config, {
+        AGENTDB_DEPLOYMENT_MODE: 'test',
         AGENTDB_PASSWORD_agentdb_migrator: CANARY,
       });
       const command = (name: string, input: Row, key = randomUUID()) =>

@@ -2,16 +2,21 @@ CREATE FUNCTION core.resolve_worker_credential(p_digest bytea)
 RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog
-SET agentdb.scope = 'platform'
 AS $$
+DECLARE
+  prior_scope text := core.current_scope();
+  result jsonb;
 BEGIN
-  RETURN (SELECT jsonb_build_object('workerPrincipalId',w.principal_id,'tenantId',w.tenant_id,'workerId',w.worker_id,'poolId',w.pool_id)
+  PERFORM set_config('agentdb.scope','platform',true);
+  result := (SELECT jsonb_build_object('workerPrincipalId',w.principal_id,'tenantId',w.tenant_id,'workerId',w.worker_id,'poolId',w.pool_id)
     FROM core.pool_workers w JOIN core.deployment_pools p USING(tenant_id,pool_id)
     JOIN core.principals a ON a.principal_id=w.principal_id JOIN core.tenants t USING(tenant_id)
     WHERE w.token_sha256=p_digest AND w.status='active' AND w.revoked_at IS NULL
       AND a.status='active' AND p.lifecycle='active' AND t.lifecycle='active'
       AND EXISTS (SELECT FROM core.agent_deployments d WHERE d.tenant_id=w.tenant_id
                   AND d.pool_id=w.pool_id AND d.lifecycle='active'));
+  PERFORM set_config('agentdb.scope',coalesce(prior_scope,''),true);
+  RETURN result;
 END;
 $$;
 ALTER FUNCTION core.resolve_worker_credential(bytea) OWNER TO agentdb_owner;

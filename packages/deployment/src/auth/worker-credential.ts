@@ -4,9 +4,7 @@ import { parseBearerAuthorization } from './bearer.js';
 import { constantTimeEqual, digestSha256Hex } from './crypto-utils.js';
 import { authenticationRequired } from './errors.js';
 
-export type ResolveWorker = (
-  digest: string,
-) => Promise<{
+export type ResolveWorker = (digest: string) => Promise<{
   workerPrincipalId: string;
   tenantId: string;
   workerId: string;

@@ -6,7 +6,9 @@ ENV CGO_ENABLED=0 GOTOOLCHAIN=local
 ADD --checksum=sha256:d12c460a72cad018eebc54da76e15cb224c9a9265464764e48873dd0bf20dda1 https://codeload.github.com/versity/versitygw/tar.gz/830eaa9e09dc69ac2c9305d27bc1682d264f83c9 /tmp/versitygw.tar.gz
 RUN mkdir /src && tar -xzf /tmp/versitygw.tar.gz --strip-components=1 -C /src
 WORKDIR /src
-RUN go mod download && go mod verify
+RUN --mount=type=secret,id=proxy_ca \
+    if [ -f /run/secrets/proxy_ca ]; then export SSL_CERT_FILE=/run/secrets/proxy_ca GIT_SSL_CAINFO=/run/secrets/proxy_ca GOPROXY='https://proxy.golang.org|direct'; apk add --no-cache git && git config --global http.version HTTP/1.1; fi; \
+    go mod download && go mod verify
 RUN go build -trimpath -o /out/versitygw ./cmd/versitygw
 
 FROM alpine@sha256:85fe1e81d6758c208f3e1eed4338a1997e19d4be002d4dd32d3100c9a8c010a0
