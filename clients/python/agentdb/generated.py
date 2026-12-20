@@ -541,7 +541,7 @@ class ClaimModelSpend:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['20261220000200__worker_and_module_control']
+    schemaSurface: Literal['20261220000300__query_admission_and_claim_payload']
     queueSurface: Literal['12.27.0/37']
     sdkSurface: Literal['1/0.1.12']
     claimPayloadVersion: Literal[2]
@@ -2200,6 +2200,7 @@ class SucceedInstallationRequest:
     promptDigest: str
     workerTokens: list[dict[str, Any]]
     artifactDigest: str | None = None
+    manifestSha256: str | None = None
     principalId: str | None = None
 
 
@@ -2414,7 +2415,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['20261220000200__worker_and_module_control']
+    schema: Literal['20261220000300__query_admission_and_claim_payload']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str

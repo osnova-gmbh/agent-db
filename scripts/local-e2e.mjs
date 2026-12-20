@@ -314,7 +314,7 @@ async function seedPrice(session, model) {
       '-v',
       'ON_ERROR_STOP=1',
       '-U',
-      'postgres',
+      session.env.POSTGRES_USER || 'agentdb_local',
       '-d',
       'agentdb',
     ],
