@@ -75,6 +75,8 @@ BEGIN
        OR length(v#>>'{}')>coalesce((s->>'maxLength')::integer,65536) THEN
       PERFORM core.fail_closed('validation_failed','module string bounds'); END IF;
   ELSIF typ='number' THEN
+    IF abs((v::text)::numeric)>1.7976931348623157e308 THEN
+      PERFORM core.fail_closed('validation_failed','module finite number'); END IF;
     IF (s ? 'minimum' AND (v::text)::numeric<(s->>'minimum')::numeric)
        OR (s ? 'maximum' AND (v::text)::numeric>(s->>'maximum')::numeric) THEN
       PERFORM core.fail_closed('validation_failed','module number bounds'); END IF;
@@ -107,10 +109,12 @@ BEGIN
   PERFORM core.require_active_tenant(t);
   IF actor IS NULL OR NOT EXISTS (SELECT FROM core.principals WHERE principal_id=actor AND status='active') THEN
     PERFORM core.fail_closed('permission_denied','module principal'); END IF;
-  SELECT * INTO installed FROM core.tenant_module_installations
-    WHERE tenant_id=t AND module_key=p->>'moduleKey' AND status='active';
   IF p->>'kind'='command' THEN
-    PERFORM 1 FROM core.tenant_module_installations WHERE tenant_id=t AND module_key=installed.module_key FOR SHARE;
+    SELECT * INTO installed FROM core.tenant_module_installations
+      WHERE tenant_id=t AND module_key=p->>'moduleKey' AND status='active' FOR SHARE;
+  ELSE
+    SELECT * INTO installed FROM core.tenant_module_installations
+      WHERE tenant_id=t AND module_key=p->>'moduleKey' AND status='active';
   END IF;
   SELECT v.manifest INTO manifest FROM core.module_versions v JOIN core.modules m USING(module_key)
     WHERE v.module_key=installed.module_key AND v.version=installed.module_version
@@ -160,7 +164,7 @@ GRANT EXECUTE ON FUNCTION core.module_dispatch(jsonb,text,bytea) TO agentdb_api;
 
 CREATE FUNCTION core.module_resource_dispatch(p jsonb, p_key text, p_hash bytea)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
-DECLARE installed record; resource jsonb; found_module text; export_key text; payload jsonb := coalesce(p->'input','{}'); kind text;
+DECLARE installed record; resource jsonb; found_resource jsonb; found_module text; export_key text; payload jsonb := coalesce(p->'input','{}'); kind text; selected jsonb; result jsonb; projected jsonb;
 BEGIN
   PERFORM core.require_scope('tenant');
   FOR installed IN SELECT i.module_key,v.manifest FROM core.tenant_module_installations i
@@ -172,16 +176,31 @@ BEGIN
     SELECT value INTO resource FROM jsonb_array_elements(installed.manifest->'resources') WHERE value->>'key'=p->>'resourceKey';
     IF resource IS NOT NULL THEN
       IF found_module IS NOT NULL THEN PERFORM core.fail_closed('version_conflict','resource collision'); END IF;
-      found_module := installed.module_key;
+      found_module := installed.module_key; found_resource := resource;
       export_key := CASE p->>'operation' WHEN 'list' THEN resource->>'list' WHEN 'get' THEN resource->>'get'
         WHEN 'create' THEN resource->>'create' WHEN 'action' THEN resource->'actions'->>(p->>'actionKey') ELSE NULL END;
     END IF;
   END LOOP;
   IF found_module IS NULL OR export_key IS NULL THEN PERFORM core.fail_closed('not_found','module resource'); END IF;
   kind := CASE WHEN p->>'operation' IN ('get','list') THEN 'query' ELSE 'command' END;
-  IF p->>'operation'='list' THEN payload := jsonb_build_object('limit',25,'after','') || payload; END IF;
+  IF p->>'operation'='list' THEN
+    selected := payload->'select'; payload := payload-'select';
+    IF selected IS NOT NULL THEN
+      IF jsonb_typeof(selected)<>'array' THEN PERFORM core.fail_closed('validation_failed','module field selection'); END IF;
+      IF jsonb_array_length(selected) NOT BETWEEN 1 AND 64
+        OR EXISTS(SELECT FROM jsonb_array_elements(selected) f WHERE jsonb_typeof(f)<>'string' OR NOT found_resource->'fields' ? (f#>>'{}')) THEN
+        PERFORM core.fail_closed('validation_failed','module field selection'); END IF;
+    END IF;
+    payload := jsonb_build_object('limit',25,'after','') || payload;
+  END IF;
   IF p ? 'objectId' THEN payload := payload || jsonb_build_object('objectId',p->>'objectId'); END IF;
-  RETURN core.module_dispatch(jsonb_build_object('moduleKey',found_module,'exportKey',export_key,'kind',kind,'input',payload),p_key,p_hash);
+  result := core.module_dispatch(jsonb_build_object('moduleKey',found_module,'exportKey',export_key,'kind',kind,'input',payload),p_key,p_hash);
+  IF selected IS NOT NULL THEN
+    SELECT coalesce(jsonb_agg((SELECT jsonb_object_agg(key,value) FROM jsonb_each(item) WHERE key='objectId' OR selected ? key) ORDER BY position),'[]')
+      INTO projected FROM jsonb_array_elements(result->'items') WITH ORDINALITY AS items(item,position);
+    result := jsonb_set(result,'{items}',projected);
+  END IF;
+  RETURN result;
 END $$;
 ALTER FUNCTION core.module_resource_dispatch(jsonb,text,bytea) OWNER TO agentdb_owner;
 REVOKE ALL ON FUNCTION core.module_resource_dispatch(jsonb,text,bytea) FROM PUBLIC;
@@ -213,3 +232,31 @@ END $$;
 ALTER FUNCTION core.module_catalog() OWNER TO agentdb_owner;
 REVOKE ALL ON FUNCTION core.module_catalog() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION core.module_catalog() TO agentdb_api;
+
+CREATE TRIGGER approved_module_versions_immutable BEFORE UPDATE OR DELETE
+  ON core.module_versions FOR EACH ROW EXECUTE FUNCTION core.reject_immutable_mutation();
+
+-- Runtime requires the exact declared export identities, including during
+-- readiness. Package pins cannot change while an admitted run is live.
+CREATE OR REPLACE FUNCTION core.installation_packages(p_tenant uuid, p_inst uuid)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+BEGIN
+  RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('moduleKey',m.module_key,
+    'version',m.module_version,'artifactSha256',m.artifact_sha256,
+    'exports',coalesce(b.approved_exports,'[]'::jsonb)) ORDER BY m.module_key),'[]')
+    FROM core.agent_installation_modules b JOIN core.tenant_module_installations m USING(tenant_id,module_key)
+    WHERE b.tenant_id=p_tenant AND b.installation_id=p_inst AND m.status='active');
+END $$;
+
+CREATE FUNCTION core.lock_approved_module_admission()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+BEGIN
+  -- Same tenant gate as the installer, including first installation: checking
+  -- only existing bindings would race a concurrent first binding.
+  PERFORM pg_advisory_xact_lock(hashtextextended(NEW.tenant_id::text,168));
+  RETURN NEW;
+END $$;
+ALTER FUNCTION core.lock_approved_module_admission() OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.lock_approved_module_admission() FROM PUBLIC;
+CREATE TRIGGER runs_approved_module_admission BEFORE INSERT ON core.runs
+  FOR EACH ROW EXECUTE FUNCTION core.lock_approved_module_admission();

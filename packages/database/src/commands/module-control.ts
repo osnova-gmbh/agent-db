@@ -276,6 +276,20 @@ export async function applyTenantModule(
       await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
         `module-control:${input.tenantId}:${input.moduleKey}`,
       ]);
+      // Serialize the publication boundary with approved-package installation.
+      // A provisioner may not replace an operator-approved module or its pointer.
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,168))', [
+        `approved-module:${input.moduleKey}`,
+      ]);
+      const publication = await client.query<{ publication_authority: string }>(
+        'SELECT publication_authority FROM core.modules WHERE module_key=$1',
+        [input.moduleKey],
+      );
+      if (publication.rows[0]?.publication_authority === 'approved_first_party')
+        throw new CommandError(
+          'forbidden',
+          'approved modules require operator artifact installation',
+        );
       const tenant = await client.query('SELECT 1 FROM core.tenants WHERE tenant_id = $1::uuid', [
         input.tenantId,
       ]);

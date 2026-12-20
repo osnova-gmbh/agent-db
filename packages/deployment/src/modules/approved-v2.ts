@@ -100,6 +100,12 @@ export async function approvedV2(
           ).rowCount
         )
           throw new ModuleContractError('active tenant required');
+        await transactionInstallLock(
+          c,
+          `approved-module:${m.moduleKey}`,
+          deadlineAt,
+          restoreStatementTimeoutMs,
+        );
         const remainingMs = Math.ceil(deadlineAt - performance.now());
         if (remainingMs <= 0) throw new DeploymentBusyError();
         await c.query("SELECT set_config('lock_timeout',$1,true)", [`${remainingMs}ms`]);
@@ -166,11 +172,39 @@ export async function approvedV2(
           throw new ModuleContractError('installation tenant binding');
         const dependencies = (
           await c.query(
-            `SELECT approved_exports FROM core.agent_installation_modules
+            `SELECT installation_id,approved_exports FROM core.agent_installation_modules
         WHERE tenant_id=$1 AND module_key=$2`,
             [p.tenantId, m.moduleKey],
           )
         ).rows;
+        if (
+          version &&
+          version !== m.version &&
+          dependencies.some((binding) => binding.installation_id !== p.installationId)
+        )
+          throw new ModuleContractError(
+            'module replacement requires explicitly rebound installations',
+          );
+        const currentBinding = dependencies.find(
+          (binding) => binding.installation_id === p.installationId,
+        );
+        const ordered = (values: Record<string, unknown>[]) =>
+          values.toSorted((a, b) => String(a['key']).localeCompare(String(b['key'])));
+        const bindingChanged =
+          Boolean(p.installationId) &&
+          canonicalJson(ordered(currentBinding?.approved_exports ?? [])) !==
+            canonicalJson(ordered(refs));
+        if (
+          p.installationId &&
+          (bindingChanged || !currentBinding) &&
+          (
+            await c.query(
+              "SELECT 1 FROM core.runs WHERE tenant_id=$1 AND installation_id=$2 AND lifecycle NOT IN ('succeeded','failed','cancelled') LIMIT 1",
+              [p.tenantId, p.installationId],
+            )
+          ).rowCount
+        )
+          throw new ModuleContractError('module binding replacement requires drained runs');
         for (const binding of dependencies)
           for (const ref of binding.approved_exports ?? []) {
             if (
@@ -292,7 +326,10 @@ export async function approvedV2(
           VALUES($1,$2,$3,$4) ON CONFLICT(tenant_id,installation_id,module_key) DO UPDATE SET approved_exports=excluded.approved_exports`,
             [p.tenantId, p.installationId, m.moduleKey, JSON.stringify(refs)],
           );
-          for (const e of m.exports.filter((e) => refs.some((r) => r['key'] === e.key)))
+          for (const e of m.exports.filter(
+            (e) =>
+              (bindingChanged || version !== m.version) && refs.some((r) => r['key'] === e.key),
+          ))
             await c.query(
               `INSERT INTO core.capability_grants(tenant_id,principal_id,capability)
             SELECT tenant_id,principal_id,$3 FROM core.agent_installations i WHERE tenant_id=$1 AND installation_id=$2
