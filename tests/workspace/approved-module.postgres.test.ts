@@ -13,6 +13,7 @@ it(
       'fresh migration and platform catalog parity',
       'exact approval, installation and repeat installation',
       'durable installation receipt and operator inspection',
+      'read-only evidence preflight for approved commands and resources',
       'real worker API adapter command/query and readback',
       'resource facade projection and catalog',
       'runtime readiness and admitted export envelope',

@@ -343,6 +343,38 @@ try {
         JSON.stringify({ dependencies, requirements }),
       );
     console.log('PASS runtime readiness and admitted export envelope');
+    // HTTP performs a metadata read before dispatch. It must not execute a
+    // command early, nor attempt the legacy four-argument overload on 2.0.
+    await api.query('BEGIN READ ONLY');
+    try {
+      for (const name of ['module.material', 'module.resource_material']) {
+        const metadata = await dispatchModuleQuery(api, name, {
+          moduleKey: manifest.moduleKey,
+          exportKey: 'requests.put',
+          kind: 'command',
+          resourceKey: 'reference-case-agent-requests',
+          operation: 'create',
+          idempotencyKey: 'proof-worker-key',
+        });
+        assert.deepEqual(metadata, { materials: [], maxBytes: 1048576 });
+      }
+    } finally {
+      await api.query('ROLLBACK');
+    }
+    await admin.query('BEGIN');
+    try {
+      await admin.query(
+        "INSERT INTO core.module_platform_contracts(major, minor, sha256) VALUES(2, 1, repeat('0',64))",
+      );
+      await admin.query('SET LOCAL ROLE agentdb_api');
+      await assert.rejects(
+        dispatchModuleQuery(admin, 'module.material', { idempotencyKey: 'unsupported-contract' }),
+        (error) => error.code === 'internal_error',
+      );
+    } finally {
+      await admin.query('ROLLBACK');
+    }
+    console.log('PASS read-only evidence preflight for approved commands and resources');
     const write = await call('requests.put', {
       requestId: 'fenced-proof',
       description: 'real fenced worker write',
