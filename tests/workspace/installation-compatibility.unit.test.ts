@@ -235,6 +235,40 @@ describe('installation compatibility evaluator', () => {
     });
   });
 
+  it.each([
+    ['schema', '20260301000000.0'],
+    ['api', '0/1.0'],
+    ['sdk', '1.0.1.12'],
+  ] as const)(
+    'rejects wrong-surface %s syntax in declarations and bounds: %s',
+    (surface, version) => {
+      const record = structuredClone(nine[0]!);
+      record.declared![surface] = version;
+      expect(evaluateInstallationCompatibility({ installations: [record] }, cohort)).toMatchObject({
+        allowed: false,
+        unknown: [record.installationId],
+        installations: [{ reasons: [{ surface, code: 'unparseable-version' }] }],
+      });
+      expect(() => assertInstallationsProtected({ installations: [record] }, cohort)).toThrow(
+        InstallationCompatibilityError,
+      );
+      for (const bound of ['floor', 'ceiling'] as const) {
+        const malformed = structuredClone(cohort);
+        malformed[surface][bound] = version;
+        const inventory = { installations: [nine[0]!] };
+        const report = evaluateInstallationCompatibility(inventory, malformed);
+        expect(report.allowed).toBe(false);
+        expect(report.evidence[nine[0]!.installationId]).toMatchObject({
+          outcome: 'unknown',
+          reasons: [{ surface, code: 'unparseable-version' }],
+        });
+        expect(() => assertInstallationsProtected(inventory, malformed)).toThrow(
+          InstallationCompatibilityError,
+        );
+      }
+    },
+  );
+
   it('accepts current manifest versions and retains named migration and numeric ordering semantics', () => {
     const { schema, api, sdk } = RELEASE_MANIFEST.components;
     const current: ProposedCohort = {
