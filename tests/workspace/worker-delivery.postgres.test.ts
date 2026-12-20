@@ -9,6 +9,7 @@ import { expect, it } from 'vitest';
 import { parseClaimResource } from '../../packages/contracts/src/claim-resource-parse.ts';
 import { applyModule } from '../../packages/deployment/src/index.ts';
 import { manifestDigest, parseModuleManifest } from '../../packages/module-kit/src/index.ts';
+import { storeOutput, grant, format } from './runtime-journal-artifacts.helpers.ts';
 import { startQueryWaitStack } from './query-wait-stack.helpers.ts';
 import { freeResourcePort } from './resource-abi-fixture.helpers.ts';
 
@@ -87,7 +88,7 @@ it('binds one continuation across restart and fences module authority across ten
       const started = await post('attempts/' + attemptId + '/executions', {});
       expect(started.status).toBe(201);
       const executionId = started.body['executionId'];
-      const checkpoint = async (value: string) => {
+      const checkpoint = async (value: string, runtime?: object) => {
         const payload = {
           format: 'agentdb.checkpoint.v2',
           resumeFormat: 'agentdb.checkpoint.v2',
@@ -95,6 +96,7 @@ it('binds one continuation across restart and fences module authority across ten
           completedActions: ['one'],
           pendingWaits: [],
           pendingActions: [],
+          ...(runtime ? { runtime } : {}),
         };
         const saved = await post('executions/' + executionId + '/checkpoints', { payload });
         expect(saved.status, JSON.stringify(saved.body)).toBe(201);
@@ -115,6 +117,101 @@ it('binds one continuation across restart and fences module authority across ten
         });
       return { key, work, checkpoint, park, executionId, command };
     };
+    const expire = async (attemptId: string) => {
+      await stack.expireFixtureAttempt(attemptId);
+      const lease = await stack.ownerQuery(
+        `UPDATE core.work_attempts a SET lease_expires_at=clock_timestamp()-interval '1 second'
+           FROM core.work_items i JOIN pgboss.job j ON j.id=i.job_id AND j.name=i.queue_name
+          WHERE a.tenant_id=$1 AND a.attempt_id=$2 AND a.tenant_id=i.tenant_id
+            AND a.work_item_id=i.work_item_id AND a.run_id=i.run_id AND a.generation=i.generation
+            AND i.lifecycle='claimed' AND a.lifecycle='active'
+            AND j.state='retry' AND j.retry_count=a.delivery_generation RETURNING j.id`,
+        [tenantA, attemptId],
+      );
+      expect(lease.rowCount).toBe(1);
+    };
+    // A forged latest checkpoint must roll back the fetch and lease fence.
+    // In particular, do not silently select the valid older checkpoint.
+    const rejectedDispatch = await admit();
+    const rejected = await start(rejectedDispatch);
+    await rejected.checkpoint('valid');
+    await rejected.checkpoint('foreign', {
+      format,
+      original_work_id: rejectedDispatch,
+      execution_id: randomUUID(),
+      identity: { tenant_id: tenantA, run_id: rejected.work.runId },
+      artifacts: [],
+    });
+    await expire(rejected.work.attemptId);
+    const refused = await stack.withOnlyFixtureDispatch(rejectedDispatch, () =>
+      claim(randomUUID()),
+    );
+    expect(refused.status).toBe(409);
+    expect(refused.body).toMatchObject({ code: 'invalid_transition' });
+    const fence = await stack.ownerQuery(
+      `SELECT a.lifecycle, i.generation, j.state FROM core.work_attempts a
+       JOIN core.work_items i USING(tenant_id,work_item_id,run_id)
+       JOIN pgboss.job j ON j.id=i.job_id AND j.name=i.queue_name
+       WHERE a.tenant_id=$1 AND a.attempt_id=$2`,
+      [tenantA, rejected.work.attemptId],
+    );
+    expect(fence.rows).toEqual([
+      { lifecycle: 'active', generation: rejected.work.generation, state: 'retry' },
+    ]);
+
+    const dispatch = await admit();
+    const crashed = await start(dispatch);
+    const committed = await crashed.command();
+    expect(committed.status).toBe(200);
+    await crashed.checkpoint('before');
+    const active = { resource: crashed.work, executionId: String(crashed.executionId) };
+    const index = await storeOutput(stack, active, '{"revision":2}');
+    const evidence = await storeOutput(stack, active, '{"result":"committed"}');
+    const unrelated = await storeOutput(stack, active, '{"result":"unrelated"}');
+    const saved = await crashed.checkpoint('committed', {
+      format,
+      execution_id: crashed.executionId,
+      original_work_id: dispatch,
+      identity: { tenant_id: tenantA, run_id: crashed.work.runId },
+      index,
+      artifacts: [grant(evidence)],
+    });
+    await stack.restartApi();
+    await expire(crashed.work.attemptId);
+    const retry = await start(dispatch);
+    expect(retry.work.generation).toBe(crashed.work.generation + 1);
+    expect(retry.work.attemptId).not.toBe(crashed.work.attemptId);
+    expect(retry.work.resume).toMatchObject({
+      checkpointId: saved.checkpointId,
+      priorExecutionId: crashed.executionId,
+    });
+    const text = (retry.work.resume!.delivery as { inlineUtf8: string }).inlineUtf8;
+    expect(JSON.parse(text)).toEqual(saved.payload);
+    expect(createHash('sha256').update(text).digest('hex')).toBe(retry.work.resume!.sha256);
+    const read = (id: string) =>
+      stack.get(
+        '/v1/worker/attempts/' + retry.work.attemptId + '/artifacts/' + id,
+        stack.workerAttempt(retry.work.token, randomUUID()),
+      );
+    expect((await read(index.id)).status).toBe(200);
+    expect((await read(evidence.id)).status).toBe(200);
+    expect((await read(unrelated.id)).status).toBe(404);
+    expect(await retry.command()).toEqual(committed);
+    // A fenced module command is a stale attempt. The replacement still owns
+    // the original receipt and must be able to replay it after the rejection.
+    expect(await crashed.command()).toMatchObject({
+      status: 409,
+      body: { code: 'stale_attempt', retryable: false },
+    });
+    expect(await retry.command()).toEqual(committed);
+    expect((await claim(crashed.key)).status).not.toBe(201);
+    const replay = await claim(retry.key);
+    expect(replay.status).toBe(201);
+    expect(replay.body).toMatchObject({
+      attemptId: retry.work.attemptId,
+      resume: retry.work.resume,
+    });
+
     const first = await start(await admit());
     const receipt = await first.command();
     expect(receipt.status, JSON.stringify(receipt.body)).toBe(200);

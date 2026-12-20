@@ -52,6 +52,7 @@ const BASELINE_IDENTITIES = [
   '20261220000500__approved_module_dispatch',
   '20261220000600__parented_model_spend',
   '20261220000700__worker_delivery',
+  '20261220000800__crash_redelivery',
 ];
 
 afterEach(async () => {
@@ -145,7 +146,11 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
           approvedModuleLoc += lines;
         } else if (migration.identity === '20261220000600__parented_model_spend') {
           spendLoc += lines;
-        } else if (migration.identity === '20261220000700__worker_delivery') {
+        } else if (
+          ['20261220000700__worker_delivery', '20261220000800__crash_redelivery'].includes(
+            migration.identity,
+          )
+        ) {
           deliveryLoc += lines;
         } else {
           predecessorLoc += lines;
@@ -191,7 +196,7 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       });
       expect(ready).toMatchObject({
         compatible: true,
-        currentVersion: '20261220000700',
+        currentVersion: '20261220000800',
         minRequiredVersion: RELEASE_MANIFEST.core.minRequiredVersion,
       });
 

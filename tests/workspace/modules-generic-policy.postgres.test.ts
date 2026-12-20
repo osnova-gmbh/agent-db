@@ -106,9 +106,14 @@ async function walk(dir: string): Promise<string[]> {
 }
 
 describe('modules/** carry no invoice-hardcoded policy logic', () => {
-  it('has no invoice enforcement point in SQL, and only the frozen 1.0.0 action enum in manifests', async () => {
+  it('limits the frozen approval enum to the two universal-policy.v1 output schemas', async () => {
     const files = await walk(join(repoRoot, 'modules'));
     expect(files.length).toBeGreaterThan(0);
+    const policy = join(repoRoot, 'modules', 'cogit-universal-policy');
+    const manifests = new Map([
+      [join(policy, 'manifest.json'), '2.0.0'],
+      [join(policy, 'legacy', '1.0.0', 'manifest.json'), '1.0.0'],
+    ]);
     for (const f of files) {
       if (!/\.(sql|json|ts|mjs|js)$/.test(f)) continue;
       const text = await readFile(f, 'utf8');
@@ -117,11 +122,28 @@ describe('modules/** carry no invoice-hardcoded policy logic', () => {
       }
       expect(text, f).not.toMatch(/enforcement_point\s*=\s*'invoice/i);
       if (text.includes('invoice.approve')) {
-        // Frozen legacy artifact: immutable cogit.universal-policy 1.0.0 output-schema enum only.
-        expect(f).toBe(join(repoRoot, 'modules', 'cogit-universal-policy', 'manifest.json'));
+        // Both bundle versions expose the same frozen response contract.
+        expect(manifests.has(f), f).toBe(true);
         expect(text.match(/invoice\.approve/g)).toHaveLength(1);
+        expect(JSON.parse(text)).toMatchObject({
+          moduleKey: 'cogit.universal-policy',
+          version: manifests.get(f),
+          exports: [
+            {
+              key: 'action.evaluate',
+              contractId: 'universal-policy.v1',
+              outputSchema: {
+                properties: {
+                  subject: { properties: { action: { enum: ['invoice.approve'] } } },
+                },
+              },
+            },
+          ],
+        });
+        manifests.delete(f);
       }
     }
+    expect(manifests.size).toBe(0);
   });
 });
 
