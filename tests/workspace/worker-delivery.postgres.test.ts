@@ -117,6 +117,22 @@ it('binds one continuation across restart and fences module authority across ten
     const old = await first.checkpoint('1');
     const latest = await first.checkpoint('2');
     expect((await first.park(old.checkpointId)).status).toBe(409);
+    // Fail binding after pg-boss has accepted the send. The same live lease
+    // must still be able to park, with no orphan job from the aborted send.
+    const jobs = async () =>
+      (
+        await stack.ownerQuery(
+          'SELECT id FROM pgboss.job WHERE name=(SELECT queue_name FROM core.work_items WHERE work_item_id=$1) ORDER BY id',
+          [first.work.workItemId],
+        )
+      ).rows;
+    const before = await jobs();
+    await stack.ownerQuery(
+      'ALTER TABLE core.work_items ADD CONSTRAINT fixture_reject_bind CHECK(parent_work_item_id IS NULL OR job_id IS NULL)',
+    );
+    expect((await first.park(latest.checkpointId)).status).toBe(500);
+    expect(await jobs()).toEqual(before);
+    await stack.ownerQuery('ALTER TABLE core.work_items DROP CONSTRAINT fixture_reject_bind');
     const parked = await first.park(latest.checkpointId);
     expect(parked.status, JSON.stringify(parked.body)).toBe(200);
     expect(parked.body).toMatchObject({
