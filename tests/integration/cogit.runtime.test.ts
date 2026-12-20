@@ -194,18 +194,17 @@ async function publishProbeCohort(
     expect(result.status, `${path}: ${JSON.stringify(result.body)}`).toBe(201);
     return result.body;
   };
-  const publisher = await admin(
-    '/v1/admin/publishers',
-    {
-      slug: suffix,
-      displayName: suffix,
-    },
-    'publisher',
+  // The shared seed created this tenant-A publisher before activating tenant B.
+  // Publish the packaged definition beneath that existing, unambiguous ancestry.
+  const publisher = await db.query(
+    'SELECT publisher_id FROM core.publishers WHERE tenant_id=$1 AND publisher_id=$2',
+    [ids['tenantA'], ids['publisher']],
   );
+  expect(publisher.rows).toHaveLength(1);
   const definition = await admin(
     '/v1/admin/agent-definitions',
     {
-      publisherId: publisher['publisherId'],
+      publisherId: publisher.rows[0].publisher_id,
       stableKey: suffix,
       displayName: suffix,
     },

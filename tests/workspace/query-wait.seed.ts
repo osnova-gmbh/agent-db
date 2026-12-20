@@ -19,17 +19,6 @@ export async function seedPublication(
     { expectedVersion: tenantA.body['version'] },
     platformHeaders('m3-act-a'),
   );
-  const tenantB = await post(
-    '/v1/admin/tenants',
-    { slug: 'query-wait-beta', displayName: 'Query Wait Beta' },
-    platformHeaders('m3-create-b'),
-  );
-  ids.tenantB = String(tenantB.body['tenantId']);
-  await post(
-    `/v1/admin/tenants/${ids.tenantB}/activate`,
-    { expectedVersion: tenantB.body['version'] },
-    platformHeaders('m3-act-b'),
-  );
   for (const [key, subject, kind, name] of [
     ['ada', 'ada', 'user', 'Ada'],
     ['bev', 'bev', 'user', 'Bev'],
@@ -50,15 +39,34 @@ export async function seedPublication(
     { tenantId: ids.tenantA, principalId: ids.ada, role: 'member' },
     platformHeaders('m3-mem-a'),
   );
-  await post(
-    '/v1/admin/memberships',
-    { tenantId: ids.tenantB, principalId: ids.bev, role: 'member' },
-    platformHeaders('m3-mem-b'),
-  );
   const pub = await post(
     '/v1/admin/publishers',
     { slug: 'osnova', displayName: 'Osnova' },
     platformHeaders('m3-pub'),
+  );
+  if (pub.status !== 201) {
+    throw new Error(
+      `Fixture publisher creation failed (${pub.status}): ${JSON.stringify(pub.body)}`,
+    );
+  }
+  ids.publisher = String(pub.body['publisherId']);
+  // The legacy publisher API can infer tenancy only while A is the sole active tenant.
+  // Keep B active for all subsequent publication ancestry and tenant-isolation checks.
+  const tenantB = await post(
+    '/v1/admin/tenants',
+    { slug: 'query-wait-beta', displayName: 'Query Wait Beta' },
+    platformHeaders('m3-create-b'),
+  );
+  ids.tenantB = String(tenantB.body['tenantId']);
+  await post(
+    `/v1/admin/tenants/${ids.tenantB}/activate`,
+    { expectedVersion: tenantB.body['version'] },
+    platformHeaders('m3-act-b'),
+  );
+  await post(
+    '/v1/admin/memberships',
+    { tenantId: ids.tenantB, principalId: ids.bev, role: 'member' },
+    platformHeaders('m3-mem-b'),
   );
   const def = await post(
     '/v1/admin/agent-definitions',
