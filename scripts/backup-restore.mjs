@@ -83,9 +83,9 @@ BEGIN
         SELECT 1 FROM pg_depend d
         JOIN pg_class parent ON parent.oid = d.refobjid
         JOIN pg_namespace parent_ns ON parent_ns.oid = parent.relnamespace
-        WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid
+        WHERE d.classid = 'pg_class'::regclass AND d.objid = c.oid AND d.objsubid = 0
           AND d.refclassid = 'pg_class'::regclass AND d.deptype IN ('a', 'i')
-          AND parent_ns.nspname IN ('core', 'pgboss')
+          AND parent.relkind IN ('r', 'p') AND parent_ns.oid = n.oid
       ))
       AND pg_get_userbyid(c.relowner) IS DISTINCT FROM CASE n.nspname
         WHEN 'core' THEN 'agentdb_owner'
