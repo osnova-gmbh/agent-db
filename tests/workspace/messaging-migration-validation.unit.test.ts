@@ -34,7 +34,7 @@ describe('isolated messaging migration preparation', () => {
       RELEASE_MANIFEST.core.migrations,
     );
     expect(proof.migrations.at(-1).identity).toBe(
-      '20261220000300__query_admission_and_claim_payload',
+      '20261220000400__recover_expired_delivery',
     );
     execFileSync(process.execPath, ['--check', join(snapshot, 'validate.cjs')]);
   });

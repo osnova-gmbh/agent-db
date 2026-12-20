@@ -176,19 +176,16 @@ export async function mutateQueueDelivery(
   return withQueueTransaction(
     pool,
     identity,
-    async ({ client, db, verifiedAttempt }) => {
-      let target: DeliveryTarget | undefined;
-      if (!verifiedAttempt) {
-        const row = await queryOne<{ target: DeliveryTarget }>(
-          client,
-          'SELECT core.queue_delivery_target($1::uuid,$2::uuid,$3) AS target',
-          [attemptId, identity.principalId, identity.attemptToken],
-        );
-        if (!row?.target || integer(row.target, 'attemptGeneration') !== generation) {
-          throw new CommandError('stale_attempt', 'generation');
-        }
-        target = row.target;
-      }
+    async ({ client, db }) => {
+      // Authentication alone does not settle the associated broker job.
+      const row = await queryOne<{ target: DeliveryTarget }>(
+        client,
+        'SELECT core.queue_delivery_target($1::uuid,$2::uuid,$3) AS target',
+        [attemptId, identity.principalId, identity.attemptToken],
+      );
+      if (!row?.target || integer(row.target, 'attemptGeneration') !== generation)
+        throw new CommandError('stale_attempt', 'generation');
+      const target = row.target;
       const result = await businessMutation(
         client,
         identity,

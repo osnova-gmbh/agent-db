@@ -11,12 +11,13 @@ export function dispatchProcessingEventsHttp(
   path: string,
   body: unknown,
   command: Command,
+  attemptToken?: string,
 ): Promise<{ status: number; body: unknown }> | undefined {
   const match = /^\/v1\/worker\/executions\/([0-9a-f-]{36})\/processing-events$/.exec(path);
   if (method === 'POST' && match)
     return command(
       'processing.events.record',
-      { executionId: match[1], ...parseRecordProcessingEventRequest(body) },
+      { executionId: match[1], attemptToken, ...parseRecordProcessingEventRequest(body) },
       201,
     );
   return undefined;

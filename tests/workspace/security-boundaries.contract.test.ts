@@ -289,6 +289,7 @@ describe('bootstrap and queue install contracts', () => {
       '20261220000100__publication_commands',
       '20261220000200__worker_and_module_control',
       '20261220000300__query_admission_and_claim_payload',
+      '20261220000400__recover_expired_delivery',
     ]);
   });
 

@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { queryOne, type SqlClient } from '../sql.js';
-import { getAuthorizedTimeline, type TimelineQuery } from './event-timelines.js';
+import { CommandError, queryOne, type SqlClient } from '../sql.js';
+import { type TimelineQuery } from './event-timelines.js';
 
 export async function acceptQuery(
   client: SqlClient,
@@ -38,13 +38,21 @@ export async function acceptQuery(
   return row?.cmd_accept_query ?? {};
 }
 
+// The query input artifact identifies its submitter. Do not expose another
+// member's work, even inside the same tenant.
 export async function getRun(client: SqlClient, runId: string): Promise<Record<string, unknown>> {
-  const row = await queryOne<{ cmd_get_run: Record<string, unknown> }>(
+  const row = await queryOne(
     client,
-    `SELECT core.cmd_get_run($1::uuid)`,
+    `SELECT r.run_id AS "runId",r.lifecycle,r.version::int AS version,
+    r.installation_id AS "installationId",r.version_id AS "versionId"
+    FROM core.runs r JOIN core.artifacts a USING(tenant_id,run_id)
+    WHERE r.tenant_id=core.current_tenant_id() AND core.current_scope()='tenant'
+      AND r.run_id=$1::uuid AND a.artifact_id=(r.input->>'artifactId')::uuid
+      AND a.created_by_principal_id=core.current_principal_id()`,
     [runId],
   );
-  return row?.cmd_get_run ?? {};
+  if (!row) throw new CommandError('not_found', 'run');
+  return row;
 }
 
 export async function getRunEvents(
@@ -52,19 +60,66 @@ export async function getRunEvents(
   runId: string,
   query?: TimelineQuery,
 ): Promise<Record<string, unknown>> {
-  return getAuthorizedTimeline(client, 'run', runId, query);
+  await getRun(client, runId);
+  const limit = query?.limit ?? 64;
+  const cursor = query?.after ?? '0';
+  if (!/^[0-9]{1,18}$/.test(cursor)) throw new CommandError('validation_failed', 'cursor');
+  const { rows } = await client.query(
+    `SELECT event_id AS "eventId", event_type AS "typeKey",
+   occurred_at AS "occurredAt", seq::text AS position, encode(payload_sha256,'hex') AS digest,
+   payload FROM core.events WHERE tenant_id=core.current_tenant_id() AND seq>$2::bigint
+   AND ((run_id=$1::uuid AND event_type IN ('runtime.audit','processing.stage'))
+     OR (payload->>'runId'=$1::text AND event_type IN ('run.accepted','attempt.completed')))
+   ORDER BY seq LIMIT $3`,
+    [runId, cursor, limit + 1],
+  );
+  const items = rows
+    .slice(0, limit)
+    .map(({ digest, position, ...event }) => ({
+      ...event,
+      position: Number(position),
+      typeVersion: 1,
+      classification: 'internal',
+      classificationRegistryVersion: 1,
+      retentionRegistryVersion: 1,
+      retentionProfileVersion: 1,
+      objectLinks: [],
+      streamKey: 'run:' + runId,
+      redaction: {
+        policyVersion: 1,
+        payloadRedacted: false,
+        linksRedacted: false,
+        payloadArtifactRedacted: false,
+        digest,
+      },
+    }));
+  return {
+    scopeId: runId,
+    scopeKind: 'run',
+    redactionPolicyVersion: 1,
+    items,
+    ...(rows.length > limit ? { after: rows[limit - 1]?.['position'] } : {}),
+  };
 }
 
 export async function getRunResult(
   client: SqlClient,
   runId: string,
 ): Promise<Record<string, unknown>> {
-  const row = await queryOne<{ cmd_get_run_result: Record<string, unknown> }>(
+  await getRun(client, runId);
+  const row = await queryOne(
     client,
-    `SELECT core.cmd_get_run_result($1::uuid)`,
+    `SELECT r.run_id AS "runId",r.lifecycle,a.artifact_id AS "resultArtifactId",
+    encode(a.content_sha256,'hex') AS sha256 FROM core.runs r JOIN core.artifacts a USING(tenant_id,run_id)
+    JOIN core.executions e ON e.tenant_id=r.tenant_id AND e.run_id=r.run_id
+       AND e.execution_id::text=a.metadata->>'executionId' AND e.status='succeeded'
+    WHERE r.tenant_id=core.current_tenant_id() AND r.run_id=$1::uuid AND r.lifecycle='succeeded'
+      AND a.status='finalized' AND encode(a.content_sha256,'hex')=r.output->>'sha256'
+    ORDER BY a.finalized_at DESC,a.artifact_id LIMIT 1`,
     [runId],
   );
-  return row?.cmd_get_run_result ?? {};
+  if (!row) throw new CommandError('not_found', 'result');
+  return row;
 }
 
 export async function cancelRun(
