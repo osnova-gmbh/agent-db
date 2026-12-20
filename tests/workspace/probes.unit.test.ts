@@ -184,7 +184,17 @@ describe('HTTP probes', () => {
   it('bounds shutdown while a readiness request is stalled', async () => {
     const port = await freePort();
     const pending = new Promise<never>(() => undefined);
-    const core = { query: vi.fn(() => pending) };
+    let signalStarted!: () => void;
+    const queriesStarted = new Promise<void>((resolve) => {
+      signalStarted = resolve;
+    });
+    let coreQueries = 0;
+    const core = {
+      query: vi.fn(() => {
+        if (++coreQueries === 3) signalStarted();
+        return pending;
+      }),
+    };
     const queue = { query: vi.fn(() => pending) };
     const probes = createProbeServer({
       service: 'api',
@@ -195,12 +205,14 @@ describe('HTTP probes', () => {
     });
     await probes.listen();
     const request = fetch(`http://127.0.0.1:${port}/ready`);
-    await vi.waitFor(() => expect(core.query).toHaveBeenCalledTimes(3));
+    const rejected = expect(request).rejects.toThrow();
+    await queriesStarted;
+    expect(core.query).toHaveBeenCalledTimes(3);
 
     const started = Date.now();
     await probes.close();
     expect(Date.now() - started).toBeLessThan(1_000);
-    await expect(request).rejects.toThrow();
+    await rejected;
   });
 
   it('never opens after shutdown wins a startup race', async () => {
