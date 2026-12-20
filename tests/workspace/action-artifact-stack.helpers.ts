@@ -59,6 +59,18 @@ export async function startActionArtifactStack(options: {
     },
   });
   const originalStop = stack.stop;
+  for (const [principalId, capability] of [
+    [stack.ids.agent, 'action.execute'],
+    [stack.ids.approver, 'universal.policy.target'],
+  ]) {
+    const grant = await stack.post(
+      `/v1/admin/tenants/${stack.ids.tenantA}/capability-grants`,
+      { principalId, capability, scope: { moduleKey: 'cogit.universal-policy' } },
+      platformHeaders(randomUUID()),
+    );
+    if (grant.status !== 201)
+      throw new Error('Action authority provisioning failed ' + JSON.stringify(grant.body));
+  }
   await stack.ownerQuery(
     `INSERT INTO core.capability_grants (tenant_id, grant_id, principal_id, capability, scope)
      VALUES ($1::uuid, gen_random_uuid(), $2::uuid, 'action.execute', '{}'::jsonb)`,

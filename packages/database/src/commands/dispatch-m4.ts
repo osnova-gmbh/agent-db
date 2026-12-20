@@ -1,3 +1,4 @@
+import { prepareProtectedAction, readProtectedAction } from './protected-actions.js';
 import { getClaimArtifact, getExecutionArtifactUpload } from './worker-artifacts.js';
 import {
   allocateArtifactUpload,
@@ -8,7 +9,6 @@ import {
 import { compileContextManifest, createContextItem, createContextManifest } from './context.js';
 import {
   compensateAction,
-  getAction,
   prepareAction,
   providerCallback,
   recoveryUnfreeze,
@@ -133,6 +133,7 @@ export function dispatchM4Command(
           [JSON.stringify(input), idempotencyKey, hash],
         ).then((row) => row?.result);
       }
+      if (input['executionId']) return prepareProtectedAction(client, input, idempotencyKey, hash);
       const action: {
         provider: string;
         credentialAccount: string;
@@ -217,7 +218,7 @@ export async function dispatchM4Query(
   if (name === 'worker.artifacts.upload.get') return getExecutionArtifactUpload(client, input);
   if (name === 'worker.artifacts.get') return getClaimArtifact(client, input);
   if (name === 'artifacts.upload.get') return getArtifactUpload(client, text(input, 'uploadId'));
-  if (name === 'actions.get') return getAction(client, text(input, 'actionId'));
+  if (name === 'actions.get') return readProtectedAction(client, text(input, 'actionId'));
   if (name === 'worker.actions.get') {
     const row = await queryOne<{ result: unknown }>(
       client,
