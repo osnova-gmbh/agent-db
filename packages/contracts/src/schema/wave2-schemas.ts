@@ -346,7 +346,8 @@ export const WAVE2_SCHEMAS: ContractSchemaRegistry = {
     {
       etag: NON_EMPTY_STRING(128),
       rules: { type: 'array', maxItems: 4096, items: OPEN_OBJECT },
+      ruleSets: { type: 'array', maxItems: 4096, items: OPEN_OBJECT },
     },
-    ['etag', 'rules'],
+    ['etag', 'rules', 'ruleSets'],
   ),
 };

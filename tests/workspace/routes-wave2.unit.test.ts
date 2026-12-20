@@ -108,11 +108,15 @@ describe('dispatchWave2Http', () => {
   });
 
   it('serves active business rules with a strong ETag and 304 on If-None-Match', async () => {
-    const fresh = harness({ notModified: false, etag: '"abc"', rules: [] });
+    const fresh = harness({ notModified: false, etag: '"abc"', rules: [], ruleSets: [] });
     const ok = await call(fresh, 'GET', '/v1/business-rules/active', undefined, {
       raw: { setKey: 'limits.spend' },
     });
-    expect(ok).toMatchObject({ status: 200, headers: { etag: '"abc"' } });
+    expect(ok).toMatchObject({
+      status: 200,
+      body: { rules: [], ruleSets: [] },
+      headers: { etag: '"abc"' },
+    });
     const cached = harness({ notModified: true, etag: '"abc"' });
     const notModified = await call(cached, 'GET', '/v1/business-rules/active', undefined, {
       inm: '"abc"',

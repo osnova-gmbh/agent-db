@@ -24,7 +24,7 @@ export const RELEASE_MANIFEST = {
     schema: '20261220000200__worker_and_module_control',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: '7827383e6e23114334cbfcbbac80180cdd889c47db532bd6bd59955385b1eb3a',
+    openapi: '58274ee0ed1f608029a67d47a6bfa044c91da04bd521318d7e03858f8b0721c3',
     sdk: '1/0.1.12',
   },
   api: {
@@ -83,7 +83,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: 'd163145996ad13c64268609c9c7cf9ef8c2655bb7886ed412b7cbc790d3ba2b1',
-    python: 'd469266d45596c57caeca19e959374f0dea6ebeb57473efcb7c2271ab84b7897',
+    typescript: '1fe4787881f2a92c696a613bac9c25afa2f403fa3c58b3d44dfa54fa89048a76',
+    python: 'c7b6da19a26a06e8ce78fe1e01f430694d01786e82c108874e158bebb2fc64c7',
   },
 } as const;

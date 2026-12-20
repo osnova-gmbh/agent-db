@@ -1,5 +1,6 @@
 import {
   createCommandPort,
+  bootstrapLocalTestAdmin,
   createWorkerResolver,
   createApiRequestUnitOfWork,
   withQueueTransaction,
@@ -129,6 +130,10 @@ describe('PG17 admin model prices and atomic installation successor (2B)', () =>
 
       const pool = new pg.Pool({ ...roleConfig('agentdb_api'), max: 4 });
       pool.on('error', () => undefined);
+      await Promise.all([bootstrapLocalTestAdmin(pool), bootstrapLocalTestAdmin(pool)]);
+      const { rows } = await pool.query(`SELECT principal_id FROM core.principal_identities
+        WHERE issuer = 'agentdb.local' AND subject = 'platform-admin'`);
+      expect(rows).toHaveLength(1);
       const listener = new pg.Client(roleConfig('agentdb_api'));
       await listener.connect();
       const notices: Row[] = [];

@@ -74,6 +74,7 @@ export {
   AUTH_REVOCATION_CHANNEL,
   DEFAULT_AUTH_CACHE_MAX_ENTRIES,
   DEFAULT_AUTH_CACHE_TTL_MS,
+  bootstrapLocalTestAdmin,
   createPrincipalMembershipDirectory,
   lookupPrincipalMemberships,
   type AuthRevocationNotification,

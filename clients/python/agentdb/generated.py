@@ -113,6 +113,7 @@ class ActivateTenantRequest:
 class ActiveBusinessRules:
     etag: str
     rules: list[dict[str, Any]]
+    ruleSets: list[dict[str, Any]]
 
 
 @dataclass(frozen=True)

@@ -25613,11 +25613,21 @@
               "additionalProperties": true,
               "maxProperties": 256
             }
+          },
+          "ruleSets": {
+            "type": "array",
+            "maxItems": 4096,
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "maxProperties": 256
+            }
           }
         },
         "required": [
           "etag",
-          "rules"
+          "rules",
+          "ruleSets"
         ]
       },
       "AddTaskDependencyRequest": {

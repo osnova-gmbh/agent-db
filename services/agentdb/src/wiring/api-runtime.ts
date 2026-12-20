@@ -5,6 +5,7 @@ import type {
   MessageTracer,
 } from '@agentdb/application';
 import {
+  bootstrapLocalTestAdmin,
   createApiRequestUnitOfWork,
   createWorkerResolver,
   createApiQueueDelivery,
@@ -137,6 +138,15 @@ export function buildApiRuntime(
     async start() {
       await startServiceTelemetry(telemetryRuntime);
       await pools.connect();
+      if (
+        config.mode === 'test' &&
+        config.oidc.issuer === 'agentdb.local' &&
+        [...testMappings.values()].some(
+          ({ issuer, subject }) => issuer === 'agentdb.local' && subject === 'platform-admin',
+        )
+      ) {
+        await bootstrapLocalTestAdmin(pools.core as Pool);
+      }
       await queue.start();
       await applyStartupRecoveryMode(pools.core as Pool, config.recoveryMode);
       await artifactStore.assertReady();
