@@ -261,7 +261,7 @@ describe('PG17 live trial path (T1444)', () => {
         expect(job['queue']).toBe(successor['queueName']);
         expect(job['data']).toEqual({
           dispatchId: accepted['dispatchId'],
-          businessKey: accepted['dispatchId'],
+          businessKey: `work:${accepted['dispatchId']}`,
         });
         expect((job['policy'] as Row)['priority']).toBeLessThan(0);
         // An idempotent replay returns the receipt without a second job.
