@@ -570,6 +570,61 @@ describe('PG17 admin model prices and atomic installation successor (2B)', () =>
           ).rows[0].claim,
         ).toBeNull();
       });
+      const runId = randomUUID(),
+        workId = randomUUID(),
+        jobId = randomUUID();
+      await withTenantGucTransaction(pool, platform, async (c) => {
+        await c.query(
+          `INSERT INTO core.runs(tenant_id,run_id,installation_id,definition_id,version_id)
+          VALUES($1,$2,$3,$4,$5)`,
+          [tenantId, runId, successor['installationId'], definitionId, successor['versionId']],
+        );
+        await c.query(
+          `INSERT INTO core.work_items(tenant_id,work_item_id,run_id,definition_id,queue_name,job_id)
+          VALUES($1,$2,$3,$4,$5,$6)`,
+          [tenantId, workId, runId, definitionId, successor['queueName'], jobId],
+        );
+      });
+      const claim = await withQueueTransaction(
+        queue,
+        identity,
+        async ({ client }) =>
+          (
+            await client.query('SELECT core.queue_claim_delivery($1,$2,0,$3,$4) AS result', [
+              workId,
+              jobId,
+              key,
+              Buffer.alloc(32),
+            ])
+          ).rows[0].result,
+      );
+      expect(claim).toMatchObject({ workItemId: workId, runId, generation: 1 });
+      const attempt = { ...identity, attemptId: claim.attemptId, attemptToken: claim.token };
+      const step = (name: string, extra: Row = {}) =>
+        createApiRequestUnitOfWork(pool).run(
+          attempt,
+          (s) =>
+            s.commands.execute({
+              name: 'worker.' + name,
+              input: {
+                attemptId: claim.attemptId,
+                generation: 1,
+                idempotencyKey: randomUUID(),
+                ...extra,
+              },
+            }) as Promise<Row>,
+        );
+      expect(await step('heartbeat')).toMatchObject({ alive: true });
+      const execution = await step('executions.start');
+      expect(
+        await step('executions.finish', {
+          executionId: execution['executionId'],
+          lifecycle: 'succeeded',
+        }),
+      ).toMatchObject({ lifecycle: 'succeeded' });
+      expect(await step('complete', { resultSha256: 'c'.repeat(64) })).toMatchObject({
+        lifecycle: 'completed',
+      });
       const cohort = {
         tenantId,
         installationId: successor['installationId'],

@@ -63,7 +63,7 @@ BEGIN
   IF result IS NOT NULL THEN RETURN result; END IF;
   INSERT INTO core.agent_definitions(tenant_id,definition_id,publisher_id,slug,stable_key,display_name,queue_name)
     VALUES(t,p_id,p_pub,CASE WHEN p_stable ~ '^[0-9]' THEN 'id-'||p_stable ELSE p_stable END,
-           p_stable,p_name,'svc.'||p_id);
+           p_stable,p_name,'agentdb.work.'||p_id);
   result := jsonb_build_object('definitionId',p_id,'publisherId',p_pub,'stableKey',p_stable,'displayName',p_name, 'status','active','version',1);
   PERFORM core.record_tenant_event(t, operation_name, result);
   PERFORM core.finish_idempotency(t, actor, operation_name, p_key, 201, result, operation_name, p_id);
