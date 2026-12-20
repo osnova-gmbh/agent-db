@@ -193,7 +193,13 @@ it('binds one continuation across restart and fences module authority across ten
     expect((await read(evidence.id)).status).toBe(200);
     expect((await read(unrelated.id)).status).toBe(404);
     expect(await retry.command()).toEqual(committed);
-    expect((await crashed.command()).status).toBe(401);
+    // A fenced module command is a stale attempt. The replacement still owns
+    // the original receipt and must be able to replay it after the rejection.
+    expect(await crashed.command()).toMatchObject({
+      status: 409,
+      body: { code: 'stale_attempt', retryable: false },
+    });
+    expect(await retry.command()).toEqual(committed);
     expect((await claim(crashed.key)).status).not.toBe(201);
     const replay = await claim(retry.key);
     expect(replay.status).toBe(201);
