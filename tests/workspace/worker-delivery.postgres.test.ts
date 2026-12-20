@@ -1,0 +1,209 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { expect, it } from 'vitest';
+import { parseClaimResource } from '../../packages/contracts/src/claim-resource-parse.ts';
+import { applyModule } from '../../packages/deployment/src/index.ts';
+import { manifestDigest, parseModuleManifest } from '../../packages/module-kit/src/index.ts';
+import { startQueryWaitStack } from './query-wait-stack.helpers.ts';
+import { freeResourcePort } from './resource-abi-fixture.helpers.ts';
+
+it('binds one continuation across restart and fences module authority across tenants', async () => {
+  const stack = await startQueryWaitStack({
+    project: 'delivery-' + randomUUID(),
+    port: await freeResourcePort(),
+    adminPort: await freeResourcePort(),
+  });
+  try {
+    const { tenantA, tenantB, installationA: installationId, agent } = stack.ids;
+    const bundlePath = fileURLToPath(new URL('./fixtures/reference-module-v2/', import.meta.url));
+    const manifest = parseModuleManifest(
+      JSON.parse(readFileSync(bundlePath + 'manifest.json', 'utf8')),
+    );
+    const digest = manifestDigest(manifest);
+    const { moduleKey } = manifest;
+    const workerExports = manifest.exports.filter((e) => e.callerKinds.includes('fenced_worker'));
+    const requirements = [
+      {
+        module_key: moduleKey,
+        version: manifest.version,
+        artifact_sha256: digest,
+        exports: workerExports.map((e) => ({
+          kind: e.kind,
+          key: e.key,
+          export_version: e.version,
+          contract_id: e.contractId,
+        })),
+      },
+    ];
+    const admin = await stack.ownerQuery(
+      "SELECT principal_id FROM core.principals WHERE kind='platform_admin' AND status='active'",
+    );
+    await applyModule(
+      { ...stack.apiConnection, user: 'agentdb_migrator' },
+      {
+        tenantId: tenantA!,
+        installationId: installationId!,
+        bundlePath,
+        approvedArtifactSha256: digest,
+        requirements,
+      },
+      [{ moduleKey, artifactSha256: digest }],
+      { principalId: admin.rows[0].principal_id },
+    );
+    const admit = async () => {
+      const result = await stack.post(
+        '/v1/queries',
+        { installationId, input: { text: 'continuation' } },
+        stack.ada(randomUUID()),
+      );
+      expect(result.status, JSON.stringify(result.body)).toBe(202);
+      return String(result.body['dispatchId']);
+    };
+    const claim = (key: string) =>
+      stack.post('/v1/worker/claims', { poolId: stack.ids.pool }, stack.worker('worker-1', key));
+    const start = async (dispatch: string) => {
+      const key = randomUUID();
+      const result = await stack.withOnlyFixtureDispatch(dispatch, () => claim(key));
+      expect(result.status, JSON.stringify(result.body)).toBe(201);
+      const work = parseClaimResource(result.body);
+      expect(work.effectiveCapabilities).toEqual(
+        ['reference_agent.read', 'reference_agent.write'].map((name) => ({
+          name,
+          scope: { moduleKey },
+        })),
+      );
+      const { generation, attemptId, token } = work;
+      const post = (path: string, body: object) =>
+        stack.post(
+          '/v1/worker/' + path,
+          { generation, ...body },
+          stack.workerAttempt(token, randomUUID()),
+        );
+      const started = await post('attempts/' + attemptId + '/executions', {});
+      expect(started.status).toBe(201);
+      const executionId = started.body['executionId'];
+      const checkpoint = async (value: string) => {
+        const payload = {
+          format: 'agentdb.checkpoint.v2',
+          resumeFormat: 'agentdb.checkpoint.v2',
+          cursor: { kind: 'proof', value },
+          completedActions: ['one'],
+          pendingWaits: [],
+          pendingActions: [],
+        };
+        const saved = await post('executions/' + executionId + '/checkpoints', { payload });
+        expect(saved.status, JSON.stringify(saved.body)).toBe(201);
+        return { checkpointId: saved.body['checkpointId'], payload };
+      };
+      const park = (checkpointId: unknown) =>
+        post('attempts/' + attemptId + '/park', { checkpointId });
+      const ex = workerExports.find((e) => e.key === 'requests.put')!;
+      const command = () =>
+        post('attempts/' + attemptId + '/modules/' + moduleKey + '/commands/' + ex.key, {
+          executionId,
+          moduleVersion: manifest.version,
+          artifactSha256: digest,
+          exportVersion: ex.version,
+          contractId: ex.contractId,
+          workerRequestId: 'one',
+          input: { requestId: 'one', description: 'once' },
+        });
+      return { key, work, checkpoint, park, executionId, command };
+    };
+    const first = await start(await admit());
+    const receipt = await first.command();
+    expect(receipt.status, JSON.stringify(receipt.body)).toBe(200);
+    const old = await first.checkpoint('1');
+    const latest = await first.checkpoint('2');
+    expect((await first.park(old.checkpointId)).status).toBe(409);
+    // Fail binding after pg-boss has accepted the send. The same live lease
+    // must still be able to park, with no orphan job from the aborted send.
+    const jobs = async () =>
+      (
+        await stack.ownerQuery(
+          'SELECT id FROM pgboss.job WHERE name=(SELECT queue_name FROM core.work_items WHERE work_item_id=$1) ORDER BY id',
+          [first.work.workItemId],
+        )
+      ).rows;
+    const before = await jobs();
+    await stack.ownerQuery(
+      'ALTER TABLE core.work_items ADD CONSTRAINT fixture_reject_bind CHECK(parent_work_item_id IS NULL OR job_id IS NULL)',
+    );
+    expect((await first.park(latest.checkpointId)).status).toBe(500);
+    expect(await jobs()).toEqual(before);
+    await stack.ownerQuery('ALTER TABLE core.work_items DROP CONSTRAINT fixture_reject_bind');
+    const parked = await first.park(latest.checkpointId);
+    expect(parked.status, JSON.stringify(parked.body)).toBe(200);
+    expect(parked.body).toMatchObject({
+      waiting: false,
+      priorExecutionId: first.executionId,
+      checkpointId: latest.checkpointId,
+    });
+    await stack.restartApi();
+    expect((await first.park(latest.checkpointId)).status).toBe(401);
+    const children = await stack.ownerQuery(
+      'SELECT i.work_item_id FROM core.work_items i JOIN pgboss.job j ON j.name=i.queue_name AND j.id=i.job_id WHERE i.tenant_id=$1 AND i.parent_work_item_id=$2',
+      [tenantA, first.work.workItemId],
+    );
+    expect(children.rows).toEqual([{ work_item_id: parked.body['successorDispatchId'] }]);
+    const next = await start(children.rows[0].work_item_id);
+    expect(next.work.attemptId).not.toBe(first.work.attemptId);
+    expect(next.work.resume).toMatchObject({
+      checkpointId: latest.checkpointId,
+      priorExecutionId: first.executionId,
+    });
+    const bytes = (next.work.resume!.delivery as { inlineUtf8: string }).inlineUtf8;
+    expect(JSON.parse(bytes)).toEqual(latest.payload);
+    expect(next.work.resume!.sha256).toBe(createHash('sha256').update(bytes).digest('hex'));
+    expect(await next.command()).toEqual(receipt);
+    for (const kind of ['human_decision', 'signal']) {
+      const held = await start(await admit());
+      const cp = await held.checkpoint(kind);
+      await stack.ownerQuery(
+        'INSERT INTO core.waits(tenant_id,run_id,work_item_id,attempt_id,wait_kind) VALUES($1,$2,$3,$4,$5)',
+        [tenantA, held.work.runId, held.work.workItemId, held.work.attemptId, kind],
+      );
+      expect((await held.park(cp.checkpointId)).body).toMatchObject({ waiting: true });
+      expect(
+        (
+          await stack.ownerQuery('SELECT 1 FROM core.work_items WHERE parent_work_item_id=$1', [
+            held.work.workItemId,
+          ])
+        ).rows,
+      ).toHaveLength(0);
+    }
+    const revoked = await stack.ownerQuery(
+      "UPDATE core.capability_grants SET revoked_at=clock_timestamp() WHERE tenant_id=$1 AND principal_id=$2 AND capability='reference_agent.write' AND scope=$3",
+      [tenantA, agent, { moduleKey }],
+    );
+    expect(revoked.rowCount).toBe(1);
+    await stack.ownerQuery(
+      "INSERT INTO core.capability_grants(tenant_id,principal_id,capability,scope) VALUES($1,$3,'reference_agent.write','{}'),($2,$3,'reference_agent.write',$4)",
+      [tenantA, tenantB, agent, { moduleKey }],
+    );
+    expect((await next.command()).status).toBe(404);
+    const ready = await stack.get(
+      '/v1/worker/module-readiness?installationId=' + installationId,
+      stack.worker('worker-1', randomUUID()),
+    );
+    expect(ready.body).toMatchObject({
+      ready: false,
+      failures: [{ moduleKey, code: 'missing_grant' }],
+    });
+    expect((await claim(next.key)).status).toBe(403);
+    const denied = await admit();
+    expect((await stack.withOnlyFixtureDispatch(denied, () => claim(randomUUID()))).status).toBe(
+      403,
+    );
+    expect(
+      (
+        await stack.ownerQuery('SELECT attempt_count FROM core.work_items WHERE work_item_id=$1', [
+          denied,
+        ])
+      ).rows,
+    ).toEqual([{ attempt_count: 0 }]);
+  } finally {
+    await stack.stop();
+  }
+}, 120000);

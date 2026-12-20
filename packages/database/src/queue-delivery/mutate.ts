@@ -5,6 +5,7 @@ import type {
   ApiTransactionalQueuePort,
   QueueSqlExecutor,
 } from '@agentdb/application';
+import { fairQueuePriority } from './fair-priority.js';
 import { createCommandPort } from '../commands/dispatch.js';
 import { CommandError, queryOne, type TransactionContextIdentity } from '../sql.js';
 import type { VerifiedAttemptRow } from '../attempt-credential.js';
@@ -194,6 +195,31 @@ export async function mutateQueueDelivery(
         input,
         idempotencyKey,
       );
+      // Park returns a single explicit child. Publish through the same SQL
+      // executor as predecessor settlement so either both jobs commit or neither does.
+      if (
+        action === 'park' &&
+        result &&
+        typeof result === 'object' &&
+        'successorDispatchId' in result
+      ) {
+        const dispatchId = field(result, 'successorDispatchId');
+        const priority = await fairQueuePriority(
+          client,
+          'core.queue_transaction_fair_priority($1::uuid)',
+          [dispatchId],
+        );
+        const jobId = await queue.send(
+          field(target, 'queueName'),
+          { dispatchId, businessKey: `work:${dispatchId}` },
+          { retryLimit: integer(target, 'retryLimit'), retryDelay: 1, priority },
+          db,
+        );
+        await client.query('SELECT core.queue_bind_transaction_job($1::uuid,$2::uuid)', [
+          dispatchId,
+          jobId,
+        ]);
+      }
       const dispatchesCreated = createdDispatchCount(result);
       if (dispatchesCreated > 0) {
         await bindNewQueueDispatches(client, queue, 'agentdb_queue_api', dispatchesCreated);

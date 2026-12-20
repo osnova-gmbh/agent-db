@@ -868,10 +868,10 @@ async function approvedV2(
               (bindingChanged || version !== m.version) && refs.some((r) => r['key'] === e.key),
           ))
             await c.query(
-              `INSERT INTO core.capability_grants(tenant_id,principal_id,capability)
-            SELECT tenant_id,principal_id,$3 FROM core.agent_installations i WHERE tenant_id=$1 AND installation_id=$2
-              AND NOT EXISTS(SELECT FROM core.capability_grants g WHERE g.tenant_id=i.tenant_id AND g.principal_id=i.principal_id AND g.capability=$3 AND g.scope='{}' AND g.revoked_at IS NULL)`,
-              [p.tenantId, p.installationId, e.capability],
+              `INSERT INTO core.capability_grants(tenant_id,principal_id,capability,scope)
+            SELECT tenant_id,principal_id,$3,jsonb_build_object('moduleKey',$4::text) FROM core.agent_installations i WHERE tenant_id=$1 AND installation_id=$2
+              AND NOT EXISTS(SELECT FROM core.capability_grants g WHERE g.tenant_id=i.tenant_id AND g.principal_id=i.principal_id AND g.capability=$3 AND g.scope=jsonb_build_object('moduleKey',$4::text) AND g.revoked_at IS NULL)`,
+              [p.tenantId, p.installationId, e.capability, m.moduleKey],
             );
         }
         const attemptId = randomUUID();

@@ -71,12 +71,12 @@ class CanonicalTransportTests(unittest.TestCase):
     def test_version_and_package_identity(self) -> None:
         response(200, version_payload())
         version = PublicApi(self.client).get_version()
-        self.assertEqual(agentdb_client.__version__, "0.2.19")
+        self.assertEqual(agentdb_client.__version__, "0.2.20")
         self.assertEqual(version.api, "0.1.0")
         self.assertEqual(version.to_dict()["schema"], version_payload()["schema"])
         self.assertEqual(
             version.to_dict()["schema"],
-            "20261220000600__parented_model_spend",
+            "20261220000700__worker_delivery",
         )
         self.assertEqual(version.sdk, "1/0.1.12")
         self.assertEqual(Handler.requests[0][2]["X-AgentDb-Api-Version"], "0.1.0")
@@ -92,7 +92,8 @@ class CanonicalTransportTests(unittest.TestCase):
     def test_rejects_other_timestamp_schema_heads(self) -> None:
         for schema in (
             "20261220000400__recover_expired_delivery",
-            "20261220000600__unreviewed_future_head",
+            "20261220000600__parented_model_spend",
+            "20261220000800__unreviewed_future_head",
         ):
             with self.subTest(schema=schema):
                 incompatible = version_payload()
