@@ -1,18 +1,20 @@
 {
-  "formatVersion": 1,
+  "formatVersion": 2,
   "moduleKey": "cogit.universal-policy",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "platform": {
-    "minSchema": 211,
-    "maxSchema": 999999
+    "contract": {
+      "major": 2,
+      "minor": 0
+    }
   },
   "upgradeFrom": [],
   "retention": "preserve",
   "migrations": [
     {
-      "id": "000001__universal_policy",
-      "path": "migrations/000001__universal_policy.sql",
-      "sha256": "34aa408884921bacc0b2c495820d43df1c389840454b1448e92acb0b09828341"
+      "id": "000002__protected_action",
+      "path": "migrations/000002__protected_action.sql",
+      "sha256": "6940a09ec6551a41d277253eb7cfc70339afc6443f9792d70a7219b79c1fb661"
     }
   ],
   "files": [],
@@ -334,10 +336,10 @@
           "expiresAt"
         ]
       },
-      "functionName": "universal_policy_evaluate",
-      "callerKinds": ["tenant_client", "fenced_worker"],
+      "functionName": "protected_action_evaluate",
+      "callerKinds": ["fenced_worker"],
       "capability": "universal.policy.evaluate",
-      "policyScope": "tenant_module",
+      "policyScope": "installation",
       "requiredPolicies": []
     }
   ],

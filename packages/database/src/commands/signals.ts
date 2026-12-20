@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { CommandError, queryOne, queryRows, type SqlClient } from '../sql.js';
+import pg from 'pg';
+import { CommandError, queryOne, throwIfPostgres, type SqlClient } from '../sql.js';
 
 export const SIGNAL_INSTANCE_V2_CONTRACT_VERSION = 'agentdb.signal-instance.v2' as const;
 export const SIGNAL_NOTIFY_CHANNEL = 'agentdb_signals' as const;
@@ -318,7 +319,7 @@ export function resolveSignalVisibilityTier(input: {
   return TIER_RANK[requested] >= TIER_RANK[minimum] ? requested : minimum;
 }
 
-interface RawSignalDbRow extends Record<string, unknown> {
+interface RawSignalDbRow<Hash = Buffer> extends Record<string, unknown> {
   tenant_id: string;
   signal_id: string;
   contract_version: SignalContractVersion;
@@ -338,7 +339,7 @@ interface RawSignalDbRow extends Record<string, unknown> {
   normalized_code: string;
   details: Record<string, unknown>;
   provenance: Record<string, unknown>;
-  output_hash: Buffer;
+  output_hash: Hash;
   classification: SignalClassification;
   retention: Record<string, unknown>;
   status: SignalStatus;
@@ -930,15 +931,37 @@ export async function listSignalsForRole(
   }
 
   values.push(limit);
-  const rows = await queryRows<RawSignalDbRow>(
-    client,
-    `SELECT *
-       FROM core.signals
+  const from = `FROM core.signals s
       WHERE ${conditions.join(' AND ')}
       ORDER BY recorded_at DESC, signal_id DESC
-      LIMIT $${values.length}`,
-    values,
-  );
+      LIMIT $${values.length}`;
+  // Bound prepared statements to the three fixed visibility predicates.
+  // Optional filters keep their parameterized, unnamed plans.
+  let rows: RawSignalDbRow[];
+  try {
+    if (client instanceof pg.Client && values.length === 2) {
+      const visibility =
+        query.role === 'worker' || query.role === 'orchestrator' ? query.role : 'full';
+      // A single composite JSON column avoids describing and parsing every
+      // field individually. Decode bytea with the same parser as SELECT *.
+      const result = await client.query<{
+        to_json: RawSignalDbRow<string>;
+      }>({
+        name: `signals-list-json-v1-${visibility}`,
+        text: `SELECT to_json(s) ${from}`,
+        values,
+      });
+      const decodeHash = pg.types.getTypeParser(pg.types.builtins.BYTEA);
+      rows = result.rows.map(({ to_json }) => ({
+        ...to_json,
+        output_hash: decodeHash(to_json.output_hash),
+      }));
+    } else {
+      rows = (await client.query<RawSignalDbRow>(`SELECT * ${from}`, values)).rows;
+    }
+  } catch (error) {
+    throwIfPostgres(error);
+  }
 
   const projected: ProjectedSignalRow[] = [];
   for (const row of rows) {

@@ -870,6 +870,9 @@ describe('Subprocess integration tests for all four native adapters (--codex, --
     const badDigest = '0'.repeat(64);
     const signalLog = join(dir, 'tamper-signals.jsonl');
 
+    const tampered = join(dir, 'modified.pyc');
+    writeFileSync(tampered, Buffer.concat([readFileSync(gate), Buffer.from('modified')]));
+
     // 1. Mismatched --expect-digest fails closed in each target's native output shape
     const validEvents: Record<NativeAdapterTarget, string> = {
       codex: JSON.stringify({
@@ -889,31 +892,40 @@ describe('Subprocess integration tests for all four native adapters (--codex, --
     };
 
     for (const target of NATIVE_ADAPTER_TARGETS) {
-      const res = runNativeGate(gate, validEvents[target], [
+      const modified = runNativeGate(tampered, validEvents[target], [
+        `--${target}`,
+        '--expect-digest',
+        bundle.compiled.hookSpecDigest,
+        '--expect-script-sha256',
+        bundle.gate.bytecodeSha256!,
+      ]);
+      const mismatched = runNativeGate(gate, validEvents[target], [
         `--${target}`,
         '--expect-digest',
         badDigest,
         '--signal-log',
         signalLog,
       ]);
-      expect(res.status, target).toBe(0);
-      const parsed = JSON.parse(res.stdout) as Record<string, unknown>;
-      if (target === 'codex' || target === 'claude') {
-        expect(
-          (parsed['hookSpecificOutput'] as Record<string, unknown>)['permissionDecision'],
-        ).toBe('deny');
-        expect(
-          String(
-            (parsed['hookSpecificOutput'] as Record<string, unknown>)['permissionDecisionReason'],
-          ),
-        ).toContain('wall.integrity_tampered');
-      } else if (target === 'agy') {
-        expect(parsed['decision']).toBe('deny');
-        expect(String(parsed['reason'])).toContain('wall.integrity_tampered');
-      } else {
-        expect(parsed['block']).toBe(true);
-        expect(parsed['terminate']).toBe(true);
-        expect(parsed['rule_id']).toBe('wall.integrity_tampered');
+      for (const res of [modified, mismatched]) {
+        expect(res.status, target).toBe(0);
+        const parsed = JSON.parse(res.stdout) as Record<string, unknown>;
+        if (target === 'codex' || target === 'claude') {
+          expect(
+            (parsed['hookSpecificOutput'] as Record<string, unknown>)['permissionDecision'],
+          ).toBe('deny');
+          expect(
+            String(
+              (parsed['hookSpecificOutput'] as Record<string, unknown>)['permissionDecisionReason'],
+            ),
+          ).toContain('wall.integrity_tampered');
+        } else if (target === 'agy') {
+          expect(parsed['decision']).toBe('deny');
+          expect(String(parsed['reason'])).toContain('wall.integrity_tampered');
+        } else {
+          expect(parsed['block']).toBe(true);
+          expect(parsed['terminate']).toBe(true);
+          expect(parsed['rule_id']).toBe('wall.integrity_tampered');
+        }
       }
     }
 
@@ -1047,7 +1059,25 @@ describe('Subprocess integration tests for all four native adapters (--codex, --
       expect(inProcMedians[target], `in-process median ms for ${target}`).toBeLessThan(5);
     }
 
-    // Full subprocess latency check across all 4 targets
+    if (process.env['AGENTDB_HOOK_TIMINGS']) {
+      for (const args of [
+        ['-c', 'pass'],
+        [gate, '--self-check', '--expect-digest', digest, '--expect-script-sha256', sha],
+      ]) {
+        const samplesMs: number[] = [];
+        for (let i = 0; i < 15; i += 1) {
+          const start = performance.now();
+          const result = spawnSync(PYTHON_BIN, ['-I', '-S', ...args], { encoding: 'utf8' });
+          samplesMs.push(performance.now() - start);
+          expect(result.status).toBe(0);
+        }
+        samplesMs.sort((a, b) => a - b);
+        console.info(JSON.stringify({ probe: args[1], samplesMs, medianMs: samplesMs[7] }));
+      }
+    }
+
+    // Collect all four distributions before asserting the latency budget.
+    const medians = new Map<NativeAdapterTarget, number>();
     for (const target of NATIVE_ADAPTER_TARGETS) {
       // Warm up once
       const warm = runNativeGate(gate, eventsByTarget[target], [
@@ -1075,6 +1105,14 @@ describe('Subprocess integration tests for all four native adapters (--codex, --
       }
       samplesMs.sort((a, b) => a - b);
       const medianMs = samplesMs[Math.floor(samplesMs.length / 2)]!;
+      medians.set(target, medianMs);
+      if (process.env.CI || process.env['AGENTDB_HOOK_TIMINGS']) {
+        console.info(
+          JSON.stringify({ target, samplesMs, medianMs, inProcess: inProcMedians[target] }),
+        );
+      }
+    }
+    for (const [target, medianMs] of medians) {
       if (process.platform === 'linux') {
         // CI enforces the 20 ms target; shared agent containers outside CI get 50 ms.
         expect(medianMs, `Linux subprocess median ms for ${target}`).toBeLessThan(

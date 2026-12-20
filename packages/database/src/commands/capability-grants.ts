@@ -1,3 +1,4 @@
+import { grantPolicyCapability } from './protected-actions.js';
 import type { SqlClient } from '../sql.js';
 import { queryOne } from '../sql.js';
 
@@ -9,6 +10,8 @@ export async function dispatchCapabilityGrantCommand(
 ): Promise<unknown> {
   const create = name === 'admin.capability-grants.create';
   if (!create && name !== 'admin.capability-grants.revoke') return undefined;
+  if (create && ['action.execute', 'universal.policy.target'].includes(String(input['capability'])))
+    return grantPolicyCapability(client, input, hash);
   const row = await queryOne<{ result: unknown }>(
     client,
     create

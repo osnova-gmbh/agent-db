@@ -271,6 +271,87 @@ describe('PG17 Wave 1 HTTP routes through wave1-http.ts', () => {
         const otherTenantSignals = await httpB('GET', '/v1/signals', undefined, { role: 'owner' });
         expect(itemsOf(otherTenantSignals.body)).toHaveLength(0);
 
+        // Compare the composite row with the ordinary filtered query, including
+        // bytea, timestamps, arrays and nested JSON for each projection.
+        for (const role of ['owner', 'orchestrator', 'worker', 'auditor']) {
+          const full = await httpA('GET', '/v1/signals', undefined, { role });
+          const filtered = await httpA('GET', '/v1/signals', undefined, {
+            role,
+            requestId: 'req-w1-1',
+          });
+          expect(full).toEqual(filtered);
+        }
+
+        // Saturate the pool and reuse each prepared plan across tenant boundaries.
+        await Promise.all(
+          Array.from({ length: 60 }, async (_, i) => {
+            const role = ['owner', 'worker', 'orchestrator'][i % 3]!;
+            const result = await (i % 2 ? httpA : httpB)('GET', '/v1/signals', undefined, { role });
+            expect(result.status).toBe(200);
+            const items = itemsOf(result.body);
+            if (i % 2 === 0) {
+              expect(items).toEqual([]);
+            } else {
+              expect(items).toMatchObject([{ signalId, viewRole: role }]);
+              if (role === 'worker') expect(items[0]).not.toHaveProperty('sourceIdentity');
+              else expect(items[0]).toHaveProperty('sourceIdentity');
+            }
+          }),
+        );
+
+        const ctx = {
+          scope: 'tenant' as const,
+          tenantId: tenantA,
+          principalId: principal,
+          groupIds: [randomUUID()],
+        };
+        let ran = false;
+        await expect(
+          withReadOnlyTenantGucTransaction(
+            apiPool,
+            { ...ctx, tenantId: 'bad\0value' },
+            async () => {
+              ran = true;
+            },
+          ),
+        ).rejects.toMatchObject({ code: '22021' });
+        expect(ran).toBe(false);
+        await expect(
+          withReadOnlyTenantGucTransaction(apiPool, ctx, (c) =>
+            c.query('UPDATE core.signals SET status = status WHERE false'),
+          ),
+        ).rejects.toMatchObject({ code: 'permission_denied' });
+        await expect(
+          withReadOnlyTenantGucTransaction(apiPool, ctx, async (c) => {
+            await c.query('SELECT 1/0').catch(() => undefined);
+          }),
+        ).rejects.toThrow('Read transaction did not commit');
+
+        await execAdminSql(containerName, 'REVOKE SELECT ON core.signals FROM agentdb_api');
+        try {
+          await expect(
+            httpA('GET', '/v1/signals', undefined, { role: 'owner' }),
+          ).rejects.toMatchObject({ code: 'internal_error' });
+        } finally {
+          await execAdminSql(containerName, 'GRANT SELECT ON core.signals TO agentdb_api');
+        }
+        expect(
+          itemsOf((await httpA('GET', '/v1/signals', undefined, { role: 'owner' })).body),
+        ).toMatchObject([{ signalId }]);
+
+        const sessions = await Promise.all(Array.from({ length: 4 }, () => apiPool.connect()));
+        try {
+          for (const client of sessions) {
+            expect(client.getTransactionStatus()).toBe('I');
+            const check =
+              await client.query(`SELECT nullif(current_setting('agentdb.' || key, true), '') AS value
+              FROM unnest(ARRAY['scope', 'tenant_id', 'principal_id', 'group_ids']) AS key`);
+            expect(check.rows.map((row) => row.value)).toEqual([null, null, null, null]);
+          }
+        } finally {
+          for (const client of sessions) client.release();
+        }
+
         // Evolution ledger: learnings and experiments create and list with typed filters.
         const learning = await httpA('POST', '/v1/evolution/learnings', {
           proposalKey: 'w1-prompt-refinement',

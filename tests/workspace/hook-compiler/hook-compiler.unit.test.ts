@@ -696,6 +696,7 @@ describe('Compiled Python hook gate subprocess verification (python -I -S)', () 
     // 7. Raw core.* DML wall (including SQL comment bypass attempt)
     const coreTableDml = [
       'DELETE FROM core.runs WHERE id = 1',
+      'UPDATE ONLY "CoRe" . "events" SET id = 1',
       'UPDATE "core"."events" SET status = \'done\'',
       'INSERT INTO core.actions(id) VALUES (1)',
       'DELETE /* bypass */ FROM core.runs WHERE true',
