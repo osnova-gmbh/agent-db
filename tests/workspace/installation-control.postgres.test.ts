@@ -24,6 +24,7 @@ import {
 import { runCoreMigrations } from '../../packages/db-core/src/migration/index.ts';
 import { withTenantGucTransaction } from '../../packages/database/src/signals.ts';
 import { dispatchInstallationControlCommand } from '../../packages/database/src/commands/installation-control.ts';
+import { acceptQuery } from '../../packages/database/src/commands/query-run.ts';
 import {
   parseInstallationSuccessorRequest,
   parsePublishModelPriceRequest,
@@ -576,21 +577,27 @@ describe('PG17 admin model prices and atomic installation successor (2B)', () =>
           ).rows[0].claim,
         ).toBeNull();
       });
-      const runId = randomUUID(),
-        workId = randomUUID(),
-        jobId = randomUUID();
-      await withTenantGucTransaction(pool, platform, async (c) => {
-        await c.query(
-          `INSERT INTO core.runs(tenant_id,run_id,installation_id,definition_id,version_id)
-          VALUES($1,$2,$3,$4,$5)`,
-          [tenantId, runId, successor['installationId'], definitionId, successor['versionId']],
-        );
-        await c.query(
-          `INSERT INTO core.work_items(tenant_id,work_item_id,run_id,definition_id,queue_name,job_id)
-          VALUES($1,$2,$3,$4,$5,$6)`,
-          [tenantId, workId, runId, definitionId, successor['queueName'], jobId],
-        );
-      });
+      const jobId = randomUUID();
+      const { runId, workItemId: workId } = await withQueueTransaction(
+        queue,
+        {
+          scope: 'tenant',
+          tenantId,
+          principalId: actorPrincipalId,
+          requestId: randomUUID(),
+          correlationId: randomUUID(),
+        },
+        async ({ client }) => {
+          const admitted = await acceptQuery(client, {
+            installationId: String(successor['installationId']),
+            inputText: 'Exercise the rotated worker',
+            idempotencyKey: randomUUID(),
+            requestHash: Buffer.alloc(32),
+          });
+          await client.query('SELECT core.queue_bind_job($1,$2)', [admitted.workItemId, jobId]);
+          return admitted;
+        },
+      );
       const claim = await withQueueTransaction(
         queue,
         identity,
@@ -604,7 +611,12 @@ describe('PG17 admin model prices and atomic installation successor (2B)', () =>
             ])
           ).rows[0].result,
       );
-      expect(claim).toMatchObject({ workItemId: workId, runId, generation: 1 });
+      expect(claim).toMatchObject({
+        workItemId: workId,
+        runId,
+        generation: 1,
+        modelSpend: { installationId: successor['installationId'], cap: '0.000000000000' },
+      });
       const attempt = { ...identity, attemptId: claim.attemptId, attemptToken: claim.token };
       const step = (name: string, extra: Row = {}) =>
         createApiRequestUnitOfWork(pool).run(

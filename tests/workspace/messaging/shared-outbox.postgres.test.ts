@@ -4,6 +4,7 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { ApiTransactionalQueuePort, RequestIdentity } from '@agentdb/application';
 import { createExternalMessageBackend } from '@agentdb/database';
+import { RELEASE_MANIFEST } from '../../../packages/platform-runtime/src/release-manifest.ts';
 import {
   ROLE_CANARY_ENV,
   databaseHardenStatements,
@@ -92,7 +93,7 @@ describe('shared cross-caller outbox messaging and 15-minute pg-boss retention (
       },
       { mode: 'up' },
     );
-    expect(migrated.applied).toHaveLength(17);
+    expect(migrated.applied.map((row) => row.identity)).toEqual(RELEASE_MANIFEST.core.migrations);
 
     for (const sql of queueInstallPreludeStatements()) {
       await composeQuery(sql, { paths, env });
