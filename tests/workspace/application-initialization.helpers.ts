@@ -57,6 +57,10 @@ export async function startFreshApplicationDeployment(): Promise<FreshApplicatio
     });
     await runCoreMigrations(root, config, { mode: 'up' });
     await observer.connect();
+    await observer.query(
+      "INSERT INTO core.principals(principal_id,kind,display_name) VALUES($1,'platform_admin','Deployment fixture administrator')",
+      [deploymentPrincipal],
+    );
     const resolveOperator = async (subject: string): Promise<string> => {
       const principalId = randomUUID();
       await observer.query('BEGIN');

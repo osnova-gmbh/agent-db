@@ -90,6 +90,9 @@ try {
     { ...base, user: 'agentdb_migrator', password: 'CANARY_t1523_local_roles' },
     { mode: 'up' },
   );
+  await admin.query(
+    "INSERT INTO core.principals(principal_id,kind,display_name) VALUES('11111111-1111-1111-1111-111111111111','platform_admin','Deployment proof actor')",
+  );
   const snapshot = MODULE_PLATFORM_CONTRACT_SNAPSHOTS.find((s) => s.major === 2 && s.minor === 0);
   assert(snapshot);
   assert.deepEqual(
@@ -185,21 +188,58 @@ try {
   };
   const approvals = [{ moduleKey: manifest.moduleKey, artifactSha256: digest }];
   const migrator = { ...base, user: 'agentdb_migrator', password: 'CANARY_t1523_local_roles' };
-  assert.equal((await planModule(migrator, input, approvals)).status, 'ready');
-  await assert.rejects(applyModule(migrator, input, []), /permission_denied/);
-  const installed = await applyModule(migrator, input, approvals);
-  assert.equal(installed.reused, false);
-  const inspection = await inspectModules(migrator, {
-    tenantId: id.tenant,
-    moduleKey: manifest.moduleKey,
-    attemptId: installed.attemptId,
+  await assert.rejects(planModule(migrator, input, approvals), /authentication_required/);
+  await assert.rejects(
+    planModule(migrator, input, approvals, { principalId: id.actor }),
+    /permission_denied/,
+  );
+  assert.equal(
+    (
+      await planModule(migrator, input, approvals, {
+        principalId: '11111111-1111-1111-1111-111111111111',
+      })
+    ).status,
+    'ready',
+  );
+  await assert.rejects(
+    applyModule(migrator, input, [], { principalId: '11111111-1111-1111-1111-111111111111' }),
+    /permission_denied/,
+  );
+  const installed = await applyModule(migrator, input, approvals, {
+    principalId: '11111111-1111-1111-1111-111111111111',
   });
+  assert.equal(installed.reused, false);
+  assert.equal(
+    (
+      await admin.query(
+        'SELECT approved_by FROM core.module_versions WHERE module_key=$1 AND version=$2',
+        [manifest.moduleKey, manifest.version],
+      )
+    ).rows[0].approved_by,
+    '11111111-1111-1111-1111-111111111111',
+  );
+  const inspection = await inspectModules(
+    migrator,
+    {
+      tenantId: id.tenant,
+      moduleKey: manifest.moduleKey,
+      attemptId: installed.attemptId,
+    },
+    { principalId: '11111111-1111-1111-1111-111111111111' },
+  );
   assert.equal(inspection.modules[0].artifactSha256, digest);
   assert.equal(inspection.modules[0].status, 'installed');
   assert.equal(inspection.attempts[0].attemptId, installed.attemptId);
   assert.equal(inspection.attempts[0].targetVersion, manifest.version);
   console.log('PASS durable installation receipt and operator inspection');
-  assert.equal((await applyModule(migrator, input, approvals)).reused, true);
+  assert.equal(
+    (
+      await applyModule(migrator, input, approvals, {
+        principalId: '11111111-1111-1111-1111-111111111111',
+      })
+    ).reused,
+    true,
+  );
   console.log('PASS exact approval, installation and repeat installation');
   await admin.query(
     "INSERT INTO core.runs(tenant_id,run_id,installation_id,definition_id,version_id,lifecycle) VALUES($1,$2,$3,$4,$5,'running')",
@@ -382,7 +422,9 @@ try {
       },
     ];
     await assert.rejects(
-      applyModule(migrator, { ...input, requirements: reducedRequirements }, approvals),
+      applyModule(migrator, { ...input, requirements: reducedRequirements }, approvals, {
+        principalId: '11111111-1111-1111-1111-111111111111',
+      }),
       (e) =>
         e.code === 'validation_failed' &&
         e.detail === 'module binding replacement requires drained runs',
@@ -497,7 +539,9 @@ try {
     );
     await assert.rejects(call('requests.get', { objectId: write.objectId }), /permission_denied/);
     console.log('PASS revoked capability rejected');
-    await applyModule(migrator, input, approvals);
+    await applyModule(migrator, input, approvals, {
+      principalId: '11111111-1111-1111-1111-111111111111',
+    });
     await assert.rejects(call('requests.get', { objectId: write.objectId }), /permission_denied/);
     console.log('PASS repeat installation preserves a revoked capability');
 
@@ -527,6 +571,7 @@ try {
       migrator,
       { tenantId: otherTenant, bundlePath, approvedArtifactSha256: digest },
       approvals,
+      { principalId: '11111111-1111-1111-1111-111111111111' },
     );
     await api.query('BEGIN');
     await api.query(
@@ -592,7 +637,10 @@ try {
       );
       const started = Date.now();
       await assert.rejects(
-        planModule(migrator, input, approvals, { timeoutMs: 100 }),
+        planModule(migrator, input, approvals, {
+          ...{ timeoutMs: 100 },
+          principalId: '11111111-1111-1111-1111-111111111111',
+        }),
         /deployment_busy/,
       );
       assert(Date.now() - started < 3000, 'bounded activation row wait');
@@ -618,6 +666,7 @@ try {
             requirements: [{ ...requirements[0], artifact_sha256: changedDigest }],
           },
           [{ moduleKey: changed.moduleKey, artifactSha256: changedDigest }],
+          { principalId: '11111111-1111-1111-1111-111111111111' },
         ),
         (e) => e.code === 'validation_failed' && e.detail === 'immutable module artifact',
       );
@@ -639,6 +688,7 @@ try {
             migrator,
             { tenantId: id.tenant, bundlePath: scratch, approvedArtifactSha256: collisionDigest },
             [{ moduleKey: collision.moduleKey, artifactSha256: collisionDigest }],
+            { principalId: '11111111-1111-1111-1111-111111111111' },
           ),
           (e) => e.code === 'validation_failed' && e.detail === 'module interface collision',
         );
@@ -678,7 +728,9 @@ try {
         { moduleKey: upgrade.moduleKey, artifactSha256: manifestDigest(upgrade) },
       ];
       await assert.rejects(
-        applyModule(migrator, candidateInput(), candidateApproval()),
+        applyModule(migrator, candidateInput(), candidateApproval(), {
+          principalId: '11111111-1111-1111-1111-111111111111',
+        }),
         (e) =>
           e.code === 'validation_failed' && e.detail === 'module replacement requires drained runs',
       );
@@ -699,7 +751,9 @@ try {
         [id.tenant, id.execution],
       );
       await assert.rejects(
-        applyModule(migrator, candidateInput(), candidateApproval()),
+        applyModule(migrator, candidateInput(), candidateApproval(), {
+          principalId: '11111111-1111-1111-1111-111111111111',
+        }),
         (e) => e.code === 'validation_failed' && e.detail === 'module catalog table integrity',
       );
       assert.equal(
@@ -739,7 +793,10 @@ try {
         );
         await assert.rejects(
           applyModule(migrator, { ...input, requirements: reducedRequirements }, approvals, {
-            timeoutMs: 100,
+            ...{
+              timeoutMs: 100,
+            },
+            principalId: '11111111-1111-1111-1111-111111111111',
           }),
           /deployment_busy/,
         );
@@ -748,7 +805,9 @@ try {
         await admission.end();
       }
       await assert.rejects(
-        applyModule(migrator, { ...input, requirements: reducedRequirements }, approvals),
+        applyModule(migrator, { ...input, requirements: reducedRequirements }, approvals, {
+          principalId: '11111111-1111-1111-1111-111111111111',
+        }),
         (e) =>
           e.code === 'validation_failed' &&
           e.detail === 'module binding replacement requires drained runs',
@@ -777,7 +836,9 @@ try {
       first.sha256 = createHash('sha256').update(changedPrefix).digest('hex');
       writeFileSync(join(scratch, 'manifest.json'), JSON.stringify(upgrade));
       await assert.rejects(
-        applyModule(migrator, candidateInput(), candidateApproval()),
+        applyModule(migrator, candidateInput(), candidateApproval(), {
+          principalId: '11111111-1111-1111-1111-111111111111',
+        }),
         (e) => e.code === 'validation_failed' && e.detail === 'module migration prefix diverged',
       );
       writeFileSync(join(scratch, first.path), originalFirst);
@@ -787,7 +848,9 @@ try {
       upgrade.migrations.at(-1).sha256 = createHash('sha256').update(replacement).digest('hex');
       writeFileSync(join(scratch, 'manifest.json'), JSON.stringify(upgrade));
       await assert.rejects(
-        applyModule(migrator, candidateInput(), candidateApproval()),
+        applyModule(migrator, candidateInput(), candidateApproval(), {
+          principalId: '11111111-1111-1111-1111-111111111111',
+        }),
         (e) => e.code === 'validation_failed' && e.detail === 'retained module function changed',
       );
       assert.equal(
@@ -819,7 +882,11 @@ CREATE POLICY reference_extension_isolation ON {{tenantSchema}}.reference_extens
       upgrade.migrations.at(-1).sha256 = createHash('sha256').update(goodSql).digest('hex');
       writeFileSync(join(scratch, 'manifest.json'), JSON.stringify(upgrade));
       assert.equal(
-        (await applyModule(migrator, candidateInput(), candidateApproval())).revision,
+        (
+          await applyModule(migrator, candidateInput(), candidateApproval(), {
+            principalId: '11111111-1111-1111-1111-111111111111',
+          })
+        ).revision,
         2,
       );
       console.log('PASS additive Day-2 upgrade preserves approved interfaces');

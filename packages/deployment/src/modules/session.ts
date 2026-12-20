@@ -8,9 +8,12 @@ import {
   type LockSession,
 } from '@agentdb/db-core';
 import { ModuleContractError } from '@agentdb/module-kit';
-export const DEPLOYMENT_PRINCIPAL = '11111111-1111-1111-1111-111111111111';
 export const DEFAULT_DEPLOYMENT_LOCK_TIMEOUT_MS = 5_000;
-export type ModuleLockOptions = { timeoutMs?: number };
+export type ModuleLockOptions = {
+  timeoutMs?: number;
+  /** Existing active platform administrator selected by the trusted deployment caller. */
+  principalId?: string;
+};
 
 export class DeploymentBusyError extends Error {
   readonly retryable = true;
@@ -114,15 +117,14 @@ export async function transactionInstallLock(
     deploymentLockError(error);
   }
 }
-export async function transaction<T>(client: pg.Client, work: () => Promise<T>): Promise<T> {
+export async function transaction<T>(
+  client: pg.Client,
+  principalId: string | undefined,
+  work: () => Promise<T>,
+): Promise<T> {
   await client.query('BEGIN');
   try {
-    await client.query('SELECT core.begin_request($1,NULL,$2,$3,$4,NULL)', [
-      'platform',
-      DEPLOYMENT_PRINCIPAL,
-      randomUUID(),
-      randomUUID(),
-    ]);
+    await beginDeploymentRequest(client, principalId);
     const result = await work();
     await client.query('COMMIT');
     return result;
@@ -167,4 +169,18 @@ export function safeCode(error: unknown): string {
   ].includes(code)
     ? code
     : 'installation_failed';
+}
+
+export async function beginDeploymentRequest(
+  client: pg.Client,
+  principalId: string | undefined,
+): Promise<void> {
+  if (!principalId) throw new Error('authentication_required');
+  uuid(principalId);
+  await client.query('SELECT core.begin_request($1,NULL,$2,$3,$4,NULL)', [
+    'platform',
+    principalId,
+    randomUUID(),
+    randomUUID(),
+  ]);
 }

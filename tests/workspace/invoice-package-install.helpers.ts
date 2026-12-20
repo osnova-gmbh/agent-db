@@ -38,12 +38,16 @@ export async function installInvoicePackage(
   if (artifactSha256 !== provenance.artifactSha256) throw new Error('Invoice fixture digest drift');
   const database = await stack.ownerQuery('SELECT current_database() AS name');
   const config = migrationConfig(stack, String(database.rows[0]?.['name']));
-  await initializeApplication(config, {
-    applicationKey: `test.governance-${stack.ids['tenantA']}`,
-    mode: 'attach',
-    tenantId: stack.ids['tenantA'],
-    operatorPrincipalId: stack.ids['a2-mailbox-admin'],
-  });
+  await initializeApplication(
+    config,
+    {
+      applicationKey: `test.governance-${stack.ids['tenantA']}`,
+      mode: 'attach',
+      tenantId: stack.ids['tenantA'],
+      operatorPrincipalId: stack.ids['a2-mailbox-admin'],
+    },
+    { principalId: '11111111-1111-1111-1111-111111111111' },
+  );
   const exports = manifest.exports
     .filter(
       (item) =>
@@ -74,6 +78,7 @@ export async function installInvoicePackage(
       ],
     },
     [{ moduleKey: manifest.moduleKey, artifactSha256 }],
+    { principalId: '11111111-1111-1111-1111-111111111111' },
   );
   return { manifest, artifactSha256 };
 }
@@ -162,5 +167,6 @@ REVOKE ALL ON FUNCTION {{tenantSchema}}.governance_test_evaluator(jsonb,jsonb) F
       ],
     },
     [{ moduleKey, artifactSha256 }],
+    { principalId: '11111111-1111-1111-1111-111111111111' },
   );
 }

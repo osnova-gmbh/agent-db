@@ -12,7 +12,9 @@ export async function startCapabilityAdministration() {
   let pool: pg.Pool | undefined;
   let server: ReturnType<typeof createAdminHttpServer> | undefined;
   try {
-    const binding = await initializeApplication(deployment.config, deployment.request);
+    const binding = await initializeApplication(deployment.config, deployment.request, {
+      principalId: '11111111-1111-1111-1111-111111111111',
+    });
     await deployment.observer.query(
       "INSERT INTO core.principal_identities(identity_id,principal_id,issuer,subject) VALUES($1,$2,'https://idp.example','ada')",
       [randomUUID(), binding.operatorPrincipalId],

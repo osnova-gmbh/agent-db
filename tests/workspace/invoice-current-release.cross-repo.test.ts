@@ -68,6 +68,7 @@ async function attach(stack: GovernanceStack): Promise<void> {
       tenantId: stack.ids.tenantA,
       operatorPrincipalId: stack.ids['a2-mailbox-admin'],
     },
+    { principalId: '11111111-1111-1111-1111-111111111111' },
   );
 }
 
@@ -120,6 +121,7 @@ async function install(
           : {}),
       },
     ],
+    { principalId: '11111111-1111-1111-1111-111111111111' },
   );
 }
 
