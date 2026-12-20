@@ -14,6 +14,7 @@ import { runCoreMigrations } from '../../packages/db-core/src/migration/index.ts
 import { withTenantGucTransaction } from '../../packages/database/src/signals.ts';
 import {
   bootstrapLocalTestAdmin,
+  createApiMessaging,
   createApiRequestUnitOfWork,
   createCommandPort,
   createPrincipalMembershipDirectory,
@@ -128,7 +129,11 @@ describe('PG17 live trial path (T1444)', () => {
       await runCoreMigrations(repoRoot, roleConfig('agentdb_migrator'), { mode: 'up' });
 
       const pool = new pg.Pool({ ...roleConfig('agentdb_api'), max: 4 });
-      const queuePool = new pg.Pool({ ...roleConfig('agentdb_queue_api'), max: 2 });
+      const queuePool = new pg.Pool({
+        ...roleConfig('agentdb_queue_api'),
+        max: 2,
+        connectionTimeoutMillis: 5000,
+      });
       pool.on('error', () => undefined);
       queuePool.on('error', () => undefined);
       const directory = createPrincipalMembershipDirectory(pool, { listenRevocations: false });
@@ -275,6 +280,87 @@ describe('PG17 live trial path (T1444)', () => {
             'query-1',
           ),
         ).toEqual(accepted);
+        expect(queue.sent).toHaveLength(1);
+
+        // Native GETs use the core read pool. The queue role cannot read grant
+        // or membership tables and does not receive additional privileges.
+        const messages = createApiMessaging(
+          queuePool,
+          queue,
+          [],
+          {
+            maxConcurrentAdmissions: 1,
+            admissionTimeoutMs: 5000,
+            maxPayloadBytes: 65536,
+            maxPendingPerCaller: 1,
+            maxTtlSeconds: 60,
+            retentionSeconds: 120,
+            maxPageSize: 20,
+          },
+          { readPool: pool },
+        );
+        const peer = { ...clientIdentity, principalId: agent };
+        const taskId = randomUUID();
+        const denied = { code: 'permission_denied' };
+        await expect(messages.list(clientIdentity, 'inbox', 2)).rejects.toMatchObject(denied);
+        await withTenantGucTransaction(pool, platform, async (c) => {
+          for (const id of [client, agent]) {
+            await c.query(
+              "INSERT INTO core.memberships(tenant_id,principal_id,role_name) VALUES($1,$2,'member')",
+              [tenantId, id],
+            );
+            await c.query(
+              `INSERT INTO core.capability_grants(tenant_id,principal_id,capability,scope)
+               VALUES($1,$2,'messages.read','{"recipientId":"inbox"}')`,
+              [tenantId, id],
+            );
+          }
+          await c.query(
+            `INSERT INTO core.message_bindings(tenant_id,principal_id,recipient_id,message_id,intent_sha256,
+              task_id,context_id,run_id,installation_id,admission_principal_id,expires_at,retain_until)
+             VALUES($1,$2,'inbox','msg', $3,$4,'ctx',$5,$6,$2,now()+interval '1 minute',now()+interval '2 minutes')`,
+            [
+              tenantId,
+              client,
+              Buffer.alloc(32),
+              taskId,
+              accepted['runId'],
+              successor['installationId'],
+            ],
+          );
+        });
+        const task = {
+          taskId,
+          contextId: 'ctx',
+          nativeWorkId: accepted['runId'],
+          version: 1,
+          state: 'queued',
+        };
+        await expect(messages.list(clientIdentity, 'inbox', 2)).resolves.toEqual({
+          totalSize: 1,
+          tasks: [task],
+        });
+        await expect(messages.get(clientIdentity, 'inbox', taskId)).resolves.toEqual(task);
+        await expect(messages.list(peer, 'inbox', 2)).resolves.toEqual({ totalSize: 0, tasks: [] });
+        await expect(messages.get(peer, 'inbox', taskId)).rejects.toMatchObject({
+          code: 'not_found',
+        });
+        await expect(messages.list(clientIdentity, 'other', 2)).rejects.toMatchObject(denied);
+        await expect(
+          messages.list({ ...clientIdentity, tenantId: randomUUID() }, 'inbox', 2),
+        ).rejects.toMatchObject(denied);
+        await withTenantGucTransaction(pool, platform, async (c) => {
+          await c.query(
+            "UPDATE core.capability_grants SET revoked_at=now() WHERE tenant_id=$1 AND principal_id=$2 AND capability='messages.read'",
+            [tenantId, client],
+          );
+          await c.query(
+            'UPDATE core.memberships SET revoked_at=now() WHERE tenant_id=$1 AND principal_id=$2',
+            [tenantId, agent],
+          );
+        });
+        await expect(messages.get(clientIdentity, 'inbox', taskId)).rejects.toMatchObject(denied);
+        await expect(messages.list(peer, 'inbox', 2)).rejects.toMatchObject(denied);
         expect(queue.sent).toHaveLength(1);
 
         const workerIdentity = {
