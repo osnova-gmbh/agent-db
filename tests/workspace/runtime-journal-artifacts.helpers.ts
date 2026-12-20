@@ -44,8 +44,8 @@ export async function startExecution(
 }
 
 export async function storeOutput(
-  stack: ClaimMaterializationStack,
-  active: Active,
+  stack: Pick<ClaimMaterializationStack, 'workerAttempt' | 'post' | 'putContent'>,
+  active: Pick<Active, 'resource' | 'executionId'>,
   content: string,
 ): Promise<ArtifactRef> {
   const bytes = Buffer.from(content, 'utf8');
