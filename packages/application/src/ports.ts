@@ -1,4 +1,9 @@
-import type { AgentDbId, ArtifactDescriptor, RequestIdentity } from '@agentdb/contracts';
+import type {
+  AgentDbId,
+  ArtifactDescriptor,
+  CompleteAttemptRequest,
+  RequestIdentity,
+} from '@agentdb/contracts';
 
 export interface ApiCoreCommandPort {
   readonly capability: 'api-core-command';
@@ -288,5 +293,11 @@ export interface ApiRequestScope {
  */
 export interface ApiRequestUnitOfWorkPort {
   readonly capability: 'api-request-unit-of-work';
+  readCompletionReceipt?(
+    identity: RequestIdentity,
+    attemptId: string,
+    input: CompleteAttemptRequest,
+    idempotencyKey: string,
+  ): Promise<unknown>;
   run<T>(identity: RequestIdentity, work: (scope: ApiRequestScope) => Promise<T>): Promise<T>;
 }

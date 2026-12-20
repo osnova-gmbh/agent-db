@@ -179,6 +179,7 @@ export function parseParkAttemptRequest(value: unknown): ParkAttemptRequest {
 
 export function parseCompleteAttemptRequest(value: unknown): CompleteAttemptRequest {
   const record = asRecord(value);
+  assertExactKeys(record, ['generation', 'resultSha256']);
   const resultSha256 = requireString(record, 'resultSha256').toLowerCase();
   if (!SHA256.test(resultSha256)) throw new Error('validation_failed');
   return { generation: requireInteger(record, 'generation'), resultSha256 };

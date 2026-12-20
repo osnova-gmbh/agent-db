@@ -1,3 +1,7 @@
+import { createServer } from 'node:http';
+import { once } from 'node:events';
+import pg from 'pg';
+import { createApiRequestUnitOfWork } from '../../packages/database/src/index.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -301,6 +305,169 @@ it('binds one continuation across restart and fences module authority across ten
       ).rows,
     ).toEqual([{ attempt_count: 0 }]);
   } finally {
+    await stack.stop();
+  }
+}, 120000);
+
+it('replays only the exact completion after a lost HTTP response and worker takeover', async () => {
+  const stack = await startQueryWaitStack({
+    project: 'completion-' + randomUUID(),
+    port: await freeResourcePort(),
+    adminPort: await freeResourcePort(),
+  });
+  const pool = new pg.Pool(stack.apiConnection);
+  try {
+    const { tenantA, tenantB, installationA, worker2 } = stack.ids;
+    const admitted = await stack.post(
+      '/v1/queries',
+      { installationId: installationA, input: { text: 'replay' } },
+      stack.ada(randomUUID()),
+    );
+    expect(admitted.status).toBe(202);
+    const claim = async (subject: string) => {
+      const result = await stack.post(
+        '/v1/worker/claims',
+        { poolId: stack.ids.pool },
+        stack.worker(subject, randomUUID()),
+      );
+      expect(result.status, JSON.stringify(result.body)).toBe(201);
+      return parseClaimResource(result.body);
+    };
+    const prior = await claim('worker-1');
+    await stack.ownerQuery(
+      "UPDATE core.work_attempts SET lease_expires_at=clock_timestamp()-interval '1 second' WHERE tenant_id=$1 AND attempt_id=$2",
+      [tenantA, prior.attemptId],
+    );
+    await stack.expireFixtureAttempt(prior.attemptId);
+    const work = await claim('worker-2');
+    expect(work.workItemId).toBe(prior.workItemId);
+    expect(work.generation).toBe(prior.generation + 1);
+    const path = '/v1/worker/attempts/' + work.attemptId;
+    const key = randomUUID();
+    const headers = stack.workerAttempt(work.token, key, 'worker-2');
+    const body = { generation: work.generation, resultSha256: 'c'.repeat(64) };
+    const complete = path + '/complete';
+    const stale = () =>
+      stack.post(
+        '/v1/worker/attempts/' + prior.attemptId + '/complete',
+        { ...body, generation: prior.generation },
+        stack.workerAttempt(prior.token, key),
+      );
+    expect((await stale()).status).toBe(401);
+
+    // Drop the downstream connection only after the actual API response arrives.
+    let original: Awaited<ReturnType<typeof stack.post>> | undefined;
+    const proxy = createServer(async (req, res) => {
+      const chunks: Buffer[] = [];
+      for await (const chunk of req) chunks.push(chunk);
+      original = await stack.post(complete, JSON.parse(Buffer.concat(chunks).toString()), headers);
+      res.destroy();
+    });
+    proxy.listen(0, '127.0.0.1');
+    await once(proxy, 'listening');
+    try {
+      const address = proxy.address();
+      if (!address || typeof address === 'string') throw new Error('proxy address');
+      await expect(
+        fetch('http://127.0.0.1:' + address.port + complete, {
+          method: 'POST',
+          body: JSON.stringify(body),
+        }),
+      ).rejects.toThrow();
+    } finally {
+      proxy.close();
+    }
+    expect(original).toEqual({
+      status: 200,
+      body: {
+        attemptId: work.attemptId,
+        generation: work.generation,
+        runId: work.runId,
+        lifecycle: 'completed',
+      },
+    });
+
+    const snapshot = async () =>
+      (
+        await stack.ownerQuery(
+          `
+      SELECT a.worker_id,a.lifecycle,i.settlement_kind,j.state,j.retry_count,
+        a.xmin::text AS attempt_version,i.xmin::text AS work_version,j.xmin::text AS job_version,
+        r.version,r.output,receipt.xmin::text AS receipt_version,
+        (SELECT count(*)::int FROM core.events e WHERE e.tenant_id=a.tenant_id
+          AND e.event_type='attempt.completed' AND e.payload->>'attemptId'=a.attempt_id::text) AS effects
+      FROM core.work_attempts a JOIN core.work_items i USING(tenant_id,work_item_id,run_id,generation)
+      JOIN core.runs r USING(tenant_id,run_id)
+      JOIN pgboss.job j ON j.id=i.job_id AND j.name=i.queue_name
+      JOIN core.idempotency_records receipt ON receipt.tenant_id=a.tenant_id
+        AND receipt.resource_id=a.attempt_id AND receipt.operation='attempt.completed'
+      WHERE a.tenant_id=$1 AND a.attempt_id=$2`,
+          [tenantA, work.attemptId],
+        )
+      ).rows;
+    const before = await snapshot();
+    expect(before).toMatchObject([
+      {
+        lifecycle: 'completed',
+        settlement_kind: 'completed',
+        state: 'completed',
+        retry_count: 1,
+        effects: 1,
+        output: { sha256: body.resultSha256 },
+      },
+    ]);
+    await stack.restartApi();
+    expect(await stack.post(complete, body, headers)).toEqual(original);
+    expect(await stack.post(complete, body, headers)).toEqual(original);
+    expect((await stale()).status).toBe(401);
+    for (const denied of [
+      stack.workerAttempt(work.token, key, 'worker-1'),
+      stack.workerAttempt(prior.token, key, 'worker-2'),
+      stack.workerAttempt(work.token, randomUUID(), 'worker-2'),
+      stack.worker('worker-2', key),
+    ])
+      expect((await stack.post(complete, body, denied)).status).toBe(401);
+    for (const changed of [
+      { ...body, generation: prior.generation },
+      { ...body, resultSha256: 'd'.repeat(64) },
+    ]) {
+      expect((await stack.post(complete, changed, headers)).status).toBe(401);
+    }
+    expect((await stack.post(complete, { ...body, extra: true }, headers)).status).toBe(400);
+    expect(
+      (await stack.post(path + '/heartbeat', { generation: work.generation }, headers)).status,
+    ).toBe(401);
+    // The tenant is derived by worker authentication, never supplied in the body.
+    // Exercise the read boundary with the same principal, worker and attempt in B.
+    const read = createApiRequestUnitOfWork(pool).readCompletionReceipt!;
+    const identity = {
+      scope: 'worker' as const,
+      principalId: worker2!,
+      workerId: before[0].worker_id,
+      workerPoolId: stack.ids.pool!,
+      attemptToken: work.token,
+      attemptId: work.attemptId,
+      requestId: randomUUID(),
+      correlationId: randomUUID(),
+    };
+    expect(await read({ ...identity, tenantId: tenantA! }, work.attemptId, body, key)).toEqual(
+      original?.body,
+    );
+    expect(
+      await read({ ...identity, tenantId: tenantB! }, work.attemptId, body, key),
+    ).toBeUndefined();
+    expect(await snapshot()).toEqual(before);
+    await stack.ownerQuery(
+      'UPDATE core.pool_workers SET revoked_at=clock_timestamp() WHERE tenant_id=$1 AND worker_id=$2',
+      [tenantA, identity.workerId],
+    );
+    expect((await stack.post(complete, body, headers)).status).toBe(401);
+    expect(
+      await read({ ...identity, tenantId: tenantA! }, work.attemptId, body, key),
+    ).toBeUndefined();
+    expect(await snapshot()).toEqual(before);
+  } finally {
+    await pool.end();
     await stack.stop();
   }
 }, 120000);
