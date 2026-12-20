@@ -1,23 +1,27 @@
-# agent-db agent rules
+# AgentDB agent rules
 
-## Test before every push and pull request
+## Feature work goes to staging
 
-No branch is pushed and no pull request is opened until the pre-PR gate passes
-for the exact commit:
+Base the feature branch on current `origin/staging`. Run the tests affected by
+your edits, commit, and use `pnpm check:staging` to exercise the same focused
+selection as hosted CI against the merge base. Push the feature branch and open
+`gh pr create --base staging`. Do not push directly to staging. Require the
+`staging-checks` status before merging, including through the merge queue.
 
-```sh
-git config core.hooksPath .githooks   # once per clone (pnpm install also sets it)
-pnpm pre-pr                            # unit, contract, architecture, PostgreSQL 17
-git push && gh pr create ...
-```
+The focused check reports its selected tests. Add a focused regression if
+there is no applicable test. External Runtime wheel and cross-repository
+checks require their actual consumer environment. Record that evidence in the
+PR when those fixtures change. Do not claim cross-repository acceptance from
+the staging check.
 
-`pnpm pre-pr` (`scripts/pre-pr-check.mjs`) runs the same suites as the CI jobs
-`unit`, `contract`, `architecture` and, when Docker is reachable,
-`database-integration` on PostgreSQL 17. It records `.git/pre-pr-pass.json` for
-the HEAD tree. The `.githooks/pre-push` hook and the Claude Code hook in
-`.claude/settings.json` refuse `git push` and `gh pr create` without a matching
-pass. Any new commit needs a new pass. Do not bypass with `--no-verify`.
+## Promote a batch to main
 
-Without Docker the gate skips only the PostgreSQL suite and says so; CI's
-`database-integration` job is then the PostgreSQL 17 evidence. Report which one
-ran.
+Open one `staging` to `main` promotion PR. Hosted CI must pass all suites on
+the candidate merge tree, including PostgreSQL, backup/restore and end-to-end.
+If a job fails, repair it on staging and rerun the affected check. A successful
+promotion can reuse the verified tree on the resulting push to main.
+
+Keep `git config core.hooksPath .githooks` enabled. Only a direct Git push to
+`refs/heads/main` requires a local `pnpm pre-pr --postgres` pass for the exact
+checked-out tree. The hook verifies the receipt without starting tests.
+Leave main protection enabled and do not bypass the hook.

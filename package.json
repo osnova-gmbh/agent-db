@@ -31,6 +31,7 @@
     "test:runtime": "pnpm build && vitest run --config tests/runtime.config.ts",
     "test:suite-failures": "node scripts/validate-suite-failures.mjs",
     "pre-pr": "node scripts/pre-pr-check.mjs",
+    "check:staging": "node scripts/staging-check.mjs",
     "import-smoke": "pnpm --filter @agentdb/workspace-tests exec node import-smoke.mjs",
     "verify:clean-build": "node scripts/verify-clean-build.mjs",
     "check:spec-provenance": "node scripts/check-normative-spec.mjs",
