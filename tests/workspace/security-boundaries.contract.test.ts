@@ -286,6 +286,7 @@ describe('bootstrap and queue install contracts', () => {
       '20261218010000__module_control_plane',
       '20261218020000__governance_hooks_and_business_rules',
       '20261219000000__identity_and_artifact_commands',
+      '20261220000000__publication_cohort_and_worker_readiness_commands',
     ]);
   });
 

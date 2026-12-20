@@ -28560,7 +28560,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "20261219000000__identity_and_artifact_commands"
+            "const": "20261220000000__publication_cohort_and_worker_readiness_commands"
           },
           "queueSurface": {
             "type": "string",
@@ -40286,7 +40286,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "20261219000000__identity_and_artifact_commands"
+            "const": "20261220000000__publication_cohort_and_worker_readiness_commands"
           },
           "api": {
             "type": "string",
