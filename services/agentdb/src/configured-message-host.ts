@@ -139,13 +139,14 @@ export async function createMessageHost(): Promise<InstalledMessageHost> {
     let wakeDelivery: (() => void) | undefined;
     api = buildApiRuntime(config, {
       messageTracer: tracing.tracer,
-      messagingFactory(pool, queue) {
+      messagingFactory(pool, queue, readPool) {
         const native = createApiMessaging(
           pool,
           queue,
           adapters.nativeRecipients ?? [],
           retention.native,
           {
+            readPool,
             spendObserver: (event) => {
               metrics.recordSpendEvent(event);
               writeHostLog(spendLogRecord(event));

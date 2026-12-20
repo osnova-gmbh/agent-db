@@ -78,7 +78,11 @@ function platformAdminBinding(env: NodeJS.ProcessEnv): PlatformAdminBinding | un
 export function buildApiRuntime(
   config: AgentDbDeploymentConfig,
   options: {
-    messagingFactory?: (pool: Pool, queue: ApiTransactionalQueuePort) => ApiMessagingPort;
+    messagingFactory?: (
+      pool: Pool,
+      queue: ApiTransactionalQueuePort,
+      readPool: Pool,
+    ) => ApiMessagingPort;
     messageTracer?: MessageTracer;
   } = {},
 ): ApiRuntimeHandle {
@@ -161,7 +165,7 @@ export function buildApiRuntime(
       apiServer = createApi({
         ...(tls ? { tls } : {}),
         ...(options.messagingFactory
-          ? { messaging: options.messagingFactory(pools.queue as Pool, queue) }
+          ? { messaging: options.messagingFactory(pools.queue as Pool, queue, pools.core as Pool) }
           : {}),
         ...(options.messageTracer ? { messageTracer: options.messageTracer } : {}),
         unitOfWork: createApiRequestUnitOfWork(pools.core as Pool, {
