@@ -149,7 +149,7 @@ describe('gate mutations fail closed', () => {
     expect((await runGate(gate)).status).toBe('passed');
     const restore = await mutate(target, (text) => {
       const changed = text.replace(
-        'expect(EXACT_ROLE_NAMES).toHaveLength(10)',
+        'expect(EXACT_ROLE_NAMES).toHaveLength(11)',
         'expect(EXACT_ROLE_NAMES).toHaveLength(0)',
       );
       expect(changed).not.toBe(text);

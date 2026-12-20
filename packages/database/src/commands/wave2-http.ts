@@ -15,11 +15,13 @@ import {
  * successor, six lifecycle governance hooks, governance decisions and business rules.
  * Tenant scope comes from the transaction GUCs already pinned by the unit of work.
  */
-export interface ModuleControlRuntime {
-  /** Owner-role migrator session runner; credentials stay server-side. */
-  readonly withMigrator: WithMigratorClient;
-  readonly config: ClientConfig;
-}
+export type ModuleControlRuntime =
+  | { apply(input: ApplyTenantModuleInput): Promise<unknown> }
+  | {
+      /** Owner-role migrator session runner; credentials stay server-side. */
+      readonly withMigrator: WithMigratorClient;
+      readonly config: ClientConfig;
+    };
 
 export interface Wave2CommandOptions {
   readonly moduleControl?: ModuleControlRuntime;
@@ -45,6 +47,7 @@ export function dispatchWave2Command(
         new CommandError('capability_not_installed', 'module control plane is not configured'),
       );
     }
+    if ('apply' in runtime) return runtime.apply(payload as unknown as ApplyTenantModuleInput);
     return applyTenantModule(
       runtime.withMigrator,
       runtime.config,

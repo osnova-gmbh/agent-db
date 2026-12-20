@@ -127,7 +127,35 @@ const checks = {
       [401, 403],
     );
 
+    await expectStatus(
+      `${base}/v1/admin/tenants`,
+      {
+        method: 'POST',
+        headers: {
+          authorization: 'Bearer unknown-token',
+          'content-type': 'application/json',
+          'idempotency-key': randomUUID(),
+        },
+        body: JSON.stringify({ slug: 'unauthorized', displayName: 'Unauthorized' }),
+      },
+      [401],
+    );
     await seedTenant(base);
+
+    const rulesUrl = `${base}/v1/business-rules/active`;
+    const headers = { authorization: 'Bearer ada' };
+    const active = await expectStatus(rulesUrl, { headers }, [200]);
+    const body = await active.json();
+    const etag = active.headers.get('etag');
+    if (
+      !etag ||
+      body.etag !== etag ||
+      !Array.isArray(body.rules) ||
+      !Array.isArray(body.ruleSets)
+    ) {
+      throw new Error('invalid active business rules response');
+    }
+    await expectStatus(rulesUrl, { headers: { ...headers, 'if-none-match': etag } }, [304]);
 
     await expectStatus(
       `${base}/v1/worker/claims`,

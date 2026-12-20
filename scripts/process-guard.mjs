@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
 export const COMPOSE_PROJECT = 'agentdb-slice-a';
 export const SHUTDOWN_TIMEOUT_MS = 10_000;
@@ -74,7 +74,8 @@ function linuxProcessTree(pid) {
 }
 
 function posixProcessTree(pid) {
-  if (process.platform === 'linux') {
+  // Sandboxed Linux kernels may omit the task children file. Use the ps traversal there.
+  if (process.platform === 'linux' && existsSync(`/proc/${pid}/task/${pid}/children`)) {
     return linuxProcessTree(pid);
   }
   const result = spawnSync('ps', ['-eo', 'pid=,ppid='], {

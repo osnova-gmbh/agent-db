@@ -13,6 +13,7 @@ export const EXACT_ROLE_NAMES = [
   'agentdb_queue_api',
   'agentdb_coordinator',
   'agentdb_queue_coordinator',
+  'agentdb_migration_executor',
 ];
 
 export const FORBIDDEN_ALIASES = ['agentdb_deploy', 'agentdb_queue'];

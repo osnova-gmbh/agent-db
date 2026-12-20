@@ -152,6 +152,7 @@ export const WAVE2_SCHEMAS: ContractSchemaRegistry = {
     {
       semanticVersion: NON_EMPTY_STRING(64),
       artifactDigest: HEX64,
+      manifestSha256: HEX64,
       policySetDigest: DIGEST,
       hookSpecDigest: DIGEST,
       modelId: NON_EMPTY_STRING(128),
@@ -346,7 +347,8 @@ export const WAVE2_SCHEMAS: ContractSchemaRegistry = {
     {
       etag: NON_EMPTY_STRING(128),
       rules: { type: 'array', maxItems: 4096, items: OPEN_OBJECT },
+      ruleSets: { type: 'array', maxItems: 4096, items: OPEN_OBJECT },
     },
-    ['etag', 'rules'],
+    ['etag', 'rules', 'ruleSets'],
   ),
 };

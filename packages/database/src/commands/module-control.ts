@@ -7,8 +7,9 @@ import { ingestSignal } from './signals.js';
  * Module/schema control plane (slice 2A).
  *
  * `POST /v1/admin/tenants/{tenantId}/modules/apply` applies tenant module SQL through the
- * owner-role migrator session held server-side, so coding agents never receive raw Postgres
- * credentials. `GET /v1/admin/tenants/{tenantId}/modules` lists installations under tenant GUCs.
+ * migrator session held server-side, so coding agents never receive raw Postgres credentials.
+ * The module SQL itself runs as the restricted `agentdb_migration_executor` role, never as
+ * `agentdb_owner`; the control plane writes `core.*` only after the module SQL has returned. `GET /v1/admin/tenants/{tenantId}/modules` lists installations under tenant GUCs.
  */
 export type ApplyMode = 'production' | 'dev';
 
@@ -68,6 +69,56 @@ const MODULE_KEY = /^[a-z][a-z0-9._-]{1,95}$/;
 const FORBIDDEN_SQL =
   /\b(set\s+(session\s+)?role|reset\s+role|set\s+session\s+authorization|drop\s+schema|create\s+schema|alter\s+schema|create\s+role|alter\s+role|drop\s+role|set\s+search_path|copy\s+[^;]*\bprogram\b|create\s+extension)\b/i;
 const REPLACE_FUNCTION = /\bcreate\s+or\s+replace\s+function\b/i;
+
+/**
+ * Tenant module SQL never runs as `agentdb_owner` (which owns `core`). It runs as
+ * `agentdb_migration_executor`, a NOLOGIN role with no privilege on `core` at rest, through
+ * a SECURITY DEFINER entry point owned by that role. PostgreSQL refuses `SET ROLE`,
+ * `RESET ROLE` and `SET SESSION AUTHORIZATION` inside a security-definer function, so DO
+ * blocks and dynamic EXECUTE cannot climb back to the migrator session's owner role.
+ * `FORBIDDEN_SQL` stays as an early, readable rejection; the role is the actual boundary.
+ */
+export const MODULE_EXECUTOR_ROLE = 'agentdb_migration_executor';
+const EXECUTOR_ENTRY_POINT = '__agentdb_apply_module_sql';
+const EXECUTOR = quoteIdent(MODULE_EXECUTOR_ROLE);
+
+/**
+ * Hands the tenant schema to the executor for this transaction only. Concurrent GRANTs on
+ * one catalog row fail, so every module apply serializes on one advisory lock.
+ */
+async function grantModuleExecutor(client: SqlClient, schemaName: string): Promise<void> {
+  const schema = quoteIdent(schemaName);
+  await client.query(
+    "SELECT pg_advisory_xact_lock(hashtextextended('module-control:executor', 0))",
+  );
+  await client.query(`GRANT USAGE ON SCHEMA core TO ${EXECUTOR}`);
+  await client.query(`GRANT EXECUTE ON FUNCTION core.tenant_visible(uuid) TO ${EXECUTOR}`);
+  await client.query(`GRANT USAGE, CREATE ON SCHEMA ${schema} TO ${EXECUTOR}`);
+  // Objects in this schema owned by agentdb_owner (approved optional packages installed by
+  // the deployment installer) stay owner-owned: the executor cannot alter, replace or drop them.
+  await client.query(`DROP FUNCTION IF EXISTS ${schema}.${quoteIdent(EXECUTOR_ENTRY_POINT)}(text)`);
+  await client.query(
+    `CREATE FUNCTION ${schema}.${quoteIdent(EXECUTOR_ENTRY_POINT)}(module_sql text)
+       RETURNS void LANGUAGE plpgsql SECURITY DEFINER
+       SET search_path = ${schema}, pg_catalog
+     AS $entry$ BEGIN EXECUTE module_sql; END $entry$`,
+  );
+  await client.query(
+    `REVOKE ALL ON FUNCTION ${schema}.${quoteIdent(EXECUTOR_ENTRY_POINT)}(text) FROM PUBLIC`,
+  );
+  await client.query(
+    `ALTER FUNCTION ${schema}.${quoteIdent(EXECUTOR_ENTRY_POINT)}(text) OWNER TO ${EXECUTOR}`,
+  );
+}
+
+/** Drops the entry point and returns the executor to no privilege outside its own objects. */
+async function revokeModuleExecutor(client: SqlClient, schemaName: string): Promise<void> {
+  const schema = quoteIdent(schemaName);
+  await client.query(`DROP FUNCTION IF EXISTS ${schema}.${quoteIdent(EXECUTOR_ENTRY_POINT)}(text)`);
+  await client.query(`REVOKE ALL ON SCHEMA ${schema} FROM ${EXECUTOR}`);
+  await client.query(`REVOKE ALL ON FUNCTION core.tenant_visible(uuid) FROM ${EXECUTOR}`);
+  await client.query(`REVOKE ALL ON SCHEMA core FROM ${EXECUTOR}`);
+}
 
 export function tenantSchemaName(tenantId: string): string {
   return `tenant_t_${tenantId.replaceAll('-', '')}`;
@@ -194,6 +245,11 @@ async function authorize(
         AND (module_key_pattern = '*' OR module_key_pattern = $3)`,
     [input.tenantId, input.actorPrincipalId, input.moduleKey],
   );
+  const admin = await client.query(
+    "SELECT 1 FROM core.principals WHERE principal_id=$1::uuid AND kind='platform_admin' AND status='active'",
+    [input.actorPrincipalId],
+  );
+  if (admin.rows.length > 0) return;
   const isProvisioner = grants.rows.length > 0;
   if (!isProvisioner && mode !== 'dev')
     throw new CommandError('forbidden', 'principal is not an authorized tenant provisioner');
@@ -271,6 +327,20 @@ export async function applyTenantModule(
       await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
         `module-control:${input.tenantId}:${input.moduleKey}`,
       ]);
+      // Serialize the publication boundary with approved-package installation.
+      // A provisioner may not replace an operator-approved module or its pointer.
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,168))', [
+        `approved-module:${input.moduleKey}`,
+      ]);
+      const publication = await client.query<{ publication_authority: string }>(
+        'SELECT publication_authority FROM core.modules WHERE module_key=$1',
+        [input.moduleKey],
+      );
+      if (publication.rows[0]?.publication_authority === 'approved_first_party')
+        throw new CommandError(
+          'forbidden',
+          'approved modules require operator artifact installation',
+        );
       const tenant = await client.query('SELECT 1 FROM core.tenants WHERE tenant_id = $1::uuid', [
         input.tenantId,
       ]);
@@ -302,9 +372,12 @@ export async function applyTenantModule(
             'version already applied with different SQL; publish a new version',
           );
         await client.query(`CREATE SCHEMA IF NOT EXISTS ${quoteIdent(schemaName)}`);
-        await client.query(`SET LOCAL search_path = ${quoteIdent(schemaName)}, pg_catalog`);
+        await grantModuleExecutor(client, schemaName);
         try {
-          await client.query(input.sql);
+          await client.query(
+            `SELECT ${quoteIdent(schemaName)}.${quoteIdent(EXECUTOR_ENTRY_POINT)}($1::text)`,
+            [input.sql],
+          );
         } catch (error) {
           const e = error as { code?: string; message?: string };
           throw new ModuleContractViolation([
@@ -315,7 +388,9 @@ export async function applyTenantModule(
             },
           ]);
         }
-        await client.query('SET LOCAL search_path = pg_catalog');
+        // pg_temp last so no module object can shadow catalog relations in later checks.
+        await client.query('SET LOCAL search_path = pg_catalog, pg_temp');
+        await revokeModuleExecutor(client, schemaName);
         const found = await verifyTenantSchemaContract(client, schemaName);
         if (found.length > 0) throw new ModuleContractViolation(found);
 

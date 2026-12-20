@@ -16,7 +16,7 @@ import {
   type ModuleManifest,
 } from '../../packages/module-kit/src/index.ts';
 
-const latest = MODULE_PLATFORM_CONTRACT_SNAPSHOTS.at(-1)!;
+const latest = MODULE_PLATFORM_CONTRACT_SNAPSHOTS.find((s) => s.major === 1 && s.minor === 0)!;
 const published = { major: 1, minor: 0, sha256: platformContractDigest(latest) };
 
 function formatTwo(platform: unknown = { contract: { major: 1, minor: 0 } }): unknown {
@@ -169,4 +169,20 @@ describe('module platform contract compatibility', () => {
       assertPlatformContractCompatible({ major: 1, minor: 0 }, published, policySql),
     ).not.toThrow();
   });
+});
+
+it('separates the timestamp module ABI from the immutable legacy platform contract', () => {
+  const modern = MODULE_PLATFORM_CONTRACT_SNAPSHOTS.find((s) => s.major === 2 && s.minor === 0)!;
+  const publication = { major: 2, minor: 0, sha256: platformContractDigest(modern) };
+  expect(() =>
+    assertPlatformContractCompatible({ major: 2, minor: 0 }, publication, [
+      'SELECT core.require_module_context(ctx, key, capability, callers); SELECT core.tenant_visible(tenant_id)',
+    ]),
+  ).not.toThrow();
+  expect(() => assertPlatformContractCompatible({ major: 1, minor: 0 }, publication, [])).toThrow();
+  expect(() =>
+    assertPlatformContractCompatible({ major: 2, minor: 0 }, publication, [
+      'SELECT * FROM core.objects',
+    ]),
+  ).toThrow();
 });

@@ -9,10 +9,16 @@ import {
   type DeploymentConfigScope,
 } from '@agentdb/deployment';
 import { runProcessShell } from '@agentdb/platform-runtime';
+import { serveModuleControl } from './wiring/module-control.js';
 import { buildApiRuntime } from './wiring/api-runtime.js';
 import { buildCoordinatorRuntime } from './wiring/coordinator-runtime.js';
 
 async function main(): Promise<void> {
+  if (process.argv[2] === 'module-control') {
+    const config = loadDeploymentConfig({ scope: 'api' }).config;
+    await serveModuleControl(config, process.env);
+    return;
+  }
   type AgentDbCommand = Exclude<DeploymentConfigScope, 'all'>;
   const command = process.argv[2] as AgentDbCommand | undefined;
   if (!command || !['api', 'coordinator', 'migrate', 'verify'].includes(command)) {

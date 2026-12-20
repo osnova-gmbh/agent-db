@@ -25613,11 +25613,21 @@
               "additionalProperties": true,
               "maxProperties": 256
             }
+          },
+          "ruleSets": {
+            "type": "array",
+            "maxItems": 4096,
+            "items": {
+              "type": "object",
+              "additionalProperties": true,
+              "maxProperties": 256
+            }
           }
         },
         "required": [
           "etag",
-          "rules"
+          "rules",
+          "ruleSets"
         ]
       },
       "AddTaskDependencyRequest": {
@@ -28560,7 +28570,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "20261219000000__identity_and_artifact_commands"
+            "const": "20261220000500__approved_module_dispatch"
           },
           "queueSurface": {
             "type": "string",
@@ -38867,6 +38877,10 @@
             "type": "string",
             "pattern": "^[0-9a-f]{64}$"
           },
+          "manifestSha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
           "policySetDigest": {
             "type": "string",
             "pattern": "^sha256:[0-9a-f]{64}$"
@@ -40286,7 +40300,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "20261219000000__identity_and_artifact_commands"
+            "const": "20261220000500__approved_module_dispatch"
           },
           "api": {
             "type": "string",

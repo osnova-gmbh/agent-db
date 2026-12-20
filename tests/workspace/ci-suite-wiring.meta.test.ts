@@ -134,7 +134,7 @@ describe('verification and CI wiring contract', () => {
     const result = await run(process.execPath, [join(repoRoot, 'scripts/check-role-contract.mjs')]);
     expect(result.code).toBe(0);
     expect(result.stdout).toMatch(/role contract ok/);
-    expect(EXACT_ROLE_NAMES).toHaveLength(10);
+    expect(EXACT_ROLE_NAMES).toHaveLength(11);
   });
 
   it('fails closed when the Docker executable exists but the daemon command fails', async () => {
@@ -146,7 +146,7 @@ describe('verification and CI wiring contract', () => {
   it('does not suppress tests with skip, todo, or only', async () => {
     const workspace = join(repoRoot, 'tests', 'workspace');
     const sources = (await readdir(workspace)).filter((name) => name.endsWith('.test.ts')).sort();
-    expect(sources).toHaveLength(154);
+    expect(sources).toHaveLength(157);
     for (const foundation of [
       'business-rules.postgres.test.ts',
       'compose-foundation.postgres.test.ts',

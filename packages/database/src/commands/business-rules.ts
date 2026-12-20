@@ -766,7 +766,10 @@ async function loadActive(
 /** Strong, quoted ETag over the effective rule set (scope, set, version, version etag). */
 export function activeRulesEtag(rules: readonly ActiveBusinessRule[]): string {
   return `"${sha256Hex(
-    canonicalJson(rules.map((r) => [r.scopeLevel, r.setKey, r.version, r.etag, r.bindingId])),
+    canonicalJson([
+      'active-v2',
+      rules.map((r) => [r.scopeLevel, r.setKey, r.version, r.etag, r.bindingId]),
+    ]),
   )}"`;
 }
 
@@ -779,12 +782,41 @@ function etagMatches(header: string | undefined, etag: string): boolean {
     .some((tag) => tag === '*' || tag === etag);
 }
 
+// Runtime PolicyStore consumes op/args trees and ordered rules, while AgentDB
+// clients also need the original typed AST and binding metadata.
+function runtimePredicate(node: RuleNode): Record<string, unknown> {
+  if ('all' in node) return { op: 'all', args: node.all.map(runtimePredicate) };
+  if ('any' in node) return { op: 'any', args: node.any.map(runtimePredicate) };
+  if ('not' in node) return { op: 'not', args: [runtimePredicate(node.not)] };
+  return node;
+}
+
+function runtimeRuleSet({ setKey, version, scopeLevel, effect, ruleAst }: ActiveBusinessRule) {
+  const rules =
+    ruleAst.kind === 'predicate'
+      ? [{ ruleId: setKey, priority: 0, effect, predicate: runtimePredicate(ruleAst.when) }]
+      : ruleAst.rows.map((row, priority) => {
+          const args = Object.entries(row.when).map(([field, cell]) => {
+            const op = isRecord(cell) ? Object.keys(cell)[0]! : 'eq';
+            return { field, op, value: isRecord(cell) ? cell[op] : cell };
+          });
+          return {
+            ruleId: setKey,
+            priority,
+            effect: effect === 'signal' ? effect : (row.outcome ?? effect),
+            predicate: args.length ? { op: 'all', args } : null,
+          };
+        });
+  return { decisionKey: setKey, ruleSetId: setKey, version, scope: scopeLevel, rules };
+}
+
 export type BusinessRuleActiveResult =
   | { readonly notModified: true; readonly etag: string }
   | {
       readonly notModified: false;
       readonly etag: string;
       readonly rules: readonly ActiveBusinessRule[];
+      readonly ruleSets: readonly ReturnType<typeof runtimeRuleSet>[];
     };
 
 /** `GET /v1/business-rules/active`; safe inside a read-only (zero-WAL) transaction. */
@@ -795,7 +827,7 @@ export async function getActiveBusinessRules(
   const rules = await loadActive(client, query);
   const etag = activeRulesEtag(rules);
   if (etagMatches(query.ifNoneMatch, etag)) return { notModified: true, etag };
-  return { notModified: false, etag, rules };
+  return { notModified: false, etag, rules, ruleSets: rules.map(runtimeRuleSet) };
 }
 
 export interface BusinessRuleEvaluateInput extends BusinessRuleScopeQuery {

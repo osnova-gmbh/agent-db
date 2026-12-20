@@ -21,6 +21,9 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator
 from typing import Any, ClassVar, Dict, List, Optional
 from typing_extensions import Annotated
+from uuid import UUID
+from agentdb_client.models.create_experiment_request_started_at import CreateExperimentRequestStartedAt
+from agentdb_client.models.tenant_purge_resource_purge_receipt import TenantPurgeResourcePurgeReceipt
 from typing import Optional, Set
 from typing_extensions import Self
 
@@ -30,13 +33,14 @@ class TenantPurgeResourcePurge(BaseModel):
     """ # noqa: E501
     phase: StrictStr
     requested_at: datetime = Field(alias="requestedAt")
-    completed_at: Optional[datetime] = Field(default=None, alias="completedAt")
+    requested_by: Optional[UUID] = Field(default=None, alias="requestedBy")
     row_counts: Optional[Dict[str, Annotated[int, Field(strict=True, ge=0)]]] = Field(default=None, alias="rowCounts")
     job_count: Optional[Annotated[int, Field(strict=True, ge=0)]] = Field(default=None, alias="jobCount")
     object_count: Optional[Annotated[int, Field(strict=True, ge=0)]] = Field(default=None, alias="objectCount")
-    receipt: Optional[Dict[str, Any]] = None
+    finished_at: Optional[CreateExperimentRequestStartedAt] = Field(default=None, alias="finishedAt")
+    receipt: Optional[TenantPurgeResourcePurgeReceipt] = None
     additional_properties: Dict[str, Any] = {}
-    __properties: ClassVar[List[str]] = ["phase", "requestedAt", "completedAt", "rowCounts", "jobCount", "objectCount", "receipt"]
+    __properties: ClassVar[List[str]] = ["phase", "requestedAt", "requestedBy", "rowCounts", "jobCount", "objectCount", "finishedAt", "receipt"]
 
     @field_validator('phase')
     def phase_validate_enum(cls, value):
@@ -85,6 +89,12 @@ class TenantPurgeResourcePurge(BaseModel):
             exclude=excluded_fields,
             exclude_none=True,
         )
+        # override the default output from pydantic by calling `to_dict()` of finished_at
+        if self.finished_at:
+            _dict['finishedAt'] = self.finished_at.to_dict()
+        # override the default output from pydantic by calling `to_dict()` of receipt
+        if self.receipt:
+            _dict['receipt'] = self.receipt.to_dict()
         # puts key-value pairs in additional_properties in the top level
         if self.additional_properties is not None:
             for _key, _value in self.additional_properties.items():
@@ -105,11 +115,12 @@ class TenantPurgeResourcePurge(BaseModel):
         _obj = cls.model_validate({
             "phase": obj.get("phase"),
             "requestedAt": obj.get("requestedAt"),
-            "completedAt": obj.get("completedAt"),
+            "requestedBy": obj.get("requestedBy"),
             "rowCounts": obj.get("rowCounts"),
             "jobCount": obj.get("jobCount"),
             "objectCount": obj.get("objectCount"),
-            "receipt": obj.get("receipt")
+            "finishedAt": CreateExperimentRequestStartedAt.from_dict(obj["finishedAt"]) if obj.get("finishedAt") is not None else None,
+            "receipt": TenantPurgeResourcePurgeReceipt.from_dict(obj["receipt"]) if obj.get("receipt") is not None else None
         })
         # store additional fields in additional_properties
         for _key in obj.keys():

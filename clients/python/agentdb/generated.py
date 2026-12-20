@@ -113,6 +113,7 @@ class ActivateTenantRequest:
 class ActiveBusinessRules:
     etag: str
     rules: list[dict[str, Any]]
+    ruleSets: list[dict[str, Any]]
 
 
 @dataclass(frozen=True)
@@ -540,7 +541,7 @@ class ClaimModelSpend:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['20261219000000__identity_and_artifact_commands']
+    schemaSurface: Literal['20261220000500__approved_module_dispatch']
     queueSurface: Literal['12.27.0/37']
     sdkSurface: Literal['1/0.1.12']
     claimPayloadVersion: Literal[2]
@@ -2199,6 +2200,7 @@ class SucceedInstallationRequest:
     promptDigest: str
     workerTokens: list[dict[str, Any]]
     artifactDigest: str | None = None
+    manifestSha256: str | None = None
     principalId: str | None = None
 
 
@@ -2413,7 +2415,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['20261219000000__identity_and_artifact_commands']
+    schema: Literal['20261220000500__approved_module_dispatch']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str

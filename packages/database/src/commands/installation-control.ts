@@ -19,6 +19,7 @@ export interface InstallationSuccessorCommandInput {
   installationId: string;
   semanticVersion: string;
   artifactDigest?: string;
+  manifestSha256?: string;
   policySetDigest: string;
   hookSpecDigest: string;
   modelId: string;
@@ -185,10 +186,23 @@ export async function succeedInstallation(
     prompt_digest: input.promptDigest,
     released_at: releasedAt,
   };
+  // The claim route carries the cohort's manifest digest from the version: take the
+  // request's, else keep the predecessor version's (the worker's cohort preflight checks it).
+  const predecessorVersion = await queryOne<{ manifest_sha256: string | null }>(
+    client,
+    `SELECT config_fingerprint->>'manifestSha256' AS manifest_sha256
+       FROM core.agent_versions WHERE tenant_id = $1 AND version_id = $2`,
+    [input.tenantId, old.version_id],
+  );
+  const manifestSha256 = input.manifestSha256 ?? predecessorVersion?.manifest_sha256 ?? null;
   await client.query(
     `UPDATE core.agent_versions SET config_fingerprint = $3::jsonb, updated_at = clock_timestamp()
       WHERE tenant_id = $1 AND version_id = $2`,
-    [input.tenantId, version.version_id, JSON.stringify(fingerprint)],
+    [
+      input.tenantId,
+      version.version_id,
+      JSON.stringify(manifestSha256 ? { ...fingerprint, manifestSha256 } : fingerprint),
+    ],
   );
 
   const stillProcessing = await queryOne<{ n: string }>(
@@ -238,6 +252,12 @@ export async function succeedInstallation(
   );
   if (!newDep) throw new CommandError('internal_error');
 
+  await client.query(
+    `INSERT INTO core.agent_installation_modules(tenant_id,installation_id,module_key)
+     SELECT tenant_id,$3,module_key FROM core.agent_installation_modules
+      WHERE tenant_id=$1 AND installation_id=$2`,
+    [input.tenantId, input.installationId, inst.installation_id],
+  );
   // Carry forward capability grants when the agent principal changes.
   let carriedGrants = 0;
   if (principalId !== old.principal_id) {
