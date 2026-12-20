@@ -118,7 +118,7 @@ describe('modules/** carry no invoice-hardcoded policy logic', () => {
       expect(text, f).not.toMatch(/enforcement_point\s*=\s*'invoice/i);
       if (text.includes('invoice.approve')) {
         // Frozen legacy artifact: immutable cogit.universal-policy 1.0.0 output-schema enum only.
-        expect(f.endsWith('cogit-universal-policy/manifest.json')).toBe(true);
+        expect(f).toBe(join(repoRoot, 'modules', 'cogit-universal-policy', 'manifest.json'));
         expect(text.match(/invoice\.approve/g)).toHaveLength(1);
       }
     }
