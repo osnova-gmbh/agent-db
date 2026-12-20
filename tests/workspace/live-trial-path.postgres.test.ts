@@ -13,6 +13,7 @@ import {
 import { runCoreMigrations } from '../../packages/db-core/src/migration/index.ts';
 import { withTenantGucTransaction } from '../../packages/database/src/signals.ts';
 import {
+  bootstrapLocalTestAdmin,
   createApiRequestUnitOfWork,
   createCommandPort,
   createPrincipalMembershipDirectory,
@@ -21,19 +22,18 @@ import {
 import { admitQueueWork } from '../../packages/database/src/queue-delivery/admission.ts';
 import { createTestRequestAuthenticator } from '../../packages/deployment/src/index.ts';
 import { planWorkerRotation } from '../../packages/deployment/src/installations/index.ts';
-// @ts-expect-error plain ESM script without declarations
-import { LOCAL_ADMIN_PRINCIPAL_ID, LOCAL_ADMIN_SEED_SQL } from '../../scripts/local-admin-seed.mjs';
 
 /**
  * T1444 live-trial gaps on a migrated PG17:
- *  - the dev stack's test-only admin token resolves to a platform_admin principal once
- *    scripts/local-admin-seed.mjs has run (without it POST /v1/admin/tenants answered 401);
+ *  - the dev stack's test-only admin token resolves to a platform_admin principal after the
+ *    test-mode startup bootstrap (without it POST /v1/admin/tenants answered 401);
  *  - POST /v1/queries admits a run whose claim reaches the worker with the complete
  *    ClaimResource payload (input commitment, compiled context, release) after
  *    `cogit deploy`'s installation successor.
  * Set AGENTDB_TEST_EXTERNAL_PG_PORT to reuse an already running server.
  */
 const execFileAsync = promisify(execFile);
+const LOCAL_ADMIN_PRINCIPAL_ID = '11111111-1111-4111-8111-111111111111';
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const CANARY = 'CANARY_live_trial_path_pg17_do_not_print';
 const external = process.env['AGENTDB_TEST_EXTERNAL_PG_PORT'];
@@ -86,17 +86,6 @@ async function startEphemeralPostgres(containerName: string): Promise<void> {
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
   throw new Error(`PostgreSQL 17 container ${containerName} did not become ready in time`);
-}
-
-async function ownerSql(sql: string): Promise<void> {
-  const admin = new pg.Client(roleConfig('agentdb_local', 'replace-me-local-only'));
-  await admin.connect();
-  try {
-    await admin.query('SET ROLE agentdb_owner');
-    await admin.query(sql);
-  } finally {
-    await admin.end();
-  }
 }
 
 /** Records pg-boss sends; admission only needs ensureQueue and send. */
@@ -160,8 +149,9 @@ describe('PG17 live trial path (T1444)', () => {
           });
         // Before the seed the baseline knows no such identity: the live 401.
         await expect(authenticate()).rejects.toMatchObject({ code: 'authentication_required' });
-        await ownerSql(LOCAL_ADMIN_SEED_SQL);
-        await ownerSql(LOCAL_ADMIN_SEED_SQL); // idempotent on a reused stack
+        // What the API does at test-mode startup for the agentdb.local admin mapping.
+        await bootstrapLocalTestAdmin(pool);
+        await bootstrapLocalTestAdmin(pool); // idempotent on a reused stack
         directory.invalidate();
         const adminContext = await authenticate();
         expect(adminContext).toMatchObject({

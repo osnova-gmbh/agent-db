@@ -25,7 +25,7 @@ export const RELEASE_MANIFEST = {
     schema: '20261220000300__query_admission_and_claim_payload',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: '58274ee0ed1f608029a67d47a6bfa044c91da04bd521318d7e03858f8b0721c3',
+    openapi: 'a338dfdba1f20986289905fa72a08df0cc17faef6be7bd23b173ef4cd3642650',
     sdk: '1/0.1.12',
   },
   api: {
@@ -84,7 +84,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: '1fe4787881f2a92c696a613bac9c25afa2f403fa3c58b3d44dfa54fa89048a76',
-    python: 'c7b6da19a26a06e8ce78fe1e01f430694d01786e82c108874e158bebb2fc64c7',
+    typescript: 'ed018019822bef0bbfbb078e74b48caabece6e195660e86f829da51a4db7c893',
+    python: '7f5af26d8f68c26ad5762fad7a2b29ee7de74070712ec25b231f64e7e06ca7fa',
   },
 } as const;
