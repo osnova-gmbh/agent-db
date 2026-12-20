@@ -229,7 +229,7 @@ async function publishProbeCohort(
     'pool',
   );
   // Remove only this disposable test worker's seeded legacy route before admission.
-  await db.query("UPDATE core.pool_workers SET status='disabled' WHERE principal_id=$1", [
+  await db.query("UPDATE core.pool_workers SET status='revoked' WHERE principal_id=$1", [
     ids['worker1'],
   ]);
   await admin(
