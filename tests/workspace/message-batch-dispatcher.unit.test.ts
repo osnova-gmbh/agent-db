@@ -172,8 +172,11 @@ describe('batched message delivery dispatcher', () => {
     expect(fake.claims.length).toBe(idle);
     host.wake(identity('a'));
     await tick(30);
-    expect(fake.settles.flatMap((s) => s.ids)).toHaveLength(2);
+    // Keep the wake deadline, then drain both asynchronous settlements before counting.
+    const claimedOnWake = fake.claims.at(-1)?.got;
     await host.stop();
+    expect(claimedOnWake).toBe(2);
+    expect(fake.settles.flatMap((s) => s.ids)).toHaveLength(2);
   });
 
   it('rests a caller after a claim that found fewer jobs than its room', async () => {
