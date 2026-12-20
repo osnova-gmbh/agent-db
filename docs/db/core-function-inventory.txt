@@ -180,9 +180,9 @@ missing core.message_admission_principal
 missing core.message_outbound
 missing core.message_pending_count
 missing core.message_task_version
-missing core.module_catalog
-missing core.module_dispatch
-missing core.module_resource_dispatch
+defined core.module_catalog
+defined core.module_dispatch
+defined core.module_resource_dispatch
 defined core.now_utc
 missing core.purge_tenant_message_retention
 missing core.put_module_settings
