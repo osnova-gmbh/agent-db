@@ -85,7 +85,8 @@ async function expirePgBossAttempt(
 ): Promise<void> {
   const bound = await db.query<{ id: string; name: string; expire_seconds: number }>(
     `SELECT j.id,j.name,j.expire_seconds FROM pgboss.job j
-       JOIN core.work_attempts a ON a.pgboss_job_id=j.id
+       JOIN core.work_items wi ON wi.job_id=j.id AND wi.queue_name=j.name
+       JOIN core.work_attempts a USING(tenant_id,work_item_id)
       WHERE a.attempt_id=$1::uuid AND j.state='active'`,
     [attemptId],
   );
@@ -495,9 +496,11 @@ it('executes through a real Runtime process and preserves recovery across contai
     expect(await pythonProbe(root, cohort, config)).toMatchObject({ claimed: 1, completed: 1 });
     const redelivery = await db.query(
       `SELECT count(*)::integer AS n FROM core.work_attempts next
-         JOIN core.work_attempts prior ON prior.pgboss_job_id=next.pgboss_job_id
+         JOIN core.work_attempts prior USING(tenant_id,work_item_id)
+         JOIN core.work_items wi USING(tenant_id,work_item_id)
+         JOIN pgboss.job j ON j.id=wi.job_id AND j.name=wi.queue_name
         WHERE prior.attempt_id=$1::uuid AND next.attempt_id<>prior.attempt_id
-          AND next.pgboss_retry_count=1`,
+          AND next.delivery_generation=1 AND j.retry_count=1`,
       [abandoned['attemptId']],
     );
     expect(redelivery.rows[0].n).toBe(1);
