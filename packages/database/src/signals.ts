@@ -44,15 +44,62 @@ export interface SignalNotificationMessage {
   readonly ruleId: string | null;
 }
 
-async function applyTransactionGucs(client: PoolClient, ctx: TenantGucContext): Promise<void> {
+function transactionGucs(ctx: TenantGucContext) {
   const groupCsv = ctx.groupIds && ctx.groupIds.length > 0 ? ctx.groupIds.join(',') : '';
-  await client.query(
-    `SELECT set_config('agentdb.scope', $1, true),
+  return {
+    text: `SELECT set_config('agentdb.scope', $1, true),
             set_config('agentdb.tenant_id', $2, true),
             set_config('agentdb.principal_id', $3, true),
             set_config('agentdb.group_ids', $4, true)`,
-    [ctx.scope, ctx.tenantId ?? '', ctx.principalId ?? '', groupCsv],
-  );
+    values: [ctx.scope, ctx.tenantId ?? '', ctx.principalId ?? '', groupCsv],
+  };
+}
+
+// Track only preparation of the fixed context statement. Bind fresh identity
+// values for each transaction. Keep BEGIN unnamed for PG17 utility tracking.
+const preparedReads = new WeakSet<PoolClient>();
+const contextStatement = 'agentdb-read-context-v1';
+
+// Send both extended-protocol statements before a single Sync. PostgreSQL skips
+// through Sync on either error. No caller SQL runs until ReadyForQuery confirms
+// the transaction is active and both commands have completed.
+function beginRead(client: PoolClient, ctx: TenantGucContext): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const { text, values } = transactionGucs(ctx);
+    const setup = new pg.Query({ text }, (error, results) => {
+      if (error) return reject(error);
+      if (
+        !Array.isArray(results) ||
+        results.length !== 2 ||
+        results[0].command !== 'BEGIN' ||
+        results[1].command !== 'SELECT' ||
+        results[1].rowCount !== 1 ||
+        client.getTransactionStatus() !== 'T'
+      ) {
+        return reject(new Error('Read transaction setup failed'));
+      }
+      preparedReads.add(client);
+      resolve();
+    });
+    setup.submit = (connection) => {
+      connection.stream.cork();
+      try {
+        connection.parse({ name: '', text: 'BEGIN TRANSACTION READ ONLY', types: [] }, true);
+        connection.bind({}, true);
+        connection.execute({}, true);
+        if (!preparedReads.has(client)) {
+          connection.parse({ name: contextStatement, text, types: [] }, true);
+        }
+        connection.bind({ statement: contextStatement, values }, true);
+        connection.describe({ type: 'P', name: '' }, true);
+        connection.execute({}, true);
+        connection.sync();
+      } finally {
+        connection.stream.uncork();
+      }
+    };
+    client.query(setup);
+  });
 }
 
 /**
@@ -67,7 +114,8 @@ export async function withTenantGucTransaction<T>(
   let discard = false;
   try {
     await client.query('BEGIN');
-    await applyTransactionGucs(client, ctx);
+    const { text, values } = transactionGucs(ctx);
+    await client.query(text, values);
     const result = await work(client);
     await client.query('COMMIT');
     return result;
@@ -89,15 +137,22 @@ export async function withReadOnlyTenantGucTransaction<T>(
   work: (client: PoolClient) => Promise<T>,
 ): Promise<T> {
   const client = await pool.connect();
-  let discard = false;
+  // Never inherit a transaction or return a partially submitted setup to the pool.
+  let discard = true;
   try {
-    await client.query('BEGIN TRANSACTION READ ONLY');
-    await applyTransactionGucs(client, ctx);
+    if (client.getTransactionStatus() !== 'I') throw new Error('Expected idle read connection');
+    await beginRead(client, ctx);
+    discard = false;
     const result = await work(client);
-    await client.query('COMMIT');
+    const completion = await client.query('COMMIT');
+    if (completion.command !== 'COMMIT' || client.getTransactionStatus() !== 'I') {
+      throw new Error('Read transaction did not commit');
+    }
     return result;
   } catch (error) {
-    discard = !(await rollbackForReuse(client, error));
+    if (!discard) {
+      discard = !(await rollbackForReuse(client, error)) || client.getTransactionStatus() !== 'I';
+    }
     throw postgresRequestFailure(error) ?? error;
   } finally {
     client.release(discard);
