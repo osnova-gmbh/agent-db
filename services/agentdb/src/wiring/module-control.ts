@@ -1,5 +1,6 @@
-import { createServer, request } from 'node:http';
-import { unlink } from 'node:fs/promises';
+import { createServer, request, type Server } from 'node:http';
+import { chmod, lstat, stat, unlink } from 'node:fs/promises';
+import { dirname } from 'node:path';
 import { text } from 'node:stream/consumers';
 import {
   adaptMigratorClient,
@@ -39,6 +40,7 @@ export function moduleControlRuntime(
         const runner = localRunner(config, env);
         return applyTenantModule(runner.withMigrator, runner.config, input);
       }
+      await assertPrivateModuleSocket(socketPath);
       const body = JSON.stringify(input);
       const response = await new Promise<string>((resolve, reject) => {
         const req = request(
@@ -62,8 +64,52 @@ export function moduleControlRuntime(
   };
 }
 
-export async function serveModuleControl(config: AgentDbDeploymentConfig, env: NodeJS.ProcessEnv) {
+/**
+ * The module-control socket carries no credential of its own: the API has authenticated the
+ * caller and resolved tenantId and actorPrincipalId before it forwards an apply, and the
+ * server runs that apply as the migrator. Node has no SO_PEERCRED, so the peer check is the
+ * filesystem: the socket's directory must be a real directory owned by this process's user
+ * with no group or world write bit, and the socket itself is created 0600, so only processes
+ * running as that same user (the API and module-control containers share uid 10001) can
+ * connect. The server refuses to start otherwise.
+ */
+export const MODULE_SOCKET_MODE = 0o600;
+
+function currentUid(): number | undefined {
+  return typeof process.getuid === 'function' ? process.getuid() : undefined;
+}
+
+export async function assertPrivateModuleSocketDirectory(socketPath: string): Promise<void> {
+  const directory = dirname(socketPath);
+  const info = await lstat(directory);
+  if (!info.isDirectory()) {
+    throw new Error('module-control socket directory must be a directory');
+  }
+  const uid = currentUid();
+  if (uid !== undefined && info.uid !== uid) {
+    throw new Error('module-control socket directory must be owned by the service user');
+  }
+  if ((info.mode & 0o022) !== 0) {
+    throw new Error('module-control socket directory must not be group or world writable');
+  }
+}
+
+/** The client side: talk only to a 0600 socket owned by this user in a private directory. */
+export async function assertPrivateModuleSocket(socketPath: string): Promise<void> {
+  await assertPrivateModuleSocketDirectory(socketPath);
+  const info = await stat(socketPath);
+  const uid = currentUid();
+  if (!info.isSocket() || (uid !== undefined && info.uid !== uid) || (info.mode & 0o077) !== 0) {
+    throw new CommandError('module_control_unavailable');
+  }
+}
+
+export async function serveModuleControl(
+  config: AgentDbDeploymentConfig,
+  env: NodeJS.ProcessEnv,
+): Promise<Server> {
   const socket = secretValue(env, 'AGENTDB_MODULE_SOCKET');
+  await assertPrivateModuleSocketDirectory(socket);
   const runner = localRunner(config, env);
   await unlink(socket).catch((error: NodeJS.ErrnoException) => {
     if (error.code !== 'ENOENT') throw error;
@@ -85,9 +131,33 @@ export async function serveModuleControl(config: AgentDbDeploymentConfig, env: N
       );
     }
   });
-  server.listen(socket);
+  // The umask applies when the socket file is bound, so it never exists with wider modes;
+  // the chmod and the check below confirm 0600 before the server is handed back.
+  const listening = new Promise<void>((resolve, reject) => {
+    server.once('error', reject);
+    server.once('listening', () => {
+      server.off('error', reject);
+      resolve();
+    });
+  });
+  // A Unix-socket listen binds synchronously, so the umask is restored at once.
+  const previousUmask = process.umask(0o177);
+  try {
+    server.listen(socket);
+  } finally {
+    process.umask(previousUmask);
+  }
+  await listening;
+  try {
+    await chmod(socket, MODULE_SOCKET_MODE);
+    await assertPrivateModuleSocket(socket);
+  } catch (error) {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    throw error;
+  }
   // As container PID 1, drain in-flight module applications on Docker stop.
   process.once('SIGTERM', () => {
     server.close();
   });
+  return server;
 }

@@ -1227,18 +1227,23 @@ BEGIN
     'after', CASE WHEN fetched > lim THEN cursor_key WHEN efetched > elim THEN 'end' END,
     'edgeAfter', CASE WHEN efetched > elim THEN ecursor WHEN fetched > lim THEN 'end' END));
 END $$;
+-- Dead-letter list: the caller's tenant only, tenant scope only (platform scope would list every
+-- tenant's dead rows and payloads); redrive and discard stay open to a platform operator.
 CREATE FUNCTION core.cmd_list_dead_queue_items(p_definition uuid DEFAULT NULL, p_limit integer DEFAULT NULL,
   p_after text DEFAULT NULL)
-RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
-DECLARE t uuid := core.require_queue_admin();
+RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE t uuid;
   lim integer := LEAST(GREATEST(coalesce(p_limit, 100), 1), 1000); items jsonb;
 BEGIN
+  PERFORM core.require_scope('tenant');
+  t := core.require_queue_admin();
+  IF t IS NULL THEN PERFORM core.fail_closed('permission_denied', 'scope'); END IF;
   IF p_after IS NOT NULL AND p_after !~ '^[0-9a-f-]{36}$' THEN
     PERFORM core.fail_closed('validation_failed', 'queue cursor');
   END IF;
   SELECT coalesce(jsonb_agg(core.queue_item_json(q) ORDER BY q.item_id DESC), '[]'::jsonb) INTO items
     FROM (SELECT * FROM core.queue v
-      WHERE (t IS NULL OR v.tenant_id = t) AND v.state = 'dead' AND v.discarded_at IS NULL
+      WHERE v.tenant_id = t AND v.state = 'dead' AND v.discarded_at IS NULL
         AND (p_definition IS NULL OR v.definition_id = p_definition)
         AND (p_after IS NULL OR v.item_id < p_after::uuid)
       ORDER BY v.item_id DESC LIMIT lim) q;

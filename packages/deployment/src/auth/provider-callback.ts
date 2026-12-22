@@ -11,7 +11,6 @@ interface ParsedCallbackBody {
 }
 
 export interface ProviderCallbackVerifierOptions extends ProviderCallbackRuntimeConfig {
-  readonly resolveProviderId: (body: Uint8Array) => string;
   readonly now?: () => number;
 }
 
@@ -19,6 +18,67 @@ interface ReplayEntry {
   readonly expiresAt: number;
 }
 
+/** The provider callback route; the provider id is the last path segment. */
+const CALLBACK_PATH = /^\/v1\/provider-callbacks\/([a-z][a-z0-9_-]{0,63})$/;
+export const PROVIDER_ID_PATTERN = /^[a-z][a-z0-9_-]{0,63}$/;
+const TIMESTAMP = /^[0-9]{1,12}$/;
+
+/** Version tag that opens every signed callback string. */
+export const PROVIDER_CALLBACK_MAC_VERSION = 'agentdb-provider-callback.v2';
+
+/**
+ * The exact bytes a provider signs with HMAC-SHA256 under its own secret, hex encoded into
+ * `x-agentdb-signature`:
+ *
+ *   agentdb-provider-callback.v2 LF
+ *   <HTTP method, upper case> LF
+ *   <request path, e.g. /v1/provider-callbacks/payments, no query> LF
+ *   <x-agentdb-timestamp, decimal Unix seconds> LF
+ *   <raw request body bytes>
+ *
+ * The method, path and timestamp cannot contain LF and the body comes last, so the
+ * concatenation is unambiguous. Binding the path binds the provider: a signature made with
+ * one provider's secret does not verify on another provider's route.
+ */
+export function providerCallbackSigningInput(
+  method: string,
+  path: string,
+  timestamp: string,
+  body: Uint8Array,
+): Buffer {
+  return Buffer.concat([
+    Buffer.from(
+      `${PROVIDER_CALLBACK_MAC_VERSION}\n${method.toUpperCase()}\n${path}\n${timestamp}\n`,
+      'utf8',
+    ),
+    Buffer.from(body),
+  ]);
+}
+
+export function signProviderCallback(
+  secret: string,
+  method: string,
+  path: string,
+  timestamp: string,
+  body: Uint8Array,
+): string {
+  return createHmac('sha256', secret)
+    .update(providerCallbackSigningInput(method, path, timestamp, body))
+    .digest('hex');
+}
+
+/** The provider a callback path names, or undefined when the path is not a callback route. */
+export function providerIdFromCallbackPath(path: string): string | undefined {
+  return CALLBACK_PATH.exec(path)?.[1];
+}
+
+/**
+ * Verifies a provider callback against the secret of the provider its path names. An
+ * unknown provider is refused; the verified provider id is the path provider.
+ *
+ * Open: the replay cache is per process (a delivery id may replay once per API replica within
+ * the window) until the delivery id is recorded in the database by core.cmd_provider_callback.
+ */
 export function createProviderCallbackVerifier(
   options: ProviderCallbackVerifierOptions,
 ): ProviderCallbackVerificationPort {
@@ -32,24 +92,34 @@ export function createProviderCallbackVerifier(
       if (!timestampRaw || !signatureRaw) {
         throw authenticationRequired('missing callback signature headers');
       }
-      const timestamp = Number(timestampRaw);
-      if (!Number.isFinite(timestamp)) {
+      if (!TIMESTAMP.test(timestampRaw)) {
         throw authenticationRequired('invalid callback timestamp');
       }
+      const timestamp = Number(timestampRaw);
       const age = Math.abs(now() - timestamp);
       if (age > options.replayWindowSeconds) {
         throw authenticationRequired('callback timestamp outside replay window');
       }
+      const providerId = providerIdFromCallbackPath(input.path);
+      const secret = providerId === undefined ? undefined : options.providerSecrets.get(providerId);
+      if (providerId === undefined || !secret) {
+        throw authenticationRequired('unknown callback provider');
+      }
+      const expected = signProviderCallback(
+        secret,
+        input.method,
+        input.path,
+        timestampRaw,
+        input.body,
+      );
+      if (!constantTimeSignatureEqual(expected, signatureRaw.toLowerCase())) {
+        throw authenticationRequired('invalid callback signature');
+      }
       const parsed = parseCallbackBody(input.body);
-      const providerId = options.resolveProviderId(input.body);
       const replayKey = `${providerId}:${parsed.deliveryId}`;
       pruneReplayCache(replayCache, now(), options.replayCacheMaxEntries);
       if (replayCache.has(replayKey)) {
         throw authenticationRequired('duplicate callback delivery');
-      }
-      const expected = signCallback(options.signingSecret, timestampRaw, input.body);
-      if (!constantTimeSignatureEqual(expected, signatureRaw)) {
-        throw authenticationRequired('invalid callback signature');
       }
       replayCache.set(replayKey, {
         expiresAt: now() + options.replayWindowSeconds,
@@ -62,6 +132,44 @@ export function createProviderCallbackVerifier(
       };
     },
   };
+}
+
+/**
+ * Parses the callback secret setting. A JSON object maps each provider id to its own secret,
+ * e.g. {"payments":"..."}; a plain value is the single legacy secret, bound to
+ * `legacyProviderId` only. Anything else fails closed at startup.
+ */
+export function parseProviderCallbackSecrets(
+  raw: string,
+  legacyProviderId: string,
+): ReadonlyMap<string, string> {
+  const value = raw.trim();
+  if (!value.startsWith('{')) {
+    if (!PROVIDER_ID_PATTERN.test(legacyProviderId)) {
+      throw new Error('invalid provider callback provider id');
+    }
+    return new Map([[legacyProviderId, raw]]);
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(value);
+  } catch {
+    throw new Error('invalid provider callback secret map');
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('invalid provider callback secret map');
+  }
+  const secrets = new Map<string, string>();
+  for (const [providerId, secret] of Object.entries(parsed as Record<string, unknown>)) {
+    if (!PROVIDER_ID_PATTERN.test(providerId) || typeof secret !== 'string' || secret === '') {
+      throw new Error('invalid provider callback secret map');
+    }
+    secrets.set(providerId, secret);
+  }
+  if (secrets.size === 0) {
+    throw new Error('invalid provider callback secret map');
+  }
+  return secrets;
 }
 
 function parseCallbackBody(body: Uint8Array): ParsedCallbackBody {
@@ -77,11 +185,6 @@ function parseCallbackBody(body: Uint8Array): ParsedCallbackBody {
     }
     throw authenticationRequired('invalid callback body');
   }
-}
-
-function signCallback(secret: string, timestamp: string, body: Uint8Array): string {
-  const payload = Buffer.concat([Buffer.from(timestamp, 'utf8'), Buffer.from(body)]);
-  return createHmac('sha256', secret).update(payload).digest('hex');
 }
 
 function constantTimeSignatureEqual(expected: string, actual: string): boolean {
@@ -107,8 +210,4 @@ function pruneReplayCache(
     const oldest = cache.keys().next().value as string;
     cache.delete(oldest);
   }
-}
-
-export function defaultProviderIdResolver(providerId: string): (body: Uint8Array) => string {
-  return () => providerId;
 }

@@ -48,7 +48,7 @@ export async function resolveRequestScope(input: {
   if (input.identity.status !== 'active') {
     throw authenticationRequired('principal revoked');
   }
-  if (input.path.startsWith('/v1/admin/')) {
+  if (isPlatformScopeRoute(input.path) && input.identity.kind === 'platform_admin') {
     return resolvePlatformScope(
       input.identity,
       input.issuer,
@@ -56,17 +56,37 @@ export async function resolveRequestScope(input: {
       input.platformAdminBinding,
     );
   }
+  if (input.path.startsWith('/v1/admin/')) {
+    throw permissionDenied('platform administrator required');
+  }
   if (input.identity.kind === 'platform_admin') {
+    // Platform scope makes every tenant's rows visible (core.tenant_visible), so outside the
+    // platform routes an administrator acts only in a tenant it is an active member of.
     assertPlatformAdminBinding(
       input.issuer,
       input.subject,
       input.identity,
       input.platformAdminBinding,
     );
-    return { scope: 'platform' };
   }
   return resolveTenantScope(
     input.memberships ?? (await input.directory.listActiveMemberships(input.identity.principalId)),
+  );
+}
+
+/**
+ * Routes that run in platform scope for a platform administrator: the /v1/admin/** surface,
+ * and the dead-letter redrive and discard of one named queue row, whose SQL resolves the
+ * row's own tenant (CONTEXT 3.2). Every other route is tenant scoped, also for an
+ * administrator; tenant-wide reads such as the dead-letter list never run in platform scope.
+ */
+const PLATFORM_OPERATOR_ROUTES: readonly RegExp[] = [
+  /^\/v1\/queue\/dead\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(?:redrive|discard)$/,
+];
+
+export function isPlatformScopeRoute(path: string): boolean {
+  return (
+    path.startsWith('/v1/admin/') || PLATFORM_OPERATOR_ROUTES.some((route) => route.test(path))
   );
 }
 
