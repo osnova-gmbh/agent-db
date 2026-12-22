@@ -6,7 +6,9 @@ const STEP_SQL: Readonly<Record<MaintenanceSweepStep, string>> = {
   sweep_due_timer_waits: 'SELECT core.sweep_due_timer_waits($1::integer) AS handled',
   sweep_expired_leases: 'SELECT core.sweep_expired_leases($1::integer) AS handled',
   sweep_queue_retention: 'SELECT core.sweep_queue_retention($1::integer) AS handled',
-  sweep_outbox_retention: 'SELECT core.sweep_outbox_retention($1::integer) AS handled',
+  // S8's merged form returns TABLE(archived, deleted): both count as rows handled.
+  sweep_outbox_retention:
+    'SELECT (r.archived + r.deleted) AS handled FROM core.sweep_outbox_retention($1::integer) AS r',
 };
 
 /**
