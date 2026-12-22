@@ -19166,7 +19166,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "20261222210000__worker_protected_action_commands"
+            "const": "20261222220000__governance_decision_read_resolution"
           },
           "queueSurface": {
             "type": "string",
@@ -21455,6 +21455,62 @@
           "sampleRatePpm": {
             "type": "integer",
             "minimum": 0
+          },
+          "humanResolution": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": true,
+                "properties": {
+                  "answer": {
+                    "oneOf": [
+                      {
+                        "type": "string",
+                        "maxLength": 65536
+                      },
+                      {
+                        "type": "number",
+                        "minimum": -1000000000000000,
+                        "maximum": 1000000000000000
+                      },
+                      {
+                        "type": "boolean"
+                      },
+                      {
+                        "type": "object",
+                        "additionalProperties": true,
+                        "maxProperties": 256
+                      }
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 4096
+                  }
+                }
+              },
+              {
+                "enum": [
+                  null
+                ]
+              }
+            ]
+          },
+          "resolvedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "minLength": 20,
+                "maxLength": 40
+              },
+              {
+                "enum": [
+                  null
+                ]
+              }
+            ]
           }
         },
         "required": [
@@ -26363,7 +26419,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "20261222210000__worker_protected_action_commands"
+            "const": "20261222220000__governance_decision_read_resolution"
           },
           "api": {
             "type": "string",

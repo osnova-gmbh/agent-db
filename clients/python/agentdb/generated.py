@@ -415,7 +415,7 @@ class ClaimInputCommitment:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['20261222210000__worker_protected_action_commands']
+    schemaSurface: Literal['20261222220000__governance_decision_read_resolution']
     queueSurface: Literal['12.27.0/37']
     sdkSurface: Literal['1/0.1.12']
     claimPayloadVersion: Literal[2]
@@ -771,6 +771,8 @@ class GovernanceDecisionResource:
     waitSatisfied: bool | None = None
     signals: list[dict[str, Any]] | None = None
     sampleRatePpm: int | None = None
+    humanResolution: dict[str, Any] | Literal[None] | None = None
+    resolvedAt: str | Literal[None] | None = None
 
 
 @dataclass(frozen=True)
@@ -1546,7 +1548,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['20261222210000__worker_protected_action_commands']
+    schema: Literal['20261222220000__governance_decision_read_resolution']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str

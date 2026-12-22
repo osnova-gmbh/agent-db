@@ -460,6 +460,20 @@ describe('PG lifecycle governance hooks', () => {
         );
         expect(miss.auditMiss).toBe(true);
         expect(miss.sampleRatePpm).toBe(1_000_000);
+        expect(miss.humanResolution).toEqual({ answer: 'reject' });
+        // A later read by decisionId alone returns the stored resolution (the continuation's
+        // view); it changes nothing and emits no signal.
+        const reread = await inA((c) =>
+          recordGovernanceDecision(c, { decisionId: miss.decisionId }),
+        );
+        expect(reread).toMatchObject({
+          decisionId: miss.decisionId,
+          status: 'resolved',
+          humanResolution: { answer: 'reject' },
+          signals: [],
+        });
+        expect(typeof reread.resolvedAt).toBe('string');
+        expect(Date.parse(reread.resolvedAt!)).not.toBeNaN();
         expect(miss.signals.map((s) => s.typeKey).sort()).toEqual([
           'decision.audit_sample',
           'decision.calibration',
@@ -517,6 +531,8 @@ describe('PG lifecycle governance hooks', () => {
           }),
         );
         expect(receipt.status).toBe('pending');
+        expect(receipt.humanResolution).toBeNull();
+        expect(receipt.resolvedAt).toBeNull();
 
         // --- 4. Expiry / unused ablation with wall immunity. ---
         await rule({
