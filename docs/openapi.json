@@ -19166,7 +19166,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "20261222220000__governance_decision_read_resolution"
+            "const": "20261222230000__governance_decision_read_parties"
           },
           "queueSurface": {
             "type": "string",
@@ -26419,7 +26419,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "20261222220000__governance_decision_read_resolution"
+            "const": "20261222230000__governance_decision_read_parties"
           },
           "api": {
             "type": "string",
