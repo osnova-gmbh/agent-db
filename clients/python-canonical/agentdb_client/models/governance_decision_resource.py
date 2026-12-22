@@ -21,7 +21,10 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr, field_
 from typing import Any, ClassVar, Dict, List, Optional
 from typing_extensions import Annotated
 from uuid import UUID
+from agentdb_client.models.create_experiment_request_learning_id import CreateExperimentRequestLearningId
+from agentdb_client.models.create_learning_request_prediction_interval import CreateLearningRequestPredictionInterval
 from agentdb_client.models.governance_decision_resource_audit_miss import GovernanceDecisionResourceAuditMiss
+from agentdb_client.models.governance_decision_resource_resolved_at import GovernanceDecisionResourceResolvedAt
 from agentdb_client.models.governance_decision_resource_signals_inner import GovernanceDecisionResourceSignalsInner
 from typing import Optional, Set
 from typing_extensions import Self
@@ -34,13 +37,16 @@ class GovernanceDecisionResource(BaseModel):
     request_id: Annotated[str, Field(min_length=1, strict=True, max_length=128)] = Field(alias="requestId")
     rule_id: Annotated[str, Field(min_length=1, strict=True, max_length=128)] = Field(alias="ruleId")
     status: StrictStr
+    wait_id: Optional[CreateExperimentRequestLearningId] = Field(default=None, alias="waitId")
+    human_resolution: Optional[CreateLearningRequestPredictionInterval] = Field(default=None, alias="humanResolution")
+    resolved_at: Optional[GovernanceDecisionResourceResolvedAt] = Field(default=None, alias="resolvedAt")
     audit_sampled: Optional[StrictBool] = Field(default=None, alias="auditSampled")
     audit_miss: Optional[GovernanceDecisionResourceAuditMiss] = Field(default=None, alias="auditMiss")
     wait_satisfied: Optional[StrictBool] = Field(default=None, alias="waitSatisfied")
     signals: Optional[Annotated[List[GovernanceDecisionResourceSignalsInner], Field(max_length=1024)]] = None
     sample_rate_ppm: Optional[Annotated[int, Field(strict=True, ge=0)]] = Field(default=None, alias="sampleRatePpm")
     additional_properties: Dict[str, Any] = {}
-    __properties: ClassVar[List[str]] = ["decisionId", "requestId", "ruleId", "status", "auditSampled", "auditMiss", "waitSatisfied", "signals", "sampleRatePpm"]
+    __properties: ClassVar[List[str]] = ["decisionId", "requestId", "ruleId", "status", "waitId", "humanResolution", "resolvedAt", "auditSampled", "auditMiss", "waitSatisfied", "signals", "sampleRatePpm"]
 
     @field_validator('status')
     def status_validate_enum(cls, value):
@@ -89,6 +95,15 @@ class GovernanceDecisionResource(BaseModel):
             exclude=excluded_fields,
             exclude_none=True,
         )
+        # override the default output from pydantic by calling `to_dict()` of wait_id
+        if self.wait_id:
+            _dict['waitId'] = self.wait_id.to_dict()
+        # override the default output from pydantic by calling `to_dict()` of human_resolution
+        if self.human_resolution:
+            _dict['humanResolution'] = self.human_resolution.to_dict()
+        # override the default output from pydantic by calling `to_dict()` of resolved_at
+        if self.resolved_at:
+            _dict['resolvedAt'] = self.resolved_at.to_dict()
         # override the default output from pydantic by calling `to_dict()` of audit_miss
         if self.audit_miss:
             _dict['auditMiss'] = self.audit_miss.to_dict()
@@ -121,6 +136,9 @@ class GovernanceDecisionResource(BaseModel):
             "requestId": obj.get("requestId"),
             "ruleId": obj.get("ruleId"),
             "status": obj.get("status"),
+            "waitId": CreateExperimentRequestLearningId.from_dict(obj["waitId"]) if obj.get("waitId") is not None else None,
+            "humanResolution": CreateLearningRequestPredictionInterval.from_dict(obj["humanResolution"]) if obj.get("humanResolution") is not None else None,
+            "resolvedAt": GovernanceDecisionResourceResolvedAt.from_dict(obj["resolvedAt"]) if obj.get("resolvedAt") is not None else None,
             "auditSampled": obj.get("auditSampled"),
             "auditMiss": GovernanceDecisionResourceAuditMiss.from_dict(obj["auditMiss"]) if obj.get("auditMiss") is not None else None,
             "waitSatisfied": obj.get("waitSatisfied"),

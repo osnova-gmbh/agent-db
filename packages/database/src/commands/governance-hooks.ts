@@ -90,6 +90,16 @@ export interface GovernanceDecisionCommandInput {
   readonly waitId?: string;
 }
 
+export interface GovernanceDecisionReadResult {
+  readonly decisionId: string;
+  readonly requestId: string;
+  readonly ruleId: string;
+  readonly status: 'pending' | 'resolved';
+  readonly waitId: string | null;
+  readonly humanResolution: Readonly<Record<string, unknown>> | null;
+  readonly resolvedAt: string | null;
+}
+
 export interface GovernanceDecisionCommandResult {
   readonly decisionId: string;
   readonly requestId: string;
@@ -166,6 +176,17 @@ export async function recordGovernanceDecision(
     [JSON.stringify(input)],
   );
   return result as GovernanceDecisionCommandResult;
+}
+
+/** `GET /v1/governance/decisions/{decisionId}`: one decision with its human resolution. */
+export async function getGovernanceDecision(
+  client: SqlClient,
+  input: { readonly decisionId: string },
+): Promise<GovernanceDecisionReadResult> {
+  const result = await callJson(client, 'SELECT core.get_governance_decision($1::uuid) AS result', [
+    input.decisionId,
+  ]);
+  return result as GovernanceDecisionReadResult;
 }
 
 /** Emits `policy.ablation_candidate` notices for expired/unused/model-changed non-wall rules. */

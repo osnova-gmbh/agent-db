@@ -124,6 +124,7 @@ export const HTTP_OPERATIONS: readonly HttpOperation[] = [
   {"method":"POST","path":"/v1/governance/hooks/pre-tool","operationId":"governanceHookPreTool","response":"GovernanceHookResult","status":200,"auth":"client","request":"GovernanceHookRequest"},
   {"method":"POST","path":"/v1/governance/hooks/post-tool","operationId":"governanceHookPostTool","response":"GovernanceHookResult","status":200,"auth":"client","request":"GovernanceHookRequest"},
   {"method":"POST","path":"/v1/governance/decisions","operationId":"recordGovernanceDecision","response":"GovernanceDecisionResource","status":200,"auth":"client","request":"GovernanceDecisionRequest"},
+  {"method":"GET","path":"/v1/governance/decisions/{decisionId}","operationId":"getGovernanceDecision","response":"GovernanceDecisionResource","status":200,"auth":"client"},
   {"method":"POST","path":"/v1/business-rules/publish","operationId":"publishBusinessRule","response":"BusinessRuleVersionResource","status":201,"auth":"client","request":"PublishBusinessRuleRequest"},
   {"method":"POST","path":"/v1/business-rules/bind","operationId":"bindBusinessRule","response":"BusinessRuleBindingResource","status":200,"auth":"client","request":"BindBusinessRuleRequest"},
   {"method":"POST","path":"/v1/business-rules/evaluate","operationId":"evaluateBusinessRules","response":"BusinessRuleEvaluation","status":200,"auth":"client","request":"EvaluateBusinessRulesRequest"},

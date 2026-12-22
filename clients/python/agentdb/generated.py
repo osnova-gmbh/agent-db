@@ -415,7 +415,7 @@ class ClaimInputCommitment:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['20261222210000__worker_protected_action_commands']
+    schemaSurface: Literal['20261222220000__governance_decision_read']
     queueSurface: Literal['12.27.0/37']
     sdkSurface: Literal['1/0.1.12']
     claimPayloadVersion: Literal[2]
@@ -766,6 +766,9 @@ class GovernanceDecisionResource:
     requestId: str
     ruleId: str
     status: Literal['pending', 'resolved']
+    waitId: str | Literal[None] | None = None
+    humanResolution: dict[str, Any] | Literal[None] | None = None
+    resolvedAt: str | Literal[None] | None = None
     auditSampled: bool | None = None
     auditMiss: bool | Literal[None] | None = None
     waitSatisfied: bool | None = None
@@ -1546,7 +1549,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['20261222210000__worker_protected_action_commands']
+    schema: Literal['20261222220000__governance_decision_read']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str
@@ -2357,6 +2360,9 @@ class AgentDbClient:
 
     def recordGovernanceDecision(self, body: GovernanceDecisionRequest, options: AgentDbRequestOptions | None = None) -> GovernanceDecisionResource:
         return _decode(self._request('POST', "/v1/governance/decisions", body, 'client', options), 'GovernanceDecisionResource')
+
+    def getGovernanceDecision(self, decisionId: str, options: AgentDbRequestOptions | None = None) -> GovernanceDecisionResource:
+        return _decode(self._request('GET', self._path("/v1/governance/decisions/{decisionId}", decisionId=decisionId), None, 'client', options), 'GovernanceDecisionResource')
 
     def publishBusinessRule(self, body: PublishBusinessRuleRequest, options: AgentDbRequestOptions | None = None) -> BusinessRuleVersionResource:
         return _decode(self._request('POST', "/v1/business-rules/publish", body, 'client', options), 'BusinessRuleVersionResource')

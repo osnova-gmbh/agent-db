@@ -434,6 +434,7 @@ export {
   GOVERNANCE_SCOPE_LATTICE,
   GOVERNANCE_SIGNATURE_ALGORITHMS,
   isGovernanceHook,
+  parseGovernanceDecisionIdParam,
   parseGovernanceDecisionRequest,
   parseGovernanceHookRequest,
   type GovernanceDecisionRequest,

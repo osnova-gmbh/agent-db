@@ -5,6 +5,7 @@ import {
   parseBusinessRuleBindRequest,
   parseBusinessRuleEvaluateRequest,
   parseBusinessRulePublishRequest,
+  parseGovernanceDecisionIdParam,
   parseGovernanceDecisionRequest,
   parseGovernanceHookRequest,
   parseInstallationSuccessorRequest,
@@ -123,6 +124,13 @@ export function dispatchWave2Http(
   if (method === 'GET') {
     const modules = new RegExp(`^/v1/admin/tenants/(${ID})/modules$`).exec(path);
     if (modules) return query('admin.modules.list', { tenantId: parseTenantIdParam(modules[1]) });
+    const decision = new RegExp(`^/v1/governance/decisions/(${ID})$`).exec(path);
+    if (decision) {
+      requireTenantScope(identity);
+      return query('governance.decision.get', {
+        decisionId: parseGovernanceDecisionIdParam(decision[1]),
+      });
+    }
     if (path === '/v1/business-rules/active') {
       requireTenantScope(identity);
       return activeRules(

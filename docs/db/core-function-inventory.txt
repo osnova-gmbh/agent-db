@@ -78,6 +78,7 @@ defined core.emit_governance_signal
 defined core.evaluate_governance_hook
 defined core.get_artifact_upload
 defined core.get_governance_coverage
+defined core.get_governance_decision
 defined core.get_module_dependencies
 defined core.get_module_readiness
 defined core.get_processing_batch

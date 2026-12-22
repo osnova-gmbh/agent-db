@@ -1,7 +1,7 @@
 import type { ClientConfig } from 'pg';
 import { CommandError, queryOne, type SqlClient } from '../sql.js';
 import { dispatchBusinessRuleCommand } from './business-rules.js';
-import { dispatchGovernanceHookCommand } from './governance-hooks.js';
+import { dispatchGovernanceHookCommand, getGovernanceDecision } from './governance-hooks.js';
 import { dispatchInstallationControlCommand } from './installation-control.js';
 import {
   applyTenantModule,
@@ -92,6 +92,9 @@ export function dispatchWave2Query(
 ): Promise<unknown> | undefined {
   if (name === 'admin.modules.list') {
     return listTenantModules(client, input as { tenantId: string });
+  }
+  if (name === 'governance.decision.get') {
+    return getGovernanceDecision(client, { decisionId: String(input['decisionId']) });
   }
   if (name === 'businessRules.active') {
     return dispatchBusinessRuleCommand(client, name, withoutIdempotency(input));

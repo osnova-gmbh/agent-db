@@ -15973,6 +15973,121 @@
         }
       }
     },
+    "/v1/governance/decisions/{decisionId}": {
+      "get": {
+        "operationId": "getGovernanceDecision",
+        "tags": [
+          "client"
+        ],
+        "security": [
+          {
+            "oidcBearer": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "GovernanceDecisionResource",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GovernanceDecisionResource"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "AgentDb error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentDbError"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "decisionId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/AgentDbId"
+            }
+          }
+        ]
+      },
+      "parameters": [
+        {
+          "name": "decisionId",
+          "in": "path",
+          "required": true,
+          "schema": {
+            "$ref": "#/components/schemas/AgentDbId"
+          }
+        }
+      ]
+    },
     "/v1/business-rules/publish": {
       "post": {
         "operationId": "publishBusinessRule",
@@ -19166,7 +19281,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "20261222210000__worker_protected_action_commands"
+            "const": "20261222220000__governance_decision_read"
           },
           "queueSurface": {
             "type": "string",
@@ -21383,6 +21498,48 @@
             "enum": [
               "pending",
               "resolved"
+            ]
+          },
+          "waitId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "minLength": 36,
+                "maxLength": 36
+              },
+              {
+                "enum": [
+                  null
+                ]
+              }
+            ]
+          },
+          "humanResolution": {
+            "oneOf": [
+              {
+                "type": "object",
+                "additionalProperties": true,
+                "maxProperties": 256
+              },
+              {
+                "enum": [
+                  null
+                ]
+              }
+            ]
+          },
+          "resolvedAt": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "enum": [
+                  null
+                ]
+              }
             ]
           },
           "auditSampled": {
@@ -26363,7 +26520,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "20261222210000__worker_protected_action_commands"
+            "const": "20261222220000__governance_decision_read"
           },
           "api": {
             "type": "string",

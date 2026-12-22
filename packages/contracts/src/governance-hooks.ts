@@ -195,6 +195,11 @@ export function parseGovernanceHookRequest(
   return { hook, request: out as unknown as GovernanceHookRequest };
 }
 
+/** The `{decisionId}` path segment of `GET /v1/governance/decisions/{decisionId}`. */
+export function parseGovernanceDecisionIdParam(value: unknown): string {
+  return uuid(value);
+}
+
 export function parseGovernanceDecisionRequest(value: unknown): GovernanceDecisionRequest {
   const r = asRecord(value);
   assertExactKeys(r, [
