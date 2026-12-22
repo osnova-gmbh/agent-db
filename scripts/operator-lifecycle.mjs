@@ -275,8 +275,14 @@ function compareSnapshots(a, b, { ledger }) {
   if (ledger === 'same') {
     if (JSON.stringify(a.ledger) !== JSON.stringify(b.ledger))
       problems.push('migration ledger differs');
-  } else if (!a.ledger.every((entry, i) => b.ledger[i] === entry)) {
-    problems.push('migration ledger prefix changed');
+  } else {
+    // Ledger entries are version:sha256 in version order. Parallel branches may add
+    // migrations with earlier timestamps (scripts/check-migration-history.mjs), so an
+    // upgrade keeps every applied entry unchanged rather than keeping the order as a prefix.
+    const upgraded = new Set(b.ledger);
+    if (!a.ledger.every((entry) => upgraded.has(entry))) {
+      problems.push('migration ledger lost or changed an applied migration');
+    }
   }
   if (a.artifactBytes && JSON.stringify(a.artifactBytes) !== JSON.stringify(b.artifactBytes)) {
     problems.push(
