@@ -487,15 +487,11 @@ describe('operator bootstrap script on PG17', () => {
           [revoked],
         ),
       ).toBe('42501');
-      // Module installation still provisions module-scoped grants directly.
-      expect(
-        await attempt(
-          'tenant',
-          `INSERT INTO core.capability_grants(tenant_id,principal_id,capability,scope)
-           VALUES($1,$2,'invoice.read','{"moduleKey":"acme.invoice"}')`,
-          [tenant, member],
-        ),
-      ).toBe('ok');
+      // Only the platform administrator provisions module-scoped grants directly.
+      const moduleGrant = `INSERT INTO core.capability_grants(tenant_id,principal_id,capability,scope)
+           VALUES($1,$2,'invoice.read','{"moduleKey":"acme.invoice"}')`;
+      expect(await attempt('tenant', moduleGrant, [tenant, member])).toBe('permission_denied');
+      expect(await attempt('platform', moduleGrant, [tenant, member])).toBe('ok');
       // The un-revoke and the forged grant left the recipient authority closed.
       await api.query('BEGIN');
       try {
