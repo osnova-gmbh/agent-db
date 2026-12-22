@@ -147,7 +147,6 @@ export const CLAIM_RESOURCE_SCHEMAS: ContractSchemaRegistry = {
         release: { $ref: '#/components/schemas/ClaimReleaseCompatibility' },
         processing: { $ref: '#/components/schemas/ProcessingClaim' },
         runId: AGENTDB_ID,
-        modelSpend: { $ref: '#/components/schemas/ClaimModelSpend' },
       },
       [
         'contractVersion',

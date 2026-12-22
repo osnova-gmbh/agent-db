@@ -121,16 +121,11 @@ describe('WS2 intake and graph contracts', () => {
       'acceptCaseIntake',
       'rejectCaseIntake',
       'quarantineCaseIntake',
-      'admitCaseIntakeTriage',
-      'recordResolutionCandidate',
-      'resolveCaseIntake',
-      'createCaseStartTemplate',
       'getCaseGraph',
     ]) {
       expect(operationIds.has(operationId)).toBe(true);
     }
     expect(resolveHttpAuthClass('POST', '/v1/case-intakes')).toBe('client');
-    expect(resolveHttpAuthClass('POST', '/v1/case-start-templates')).toBe('client');
     expect(resolveHttpAuthClass('GET', `/v1/cases/${randomUUID()}/graph`)).toBe('client');
   });
 

@@ -1371,3 +1371,107 @@ $$;
 ALTER FUNCTION core.sweep_queue_retention(interval, integer) OWNER TO agentdb_owner;
 REVOKE ALL ON FUNCTION core.sweep_queue_retention(interval, integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION core.sweep_queue_retention(interval, integer) TO agentdb_coordinator;
+
+-- Attempt credential binding for the worker request path (begin-request, runtime audit, attempt credential).
+CREATE OR REPLACE FUNCTION core.bind_worker_attempt(p_attempt_id uuid, p_attempt_token text)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $$
+DECLARE
+  v_principal uuid := core.current_principal_id();
+  v_tenant uuid;
+BEGIN
+  IF core.current_scope() IS DISTINCT FROM 'worker' OR v_principal IS NULL THEN
+    PERFORM core.fail_closed('permission_denied', 'worker context required');
+  END IF;
+  IF p_attempt_id IS NULL OR p_attempt_token IS NULL OR btrim(p_attempt_token) = '' THEN
+    PERFORM core.fail_closed('authentication_required', 'attempt credential');
+  END IF;
+  -- Attempts are tenant rows: read them with platform visibility, then narrow to the tenant.
+  PERFORM set_config('agentdb.scope', 'platform', true);
+  SELECT wa.tenant_id INTO v_tenant
+    FROM core.work_attempts wa
+    LEFT JOIN core.pool_workers pw
+      ON pw.tenant_id = wa.tenant_id AND pw.worker_id = wa.worker_id
+   WHERE wa.attempt_id = p_attempt_id
+     AND wa.attempt_token_sha256 = sha256(convert_to(btrim(p_attempt_token), 'UTF8'))
+     AND wa.lifecycle = 'active'
+     AND wa.lease_expires_at > clock_timestamp()
+     AND (
+       wa.worker_id IS NULL
+       OR (pw.principal_id = v_principal AND pw.revoked_at IS NULL AND pw.status <> 'revoked')
+     );
+  PERFORM set_config('agentdb.scope', 'worker', true);
+  IF v_tenant IS NULL THEN
+    PERFORM core.fail_closed('authentication_required', 'attempt credential');
+  END IF;
+  PERFORM set_config('agentdb.tenant_id', v_tenant::text, true);
+  PERFORM set_config('agentdb.attempt_id', p_attempt_id::text, true);
+END;
+$$;
+CREATE OR REPLACE FUNCTION core.verify_worker_attempt(
+  p_attempt_id uuid,
+  p_attempt_token_sha256 bytea,
+  p_worker_principal_id uuid,
+  p_bind_tenant boolean
+)
+RETURNS TABLE (
+  tenant_id uuid,
+  attempt_id uuid,
+  work_item_id uuid,
+  run_id uuid,
+  generation integer,
+  lease_expires_at timestamptz
+)
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $$
+DECLARE
+  v_row record;
+BEGIN
+  SELECT wa.tenant_id, wa.attempt_id, wa.work_item_id, wa.run_id, wa.generation,
+         wa.lease_expires_at
+    INTO v_row
+    FROM core.work_attempts wa
+    LEFT JOIN core.pool_workers pw
+      ON pw.tenant_id = wa.tenant_id AND pw.worker_id = wa.worker_id
+   WHERE wa.attempt_id = p_attempt_id
+     AND wa.attempt_token_sha256 = p_attempt_token_sha256
+     AND (nullif(current_setting('agentdb.worker_id',true),'') IS NULL
+          OR wa.worker_id=nullif(current_setting('agentdb.worker_id',true),'')::uuid)
+     AND wa.lifecycle = 'active'
+     AND wa.lease_expires_at > clock_timestamp()
+     AND (
+       wa.worker_id IS NULL
+       OR (
+         p_worker_principal_id IS NOT NULL
+         AND pw.principal_id = p_worker_principal_id
+         AND pw.revoked_at IS NULL
+         AND pw.status <> 'revoked'
+       )
+     );
+  IF NOT FOUND THEN
+    RETURN;
+  END IF;
+  PERFORM set_config('agentdb.attempt_id',p_attempt_id::text,true);
+  IF p_bind_tenant THEN
+    PERFORM set_config('agentdb.scope', 'worker', true);
+    PERFORM set_config('agentdb.tenant_id', v_row.tenant_id::text, true);
+  END IF;
+  tenant_id := v_row.tenant_id;
+  attempt_id := v_row.attempt_id;
+  work_item_id := v_row.work_item_id;
+  run_id := v_row.run_id;
+  generation := v_row.generation;
+  lease_expires_at := v_row.lease_expires_at;
+  RETURN NEXT;
+END;
+$$;
+REVOKE ALL ON FUNCTION core.bind_worker_attempt(uuid, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION core.bind_worker_attempt(uuid, text) TO agentdb_api, agentdb_coordinator;
+REVOKE ALL ON FUNCTION core.verify_worker_attempt(uuid, bytea, uuid, boolean) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION core.verify_worker_attempt(uuid, bytea, uuid, boolean)
+  TO agentdb_api, agentdb_coordinator;

@@ -853,3 +853,27 @@ GRANT EXECUTE ON FUNCTION
   core.cmd_claim_orphan_artifacts(integer),
   core.cmd_configure_provider_operation(text, text, boolean, boolean, boolean, text)
   TO agentdb_coordinator;
+
+-- Provider callback route stays fail-closed (no provider dispatch in v2); removed with its route in a follow-up.
+CREATE OR REPLACE FUNCTION core.cmd_provider_callback(
+  p_provider text,
+  p_account text,
+  p_operation text,
+  p_key text,
+  p_delivery text,
+  p_result text
+)
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $$
+BEGIN
+  PERFORM core.fail_closed('not_found', 'provider callback action');
+  RETURN NULL;
+END;
+$$;
+REVOKE ALL ON FUNCTION core.cmd_provider_callback(text, text, text, text, text, text)
+  FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION core.cmd_provider_callback(text, text, text, text, text, text)
+  TO agentdb_api, agentdb_coordinator;

@@ -73,6 +73,6 @@ describe('v2 edge catalog', () => {
       expect(isRemovedV1Operation(added)).toBe(false);
       expect(keys).toContain(`${added.method} ${added.path}`);
     }
-    expect(ACTIVE_HTTP_OPERATIONS.length).toBeLessThan(HTTP_OPERATIONS.length);
+    expect(HTTP_OPERATIONS.some(isRemovedV1Operation)).toBe(false);
   });
 });
