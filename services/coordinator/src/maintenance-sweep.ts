@@ -68,7 +68,7 @@ function emptyCounts(): Record<MaintenanceSweepStep, number> {
 }
 
 /**
- * The coordinator's single maintenance loop (replaces the pg-boss timer, recovery and
+ * The coordinator's single maintenance loop (replaces the timer-queue, recovery and
  * review loops): due timer waits, expired attempt leases, queue and outbox retention, and
  * the Merkle sealer, then artifact orphan cleanup, with non-overlapping ticks.
  */
