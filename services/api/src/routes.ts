@@ -38,6 +38,8 @@ import { dispatchSpecializationHttp } from './specialization-routes.js';
 import { dispatchProcessingEventsHttp } from './routes-processing-events.js';
 import { dispatchRuntimeAuditHttp } from './routes-runtime-audit.js';
 import { dispatchGovernanceHttp } from './routes-governance.js';
+import { dispatchQueueCleanupHttp } from './queue-cleanup-routes.js';
+import { dispatchGovernanceCoverageHttp } from './governance-coverage-routes.js';
 import { dispatchUniversalPolicyHttp } from './routes-universal-policy.js';
 import { dispatchModuleHttp } from './module-routes.js';
 import { dispatchQueueHttp } from './routes-queue.js';
@@ -325,6 +327,10 @@ export async function dispatchHttp(
   const universalPolicy = await dispatchUniversalPolicyHttp(method, path, body, command);
   if (universalPolicy !== undefined) return universalPolicy;
   const specialization = await dispatchSpecializationHttp(method, path, body, command, query);
+  const cleanup =
+    dispatchQueueCleanupHttp(method, path, body, identity, command, query, rawQuery) ??
+    dispatchGovernanceCoverageHttp(method, path, identity, query, rawQuery);
+  if (cleanup !== undefined) return cleanup;
   const governance = await dispatchGovernanceHttp(method, path, body, command, query);
   if (governance !== undefined) return governance;
   const modelSpend = dispatchModelSpendHttp(method, path, body, identity, command);

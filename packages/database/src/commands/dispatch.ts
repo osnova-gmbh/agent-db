@@ -1,4 +1,5 @@
 import { readRegistration } from './registration-readback.js';
+import { dispatchQueueCleanupCommand, dispatchQueueCleanupQuery } from './queue-cleanup.js';
 import { dispatchCapabilityGrantCommand, listCapabilityGrants } from './capability-grants.js';
 import { dispatchProviderCommand, dispatchProviderQuery } from './provider-dispatch.js';
 import { dispatchModuleCommand, dispatchModuleQuery } from './modules.js';
@@ -219,6 +220,7 @@ export function createCommandPort(
           });
         default: {
           const handled =
+            dispatchQueueCleanupCommand(client, command.name, input, idempotencyKey, hash) ??
             dispatchModuleCommand(client, command.name, input, idempotencyKey) ??
             dispatchUniversalPolicyCommand(client, command.name, input, idempotencyKey, hash) ??
             dispatchGovernanceCommand(client, command.name, input, idempotencyKey, hash) ??
@@ -321,6 +323,8 @@ export function createQueryPort(client: SqlClient): ApiCoreQueryPort {
       if (query.name === 'queue.dead_letter') {
         return listDeadLetterWork(client, timelineQuery(input));
       }
+      const cleanup = dispatchQueueCleanupQuery(client, query.name, input);
+      if (cleanup !== undefined) return cleanup;
       const provider = await dispatchProviderQuery(client, query.name, input);
       const governance = dispatchGovernanceQuery(client, query.name, input);
       if (governance !== undefined) return governance;
