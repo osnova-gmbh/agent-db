@@ -251,11 +251,36 @@ describe('PG17 coordinator start gate, tenant purge and recovery freeze', () => 
           (c) => c.query("SELECT core.cmd_recovery_unfreeze('k', '\\x00'::bytea)"),
         ),
       ).rejects.toMatchObject({ message: 'permission_denied' });
+      // An action whose provider outcome is not known keeps the installation frozen.
+      const heldTenant = randomUUID();
+      const heldAction = randomUUID();
+      await admin.query(
+        "INSERT INTO core.tenants(tenant_id,slug,display_name) VALUES($1,'unfreeze-held','Held')",
+        [heldTenant],
+      );
+      await admin.query(
+        `INSERT INTO core.actions(tenant_id,action_id,action_type,idempotency_key,intent,intent_sha256,lifecycle)
+         VALUES($1,$2,'provider.operation','held','{}'::jsonb,sha256('held'),'unknown')`,
+        [heldTenant, heldAction],
+      );
+      const held = await http('POST', '/v1/admin/recovery/unfreeze', { token: 'platform-admin' });
+      expect(held.status, JSON.stringify(held.body)).toBe(409);
+      expect(errorCode(held.body)).toBe('action_reconciliation_required');
+      expect(await readDispatchFrozenFromDb(apiPool)).toBe(true);
+      await admin.query("UPDATE core.actions SET lifecycle='failed' WHERE action_id=$1", [
+        heldAction,
+      ]);
       const unfrozen = await http('POST', '/v1/admin/recovery/unfreeze', {
         token: 'platform-admin',
       });
       expect(unfrozen).toEqual({ status: 200, body: { mode: 'active' } });
       expect(await readDispatchFrozenFromDb(apiPool)).toBe(false);
+      // Every freeze and unfreeze is recorded with its actor.
+      const transitions = await admin.query(
+        'SELECT mode, actor_principal_id::text AS actor FROM core.recovery_transitions ORDER BY created_at',
+      );
+      expect(transitions.rows.at(-1)).toEqual({ mode: 'active', actor: ADMIN });
+      expect(transitions.rows.filter((r) => r.mode === 'freeze')).toHaveLength(2);
     } finally {
       if (prior === undefined) delete process.env['AGENTDB_RECOVERY_MODE'];
       else process.env['AGENTDB_RECOVERY_MODE'] = prior;
