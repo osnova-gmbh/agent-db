@@ -49,6 +49,8 @@ scripts/tmp-*.mjs
 
 # Ephemeral certificates from the native PQ transport integration check.
 /.pq-transport-*/
+/.pq-fingerprint-*/
+/.release-images/
 
 # Python virtualenv created by scripts/staging-check.mjs for the canonical client tests.
 /.venv-canonical/

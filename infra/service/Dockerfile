@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # node:24.23.0-bookworm-slim, linux/amd64; verified December 9, 2026.
 # Keep both stages on the same immutable official Node 24 image (ML-DSA receipts need 24.6+).
 
@@ -9,7 +10,10 @@ COPY packages packages
 COPY services services
 COPY migrations migrations
 COPY docs/release-manifest.json docs/release-manifest.json
-RUN pnpm install --frozen-lockfile
+# Optional build-only CA for TLS-intercepting proxies; never copied into a layer.
+RUN --mount=type=secret,id=proxy_ca \
+    if [ -f /run/secrets/proxy_ca ]; then export NODE_EXTRA_CA_CERTS=/run/secrets/proxy_ca; fi; \
+    pnpm install --frozen-lockfile
 RUN pnpm --filter @agentdb/agentdb... build
 
 FROM node@sha256:8e12e31d005d7c14673383bdc64449a483168ec397230792c493fce5c28013e8 AS runtime
