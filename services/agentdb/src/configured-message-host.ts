@@ -15,7 +15,12 @@ import {
   type MessagingLimits,
   type OutboundLimits,
 } from '@agentdb/database';
-import type { ApiMessagingPort, RequestIdentity } from '@agentdb/application';
+import type { Pool } from 'pg';
+import type {
+  ApiMessagingPort,
+  ApiTransactionalQueuePort,
+  RequestIdentity,
+} from '@agentdb/application';
 import { assertValidDeploymentConfig, loadDeploymentConfig } from '@agentdb/deployment';
 import { buildApiRuntime } from './wiring/api-runtime.js';
 import type { InstalledMessageHost } from './message-host.js';
@@ -56,6 +61,54 @@ interface InstalledAdapters {
   externalRecipients: readonly ExternalMessageRecipient[];
   close?(): Promise<void>;
   stats?(): AdapterStats;
+}
+
+/**
+ * The host's messaging port, routed by recipient id: native recipients admit native work as
+ * their admission principal, external recipients go through the shared outbox. Both write
+ * on the queue API role; the outbox through its SECURITY DEFINER commands (core.outbox_*).
+ * Native task reads use the core API pool, as before.
+ */
+export function composeHostMessaging(
+  queuePool: Pool,
+  queue: ApiTransactionalQueuePort,
+  corePool: Pool,
+  nativeRecipients: readonly MessageRecipient[],
+  externalRecipients: readonly ExternalMessageRecipient[],
+  limits: { native: MessagingLimits; external: OutboundLimits },
+  options: {
+    native?: Omit<NonNullable<Parameters<typeof createApiMessaging>[4]>, 'readPool'>;
+    external?: Parameters<typeof createExternalMessageBackend>[4];
+  } = {},
+): { port: ApiMessagingPort; external: ReturnType<typeof createExternalMessageBackend> } {
+  const nativeIds = new Set(nativeRecipients.map((r) => r.id));
+  const native = createApiMessaging(queuePool, queue, nativeRecipients, limits.native, {
+    ...options.native,
+    readPool: corePool,
+  });
+  const external = createExternalMessageBackend(
+    queuePool,
+    queue,
+    externalRecipients,
+    limits.external,
+    options.external,
+  );
+  const port = (recipient: string): ApiMessagingPort =>
+    nativeIds.has(recipient) ? native : external;
+  return {
+    external,
+    port: {
+      capability: 'api-messaging',
+      accept: (identity, intent, context) =>
+        port(intent.recipientId).accept(identity, intent, context),
+      get: (identity, recipient, id, context) =>
+        port(recipient).get(identity, recipient, id, context),
+      list: (identity, recipient, limit, after) =>
+        port(recipient).list(identity, recipient, limit, after),
+      cancel: (identity, recipient, id, message, context) =>
+        port(recipient).cancel(identity, recipient, id, message, context),
+    },
+  };
 }
 
 /** Load operator-installed adapter code; no path or module comes from network input. */
@@ -140,53 +193,39 @@ export async function createMessageHost(): Promise<InstalledMessageHost> {
     api = buildApiRuntime(config, {
       messageTracer: tracing.tracer,
       messagingFactory(pool, queue, readPool) {
-        const native = createApiMessaging(
+        const composed = composeHostMessaging(
           pool,
           queue,
+          readPool,
           adapters.nativeRecipients ?? [],
-          retention.native,
+          adapters.externalRecipients,
+          retention,
           {
-            readPool,
-            spendObserver: (event) => {
-              metrics.recordSpendEvent(event);
-              writeHostLog(spendLogRecord(event));
+            native: {
+              spendObserver: (event) => {
+                metrics.recordSpendEvent(event);
+                writeHostLog(spendLogRecord(event));
+              },
+            },
+            external: {
+              ...(receiptSigner ? { receiptSigner } : {}),
+              tracer: tracing.tracer,
+              observer,
+              ...(batching
+                ? {
+                    batching: {
+                      admitWindowMs: batching.admitWindowMs,
+                      admitBatch: batching.admitBatch,
+                      onAdmitted: (identity: RequestIdentity) => wake(identity),
+                    },
+                  }
+                : {}),
+              onEnqueued: () => wakeDelivery?.(),
             },
           },
         );
-        external = createExternalMessageBackend(
-          pool,
-          queue,
-          adapters.externalRecipients,
-          retention.external,
-          {
-            ...(receiptSigner ? { receiptSigner } : {}),
-            tracer: tracing.tracer,
-            observer,
-            ...(batching
-              ? {
-                  batching: {
-                    admitWindowMs: batching.admitWindowMs,
-                    admitBatch: batching.admitBatch,
-                    onAdmitted: (identity: RequestIdentity) => wake(identity),
-                  },
-                }
-              : {}),
-            onEnqueued: () => wakeDelivery?.(),
-          },
-        );
-        const port = (recipient: string): ApiMessagingPort =>
-          nativeIds.has(recipient) ? native : external!;
-        return {
-          capability: 'api-messaging',
-          accept: (identity, intent, context) =>
-            port(intent.recipientId).accept(identity, intent, context),
-          get: (identity, recipient, id, context) =>
-            port(recipient).get(identity, recipient, id, context),
-          list: (identity, recipient, limit, after) =>
-            port(recipient).list(identity, recipient, limit, after),
-          cancel: (identity, recipient, id, message, context) =>
-            port(recipient).cancel(identity, recipient, id, message, context),
-        };
+        external = composed.external;
+        return composed.port;
       },
     });
     await api.start();

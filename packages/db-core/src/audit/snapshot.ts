@@ -224,6 +224,14 @@ const CROSS_SCHEMA_PRIVILEGES = new Set([
     'admit_message_batch(jsonb, integer, integer)',
     'claim_message_batch(jsonb)',
     'settle_message_batch(jsonb)',
+    // Migration 20261223001500: the shared outbox's admission, claim, settlement and lease
+    // recovery commands; the role holds no write grant on core.message_outbound itself.
+    'outbox_require_senders(uuid[], uuid[], text[])',
+    'outbox_admit_pending(uuid[], uuid[], text[], text[], text[], jsonb[], bytea[], text[], timestamp with time zone[], timestamp with time zone[])',
+    'outbox_claim(integer, text, double precision, uuid, uuid)',
+    'outbox_release_unpinned(uuid[], uuid[], double precision)',
+    'outbox_settle(integer[], uuid[], uuid[], integer[], text[], text[], jsonb[], double precision)',
+    'outbox_reconcile(integer, integer, uuid, uuid)',
   ].map((name) => `agentdb_queue_api:core:${name}:EXECUTE`),
   ...[
     'message_bindings',
