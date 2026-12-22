@@ -26,8 +26,6 @@ const stackRepo = resolve(option('stack', here));
 const stateDir = resolve(option('state', join(here, '.lifecycle-state')));
 const envFile = join(stackRepo, 'infra', 'compose', '.env.standalone');
 const API = process.env.AGENTDB_LIFECYCLE_API || 'http://127.0.0.1:18080';
-const API_PROBE = process.env.AGENTDB_LIFECYCLE_API_PROBE || 'http://127.0.0.1:18081';
-const COORD_PROBE = process.env.AGENTDB_LIFECYCLE_COORD_PROBE || 'http://127.0.0.1:18083';
 const POSTGRES_CONTAINER = 'hndb-container';
 
 function readEnv() {
@@ -120,18 +118,39 @@ function saveState(state) {
   writeFileSync(join(stateDir, 'state.json'), JSON.stringify(state, null, 2));
 }
 
-async function waitReady(label, base, { frozen } = {}) {
+// The probe servers listen on the container loopback (the compose healthchecks run inside the
+// container), so readiness is read the same way: by executing a request inside the service.
+function probeInside(purpose, port) {
+  const id = run('docker', [
+    'ps',
+    '-q',
+    '--filter',
+    `label=agentdb.purpose=${purpose}`,
+  ]).stdout.trim();
+  if (!id) return { status: 0, text: `no running container for ${purpose}` };
+  const script = `fetch('http://127.0.0.1:${port}/ready').then(async r=>{console.log(r.status+' '+await r.text())}).catch(e=>{console.log('0 '+e.message)})`;
+  const out = run('docker', ['exec', id, 'node', '-e', script], { allowFailure: true });
+  const text = (out.stdout || out.stderr || '').trim();
+  const status = Number(text.split(' ')[0]) || 0;
+  return { status, text, json: safeJson(text.slice(text.indexOf(' ') + 1)) };
+}
+
+function safeJson(text) {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+}
+
+async function waitReady(label, purpose, port, { frozen } = {}) {
   let last = 'no response';
   for (let attempt = 0; attempt < 60; attempt += 1) {
-    try {
-      const res = await http('GET', '/ready', { base });
-      last = `${res.status} ${res.buffer.toString('utf8')}`;
-      if (res.status === 200 && (frozen === undefined || res.json?.dispatchFrozen === frozen)) {
-        log(`ready ${label}: ${last}`);
-        return res.json;
-      }
-    } catch (error) {
-      last = String(error);
+    const res = probeInside(purpose, port);
+    last = res.text;
+    if (res.status === 200 && (frozen === undefined || res.json?.dispatchFrozen === frozen)) {
+      log(`ready ${label}: ${last}`);
+      return res.json;
     }
     await new Promise((r) => setTimeout(r, 2000));
   }
