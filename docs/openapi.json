@@ -28570,7 +28570,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "20261223001000__task_work_cohort_drain_park_replay"
+            "const": "20261223001100__runtime_role_authority_writes"
           },
           "queueSurface": {
             "type": "string",
@@ -40300,7 +40300,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "20261223001000__task_work_cohort_drain_park_replay"
+            "const": "20261223001100__runtime_role_authority_writes"
           },
           "api": {
             "type": "string",

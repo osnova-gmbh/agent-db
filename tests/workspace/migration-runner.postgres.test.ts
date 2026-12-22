@@ -62,7 +62,11 @@ const BASELINE_IDENTITIES = [
   '20261223000900__queue_and_dispatch_plumbing',
   '20261223000901__actions_context_and_provider_dispatch',
   '20261223001000__task_work_cohort_drain_park_replay',
+  '20261223001100__runtime_role_authority_writes',
 ];
+
+// Fix migrations from the security review of the restored functions.
+const SECURITY_FIX_IDENTITIES = ['20261223001100__runtime_role_authority_writes'];
 
 afterEach(async () => {
   for (const dir of fixtures) {
@@ -157,10 +161,13 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       let mailboxLoc = 0;
       let queuePlumbingLoc = 0;
       let restoredWorkLoc = 0;
+      let securityFixLoc = 0;
       for (const migration of discovered) {
         const sql = await readFile(migration.path, 'utf8');
         const lines = sql.split(/\r?\n/).length;
-        if (migration.identity === '20261223001000__task_work_cohort_drain_park_replay') {
+        if (SECURITY_FIX_IDENTITIES.includes(migration.identity)) {
+          securityFixLoc += lines;
+        } else if (migration.identity === '20261223001000__task_work_cohort_drain_park_replay') {
           restoredWorkLoc += lines;
         } else if (migration.identity === '20261223000900__queue_and_dispatch_plumbing') {
           queuePlumbingLoc += lines;
@@ -224,6 +231,8 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       expect(queuePlumbingLoc).toBeLessThan(1_100);
       // Task-only work, retained-cohort draining, park replay and the checkpoint bound.
       expect(restoredWorkLoc).toBeLessThan(700);
+      // Fixes from the security review of the restored functions.
+      expect(securityFixLoc).toBeLessThan(400);
 
       // Apply migrations 1..7 first, then upgrade through 8..9.
       const partialFiles: Record<string, string> = {};
@@ -257,7 +266,7 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       });
       expect(ready).toMatchObject({
         compatible: true,
-        currentVersion: '20261223001000',
+        currentVersion: '20261223001100',
         minRequiredVersion: RELEASE_MANIFEST.core.minRequiredVersion,
       });
 
@@ -302,31 +311,43 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
         const poolA = randomUUID();
         const procA = randomUUID();
 
+        // The runtime roles cannot write tenants, principals or identities directly; the
+        // migrator seeds them.
+        const seedClient = new pg.Client(roleConfig('agentdb_migrator'));
+        await seedClient.connect();
+        try {
+          await seedClient.query('BEGIN');
+          await seedClient.query("SELECT set_config('agentdb.scope', 'platform', true)");
+          await seedClient.query(
+            `INSERT INTO core.tenants (tenant_id, slug, display_name) VALUES ($1, 'tenant-a', 'Tenant A'), ($2, 'tenant-b', 'Tenant B')`,
+            [tenantA, tenantB],
+          );
+          await seedClient.query(
+            `INSERT INTO core.principals (principal_id, kind, display_name) VALUES ($1, 'agent', 'Agent A')`,
+            [principalA],
+          );
+          await seedClient.query(
+            `INSERT INTO core.principal_identities (principal_id, issuer, subject, key_id, key_algorithm)
+           VALUES ($1, 'https://auth.example', 'agent-a', 'kid-pq-1', 'ML-DSA-65')`,
+            [principalA],
+          );
+          // Reject classical RSA/ECDSA algorithm unconditionally.
+          await seedClient.query('SAVEPOINT pq_check');
+          await expect(
+            seedClient.query(
+              `INSERT INTO core.principal_identities (principal_id, issuer, subject, key_id, key_algorithm)
+             VALUES ($1, 'https://auth.example', 'agent-a-rsa', 'kid-rsa-1', 'RS256')`,
+              [principalA],
+            ),
+          ).rejects.toThrow(/principal_identities_pq_only_check/);
+          await seedClient.query('ROLLBACK TO SAVEPOINT pq_check');
+          await seedClient.query('COMMIT');
+        } finally {
+          await seedClient.end();
+        }
+
         await apiClient.query('BEGIN');
         await apiClient.query("SELECT set_config('agentdb.scope', 'platform', true)");
-        await apiClient.query(
-          `INSERT INTO core.tenants (tenant_id, slug, display_name) VALUES ($1, 'tenant-a', 'Tenant A'), ($2, 'tenant-b', 'Tenant B')`,
-          [tenantA, tenantB],
-        );
-        await apiClient.query(
-          `INSERT INTO core.principals (principal_id, kind, display_name) VALUES ($1, 'agent', 'Agent A')`,
-          [principalA],
-        );
-        await apiClient.query(
-          `INSERT INTO core.principal_identities (principal_id, issuer, subject, key_id, key_algorithm)
-           VALUES ($1, 'https://auth.example', 'agent-a', 'kid-pq-1', 'ML-DSA-65')`,
-          [principalA],
-        );
-        // Reject classical RSA/ECDSA algorithm unconditionally.
-        await apiClient.query('SAVEPOINT pq_check');
-        await expect(
-          apiClient.query(
-            `INSERT INTO core.principal_identities (principal_id, issuer, subject, key_id, key_algorithm)
-             VALUES ($1, 'https://auth.example', 'agent-a-rsa', 'kid-rsa-1', 'RS256')`,
-            [principalA],
-          ),
-        ).rejects.toThrow(/principal_identities_pq_only_check/);
-        await apiClient.query('ROLLBACK TO SAVEPOINT pq_check');
 
         await apiClient.query(
           `INSERT INTO core.agent_groups (tenant_id, group_id, slug, display_name) VALUES ($1, $2, 'ops-group', 'Ops Group')`,

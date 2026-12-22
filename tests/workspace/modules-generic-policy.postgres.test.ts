@@ -157,6 +157,13 @@ describe('PG generic lifecycle policy (domain-agnostic)', () => {
       await admin('GRANT CREATE ON DATABASE agentdb TO agentdb_owner;');
       await runCoreMigrations(repoRoot, roleConfig('agentdb_migrator'), { mode: 'up' });
       const pool = new pg.Pool({ ...roleConfig('agentdb_api'), max: 4 });
+      // Fixture rows of the authority tables are seeded by the superuser: the runtime roles
+      // cannot write them directly.
+      const seedPool = new pg.Pool({
+        ...roleConfig('agentdb_local', 'replace-me-local-only'),
+        max: 2,
+      });
+      seedPool.on('error', () => undefined);
       pool.on('error', () => undefined);
       try {
         const tenant = randomUUID();
@@ -164,7 +171,7 @@ describe('PG generic lifecycle policy (domain-agnostic)', () => {
         const ctx = { scope: 'tenant' as const, tenantId: tenant, principalId: agent };
         const inT = <T>(fn: (c: pg.PoolClient) => Promise<T>) =>
           withTenantGucTransaction(pool, ctx, fn);
-        await withTenantGucTransaction(pool, { scope: 'platform' as const }, (c) =>
+        await withTenantGucTransaction(seedPool, { scope: 'platform' as const }, (c) =>
           c.query(
             `INSERT INTO core.tenants (tenant_id, slug, display_name) VALUES ($1, 'gen-a', 'Gen A')`,
             [tenant],
@@ -304,6 +311,7 @@ describe('PG generic lifecycle policy (domain-agnostic)', () => {
           ),
         ).rejects.toThrow();
       } finally {
+        await seedPool.end();
         await pool.end();
       }
     } finally {

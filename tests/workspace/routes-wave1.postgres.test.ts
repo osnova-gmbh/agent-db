@@ -179,6 +179,13 @@ describe('PG17 Wave 1 HTTP routes through wave1-http.ts', () => {
       await runCoreMigrations(repoRoot, roleConfig('agentdb_migrator'), { mode: 'up' });
 
       const apiPool = new pg.Pool({ ...roleConfig('agentdb_api'), max: 4 });
+      // Fixture rows of the authority tables are seeded by the superuser: the runtime roles
+      // cannot write them directly.
+      const seedPool = new pg.Pool({
+        ...roleConfig('agentdb_local', 'replace-me-local-only'),
+        max: 2,
+      });
+      seedPool.on('error', () => undefined);
       apiPool.on('error', () => undefined);
       try {
         const tenantA = randomUUID();
@@ -190,7 +197,7 @@ describe('PG17 Wave 1 HTTP routes through wave1-http.ts', () => {
         const installation = randomUUID();
         const processingId = randomUUID();
 
-        await withTenantGucTransaction(apiPool, { scope: 'platform' }, async (client) => {
+        await withTenantGucTransaction(seedPool, { scope: 'platform' }, async (client) => {
           await client.query(
             `INSERT INTO core.tenants (tenant_id, slug, display_name)
              VALUES ($1, 'w1-tenant-a', 'Wave1 Tenant A'), ($2, 'w1-tenant-b', 'Wave1 Tenant B')`,
@@ -452,6 +459,7 @@ describe('PG17 Wave 1 HTTP routes through wave1-http.ts', () => {
         );
         expect(row.rows[0]).toEqual({ state: 'queued', hold_reason: null });
       } finally {
+        await seedPool.end();
         await apiPool.end();
       }
     } finally {

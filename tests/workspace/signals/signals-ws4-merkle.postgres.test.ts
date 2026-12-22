@@ -175,6 +175,14 @@ describe('PG17 core.signals, asymmetric views, evolution walls, Merkle sealer, a
       await runCoreMigrations(repoRoot, roleConfig('agentdb_migrator'), { mode: 'up' });
 
       const apiPool = new pg.Pool({ ...roleConfig('agentdb_api'), max: 8 });
+      // Fixture rows of the authority tables are seeded by the superuser: the runtime roles
+      // cannot write them directly.
+      const seedPool = new pg.Pool({
+        ...roleConfig('agentdb_local'),
+        password: 'replace-me-local-only',
+        max: 2,
+      });
+      seedPool.on('error', () => undefined);
       const coordPool = new pg.Pool({ ...roleConfig('agentdb_coordinator'), max: 8 });
       apiPool.on('error', () => undefined);
       coordPool.on('error', () => undefined);
@@ -188,7 +196,7 @@ describe('PG17 core.signals, asymmetric views, evolution walls, Merkle sealer, a
         const verA = randomUUID();
         const instA = randomUUID();
 
-        await withTenantGucTransaction(apiPool, { scope: 'platform' }, async (client) => {
+        await withTenantGucTransaction(seedPool, { scope: 'platform' }, async (client) => {
           await client.query(
             `INSERT INTO core.tenants (tenant_id, slug, display_name)
              VALUES ($1, 'sig-tenant-a', 'Signal Tenant A'),
@@ -887,6 +895,7 @@ describe('PG17 core.signals, asymmetric views, evolution walls, Merkle sealer, a
           ).toBe(WAIT_CONTINUATION_KEY);
         });
       } finally {
+        await seedPool.end();
         await apiPool.end();
         await coordPool.end();
       }
