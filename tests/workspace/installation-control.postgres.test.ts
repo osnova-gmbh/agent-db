@@ -339,44 +339,6 @@ describe('PG17 admin model prices and atomic installation successor (2B)', () =>
         ]);
         expect(fp['agent_version_id']).toBe(result['versionId']);
 
-        // The grant carry runs once, inside the succession. A later call is refused, and a
-        // call in a transaction that touches the successor adds nothing and does not restore
-        // a grant revoked on the successor.
-        const successorGrants = `SELECT g.capability, g.revoked_at IS NOT NULL AS revoked
-            FROM core.capability_grants g JOIN core.agent_installations i
-              ON i.tenant_id = g.tenant_id AND i.principal_id = g.principal_id
-           WHERE g.tenant_id = $1 AND i.installation_id = $2 ORDER BY g.capability`;
-        await seedPool.query(
-          `UPDATE core.capability_grants g SET revoked_at = clock_timestamp()
-             FROM core.agent_installations i
-            WHERE i.tenant_id = g.tenant_id AND i.principal_id = g.principal_id
-              AND g.tenant_id = $1 AND i.installation_id = $2 AND g.capability = 'cases.read'`,
-          [tenant, instNew],
-        );
-        await expect(
-          withTenantGucTransaction(pool, ctx, (c) =>
-            c.query('SELECT core.carry_installation_capability_grants($1, $2)', [tenant, instNew]),
-          ),
-        ).rejects.toThrow(/not_found/);
-        const again = await withTenantGucTransaction(pool, ctx, async (c) => {
-          await c.query(
-            `UPDATE core.agent_installations SET updated_at = clock_timestamp()
-              WHERE tenant_id = $1 AND installation_id = $2`,
-            [tenant, instNew],
-          );
-          return (
-            await c.query<{ n: number }>(
-              'SELECT core.carry_installation_capability_grants($1, $2) AS n',
-              [tenant, instNew],
-            )
-          ).rows[0]?.n;
-        });
-        expect(again).toBe(0);
-        expect((await seedPool.query(successorGrants, [tenant, instNew])).rows).toEqual([
-          { capability: 'artifacts.write', revoked: false },
-          { capability: 'cases.read', revoked: true },
-        ]);
-
         const state = await withTenantGucTransaction(pool, ctx, async (c) => ({
           deployments: (
             await c.query(
@@ -458,6 +420,44 @@ describe('PG17 admin model prices and atomic installation successor (2B)', () =>
         expect(
           notices.every((n) => n['table'] === 'pool_workers' && n['tenantId'] === tenant),
         ).toBe(true);
+
+        // The grant carry runs once, inside the succession. A later call is refused, and a
+        // call in a transaction that touches the successor adds nothing and does not restore
+        // a grant revoked on the successor.
+        const successorGrants = `SELECT g.capability, g.revoked_at IS NOT NULL AS revoked
+            FROM core.capability_grants g JOIN core.agent_installations i
+              ON i.tenant_id = g.tenant_id AND i.principal_id = g.principal_id
+           WHERE g.tenant_id = $1 AND i.installation_id = $2 ORDER BY g.capability`;
+        await seedPool.query(
+          `UPDATE core.capability_grants g SET revoked_at = clock_timestamp()
+             FROM core.agent_installations i
+            WHERE i.tenant_id = g.tenant_id AND i.principal_id = g.principal_id
+              AND g.tenant_id = $1 AND i.installation_id = $2 AND g.capability = 'cases.read'`,
+          [tenant, instNew],
+        );
+        await expect(
+          withTenantGucTransaction(pool, ctx, (c) =>
+            c.query('SELECT core.carry_installation_capability_grants($1, $2)', [tenant, instNew]),
+          ),
+        ).rejects.toThrow(/not_found/);
+        const again = await withTenantGucTransaction(pool, ctx, async (c) => {
+          await c.query(
+            `UPDATE core.agent_installations SET updated_at = clock_timestamp()
+              WHERE tenant_id = $1 AND installation_id = $2`,
+            [tenant, instNew],
+          );
+          return (
+            await c.query<{ n: number }>(
+              'SELECT core.carry_installation_capability_grants($1, $2) AS n',
+              [tenant, instNew],
+            )
+          ).rows[0]?.n;
+        });
+        expect(again).toBe(0);
+        expect((await seedPool.query(successorGrants, [tenant, instNew])).rows).toEqual([
+          { capability: 'artifacts.write', revoked: false },
+          { capability: 'cases.read', revoked: true },
+        ]);
 
         // predecessor is no longer active: cannot be succeeded twice
         await expect(
