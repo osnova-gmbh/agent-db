@@ -372,6 +372,30 @@ describe('restored intake, processing and human decision routes on PostgreSQL 17
     expect(
       (await stack.get('/v1/processing-items/' + processingId, stack.approver('get-other'))).status,
     ).toBe(404);
+    // The per-item hold and release commands leave managed items to the managed commands:
+    // a member without the run's authority sees nothing, the admitter must use requeue.
+    for (const verb of ['hold', 'release']) {
+      const other = await stack.post(
+        `/v1/processing-items/${processingId}/${verb}`,
+        { reason: 'not mine' },
+        stack.approver(`${verb}-other`),
+      );
+      expect(other.status, JSON.stringify(other.body)).toBe(404);
+    }
+    const ownHold = await stack.post(
+      `/v1/processing-items/${processingId}/hold`,
+      { reason: 'managed' },
+      stack.ada('hold-own'),
+    );
+    expect(ownHold.status, JSON.stringify(ownHold.body)).toBe(409);
+    expect(
+      (
+        await stack.ownerQuery(
+          'SELECT state, version::int AS version FROM core.processing_items WHERE processing_id = $1::uuid',
+          [processingId],
+        )
+      ).rows,
+    ).toEqual([{ state: 'queued', version: 1 }]);
     const foreignBatch = await stack.post(
       `/v1/tenants/${stack.ids.tenantA}/processing-items/queries/batch`,
       { processingIds: [processingId] },
