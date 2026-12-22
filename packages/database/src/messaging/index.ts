@@ -7,6 +7,7 @@ import {
   authorizeRead,
   readTaskBinding,
   find,
+  nativeRun,
   taskBinding,
   project as projectNative,
   type Binding,
@@ -24,7 +25,6 @@ import {
   type MessageIntent,
   type MessageRequestContext,
 } from '@agentdb/application';
-import { createQueryPort } from '../commands/dispatch.js';
 import { CommandError, queryOne, type SqlClient } from '../sql.js';
 import { readOnlyUnitOfWork } from '../unit-of-work.js';
 import { admitQueueWorkInTransaction } from '../queue-delivery/admission.js';
@@ -344,9 +344,9 @@ export function createApiMessaging(
           await authorize(db, recipientId, 'cancel');
           await authorize(db, recipientId, 'read');
           const row = await taskBinding(db, recipientId, taskId);
-          const native = (await asPrincipal(db, identity, row.admission_principal_id, () =>
-            createQueryPort(db).execute({ name: 'runs.get', input: { runId: row.run_id } }),
-          )) as Record<string, unknown>;
+          const native = await asPrincipal(db, identity, row.admission_principal_id, () =>
+            nativeRun(db, row.run_id),
+          );
           return {
             row,
             task: await project(db, row, identity),

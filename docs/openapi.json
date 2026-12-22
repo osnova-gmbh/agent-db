@@ -28570,7 +28570,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "20261223001000__task_work_cohort_drain_park_replay"
+            "const": "20261223001001__messaging_host_commands"
           },
           "queueSurface": {
             "type": "string",
@@ -40300,7 +40300,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "20261223001000__task_work_cohort_drain_park_replay"
+            "const": "20261223001001__messaging_host_commands"
           },
           "api": {
             "type": "string",

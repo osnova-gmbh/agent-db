@@ -109,11 +109,8 @@ function parseInstall(value: unknown): InstallRequest {
   if (p['requirements'] !== undefined) result.requirements = p['requirements'];
   return result;
 }
-async function readPlan(
-  client: pg.Client,
-  p: InstallRequest,
-  b: ModuleBundle,
-): Promise<ModulePlan> {
+// Format-1 platform compatibility, checked before any legacy registry table is read.
+async function assertLegacyPlatform(client: pg.Client, b: ModuleBundle): Promise<void> {
   const m = b.manifest;
   if ('contract' in m.platform) {
     const sql = m.migrations.map((f) =>
@@ -130,6 +127,14 @@ async function readPlan(
     if (!Number.isFinite(head) || head < m.platform.minSchema || head > m.platform.maxSchema)
       throw new ModuleContractError('platform compatibility');
   }
+}
+async function readPlan(
+  client: pg.Client,
+  p: InstallRequest,
+  b: ModuleBundle,
+): Promise<ModulePlan> {
+  const m = b.manifest;
+  await assertLegacyPlatform(client, b);
   const tenant = await client.query(
     "SELECT 1 FROM core.tenants WHERE tenant_id=$1 AND lifecycle='active'",
     [p.tenantId],
@@ -364,8 +369,11 @@ export async function applyModule(
     : [];
   return moduleSession(
     config,
-    async (client, deadlineAt, restoreStatementTimeoutMs) =>
-      tenantInstallLock(
+    async (client, deadlineAt, restoreStatementTimeoutMs) => {
+      // The timestamp baseline publishes only platform contract 2, which no format-1
+      // artifact satisfies, and has no legacy module registry to lock or repair.
+      await assertLegacyPlatform(client, bundle);
+      return tenantInstallLock(
         client,
         p.tenantId,
         async () => {
@@ -528,7 +536,8 @@ export async function applyModule(
         },
         deadlineAt,
         restoreStatementTimeoutMs,
-      ),
+      );
+    },
     options,
   );
 }
