@@ -19,8 +19,10 @@ export function inventory() {
   for (const root of ['packages/database/src', 'services']) {
     for (const path of readdirSync(root, { recursive: true })) {
       if (!path.endsWith('.ts') || /(?:^|[/\\])(?:dist|node_modules)[/\\]/.test(path)) continue;
+      // Comment lines (`//`, `/* ... */`, `/** ... */` and block continuation `*` lines)
+      // name tables and functions in prose; only code counts as a call.
       const src = readFileSync(join(root, path), 'utf8')
-        .replace(/^\s*(?:\/\/|\*).*$/gm, '')
+        .replace(/^\s*(?:\/\/|\/\*|\*).*$/gm, '')
         .replace(/\binsert\s+into\s+core\.\w+/gi, '');
       for (const [, name] of src.matchAll(/\bcore\.(\w+)\s*\(/gi)) calls.add(name);
       // Dispatch tables and conditional selectors use literal SQL function names.

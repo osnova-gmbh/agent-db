@@ -295,6 +295,7 @@ describe('bootstrap and queue install contracts', () => {
       '20261220000700__worker_delivery',
       '20261220000800__crash_redelivery',
       '20261222000100__capability_grant_administration',
+      '20261223000100__cutover_gate_tenant_purge_and_recovery_freeze',
     ]);
   });
 
