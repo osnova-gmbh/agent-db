@@ -105,45 +105,43 @@ async function walk(dir: string): Promise<string[]> {
   return out;
 }
 
-describe('modules/** carry no invoice-hardcoded policy logic', () => {
-  it('limits the frozen approval enum to the two universal-policy.v1 output schemas', async () => {
-    const files = await walk(join(repoRoot, 'modules'));
-    expect(files.length).toBeGreaterThan(0);
-    const policy = join(repoRoot, 'modules', 'cogit-universal-policy');
-    const manifests = new Map([
-      [join(policy, 'manifest.json'), '2.0.0'],
-      [join(policy, 'legacy', '1.0.0', 'manifest.json'), '1.0.0'],
-    ]);
+async function walkIfPresent(dir: string): Promise<string[]> {
+  return walk(dir).catch((error: NodeJS.ErrnoException) => {
+    if (error.code === 'ENOENT') return [];
+    throw error;
+  });
+}
+
+describe('universal policy is generic: no invoice-hardcoded policy logic', () => {
+  it('keeps invoice.approve out of migrations/** and modules/** (CONTEXT 3.3)', async () => {
+    // The v1 cogit.universal-policy / cogit.runtime-policy bundles are gone: their behaviour is
+    // the four-plane engine in 20261218020000, keyed by a generic enforcement_point.
+    const files = [
+      ...(await walkIfPresent(join(repoRoot, 'migrations'))),
+      ...(await walkIfPresent(join(repoRoot, 'modules'))),
+    ];
+    expect(
+      files.some((f) => f.endsWith('20261218020000__governance_hooks_and_business_rules.sql')),
+    ).toBe(true);
     for (const f of files) {
-      if (!/\.(sql|json|ts|mjs|js)$/.test(f)) continue;
+      if (!/\.(sql|json|ts|mjs|js|md)$/.test(f)) continue;
       const text = await readFile(f, 'utf8');
-      if (f.endsWith('.sql')) {
-        expect(text, f).not.toMatch(/invoice/i);
-      }
+      expect(text, f).not.toContain('invoice.approve');
       expect(text, f).not.toMatch(/enforcement_point\s*=\s*'invoice/i);
-      if (text.includes('invoice.approve')) {
-        // Both bundle versions expose the same frozen response contract.
-        expect(manifests.has(f), f).toBe(true);
-        expect(text.match(/invoice\.approve/g)).toHaveLength(1);
-        expect(JSON.parse(text)).toMatchObject({
-          moduleKey: 'cogit.universal-policy',
-          version: manifests.get(f),
-          exports: [
-            {
-              key: 'action.evaluate',
-              contractId: 'universal-policy.v1',
-              outputSchema: {
-                properties: {
-                  subject: { properties: { action: { enum: ['invoice.approve'] } } },
-                },
-              },
-            },
-          ],
-        });
-        manifests.delete(f);
-      }
     }
-    expect(manifests.size).toBe(0);
+    for (const bundle of ['cogit-universal-policy', 'cogit-runtime-policy'])
+      expect(await walkIfPresent(join(repoRoot, 'modules', bundle)), bundle).toEqual([]);
+    const governance = await readFile(
+      join(
+        repoRoot,
+        'migrations',
+        'core',
+        '20261218020000__governance_hooks_and_business_rules.sql',
+      ),
+      'utf8',
+    );
+    expect(governance).not.toMatch(/invoice/i);
+    expect(governance.startsWith('SET LOCAL check_function_bodies = off;')).toBe(true);
   });
 });
 
@@ -171,12 +169,22 @@ describe('PG generic lifecycle policy (domain-agnostic)', () => {
         const ctx = { scope: 'tenant' as const, tenantId: tenant, principalId: agent };
         const inT = <T>(fn: (c: pg.PoolClient) => Promise<T>) =>
           withTenantGucTransaction(pool, ctx, fn);
-        await withTenantGucTransaction(seedPool, { scope: 'platform' as const }, (c) =>
-          c.query(
+        await withTenantGucTransaction(seedPool, { scope: 'platform' as const }, async (c) => {
+          await c.query(
             `INSERT INTO core.tenants (tenant_id, slug, display_name) VALUES ($1, 'gen-a', 'Gen A')`,
             [tenant],
-          ),
-        );
+          );
+          // Publishing rules needs governance.publish (CONTEXT 3.3).
+          await c.query(
+            `INSERT INTO core.principals (principal_id, kind, display_name) VALUES ($1, 'agent', 'Publisher')`,
+            [agent],
+          );
+          await c.query(
+            `INSERT INTO core.capability_grants (tenant_id, principal_id, capability)
+             VALUES ($1, $2, 'governance.publish')`,
+            [tenant, agent],
+          );
+        });
 
         // 1. Every hook enforces a rule keyed on generic facts, not on any business action.
         await inT((c) =>
