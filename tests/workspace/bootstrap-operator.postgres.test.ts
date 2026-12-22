@@ -398,4 +398,121 @@ describe('operator bootstrap script on PG17', () => {
       await admin.end();
     }
   });
+
+  it('keeps the runtime roles from writing authority tables directly', async () => {
+    const admin = new pg.Client(roleConfig(SUPERUSER.user, SUPERUSER.password));
+    const api = new pg.Client(roleConfig('agentdb_api'));
+    await admin.connect();
+    await api.connect();
+    try {
+      const [tenant, member, forged] = [randomUUID(), randomUUID(), randomUUID()];
+      await admin.query(
+        "INSERT INTO core.tenants(tenant_id,slug,display_name) VALUES($1,'direct-dml','D')",
+        [tenant],
+      );
+      await admin.query(
+        "INSERT INTO core.principals(principal_id,kind,display_name) VALUES($1,'user','Member')",
+        [member],
+      );
+      await admin.query(
+        "INSERT INTO core.memberships(tenant_id,principal_id,role_name) VALUES($1,$2,'member')",
+        [tenant, member],
+      );
+      const revoked = (
+        await admin.query(
+          `INSERT INTO core.capability_grants(tenant_id,principal_id,capability,scope,revoked_at)
+           VALUES($1,$2,'messages.read','{"recipientId":"ceo"}',clock_timestamp())
+           RETURNING grant_id`,
+          [tenant, member],
+        )
+      ).rows[0].grant_id as string;
+      // One API transaction in the given request context; returns the SQLSTATE or 'ok'.
+      const attempt = async (scope: string, sql: string, params: unknown[] = []) => {
+        await api.query('BEGIN');
+        try {
+          await api.query(
+            'SELECT core.begin_request($1,$2,$3,gen_random_uuid(),gen_random_uuid())',
+            [scope, scope === 'tenant' ? tenant : null, scope === 'tenant' ? member : OPERATOR],
+          );
+          await api.query(sql, params);
+          return 'ok';
+        } catch (error) {
+          const e = error as { code?: string; message?: string };
+          return e.code === 'P0001' ? String(e.message) : String(e.code);
+        } finally {
+          await api.query('ROLLBACK');
+        }
+      };
+      expect(
+        await attempt(
+          'platform',
+          "INSERT INTO core.principals(principal_id,kind,display_name) VALUES($1,'platform_admin','x')",
+          [forged],
+        ),
+      ).toBe('42501');
+      expect(
+        await attempt(
+          'platform',
+          `INSERT INTO core.principal_identities(principal_id,issuer,subject,key_id,key_algorithm)
+           VALUES($1,'https://attacker.example','me','k1','ML-DSA-65')`,
+          [member],
+        ),
+      ).toBe('42501');
+      expect(
+        await attempt(
+          'platform',
+          'UPDATE core.tenants SET lifecycle=lifecycle WHERE tenant_id=$1',
+          [tenant],
+        ),
+      ).toBe('42501');
+      expect(
+        await attempt(
+          'tenant',
+          "INSERT INTO core.memberships(tenant_id,principal_id,role_name) VALUES($1,$2,'tenant_admin')",
+          [tenant, member],
+        ),
+      ).toBe('42501');
+      expect(
+        await attempt(
+          'tenant',
+          `INSERT INTO core.capability_grants(tenant_id,principal_id,capability,scope)
+           VALUES($1,$2,'messages.read','{"recipientId":"ceo"}')`,
+          [tenant, member],
+        ),
+      ).toBe('permission_denied');
+      expect(
+        await attempt(
+          'tenant',
+          'UPDATE core.capability_grants SET revoked_at=NULL WHERE grant_id=$1',
+          [revoked],
+        ),
+      ).toBe('42501');
+      // Module installation still provisions module-scoped grants directly.
+      expect(
+        await attempt(
+          'tenant',
+          `INSERT INTO core.capability_grants(tenant_id,principal_id,capability,scope)
+           VALUES($1,$2,'invoice.read','{"moduleKey":"acme.invoice"}')`,
+          [tenant, member],
+        ),
+      ).toBe('ok');
+      // The un-revoke and the forged grant left the recipient authority closed.
+      await api.query('BEGIN');
+      try {
+        await api.query('SELECT core.begin_request($1,$2,$3,gen_random_uuid(),gen_random_uuid())', [
+          'tenant',
+          tenant,
+          member,
+        ]);
+        await expect(
+          api.query("SELECT core.require_message_capability('ceo','read')"),
+        ).rejects.toThrow(/permission_denied/);
+      } finally {
+        await api.query('ROLLBACK');
+      }
+    } finally {
+      await api.end();
+      await admin.end();
+    }
+  });
 });

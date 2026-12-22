@@ -167,13 +167,20 @@ describe('PG17 module control plane (apply/list)', () => {
       const migrator = adaptMigratorClient(withMigratorClient);
       const migratorConfig = roleConfig('agentdb_migrator');
       const apiPool = new pg.Pool({ ...roleConfig('agentdb_api'), max: 4 });
+      // Fixture rows of the authority tables are seeded by the superuser: the runtime roles
+      // cannot write them directly.
+      const seedPool = new pg.Pool({
+        ...roleConfig('agentdb_local', 'replace-me-local-only'),
+        max: 2,
+      });
+      seedPool.on('error', () => undefined);
       apiPool.on('error', () => undefined);
       try {
         const tenant = randomUUID();
         const provisioner = randomUUID();
         const outsider = randomUUID();
         const agentPrincipal = randomUUID();
-        await withTenantGucTransaction(apiPool, { scope: 'platform' }, async (client) => {
+        await withTenantGucTransaction(seedPool, { scope: 'platform' }, async (client) => {
           await client.query(
             `INSERT INTO core.tenants (tenant_id, slug, display_name) VALUES ($1, 'mc-tenant', 'MC Tenant')`,
             [tenant],
@@ -428,6 +435,7 @@ describe('PG17 module control plane (apply/list)', () => {
           owners: ['agentdb_migration_executor'],
         });
       } finally {
+        await seedPool.end();
         await apiPool.end();
       }
     } finally {

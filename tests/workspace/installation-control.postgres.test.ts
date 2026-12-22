@@ -131,6 +131,13 @@ describe('PG17 admin model prices and atomic installation successor (2B)', () =>
       await runCoreMigrations(repoRoot, roleConfig('agentdb_migrator'), { mode: 'up' });
 
       const pool = new pg.Pool({ ...roleConfig('agentdb_api'), max: 4 });
+      // Fixture rows of the authority tables are seeded by the superuser: the runtime roles
+      // cannot write them directly.
+      const seedPool = new pg.Pool({
+        ...roleConfig('agentdb_local', 'replace-me-local-only'),
+        max: 2,
+      });
+      seedPool.on('error', () => undefined);
       pool.on('error', () => undefined);
       await Promise.all([bootstrapLocalTestAdmin(pool), bootstrapLocalTestAdmin(pool)]);
       const { rows } = await pool.query(`SELECT principal_id FROM core.principal_identities
@@ -218,7 +225,7 @@ describe('PG17 admin model prices and atomic installation successor (2B)', () =>
 
         // --- seed installation ---------------------------------------------------------
         const oldTok = planWorkerRotation(['w1', 'w2']);
-        await withTenantGucTransaction(pool, platform, async (c) => {
+        await withTenantGucTransaction(seedPool, platform, async (c) => {
           await c.query(
             `INSERT INTO core.tenants (tenant_id, slug, display_name) VALUES ($1,$2,'T 2B')`,
             [tenant, `t-2b-${tenant.slice(0, 8)}`],
@@ -432,6 +439,7 @@ describe('PG17 admin model prices and atomic installation successor (2B)', () =>
         ).rejects.toThrow();
       } finally {
         await listener.end().catch(() => undefined);
+        await seedPool.end();
         await pool.end();
       }
     } finally {
@@ -442,6 +450,13 @@ describe('PG17 admin model prices and atomic installation successor (2B)', () =>
   it('provisions through command ports, applies a module and authenticates a rotated worker', async () => {
     const containerName = 'agentdb-deploy-' + randomUUID().slice(0, 8);
     const pool = new pg.Pool(roleConfig('agentdb_api'));
+    // Fixture rows of the authority tables are seeded by the superuser: the runtime roles
+    // cannot write them directly.
+    const seedPool = new pg.Pool({
+      ...roleConfig('agentdb_local', 'replace-me-local-only'),
+      max: 2,
+    });
+    seedPool.on('error', () => undefined);
     const queue = new pg.Pool(roleConfig('agentdb_queue_api'));
     try {
       if (!external) await startEphemeralPostgres(containerName);
@@ -455,7 +470,7 @@ describe('PG17 admin model prices and atomic installation successor (2B)', () =>
         agentPrincipalId = randomUUID(),
         principalId = randomUUID();
       const platform = { scope: 'platform' as const, principalId: actorPrincipalId, tenantId };
-      await withTenantGucTransaction(pool, platform, async (c) => {
+      await withTenantGucTransaction(seedPool, platform, async (c) => {
         await c.query(
           "INSERT INTO core.tenants(tenant_id,slug,display_name) VALUES($1,$2,'Deployment')",
           [tenantId, 'test-' + tenantId],
@@ -652,6 +667,7 @@ describe('PG17 admin model prices and atomic installation successor (2B)', () =>
       await expect(verify(token)).rejects.toThrow();
       expect(await command('cohorts.retire', cohort)).toMatchObject({ status: 'disabled' });
     } finally {
+      await seedPool.end();
       await pool.end();
       await queue.end();
       if (!external)

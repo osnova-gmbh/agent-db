@@ -328,12 +328,11 @@ describe('PG17 coordinator start gate, tenant purge and recovery freeze', () => 
     const worker = randomUUID();
     const client = randomUUID();
     const platform = { scope: 'platform' as const, principalId: ADMIN, tenantId };
-    await withTenantGucTransaction(apiPool, platform, (c) =>
-      c.query(
-        `INSERT INTO core.principals(principal_id,kind,display_name)
-         VALUES($1,'agent','Agent'),($2,'service','Worker'),($3,'user','Client')`,
-        [agent, worker, client],
-      ),
+    // The runtime roles cannot write principals directly; the superuser seeds them.
+    await admin.query(
+      `INSERT INTO core.principals(principal_id,kind,display_name)
+       VALUES($1,'agent','Agent'),($2,'service','Worker'),($3,'user','Client')`,
+      [agent, worker, client],
     );
     const command = (name: string, input: Row) =>
       withTenantGucTransaction(

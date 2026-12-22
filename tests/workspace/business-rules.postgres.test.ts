@@ -130,6 +130,13 @@ describe('PG typed deterministic business rules', () => {
       await runCoreMigrations(repoRoot, roleConfig('agentdb_migrator'), { mode: 'up' });
 
       const pool = new pg.Pool({ ...roleConfig('agentdb_api'), max: 4 });
+      // Fixture rows of the authority tables are seeded by the superuser: the runtime roles
+      // cannot write them directly.
+      const seedPool = new pg.Pool({
+        ...roleConfig('agentdb_local', 'replace-me-local-only'),
+        max: 2,
+      });
+      seedPool.on('error', () => undefined);
       pool.on('error', () => undefined);
       try {
         const tenantA = randomUUID();
@@ -141,7 +148,7 @@ describe('PG typed deterministic business rules', () => {
           withTenantGucTransaction(pool, ctxA, fn);
         const readA = <T>(fn: (c: pg.PoolClient) => Promise<T>) =>
           withReadOnlyTenantGucTransaction(pool, ctxA, fn);
-        await withTenantGucTransaction(pool, { scope: 'platform' }, async (c) => {
+        await withTenantGucTransaction(seedPool, { scope: 'platform' }, async (c) => {
           await c.query(
             `INSERT INTO core.tenants (tenant_id, slug, display_name)
              VALUES ($1, 'biz-a', 'Biz A'), ($2, 'biz-b', 'Biz B')`,
@@ -468,6 +475,7 @@ describe('PG typed deterministic business rules', () => {
         // System rules need the platform scope.
         await expect(publish({ setKey: 'sys.rule', system: true })).rejects.toThrow();
       } finally {
+        await seedPool.end();
         await pool.end();
       }
     } finally {
