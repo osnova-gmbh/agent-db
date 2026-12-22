@@ -527,7 +527,8 @@ GRANT EXECUTE ON FUNCTION core.resolve_worker_credential(bytea) TO agentdb_api;
 -- only from that successor's successor_of_installation_id, and skips every
 -- (capability, scope) the successor principal already holds, revoked or not, so a repeated
 -- call adds nothing and a revoked grant stays revoked. No runtime role may execute it.
-CREATE FUNCTION core.carry_installation_capability_grants(p_tenant uuid, p_successor uuid)
+-- CREATE OR REPLACE and the explicit REVOKE also replace an earlier, unrestricted definition.
+CREATE OR REPLACE FUNCTION core.carry_installation_capability_grants(p_tenant uuid, p_successor uuid)
 RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE v_new uuid; v_old uuid; v_count integer;
 BEGIN
