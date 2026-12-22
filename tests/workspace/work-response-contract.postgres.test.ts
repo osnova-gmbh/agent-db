@@ -606,7 +606,15 @@ describe('PG work and run responses on the HTTP contract', () => {
       { item_id: processingId, kind: 'intake', state: 'claimed' },
     ]);
     const settled = await settle(replay, 'completed');
-    expect(settled).toMatchObject({ processingId, state: 'done', reasonCode: 'contract' });
+    expectOperationResponse('settleProcessingAttempt', settled);
+    expect(settled).toMatchObject({
+      processingId,
+      workItemId: processingId,
+      dispatchId: processingId,
+      runId: claim.runId,
+      state: 'completed',
+      reasonCode: 'contract',
+    });
 
     // --- Why: core.cmd_park_attempt alone continues the row as kind 'work'. ---
     const second = await admitIntake('second');
