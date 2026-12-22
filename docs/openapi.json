@@ -28570,7 +28570,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "20261223001001__action_queue_delivery"
+            "const": "20261223001300__action_queue_delivery"
           },
           "queueSurface": {
             "type": "string",
@@ -40300,7 +40300,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "20261223001001__action_queue_delivery"
+            "const": "20261223001300__action_queue_delivery"
           },
           "api": {
             "type": "string",

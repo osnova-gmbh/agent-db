@@ -62,7 +62,7 @@ const BASELINE_IDENTITIES = [
   '20261223000900__queue_and_dispatch_plumbing',
   '20261223000901__actions_context_and_provider_dispatch',
   '20261223001000__task_work_cohort_drain_park_replay',
-  '20261223001001__action_queue_delivery',
+  '20261223001300__action_queue_delivery',
 ];
 
 afterEach(async () => {
@@ -196,7 +196,7 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
           mailboxLoc += lines;
         } else if (migration.identity === '20261223000901__actions_context_and_provider_dispatch') {
           actionContextLoc += lines;
-        } else if (migration.identity === '20261223001001__action_queue_delivery') {
+        } else if (migration.identity === '20261223001300__action_queue_delivery') {
           actionQueueLoc += lines;
         } else {
           predecessorLoc += lines;
@@ -263,7 +263,7 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       });
       expect(ready).toMatchObject({
         compatible: true,
-        currentVersion: '20261223001001',
+        currentVersion: '20261223001300',
         minRequiredVersion: RELEASE_MANIFEST.core.minRequiredVersion,
       });
 

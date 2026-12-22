@@ -1,7 +1,7 @@
 {
   "core": {
     "schema": "core",
-    "minRequiredVersion": "20261223001001",
+    "minRequiredVersion": "20261223001300",
     "migrations": [
       "20261218000100__extensions_roles_and_guc_context",
       "20261218000200__identity_tenants_groups_and_pq_principals",
@@ -32,15 +32,15 @@
       "20261223000900__queue_and_dispatch_plumbing",
       "20261223000901__actions_context_and_provider_dispatch",
       "20261223001000__task_work_cohort_drain_park_replay",
-      "20261223001001__action_queue_delivery"
+      "20261223001300__action_queue_delivery"
     ]
   },
   "components": {
     "product": "0.1.0",
-    "schema": "20261223001001__action_queue_delivery",
+    "schema": "20261223001300__action_queue_delivery",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "e7d9b455b62764b40fe9e4e5775ebf765839dc4ea94b6f6a34489e57d0dd6c29",
+    "openapi": "1fd52471eed1937161148429239777dc25539ba8ee1c10c905129520848d1d91",
     "sdk": "1/0.1.12"
   },
   "api": {
@@ -99,7 +99,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "2b8850558fca41b9a9825750647ba761274cfd8cba27cdfeba212d4dd1018ca5",
-    "python": "fbc9b17dc6828404e2806a36325e4d7fc3f71e6cf7114e09471db4eb149f97f2"
+    "typescript": "9d349952224b0b181eb01a4a400423e0db6838b7b43457ad9648a1f040ad4c06",
+    "python": "98b61a835493643e0e940bef650438877af7fea5a367b4f724a054416677ce23"
   }
 }
