@@ -16,7 +16,44 @@ CREATE TABLE core.model_price_versions (
 );
 ALTER TABLE core.model_price_versions OWNER TO agentdb_owner;
 REVOKE ALL ON TABLE core.model_price_versions FROM PUBLIC;
-GRANT SELECT, INSERT ON TABLE core.model_price_versions TO agentdb_api, agentdb_coordinator;
+GRANT SELECT ON TABLE core.model_price_versions TO agentdb_api, agentdb_coordinator;
+-- Canonical JSON (sorted keys, no whitespace), as the TypeScript canonical() helper writes it.
+CREATE FUNCTION core.canonical_json(p jsonb) RETURNS text LANGUAGE sql IMMUTABLE
+SET search_path = pg_catalog, pg_temp AS $$
+  SELECT CASE jsonb_typeof(p)
+    WHEN 'object' THEN '{' || coalesce((SELECT string_agg(to_jsonb(k)::text || ':' || core.canonical_json(v),
+      ',' ORDER BY k COLLATE "C") FROM jsonb_each(p) e(k, v)), '') || '}'
+    WHEN 'array' THEN '[' || coalesce((SELECT string_agg(core.canonical_json(v), ',' ORDER BY n)
+      FROM jsonb_array_elements(p) WITH ORDINALITY a(v, n)), '') || ']'
+    ELSE p::text END $$;
+-- Platform administrators publish an immutable price version; identical content is idempotent.
+CREATE FUNCTION core.cmd_publish_model_price(p_version text, p_currency text, p_rates jsonb, p_reviewer text)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE
+  v_sha bytea := sha256(convert_to(core.canonical_json(
+    jsonb_build_object('currency', p_currency, 'rates', p_rates)), 'UTF8'));
+  v core.model_price_versions; v_new boolean := true;
+BEGIN
+  PERFORM core.require_scope('platform');
+  INSERT INTO core.model_price_versions (price_version, currency, rates, content_sha256, reviewed_by)
+  VALUES (p_version, p_currency, p_rates, v_sha, p_reviewer) ON CONFLICT (price_version) DO NOTHING
+  RETURNING * INTO v;
+  IF NOT FOUND THEN
+    v_new := false;
+    SELECT * INTO v FROM core.model_price_versions WHERE price_version = p_version;
+    IF v.content_sha256 IS DISTINCT FROM v_sha THEN
+      PERFORM core.fail_closed('version_conflict', 'price version already published with other content');
+    END IF;
+  END IF;
+  RETURN jsonb_build_object('priceVersion', v.price_version, 'currency', v.currency,
+    'contentSha256', encode(v.content_sha256, 'hex'), 'reviewedBy', v.reviewed_by,
+    'reviewedAt', to_char(v.reviewed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
+    'deduplicated', NOT v_new);
+END $$;
+ALTER FUNCTION core.canonical_json(jsonb) OWNER TO agentdb_owner;
+ALTER FUNCTION core.cmd_publish_model_price(text, text, jsonb, text) OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.canonical_json(jsonb), core.cmd_publish_model_price(text, text, jsonb, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION core.cmd_publish_model_price(text, text, jsonb, text) TO agentdb_api;
 CREATE TRIGGER model_price_versions_immutable
   BEFORE UPDATE OR DELETE ON core.model_price_versions
   FOR EACH ROW EXECUTE FUNCTION core.reject_immutable_mutation();

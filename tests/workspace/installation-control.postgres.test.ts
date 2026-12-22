@@ -1,6 +1,6 @@
 import { verifyDeploymentIdentity } from './deployment-identity.helpers.ts';
 import { execFile } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
@@ -11,7 +11,6 @@ import {
 } from '../../packages/db-core/src/roles/index.ts';
 import { runCoreMigrations } from '../../packages/db-core/src/migration/index.ts';
 import { withTenantGucTransaction } from '../../packages/database/src/signals.ts';
-import { dispatchInstallationControlCommand } from '../../packages/database/src/commands/installation-control.ts';
 import {
   parseInstallationSuccessorRequest,
   parsePublishModelPriceRequest,
@@ -178,19 +177,23 @@ describe('PG17 definitions, installations, pools and succession (spec 3)', () =>
             'model-x': { inputPerMillionTokens: '2.50', outputPerMillionTokens: '10' },
           },
         });
-        const publish = (input: unknown) =>
-          withTenantGucTransaction(
-            pool,
-            { scope: 'platform' },
-            (c) =>
-              dispatchInstallationControlCommand(
-                c,
-                'admin.model-prices.publish',
-                input as Record<string, unknown>,
-              ) as Promise<Row>,
-          );
+        // Price versions are written by the platform command only (runtime roles: SELECT).
+        const publish = (input: ReturnType<typeof parsePublishModelPriceRequest>) =>
+          withTenantGucTransaction(pool, { scope: 'platform' }, async (c) => {
+            const r = await c.query<{ r: Row }>(
+              'SELECT core.cmd_publish_model_price($1, $2, $3::jsonb, $4) AS r',
+              [input.priceVersion, input.currency, JSON.stringify(input.rates), input.reviewedBy],
+            );
+            return r.rows[0]!.r;
+          });
         const p1 = await publish(price);
         expect(p1['deduplicated']).toBe(false);
+        // Same canonical content digest as the TypeScript canonical JSON (sorted keys).
+        expect(p1['contentSha256']).toBe(
+          createHash('sha256')
+            .update(JSON.stringify({ currency: price.currency, rates: price.rates }))
+            .digest('hex'),
+        );
         const p2 = await publish(price);
         expect(p2).toMatchObject({ deduplicated: true, contentSha256: p1['contentSha256'] });
         await expect(
