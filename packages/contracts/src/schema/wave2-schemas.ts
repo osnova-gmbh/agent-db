@@ -216,7 +216,9 @@ export const WAVE2_SCHEMAS: ContractSchemaRegistry = {
       outcome: GATE_OUTCOME,
       winningRuleId: NULLABLE_STRING,
       winningScope: { oneOf: [SCOPE_LEVEL, { enum: [null] }] },
-      reason: { oneOf: [{ enum: ['budget_exceeded'] }, { enum: [null] }] },
+      reason: {
+        oneOf: [{ enum: ['budget_exceeded', 'cost_unbounded', 'coverage_gap'] }, { enum: [null] }],
+      },
       matchedRules: {
         type: 'array',
         maxItems: 1024,

@@ -6205,6 +6205,9 @@
         "security": [
           {
             "oidcBearer": []
+          },
+          {
+            "attemptAuth": []
           }
         ],
         "responses": {
@@ -6306,6 +6309,17 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 256
+            }
+          },
+          {
+            "name": "X-AgentDb-Attempt-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "minLength": 64,
+              "maxLength": 64
             }
           }
         ],
@@ -19264,7 +19278,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "20261223000100__review_medium_fixes"
+            "const": "20261223000300__query_admission_upload_owner"
           },
           "queueSurface": {
             "type": "string",
@@ -21805,7 +21819,9 @@
             "oneOf": [
               {
                 "enum": [
-                  "budget_exceeded"
+                  "budget_exceeded",
+                  "cost_unbounded",
+                  "coverage_gap"
                 ]
               },
               {
@@ -26546,7 +26562,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "20261223000100__review_medium_fixes"
+            "const": "20261223000300__query_admission_upload_owner"
           },
           "api": {
             "type": "string",

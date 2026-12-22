@@ -355,9 +355,18 @@ describe('PG governance decisions cannot be forged or self-resolved (H2)', () =>
       ).rejects.toThrow(/validation_failed/);
       const free = await db.decide(agentCtx, { ...forged, subjectId: held });
       expect(free).toMatchObject({ status: 'pending', policySetDigest: null });
-      await db.decide(db.as(ids.outsider), {
+      // It takes its rule's review obligation: an outsider never resolves it, and even the named
+      // reviewer's resolution with evidence does not release.
+      await expect(
+        db.decide(db.as(ids.outsider), {
+          decisionId: free['decisionId'],
+          humanResolution: { answer: 'approve' },
+        }),
+      ).rejects.toThrow(/permission_denied/);
+      await db.decide(db.as(ids.reviewer), {
         decisionId: free['decisionId'],
         humanResolution: { answer: 'approve' },
+        evidenceArtifactIds: [await db.receipt()],
       });
       const [stored] = await db.seed(
         'SELECT gate_effect, policy_set_digest FROM core.governance_decisions WHERE decision_id = $1',

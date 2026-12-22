@@ -760,4 +760,73 @@ describe('PG work and run responses on the HTTP contract', () => {
     )) as Body;
     expect(fetched).toMatchObject({ artifactId: private_.artifactId, sha256: private_.sha256 });
   }, 120_000);
+
+  it('binds an uploaded query input only for its creator or a tenant administrator', async () => {
+    const { installationId } = shapes;
+    const boss = randomUUID();
+    await insert('principals', { principal_id: boss, kind: 'user', display_name: 'admin' });
+    await insert('memberships', {
+      tenant_id: tenantId,
+      principal_id: boss,
+      role_name: 'tenant_admin',
+    });
+    // A finalized upload, as cogit submit leaves it before POST /v1/queries names its sha256.
+    const upload = async (content: string, createdBy: string, finalizedAt = new Date()) => {
+      const artifactId = randomUUID();
+      await insert('artifacts', {
+        tenant_id: tenantId,
+        artifact_id: artifactId,
+        content_sha256: Buffer.from(sha(content), 'hex'),
+        byte_size: Buffer.byteLength(content),
+        media_type: 'text/plain',
+        storage_backend: 'inline',
+        storage_handle: `inline:${artifactId}`,
+        classification: 'internal',
+        status: 'finalized',
+        created_by_principal_id: createdBy,
+        finalized_at: finalizedAt,
+      });
+      return artifactId;
+    };
+    const query = async (principalId: string, content: string) =>
+      (await delivery().admit(
+        identity(principalId),
+        'queries.accept',
+        { installationId, inputSha256: sha(content), inputAttachments: [] },
+        randomUUID(),
+      )) as Body;
+    const binding = async (artifactId: string) =>
+      (
+        await superuser('SELECT run_id, work_item_id FROM core.artifacts WHERE artifact_id = $1', [
+          artifactId,
+        ])
+      ).rows[0];
+    const boundTo = (run: Body) => ({ run_id: run['runId'], work_item_id: run['itemId'] });
+    const unbound = { run_id: null, work_item_id: null };
+
+    // Cam's upload. Ada names its sha256: refused, and the upload stays unbound for cam.
+    const camText = `cam query input ${randomUUID()}`;
+    const camUpload = await upload(camText, cam);
+    await expect(query(ada, camText)).rejects.toMatchObject({ code: 'not_found' });
+    expect(await binding(camUpload)).toEqual(unbound);
+    const camRun = await query(cam, camText);
+    expectOperationResponse('acceptQuery', camRun);
+    expect(await binding(camUpload)).toEqual(boundTo(camRun));
+
+    // The same content uploaded by ada and, later, by cam: ada's query binds her own upload,
+    // not cam's newer one.
+    const sharedText = `shared query input ${randomUUID()}`;
+    const adaUpload = await upload(sharedText, ada, new Date(Date.now() - 60_000));
+    const camCopy = await upload(sharedText, cam);
+    const adaRun = await query(ada, sharedText);
+    expect(await binding(adaUpload)).toEqual(boundTo(adaRun));
+    expect(await binding(camCopy)).toEqual(unbound);
+    // Nothing of ada's is left to bind.
+    await expect(query(ada, sharedText)).rejects.toMatchObject({ code: 'not_found' });
+    expect(await binding(camCopy)).toEqual(unbound);
+    // A tenant administrator admits a member's unbound upload.
+    const bossRun = await query(boss, sharedText);
+    expect(await binding(camCopy)).toEqual(boundTo(bossRun));
+    await expect(query(boss, sharedText)).rejects.toMatchObject({ code: 'not_found' });
+  }, 120_000);
 });

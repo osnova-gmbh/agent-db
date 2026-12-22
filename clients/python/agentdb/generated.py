@@ -415,7 +415,7 @@ class ClaimInputCommitment:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['20261223000100__review_medium_fixes']
+    schemaSurface: Literal['20261223000300__query_admission_upload_owner']
     queueSurface: Literal['12.27.0/37']
     sdkSurface: Literal['1/0.1.12']
     claimPayloadVersion: Literal[2]
@@ -802,7 +802,7 @@ class GovernanceHookResult:
     configFingerprint: dict[str, Any]
     winningRuleId: str | Literal[None] | None = None
     winningScope: Literal['system', 'tenant', 'agent_group', 'agent', 'agent_user'] | Literal[None] | None = None
-    reason: Literal['budget_exceeded'] | Literal[None] | None = None
+    reason: Literal['budget_exceeded', 'cost_unbounded', 'coverage_gap'] | Literal[None] | None = None
     budget: dict[str, Any] | Literal[None] | None = None
 
 
@@ -1553,7 +1553,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['20261223000100__review_medium_fixes']
+    schema: Literal['20261223000300__query_admission_upload_owner']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str
@@ -2118,7 +2118,7 @@ class AgentDbClient:
         return _decode(self._request('POST', self._path("/v1/tasks/{taskId}/resume", taskId=taskId), None, 'client', options), 'ResumedTaskResource')
 
     def createWait(self, body: CreateWaitRequest, caseId: str, options: AgentDbRequestOptions | None = None) -> WaitResource:
-        return _decode(self._request('POST', self._path("/v1/cases/{caseId}/waits", caseId=caseId), body, 'client', options), 'WaitResource')
+        return _decode(self._request('POST', self._path("/v1/cases/{caseId}/waits", caseId=caseId), body, 'clientOrAttempt', options), 'WaitResource')
 
     def satisfyWait(self, waitId: str, options: AgentDbRequestOptions | None = None) -> WaitResource:
         return _decode(self._request('POST', self._path("/v1/waits/{waitId}/satisfy", waitId=waitId), None, 'client', options), 'WaitResource')
