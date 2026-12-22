@@ -293,16 +293,8 @@ async function post(url, path, data, token, idempotencyKey, status) {
   return response.json();
 }
 
-async function seedPrice(session, model) {
-  // There is no HTTP price publication operation. Keep owner access on the
-  // named fixture container and let the database validate and hash its row.
-  const rates = JSON.stringify({
-    [model.modelKey]: {
-      inputPerMillion: model.inputPerMillion,
-      outputPerMillion: model.outputPerMillion,
-    },
-  });
-  const priceVersion = 'local-e2e-' + sha(rates).slice(0, 24);
+// Owner access on the named fixture container, for fixture rows that have no HTTP operation.
+async function ownerSql(session, sql) {
   await compose(
     session,
     [
@@ -318,14 +310,26 @@ async function seedPrice(session, model) {
       '-d',
       'agentdb',
     ],
-    {
-      stdin:
-        'SET ROLE agentdb_owner;\nINSERT INTO core.model_price_versions ' +
-        '(price_version,currency,rates,content_sha256,reviewed_by) VALUES ' +
-        `('${priceVersion}','USD','${rates}'::jsonb,decode(repeat('00',32),'hex'),'local-e2e-fixture') ` +
-        'ON CONFLICT DO NOTHING;\n',
-      timeoutMs: 30_000,
+    { stdin: 'SET ROLE agentdb_owner;\n' + sql + '\n', timeoutMs: 30_000 },
+  );
+}
+
+async function seedPrice(session, model) {
+  // There is no HTTP price publication operation. Keep owner access on the
+  // named fixture container and let the database validate and hash its row.
+  const rates = JSON.stringify({
+    [model.modelKey]: {
+      inputPerMillion: model.inputPerMillion,
+      outputPerMillion: model.outputPerMillion,
     },
+  });
+  const priceVersion = 'local-e2e-' + sha(rates).slice(0, 24);
+  await ownerSql(
+    session,
+    'INSERT INTO core.model_price_versions ' +
+      '(price_version,currency,rates,content_sha256,reviewed_by) VALUES ' +
+      `('${priceVersion}','USD','${rates}'::jsonb,decode(repeat('00',32),'hex'),'local-e2e-fixture') ` +
+      'ON CONFLICT DO NOTHING;',
   );
   return priceVersion;
 }
@@ -408,14 +412,28 @@ async function publish(session, preparedFile, modelFile) {
     'deploymentId',
   );
   const priceVersion = await seedPrice(session, model);
-  // v2 has no settings tables: the run spend cap is a typed business-rule set in the
-  // `settings.` namespace, published and bound to the trial agent (CONTEXT 3.3).
+  // v2 has no settings tables (CONTEXT 3.3): the run spend cap is a typed business rule that
+  // denies spend above the cap or off the seeded price version, published over HTTP and bound to
+  // the trial agent. The HTTP publish operation validates gate rules (predicate or decision
+  // table); `settings.` sets take {kind: settings} values that it does not accept yet. Only a
+  // principal with governance.publish may publish, and no HTTP operation grants that
+  // capability, so the fixture grants it to the trial client on the owned database.
+  await ownerSql(
+    session,
+    // Row security on capability_grants admits the owner only in platform scope.
+    "SELECT set_config('agentdb.scope', 'platform', false);\n" +
+      'INSERT INTO core.capability_grants (tenant_id, principal_id, capability) ' +
+      `SELECT '${tenantId}'::uuid, '${clientPrincipalId}'::uuid, 'governance.publish' ` +
+      'WHERE NOT EXISTS (SELECT 1 FROM core.capability_grants ' +
+      `WHERE tenant_id = '${tenantId}'::uuid AND principal_id = '${clientPrincipalId}'::uuid ` +
+      "AND capability = 'governance.publish' AND revoked_at IS NULL);",
+  );
   const client = (path, body, key, status) =>
     post(apiUrl, path, body, session.env.LOCAL_E2E_CLIENT_TOKEN, key, status);
   const spendSet = await client(
     '/v1/business-rules/publish',
     {
-      setKey: 'settings.model-spend',
+      setKey: 'model-spend.run-cap',
       displayName: 'Trial model spend cap',
       factsSchema: {
         'run.cost': { type: 'decimal', scale: 12 },
@@ -440,7 +458,7 @@ async function publish(session, preparedFile, modelFile) {
   await client(
     '/v1/business-rules/bind',
     {
-      setKey: 'settings.model-spend',
+      setKey: 'model-spend.run-cap',
       ...(Number.isSafeInteger(spendSet.version) ? { version: spendSet.version } : {}),
       scopeLevel: 'agent',
       scopeAgentId: agentPrincipalId,
