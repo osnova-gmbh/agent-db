@@ -98,8 +98,15 @@ function sha256Hex(value) {
   return createHash('sha256').update(value, 'utf8').digest('hex');
 }
 
+// A single (non-map) callback secret is bound to the provider id 'default'.
+const CALLBACK_PATH = '/v1/provider-callbacks/default';
+
+// agentdb-provider-callback.v2: version, method, path and timestamp lines, then the raw body.
 function createHmacHex(secret, timestamp, body) {
-  const payload = Buffer.concat([Buffer.from(timestamp, 'utf8'), Buffer.from(body)]);
+  const payload = Buffer.concat([
+    Buffer.from(`agentdb-provider-callback.v2\nPOST\n${CALLBACK_PATH}\n${timestamp}\n`, 'utf8'),
+    Buffer.from(body),
+  ]);
   return createHmac('sha256', secret).update(payload).digest('hex');
 }
 
@@ -213,7 +220,7 @@ const checks = {
       result: 'succeeded',
     });
     await expectStatus(
-      `${base}/v1/provider-callbacks/test`,
+      `${base}${CALLBACK_PATH}`,
       {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
@@ -223,7 +230,7 @@ const checks = {
     );
     const staleTs = String(Math.floor(Date.now() / 1000) - 86_400);
     await expectStatus(
-      `${base}/v1/provider-callbacks/test`,
+      `${base}${CALLBACK_PATH}`,
       {
         method: 'POST',
         headers: {
@@ -236,7 +243,7 @@ const checks = {
       [401, 403],
     );
     await expectStatus(
-      `${base}/v1/provider-callbacks/test`,
+      `${base}${CALLBACK_PATH}`,
       {
         method: 'POST',
         headers: {
@@ -253,7 +260,7 @@ const checks = {
     );
     const validTs = String(Math.floor(Date.now() / 1000));
     const validSig = createHmacHex(callbackSecret, validTs, callbackBody);
-    const validCallback = await fetch(`${base}/v1/provider-callbacks/test`, {
+    const validCallback = await fetch(`${base}${CALLBACK_PATH}`, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
@@ -270,7 +277,7 @@ const checks = {
     ) {
       throw new Error(`valid callback signature was not accepted (${validCallback.status})`);
     }
-    const duplicate = await fetch(`${base}/v1/provider-callbacks/test`, {
+    const duplicate = await fetch(`${base}${CALLBACK_PATH}`, {
       method: 'POST',
       headers: {
         'content-type': 'application/json',

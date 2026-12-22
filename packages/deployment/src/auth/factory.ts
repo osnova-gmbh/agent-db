@@ -7,7 +7,10 @@ import type { AgentDbDeploymentConfig } from '../config/types.js';
 import { readEnv } from '../config/parse.js';
 import { createHttpJwksFetcher, JwksCache } from './jwks-cache.js';
 import { createOidcRequestAuthenticator } from './oidc-request-auth.js';
-import { createProviderCallbackVerifier, defaultProviderIdResolver } from './provider-callback.js';
+import {
+  createProviderCallbackVerifier,
+  parseProviderCallbackSecrets,
+} from './provider-callback.js';
 import { buildAuthReadinessSnapshot, type AuthReadinessSnapshot } from './readiness.js';
 import { isTestOnlyRequestAuthenticator } from './test-verifier.js';
 import type {
@@ -29,6 +32,7 @@ export interface CreateProductionAuthAdaptersInput {
   readonly workerPrincipalId: string;
   readonly resolveWorker?: ResolveWorker;
   readonly platformAdminBinding?: PlatformAdminBinding;
+  /** The provider a legacy single (non-map) callback secret is bound to; 'default' if absent. */
   readonly providerId?: string;
   readonly fetchImpl?: typeof fetch;
 }
@@ -68,7 +72,7 @@ export function createProductionAuthAdapters(
     workerPrincipalId: input.workerPrincipalId,
   };
   const callbackRuntime: ProviderCallbackRuntimeConfig = {
-    signingSecret: callbackSecret,
+    providerSecrets: parseProviderCallbackSecrets(callbackSecret, input.providerId ?? 'default'),
     replayWindowSeconds: input.config.providerCallback.replayWindowSeconds,
     replayCacheMaxEntries: DEFAULT_CALLBACK_REPLAY_CACHE_MAX,
   };
@@ -79,14 +83,10 @@ export function createProductionAuthAdapters(
     ...(input.platformAdminBinding ? { platformAdminBinding: input.platformAdminBinding } : {}),
   });
   assertProductionRequestAuthentication(requestAuthentication, input.config.mode);
-  const providerId = input.providerId ?? 'default';
   return {
     requestAuthentication,
     poolWorkerCredential: createPoolWorkerCredentialVerifier(workerRuntime, input.resolveWorker),
-    providerCallbackVerification: createProviderCallbackVerifier({
-      ...callbackRuntime,
-      resolveProviderId: defaultProviderIdResolver(providerId),
-    }),
+    providerCallbackVerification: createProviderCallbackVerifier(callbackRuntime),
     readiness: () =>
       buildAuthReadinessSnapshot({
         oidc: oidcRuntime,
