@@ -23,6 +23,8 @@ import {
 import { admitQueueWork } from '../../packages/database/src/queue-delivery/admission.ts';
 import { createTestRequestAuthenticator } from '../../packages/deployment/src/index.ts';
 import { planWorkerRotation } from '../../packages/deployment/src/installations/index.ts';
+import { createAdminHttpServer } from '../../services/api/src/http.ts';
+import { httpJson } from './publication-stack.helpers.ts';
 
 /**
  * T1444 live-trial gaps on a migrated PG17:
@@ -309,11 +311,6 @@ describe('PG17 live trial path (T1444)', () => {
               "INSERT INTO core.memberships(tenant_id,principal_id,role_name) VALUES($1,$2,'member')",
               [tenantId, id],
             );
-            await c.query(
-              `INSERT INTO core.capability_grants(tenant_id,principal_id,capability,scope)
-               VALUES($1,$2,'messages.read','{"recipientId":"inbox"}')`,
-              [tenantId, id],
-            );
           }
           await c.query(
             `INSERT INTO core.message_bindings(tenant_id,principal_id,recipient_id,message_id,intent_sha256,
@@ -329,6 +326,47 @@ describe('PG17 live trial path (T1444)', () => {
             ],
           );
         });
+        // Provision through the actual admin HTTP path, never by writing a grant fixture.
+        const unused = async (): Promise<never> => {
+          throw new Error('unexpected non-admin authentication path');
+        };
+        const server = createAdminHttpServer({
+          port: 0,
+          unitOfWork: createApiRequestUnitOfWork(pool),
+          auth: {
+            requestAuthentication: authenticator,
+            poolWorkerCredential: { capability: 'pool-worker-credential', verify: unused },
+            attemptCredential: { capability: 'attempt-credential', verify: unused },
+            providerCallbackVerification: { capability: 'provider-callback-verification', verify: unused },
+            providerCallbackPrincipalId: LOCAL_ADMIN_PRINCIPAL_ID,
+          },
+        });
+        await server.listen();
+        try {
+        const grants = `/v1/admin/tenants/${tenantId}/capability-grants`;
+        const request = (path: string, body?: Row, key: string = randomUUID()) =>
+          httpJson(server.address()!, body ? 'POST' : 'GET', path, body, {
+            authorization: 'Bearer dev-admin-token',
+            'x-agentdb-correlation-id': randomUUID(),
+            'idempotency-key': key,
+          });
+        const grant = { principalId: client, capability: 'messages.read', scope: { recipientId: 'inbox' } };
+        const first = await request(grants, grant, 'read-inbox');
+        expect(first).toMatchObject({ status: 201, body: { ...grant, tenantId, version: 1, revokedAt: null } });
+        expect(await request(grants, grant, 'read-inbox')).toEqual(first);
+        expect((await request(grants, { ...grant, scope: { recipientId: 'other' } }, 'read-inbox')).status).toBe(409);
+        expect((await request(grants, grant)).status).toBe(409);
+        expect((await request(grants, { ...grant, principalId: worker })).status).toBe(403);
+        expect((await request(grants, { ...grant, scope: {} })).status).toBe(400);
+        expect((await request(grants, { ...grant, principalId: agent })).status).toBe(201);
+        const page = await request(grants + '?limit=1');
+        expect(page).toMatchObject({ status: 200, body: { items: [expect.objectContaining({tenantId})], nextCursor: expect.any(String) } });
+        const next = await request(grants + '?limit=1&after=' + String(page.body['nextCursor']));
+        expect(next).toMatchObject({status: 200, body: {items: [expect.objectContaining({tenantId})], nextCursor: null}});
+        expect(next.body['items']).not.toEqual(page.body['items']);
+        await expect(createApiRequestUnitOfWork(pool).run(clientIdentity, (s) =>
+          s.queries.execute({name:'admin.capability-grants.list', input:{tenantId}})
+        )).rejects.toMatchObject(denied);
         const task = {
           taskId,
           contextId: 'ctx',
@@ -349,11 +387,17 @@ describe('PG17 live trial path (T1444)', () => {
         await expect(
           messages.list({ ...clientIdentity, tenantId: randomUUID() }, 'inbox', 2),
         ).rejects.toMatchObject(denied);
+        const revoke = grants + '/' + String(first.body['grantId']) + '/revoke';
+        expect((await request(revoke, { expectedVersion: 2 })).status).toBe(409);
+        const revoked = await request(revoke, { expectedVersion: 1 }, 'revoke-inbox');
+        expect(revoked).toMatchObject({ status: 200, body: { ...grant, version: 2, revokedAt: expect.any(String) } });
+        expect(await request(revoke, { expectedVersion: 1 }, 'revoke-inbox')).toEqual(revoked);
+        expect((await request(revoke, { expectedVersion: 1 })).status).toBe(409);
         await withTenantGucTransaction(pool, platform, async (c) => {
-          await c.query(
-            "UPDATE core.capability_grants SET revoked_at=now() WHERE tenant_id=$1 AND principal_id=$2 AND capability='messages.read'",
-            [tenantId, client],
-          );
+          const events = await c.query(`SELECT event_type FROM core.events WHERE tenant_id=$1
+            AND actor_principal_id=$2 AND payload->>'grantId'=$3 ORDER BY seq`,
+            [tenantId, LOCAL_ADMIN_PRINCIPAL_ID, first.body['grantId']]);
+          expect(events.rows).toEqual([{event_type:'capability.granted'},{event_type:'capability.revoked'}]);
           await c.query(
             'UPDATE core.memberships SET revoked_at=now() WHERE tenant_id=$1 AND principal_id=$2',
             [tenantId, agent],
@@ -361,6 +405,9 @@ describe('PG17 live trial path (T1444)', () => {
         });
         await expect(messages.get(clientIdentity, 'inbox', taskId)).rejects.toMatchObject(denied);
         await expect(messages.list(peer, 'inbox', 2)).rejects.toMatchObject(denied);
+        } finally {
+          await server.close();
+        }
         expect(queue.sent).toHaveLength(1);
 
         const workerIdentity = {
