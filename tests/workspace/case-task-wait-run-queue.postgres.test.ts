@@ -426,6 +426,33 @@ it('drives cases, tasks, waits, attention, timelines, run access and queue admin
     ]);
     expect(await dead(ada(key()))).toEqual([]);
 
+    // Two redrives of the same dead item that start together create one successor.
+    const raceQuery = await post(
+      '/v1/queries',
+      { installationId, input: { text: 'dead race' } },
+      ada(key()),
+    );
+    expect(raceQuery.status, JSON.stringify(raceQuery.body)).toBe(202);
+    const raceItem = String(raceQuery.body['dispatchId']);
+    await stack.ownerQuery(`UPDATE core.work_items SET lifecycle='dead' WHERE work_item_id=$1`, [
+      raceItem,
+    ]);
+    // Hold the dead row so both requests are in flight before either can lock it.
+    const release = await stack.ownerHold(
+      'SELECT 1 FROM core.work_items WHERE work_item_id=$1 FOR UPDATE',
+      [raceItem],
+    );
+    const racing = [1, 2].map(() =>
+      post(`/v1/queue/dead-letter/${raceItem}/redrive`, {}, ada(key())),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 1_000));
+    await release();
+    const outcomes = (await Promise.all(racing)).map((r) => r.status).sort();
+    expect(outcomes).toEqual([200, 404]);
+    expect((await lineage(raceItem)).rows).toEqual([
+      { lifecycle: 'dead', bound: true, successors: 1 },
+    ]);
+
     // Case cancellation propagates to its open waits and tasks.
     const later = await post(`${casePath}/waits`, { kind: 'human' }, ada(key()));
     expect(later.status).toBe(201);

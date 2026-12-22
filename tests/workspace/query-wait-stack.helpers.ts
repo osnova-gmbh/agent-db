@@ -121,6 +121,8 @@ export async function startQueryWaitStack(options: {
     headers: Record<string, string>,
   ) => Promise<{ status: number; body: Record<string, unknown> }>;
   ownerQuery: (text: string, values?: unknown[]) => Promise<pg.QueryResult>;
+  /** Runs one statement as the owner in a transaction kept open until the returned release. */
+  ownerHold: (text: string, values?: unknown[]) => Promise<() => Promise<void>>;
   coordinatorQuery: (text: string, values?: unknown[]) => Promise<pg.QueryResult>;
   queueFixtureQuery: (text: string, values?: unknown[]) => Promise<pg.QueryResult>;
   actionQueue?: ReturnType<typeof createCoordinatorActionQueue>;
@@ -309,6 +311,23 @@ export async function startQueryWaitStack(options: {
         await client.query('SET LOCAL ROLE agentdb_owner');
         return client.query(text, values);
       });
+    const ownerHold = async (text: string, values: unknown[] = []) => {
+      const client = await inspect.connect();
+      try {
+        await client.query('BEGIN');
+        await client.query("SELECT set_config('agentdb.scope', 'platform', true)");
+        await client.query('SET LOCAL ROLE agentdb_owner');
+        await client.query(text, values);
+      } catch (error) {
+        await client.query('ROLLBACK').catch(() => undefined);
+        client.release();
+        throw error;
+      }
+      return async () => {
+        await client.query('ROLLBACK').catch(() => undefined);
+        client.release();
+      };
+    };
     pool.on('error', () => undefined);
     coordinatorPool.on('error', () => undefined);
     queuePool.on('error', () => undefined);
@@ -922,6 +941,7 @@ export async function startQueryWaitStack(options: {
         throw new Error('postgres did not accept connections after restart');
       },
       ownerQuery,
+      ownerHold,
       async coordinatorQuery(text, values = []) {
         const client = await coordinatorPool.connect();
         try {
