@@ -66,6 +66,7 @@ const BASELINE_IDENTITIES = [
   '20261223001100__runtime_role_authority_writes',
   '20261223001200__action_approval_governance_gate',
   '20261223001300__human_decision_redrive_guard',
+  '20261223001500__action_approver_unscoped_grant',
 ];
 
 // Fix migrations from the security review of the restored functions.
@@ -73,6 +74,7 @@ const SECURITY_FIX_IDENTITIES = [
   '20261223001100__runtime_role_authority_writes',
   '20261223001200__action_approval_governance_gate',
   '20261223001300__human_decision_redrive_guard',
+  '20261223001500__action_approver_unscoped_grant',
 ];
 
 afterEach(async () => {
@@ -278,7 +280,7 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       });
       expect(ready).toMatchObject({
         compatible: true,
-        currentVersion: '20261223001300',
+        currentVersion: '20261223001500',
         minRequiredVersion: RELEASE_MANIFEST.core.minRequiredVersion,
       });
 

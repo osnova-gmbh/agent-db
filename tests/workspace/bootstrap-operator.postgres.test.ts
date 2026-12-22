@@ -515,4 +515,51 @@ describe('operator bootstrap script on PG17', () => {
       await admin.end();
     }
   });
+
+  it('accepts only an unscoped action.approve grant as review-queue approver authority', async () => {
+    const admin = new pg.Client(roleConfig(SUPERUSER.user, SUPERUSER.password));
+    const queue = new pg.Client(roleConfig('agentdb_queue_api'));
+    await admin.connect();
+    await queue.connect();
+    try {
+      const [tenant, moduleScoped, unscoped] = [randomUUID(), randomUUID(), randomUUID()];
+      await admin.query(
+        "INSERT INTO core.tenants(tenant_id,slug,display_name) VALUES($1,'approver-scope','S')",
+        [tenant],
+      );
+      await admin.query(
+        "INSERT INTO core.principals(principal_id,kind,display_name) VALUES($1,'user','M'),($2,'user','U')",
+        [moduleScoped, unscoped],
+      );
+      await admin.query(
+        "INSERT INTO core.memberships(tenant_id,principal_id,role_name) VALUES($1,$2,'member'),($1,$3,'member')",
+        [tenant, moduleScoped, unscoped],
+      );
+      await admin.query(
+        `INSERT INTO core.capability_grants(tenant_id,principal_id,capability,scope)
+         VALUES($1,$2,'action.approve','{"moduleKey":"acme.review"}'),($1,$3,'action.approve','{}')`,
+        [tenant, moduleScoped, unscoped],
+      );
+      const approver = async (principal: string) => {
+        await queue.query('BEGIN');
+        try {
+          await queue.query(
+            `SELECT set_config('agentdb.scope','tenant',true), set_config('agentdb.tenant_id',$1,true),
+                    set_config('agentdb.principal_id',$2,true)`,
+            [tenant, principal],
+          );
+          return (await queue.query('SELECT core.require_action_approver() AS t')).rows[0].t;
+        } catch (error) {
+          return (error as Error).message;
+        } finally {
+          await queue.query('ROLLBACK');
+        }
+      };
+      expect(await approver(moduleScoped)).toBe('permission_denied');
+      expect(await approver(unscoped)).toBe(tenant);
+    } finally {
+      await queue.end();
+      await admin.end();
+    }
+  });
 });
