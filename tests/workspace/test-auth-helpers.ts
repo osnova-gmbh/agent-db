@@ -3,7 +3,6 @@ import {
   createPoolWorkerCredentialVerifier,
   createProviderCallbackVerifier,
   createTestRequestAuthenticator,
-  defaultProviderIdResolver,
 } from '@agentdb/deployment/auth';
 import {
   createPrincipalMembershipDirectory,
@@ -58,10 +57,11 @@ export function createIntegrationTestAuthPorts(pool: Pool): HttpAuthPorts {
     },
     attemptCredential: createAttemptCredentialVerifier(pool),
     providerCallbackVerification: createProviderCallbackVerifier({
-      signingSecret: process.env['AGENTDB_PROVIDER_CALLBACK_SECRET'] ?? 'callback-secret',
+      providerSecrets: new Map([
+        ['payments', process.env['AGENTDB_PROVIDER_CALLBACK_SECRET'] ?? 'callback-secret'],
+      ]),
       replayWindowSeconds: 300,
       replayCacheMaxEntries: 1000,
-      resolveProviderId: defaultProviderIdResolver('payments'),
     }),
     providerCallbackPrincipalId: PROVIDER_PRINCIPAL,
   };

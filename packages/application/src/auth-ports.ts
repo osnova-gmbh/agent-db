@@ -52,6 +52,9 @@ export interface ProviderCallbackVerificationPort {
   verify(input: {
     signatureHeader: string | undefined;
     timestampHeader: string | undefined;
+    /** The request method and path; both are signed, and the path names the provider. */
+    method: string;
+    path: string;
     body: Uint8Array;
     requestId: string;
     correlationId: string;

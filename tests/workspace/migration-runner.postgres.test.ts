@@ -56,6 +56,7 @@ const FOLLOW_UP_IDENTITIES = [
   '20261222210000__worker_protected_action_commands',
   '20261222220000__governance_decision_read_resolution',
   '20261222230000__governance_decision_read_parties',
+  '20261222235000__tenant_purge_guards_and_module_exports',
   '20261223000000__budget_only_model_call_coverage',
 ];
 // The hot-path split file lands with the worker claim slice; until then it may be absent.
@@ -195,10 +196,11 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
           );
       }
       // The reconciled corpus is the twelve spec files plus the append-only follow-ups,
-      // in under 8,000 lines.
+      // in under 8,500 lines.
       if (legacyFree) {
         expect(identities).toEqual([...SPEC_IDENTITIES, ...FOLLOW_UP_IDENTITIES]);
-        expect(totalLoc).toBeLessThan(8_000);
+        // Raised from 8,000: the tenant offboarding and module export security fixes add a follow-up.
+        expect(totalLoc).toBeLessThan(8_500);
       }
 
       // Apply the files up to the budget migration first, then upgrade through the rest.

@@ -542,20 +542,27 @@ describe('deployment auth adapters', () => {
       'utf8',
     );
     const verifier = createProviderCallbackVerifier({
-      signingSecret: 'callback-secret',
+      providerSecrets: new Map([['payments', 'callback-secret']]),
       replayWindowSeconds: 300,
       replayCacheMaxEntries: 100,
-      resolveProviderId: () => 'payments',
       now: () => now,
     });
     const timestamp = String(now);
+    const path = '/v1/provider-callbacks/payments';
     const { createHmac } = await import('node:crypto');
     const signature = createHmac('sha256', 'callback-secret')
-      .update(Buffer.concat([Buffer.from(timestamp, 'utf8'), body]))
+      .update(
+        Buffer.concat([
+          Buffer.from(`agentdb-provider-callback.v2\nPOST\n${path}\n${timestamp}\n`, 'utf8'),
+          body,
+        ]),
+      )
       .digest('hex');
     const accepted = await verifier.verify({
       signatureHeader: signature,
       timestampHeader: timestamp,
+      method: 'POST',
+      path,
       body,
       requestId: 'req',
       correlationId: 'corr',
@@ -570,6 +577,8 @@ describe('deployment auth adapters', () => {
       verifier.verify({
         signatureHeader: signature,
         timestampHeader: timestamp,
+        method: 'POST',
+        path,
         body,
         requestId: 'req-2',
         correlationId: 'corr-2',
@@ -579,6 +588,8 @@ describe('deployment auth adapters', () => {
       verifier.verify({
         signatureHeader: 'deadbeef',
         timestampHeader: timestamp,
+        method: 'POST',
+        path,
         body,
         requestId: 'req-3',
         correlationId: 'corr-3',
@@ -588,6 +599,8 @@ describe('deployment auth adapters', () => {
       verifier.verify({
         signatureHeader: signature,
         timestampHeader: String(now - 400),
+        method: 'POST',
+        path,
         body,
         requestId: 'req-4',
         correlationId: 'corr-4',

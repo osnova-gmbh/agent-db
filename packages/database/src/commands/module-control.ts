@@ -168,63 +168,121 @@ class ModuleContractViolation extends Error {
 }
 
 /**
- * Verifies that every ordinary table in the tenant schema has tenant_id as first primary-key
- * column and forced GUC RLS with a policy that calls core.tenant_visible(tenant_id).
+ * The only row-level security predicate a module table may carry, as pg_get_expr renders it
+ * under the `pg_catalog, pg_temp` search path that applyTenantModule sets before the check
+ * (core is not on that path, so the function name is always schema-qualified).
+ */
+export const CANONICAL_TENANT_RLS_EXPRESSION = 'core.tenant_visible(tenant_id)';
+
+/** One pg_policy row of a module table, as read by verifyTenantSchemaContract. */
+export interface ModuleTablePolicy {
+  readonly name: string;
+  readonly permissive: boolean;
+  /** pg_policy.polcmd: '*' for ALL, 'r', 'a', 'w' or 'd'. */
+  readonly command: string;
+  readonly using: string | null;
+  readonly withCheck: string | null;
+}
+
+export interface ModuleTableFacts {
+  readonly relname: string;
+  readonly relrowsecurity: boolean;
+  readonly relforcerowsecurity: boolean;
+  readonly firstPk: string | null;
+  readonly policies: readonly ModuleTablePolicy[];
+}
+
+/**
+ * The tenant-table contract for one module table: tenant_id first in the primary key, RLS
+ * enabled and forced, and exactly one policy, permissive, FOR ALL, whose USING and WITH CHECK
+ * are both exactly core.tenant_visible(tenant_id). A substring match is not enough:
+ * `USING (true OR core.tenant_visible(tenant_id))` or a second permissive policy would
+ * widen visibility to every tenant, so both are violations.
+ */
+export function tenantTableContractViolations(
+  schemaName: string,
+  table: ModuleTableFacts,
+): ModuleViolation[] {
+  const violations: ModuleViolation[] = [];
+  const object = `${schemaName}.${table.relname}`;
+  const name = table.relname;
+  if (table.firstPk !== 'tenant_id') {
+    violations.push({
+      code: 'PRIMARY_KEY_NOT_TENANT_FIRST',
+      object,
+      hint: `Declare PRIMARY KEY (tenant_id, ...) on ${name}; tenant_id must be the first primary-key column (found ${table.firstPk ?? 'none'}).`,
+    });
+  }
+  if (!table.relrowsecurity || !table.relforcerowsecurity) {
+    violations.push({
+      code: 'RLS_NOT_FORCED',
+      object,
+      hint: `Add ALTER TABLE ${name} ENABLE ROW LEVEL SECURITY; ALTER TABLE ${name} FORCE ROW LEVEL SECURITY;`,
+    });
+  }
+  const [policy, ...extra] = table.policies;
+  const canonical =
+    policy !== undefined &&
+    extra.length === 0 &&
+    policy.permissive &&
+    policy.command === '*' &&
+    policy.using === CANONICAL_TENANT_RLS_EXPRESSION &&
+    policy.withCheck === CANONICAL_TENANT_RLS_EXPRESSION;
+  if (!canonical) {
+    violations.push({
+      code: 'MISSING_GUC_RLS_POLICY',
+      object,
+      hint: `Keep exactly one policy on ${name}: CREATE POLICY ${name}_isolation ON ${name} USING (core.tenant_visible(tenant_id)) WITH CHECK (core.tenant_visible(tenant_id)); (permissive, FOR ALL, no other predicate and no other policy; found ${table.policies.length}).`,
+    });
+  }
+  return violations;
+}
+
+/**
+ * Verifies every ordinary or partitioned table in the tenant schema against
+ * tenantTableContractViolations. The caller sets `search_path = pg_catalog, pg_temp` first, so
+ * pg_get_expr renders the canonical predicate schema-qualified.
  */
 export async function verifyTenantSchemaContract(
   client: SqlClient,
   schemaName: string,
 ): Promise<ModuleViolation[]> {
-  const violations: ModuleViolation[] = [];
   const tables = await client.query<{
     relname: string;
     relrowsecurity: boolean;
     relforcerowsecurity: boolean;
     first_pk: string | null;
-    has_policy: boolean;
+    policies: ModuleTablePolicy[] | null;
   }>(
     `SELECT c.relname, c.relrowsecurity, c.relforcerowsecurity,
             (SELECT a.attname::text
                FROM pg_constraint k
                JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = k.conkey[1]
               WHERE k.conrelid = c.oid AND k.contype = 'p') AS first_pk,
-            EXISTS (
-              SELECT 1 FROM pg_policy p
-               WHERE p.polrelid = c.oid
-                 AND pg_get_expr(p.polqual, p.polrelid) LIKE '%tenant_visible(tenant_id)%'
-                 AND pg_get_expr(p.polwithcheck, p.polrelid) LIKE '%tenant_visible(tenant_id)%'
-            ) AS has_policy
+            (SELECT json_agg(json_build_object(
+                      'name', p.polname::text,
+                      'permissive', p.polpermissive,
+                      'command', p.polcmd::text,
+                      'using', pg_get_expr(p.polqual, p.polrelid),
+                      'withCheck', pg_get_expr(p.polwithcheck, p.polrelid))
+                    ORDER BY p.polname)
+               FROM pg_policy p
+              WHERE p.polrelid = c.oid) AS policies
        FROM pg_class c
        JOIN pg_namespace n ON n.oid = c.relnamespace
       WHERE n.nspname = $1 AND c.relkind IN ('r', 'p')
       ORDER BY c.relname`,
     [schemaName],
   );
-  for (const t of tables.rows) {
-    const object = `${schemaName}.${t.relname}`;
-    if (t.first_pk !== 'tenant_id') {
-      violations.push({
-        code: 'PRIMARY_KEY_NOT_TENANT_FIRST',
-        object,
-        hint: `Declare PRIMARY KEY (tenant_id, ...) on ${t.relname}; tenant_id must be the first primary-key column (found ${t.first_pk ?? 'none'}).`,
-      });
-    }
-    if (!t.relrowsecurity || !t.relforcerowsecurity) {
-      violations.push({
-        code: 'RLS_NOT_FORCED',
-        object,
-        hint: `Add ALTER TABLE ${t.relname} ENABLE ROW LEVEL SECURITY; ALTER TABLE ${t.relname} FORCE ROW LEVEL SECURITY;`,
-      });
-    }
-    if (!t.has_policy) {
-      violations.push({
-        code: 'MISSING_GUC_RLS_POLICY',
-        object,
-        hint: `Add CREATE POLICY ${t.relname}_isolation ON ${t.relname} USING (core.tenant_visible(tenant_id)) WITH CHECK (core.tenant_visible(tenant_id));`,
-      });
-    }
-  }
-  return violations;
+  return tables.rows.flatMap((t) =>
+    tenantTableContractViolations(schemaName, {
+      relname: t.relname,
+      relrowsecurity: t.relrowsecurity,
+      relforcerowsecurity: t.relforcerowsecurity,
+      firstPk: t.first_pk,
+      policies: t.policies ?? [],
+    }),
+  );
 }
 
 async function authorize(

@@ -21,6 +21,7 @@ export const RELEASE_MANIFEST = {
       '20261222210000__worker_protected_action_commands',
       '20261222220000__governance_decision_read_resolution',
       '20261222230000__governance_decision_read_parties',
+      '20261222235000__tenant_purge_guards_and_module_exports',
       '20261223000000__budget_only_model_call_coverage',
     ],
   },

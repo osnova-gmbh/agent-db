@@ -63,7 +63,8 @@ export interface WorkerAuthRuntimeConfig {
 }
 
 export interface ProviderCallbackRuntimeConfig {
-  readonly signingSecret: string;
+  /** Provider id (the callback path segment) to that provider's own HMAC secret. */
+  readonly providerSecrets: ReadonlyMap<string, string>;
   readonly replayWindowSeconds: number;
   readonly replayCacheMaxEntries: number;
 }

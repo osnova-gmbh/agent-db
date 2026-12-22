@@ -49,13 +49,22 @@ export async function authenticateHttpRequest(
     if (!rawBody) {
       throw new HttpCommandError('authentication_required', 'callback body required');
     }
-    await ports.providerCallbackVerification.verify({
+    const verified = await ports.providerCallbackVerification.verify({
       signatureHeader: header(request, 'x-agentdb-signature'),
       timestampHeader: header(request, 'x-agentdb-timestamp'),
+      method,
+      path,
       body: rawBody,
       requestId: ids.requestId,
       correlationId: ids.correlationId,
     });
+    // The route reads the provider from the path; it must be the provider whose secret
+    // verified the signature.
+    if (verified.providerId !== extractPathIds(path).provider) {
+      throw new HttpCommandError('authentication_required', 'callback provider mismatch');
+    }
+    // Open (needs core.cmd_provider_callback): platform scope until the SQL binds the
+    // callback to the provider configuration's tenant.
     return {
       scope: 'platform',
       principalId: ports.providerCallbackPrincipalId,
