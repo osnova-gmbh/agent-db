@@ -10,6 +10,7 @@ import { createCommandPort } from '../commands/dispatch.js';
 import { CommandError, queryOne, type TransactionContextIdentity } from '../sql.js';
 import type { VerifiedAttemptRow } from '../attempt-credential.js';
 import { bindNewQueueDispatches, type QueueRuntimeRole } from './bind-new.js';
+import { parkRequestHash } from './park-receipt.js';
 import {
   assertOriginalDeadline,
   field,
@@ -223,6 +224,15 @@ export async function mutateQueueDelivery(
       const dispatchesCreated = createdDispatchCount(result);
       if (dispatchesCreated > 0) {
         await bindNewQueueDispatches(client, queue, 'agentdb_queue_api', dispatchesCreated);
+      }
+      if (action === 'park') {
+        // Commit the receipt with the park so a repeated request can replay it.
+        await client.query('SELECT core.queue_record_park_receipt($1::uuid,$2,$3,$4::jsonb)', [
+          attemptId,
+          idempotencyKey,
+          parkRequestHash(attemptId, input, idempotencyKey),
+          JSON.stringify(result),
+        ]);
       }
       if (target) {
         await assertOriginalDeadline(client, target);

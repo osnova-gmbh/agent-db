@@ -130,6 +130,8 @@ const CROSS_SCHEMA_PRIVILEGES = new Set([
     'queue_fail_attempt(uuid, integer, text, text, uuid)',
     'queue_fail_attempt(uuid, integer, text, text, uuid, boolean)',
     'queue_park_attempt(uuid, integer, text, uuid)',
+    // The park receipt committed with its park, for same-key replay.
+    'queue_record_park_receipt(uuid, text, bytea, jsonb)',
     'queue_mutation_replay(uuid, uuid, text, text, text, bytea)',
     'queue_reserve_mutation(uuid, uuid, text, text, text, bytea)',
     'queue_finish_mutation(uuid, uuid, text, text, bytea, jsonb)',

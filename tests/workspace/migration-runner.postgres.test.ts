@@ -61,7 +61,8 @@ const BASELINE_IDENTITIES = [
   '20261223000700__mailbox_queue_delivery',
   '20261223000900__queue_and_dispatch_plumbing',
   '20261223000901__actions_context_and_provider_dispatch',
-  '20261223001000__action_queue_delivery',
+  '20261223001000__task_work_cohort_drain_park_replay',
+  '20261223001001__action_queue_delivery',
 ];
 
 afterEach(async () => {
@@ -157,10 +158,13 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       let governanceLoc = 0;
       let mailboxLoc = 0;
       let queuePlumbingLoc = 0;
+      let restoredWorkLoc = 0;
       for (const migration of discovered) {
         const sql = await readFile(migration.path, 'utf8');
         const lines = sql.split(/\r?\n/).length;
-        if (migration.identity === '20261223000900__queue_and_dispatch_plumbing') {
+        if (migration.identity === '20261223001000__task_work_cohort_drain_park_replay') {
+          restoredWorkLoc += lines;
+        } else if (migration.identity === '20261223000900__queue_and_dispatch_plumbing') {
           queuePlumbingLoc += lines;
         } else if (migration.identity === '20261223000300__case_task_wait_run_queue_commands') {
           caseCommandLoc += lines;
@@ -192,7 +196,7 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
           mailboxLoc += lines;
         } else if (migration.identity === '20261223000901__actions_context_and_provider_dispatch') {
           actionContextLoc += lines;
-        } else if (migration.identity === '20261223001000__action_queue_delivery') {
+        } else if (migration.identity === '20261223001001__action_queue_delivery') {
           actionQueueLoc += lines;
         } else {
           predecessorLoc += lines;
@@ -224,6 +228,8 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
 
       // The queue and dispatch plumbing restoration has its own bound.
       expect(queuePlumbingLoc).toBeLessThan(1_100);
+      // Task-only work, retained-cohort draining, park replay and the checkpoint bound.
+      expect(restoredWorkLoc).toBeLessThan(700);
 
       // Apply migrations 1..7 first, then upgrade through 8..9.
       const partialFiles: Record<string, string> = {};
@@ -257,7 +263,7 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       });
       expect(ready).toMatchObject({
         compatible: true,
-        currentVersion: '20261223001000',
+        currentVersion: '20261223001001',
         minRequiredVersion: RELEASE_MANIFEST.core.minRequiredVersion,
       });
 

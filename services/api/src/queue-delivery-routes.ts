@@ -22,7 +22,7 @@ export async function dispatchQueueDeliveryHttp(
   idempotencyKey: string | undefined,
   body: unknown,
   port: ApiQueueDeliveryPort | undefined,
-  receipts?: Pick<ApiRequestUnitOfWorkPort, 'readCompletionReceipt'>,
+  receipts?: Pick<ApiRequestUnitOfWorkPort, 'readCompletionReceipt' | 'readParkReceipt'>,
 ): Promise<Response | undefined> {
   if (method !== 'POST') return undefined;
   const admission = path === '/v1/queries' || path === '/v1/processing-items/admit';
@@ -111,16 +111,40 @@ export async function dispatchQueueDeliveryHttp(
       throw error;
     }
   }
+  if (verb === 'park') {
+    const input = parseParkAttemptRequest(body);
+    try {
+      return {
+        status: 200,
+        body: await port.mutate(identity, 'park', attemptId, { ...input }, idempotencyKey),
+      };
+    } catch (error) {
+      // A park consumes the live attempt. Only its own committed receipt answers a
+      // repeated request; a different body under the key fails idempotency_conflict.
+      if (
+        error instanceof Error &&
+        'code' in error &&
+        (error.code === 'authentication_required' || error.code === 'stale_attempt')
+      ) {
+        const receipt = await receipts?.readParkReceipt?.(
+          identity,
+          attemptId,
+          input,
+          idempotencyKey,
+        );
+        if (receipt !== undefined) return { status: 200, body: receipt };
+      }
+      throw error;
+    }
+  }
   const input =
-    verb === 'park'
-      ? parseParkAttemptRequest(body)
-      : verb === 'processing-outcome'
-        ? parseSettleProcessingAttemptRequest(body)
-        : verb === 'fail'
-          ? parseFailAttemptRequest(body)
-          : parseWorkerAttemptRequest(body);
+    verb === 'processing-outcome'
+      ? parseSettleProcessingAttemptRequest(body)
+      : verb === 'fail'
+        ? parseFailAttemptRequest(body)
+        : parseWorkerAttemptRequest(body);
   const action =
-    verb === 'processing-outcome' ? 'processing.outcome' : (verb as 'heartbeat' | 'park' | 'fail');
+    verb === 'processing-outcome' ? 'processing.outcome' : (verb as 'heartbeat' | 'fail');
   return {
     status: 200,
     body: await port.mutate(identity, action, attemptId, { ...input }, idempotencyKey),
