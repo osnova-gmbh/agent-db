@@ -12,7 +12,7 @@ const markerName = 'AGENTDB_CLIENT_CANDIDATE.json';
 export const CANONICAL_PYTHON_PATH = join(root, 'clients', 'python-canonical');
 export const CANONICAL_PYTHON_PINS = {
   ...SHADOW_CLIENTGEN_PINS,
-  pythonPackageVersion: '0.2.24',
+  pythonPackageVersion: '0.2.25',
 };
 
 function sha256(path) {
