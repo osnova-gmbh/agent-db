@@ -1109,23 +1109,30 @@ BEGIN
     'waitSatisfied', v_wait_satisfied, 'signals', v_signals,
     'sampleRatePpm', core.governance_audit_rate(v_tenant, v_row.rule_id));
 END; $$;
+-- Release check of the 000600 trigger. Gating decisions are hook receipts on the action
+-- (require_review/require_decision with a policy_set_digest; free-standing rows never count).
+-- True when p_principal is no actor, no outcome denied, an action held by policy_decision.gate
+-- has a gating decision, and each is approved by a resolver outside its actors, resolver and
+-- p_principal eligible under a review obligation, required evidence cited. No gating decision:
+-- released as before (action.approve).
 CREATE FUNCTION core.governance_may_release_action(p_action_id uuid, p_principal uuid) RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
-  WITH a AS (SELECT x.tenant_id, x.action_id, NULLIF(x.intent ->> 'actorPrincipalId', '')::uuid AS actor
-      FROM core.actions x WHERE x.action_id = p_action_id AND core.tenant_visible(x.tenant_id)), d AS (
-    SELECT g.*, a.actor
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+  WITH a AS (SELECT x.tenant_id, x.action_id, NULLIF(x.intent ->> 'actorPrincipalId', '')::uuid AS actor,
+      x.policy_decision ->> 'gate' AS held FROM core.actions x
+     WHERE x.action_id = p_action_id AND core.tenant_visible(x.tenant_id)), d AS (
+    SELECT g.*, array_remove(ARRAY[a.actor, g.actor_id, g.agent_id, g.user_id], NULL) AS actors
       FROM core.governance_decisions g JOIN a ON g.tenant_id = a.tenant_id AND g.subject_id = a.action_id
-     WHERE g.gate_effect = 'require_review') SELECT p_principal IS NOT NULL AND EXISTS (SELECT 1 FROM d)
+     WHERE g.gate_effect IN ('require_review', 'require_decision') AND g.policy_set_digest IS NOT NULL)
+  SELECT p_principal IS NOT NULL AND EXISTS (SELECT 1 FROM a WHERE a.actor IS DISTINCT FROM p_principal)
+     AND (EXISTS (SELECT 1 FROM d) OR NOT EXISTS (SELECT 1 FROM a WHERE a.held IN ('require_review', 'require_decision')))
      AND NOT EXISTS (SELECT 1 FROM core.governance_outcomes o JOIN a ON o.tenant_id = a.tenant_id
         WHERE o.subject_id = a.action_id AND o.outcome = 'deny') AND NOT EXISTS (SELECT 1 FROM d
         WHERE d.status <> 'resolved' OR d.human_resolution ->> 'answer' IS DISTINCT FROM 'approve'
-           OR (d.obligations ? 'review' AND NOT (
-                 core.governance_principal_eligible(d.tenant_id, d.obligations -> 'review', d.enforcement_point,
-                   d.resolved_by, array_remove(ARRAY[d.actor, d.actor_id, d.agent_id, d.user_id], NULL))
-                 AND core.governance_principal_eligible(d.tenant_id, d.obligations -> 'review', d.enforcement_point,
-                   p_principal, array_remove(ARRAY[d.actor, d.actor_id, d.agent_id, d.user_id], NULL))))
-           OR (NOT d.obligations ? 'review'
-               AND p_principal = ANY (array_remove(ARRAY[d.actor, d.actor_id, d.agent_id, d.user_id], NULL)))
+           OR d.resolved_by IS NULL OR d.resolved_by = ANY (d.actors) OR p_principal = ANY (d.actors)
+           OR (d.obligations ? 'review' AND NOT (core.governance_principal_eligible(d.tenant_id,
+                 d.obligations -> 'review', d.enforcement_point, d.resolved_by, d.actors)
+               AND core.governance_principal_eligible(d.tenant_id, d.obligations -> 'review',
+                 d.enforcement_point, p_principal, d.actors)))
            OR (d.obligations ? 'evidence'
                AND core.governance_evidence_error(d.tenant_id, d.obligations, d.evidence_artifact_ids) IS NOT NULL)
      ); $$;
