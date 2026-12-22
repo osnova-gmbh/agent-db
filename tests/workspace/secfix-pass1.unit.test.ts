@@ -25,7 +25,9 @@ import {
 import { authenticateHttpRequest } from '../../services/api/src/auth-edge.ts';
 import { providerTlsOptions } from '../../services/coordinator/src/http-provider.ts';
 import {
+  assertModuleSocketPlatform,
   assertPrivateModuleSocketDirectory,
+  moduleControlRuntime,
   serveModuleControl,
 } from '../../services/agentdb/src/wiring/module-control.ts';
 
@@ -175,31 +177,67 @@ describe('M6: module-control socket is private to the service user', () => {
     FIXTURE_MIGRATOR_PASSWORD: 'fixture',
   });
 
-  it('accepts an owner-only directory and refuses group or world writable ones', async () => {
-    await expect(
-      assertPrivateModuleSocketDirectory(join(await privateDir(0o700), 'apply.sock')),
-    ).resolves.toBeUndefined();
-    for (const mode of [0o770, 0o722, 0o777, 0o1777]) {
-      await expect(
-        assertPrivateModuleSocketDirectory(join(await privateDir(mode), 'apply.sock')),
-      ).rejects.toThrow(/group or world writable/);
-    }
-  });
+  // The socket's privacy rests on POSIX ownership and modes: on POSIX the exact modes are
+  // checked; on Windows (named pipes, no file modes) the socket is refused, fail closed.
+  const POSIX = process.platform !== 'win32';
+  const windowsRefusal = /not supported on Windows/;
 
-  it('creates the socket 0600 and refuses to start in a writable directory', async () => {
-    const socket = join(await privateDir(0o700), 'apply.sock');
-    const server: Server = await serveModuleControl(config, env(socket));
-    cleanups.push(() => new Promise<void>((resolve) => server.close(() => resolve())));
-    const info = await stat(socket);
-    expect(info.isSocket()).toBe(true);
-    expect(info.mode & 0o777).toBe(0o600);
-
-    const exposed = join(await privateDir(0o777), 'apply.sock');
-    await expect(serveModuleControl(config, env(exposed))).rejects.toThrow(
-      /group or world writable/,
+  it('refuses the socket for win32 on every platform, before touching the filesystem', async () => {
+    expect(() => assertModuleSocketPlatform('win32')).toThrow(windowsRefusal);
+    expect(() => assertModuleSocketPlatform('linux')).not.toThrow();
+    expect(() => assertModuleSocketPlatform('darwin')).not.toThrow();
+    const missing = join(tmpdir(), `agentdb-modsock-absent-${process.pid}`, 'apply.sock');
+    await expect(assertPrivateModuleSocketDirectory(missing, 'win32')).rejects.toThrow(
+      windowsRefusal,
     );
-    await expect(stat(exposed)).rejects.toMatchObject({ code: 'ENOENT' });
   });
+
+  if (POSIX) {
+    it('accepts an owner-only directory and refuses group or world writable ones', async () => {
+      await expect(
+        assertPrivateModuleSocketDirectory(join(await privateDir(0o700), 'apply.sock')),
+      ).resolves.toBeUndefined();
+      for (const mode of [0o770, 0o722, 0o777, 0o1777]) {
+        await expect(
+          assertPrivateModuleSocketDirectory(join(await privateDir(mode), 'apply.sock')),
+        ).rejects.toThrow(/group or world writable/);
+      }
+    });
+
+    it('creates the socket 0600 and refuses to start in a writable directory', async () => {
+      const socket = join(await privateDir(0o700), 'apply.sock');
+      const server: Server = await serveModuleControl(config, env(socket));
+      cleanups.push(() => new Promise<void>((resolve) => server.close(() => resolve())));
+      const info = await stat(socket);
+      expect(info.isSocket()).toBe(true);
+      expect(info.mode & 0o777).toBe(0o600);
+
+      const exposed = join(await privateDir(0o777), 'apply.sock');
+      await expect(serveModuleControl(config, env(exposed))).rejects.toThrow(
+        /group or world writable/,
+      );
+      await expect(stat(exposed)).rejects.toMatchObject({ code: 'ENOENT' });
+    });
+  } else {
+    it('refuses a socket directory on Windows, even an owner-only one', async () => {
+      for (const mode of [0o700, 0o777]) {
+        await expect(
+          assertPrivateModuleSocketDirectory(join(await privateDir(mode), 'apply.sock')),
+        ).rejects.toThrow(windowsRefusal);
+      }
+    });
+
+    it('refuses to start module control on Windows and leaves no socket behind', async () => {
+      const socket = join(await privateDir(0o700), 'apply.sock');
+      await expect(serveModuleControl(config, env(socket))).rejects.toThrow(windowsRefusal);
+      await expect(stat(socket)).rejects.toMatchObject({ code: 'ENOENT' });
+      // An API configured with the socket refuses to start; without it, it applies in-process.
+      expect(() => moduleControlRuntime(config, env(socket))).toThrow(windowsRefusal);
+      const { AGENTDB_MODULE_SOCKET: _socket, ...inProcess } = env(socket);
+      void _socket;
+      expect(moduleControlRuntime(config, inProcess)).toHaveProperty('apply');
+    });
+  }
 });
 
 describe('M8: JWKS and provider fetches use PQ TLS and never follow redirects', () => {
