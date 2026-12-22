@@ -3,6 +3,8 @@ missing core.append_event_attributed
 defined core.begin_request
 missing core.bind_message
 defined core.bind_worker_attempt
+defined core.bootstrap_local_test_admin
+defined core.carry_installation_capability_grants
 missing core.cmd_accept_case_intake
 defined core.cmd_accept_query
 missing core.cmd_accept_universal_policy_evidence

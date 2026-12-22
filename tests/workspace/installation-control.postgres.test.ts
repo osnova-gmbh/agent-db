@@ -129,6 +129,13 @@ describe('PG17 admin model prices and atomic installation successor (2B)', () =>
       await runCoreMigrations(repoRoot, roleConfig('agentdb_migrator'), { mode: 'up' });
 
       const pool = new pg.Pool({ ...roleConfig('agentdb_api'), max: 4 });
+      // Fixture rows of the authority tables are seeded by the superuser: the runtime roles
+      // cannot write them directly.
+      const seedPool = new pg.Pool({
+        ...roleConfig('agentdb_local', 'replace-me-local-only'),
+        max: 2,
+      });
+      seedPool.on('error', () => undefined);
       pool.on('error', () => undefined);
       await Promise.all([bootstrapLocalTestAdmin(pool), bootstrapLocalTestAdmin(pool)]);
       const { rows } = await pool.query(`SELECT principal_id FROM core.principal_identities
@@ -216,7 +223,7 @@ describe('PG17 admin model prices and atomic installation successor (2B)', () =>
 
         // --- seed installation ---------------------------------------------------------
         const oldTok = planWorkerRotation(['w1', 'w2']);
-        await withTenantGucTransaction(pool, platform, async (c) => {
+        await withTenantGucTransaction(seedPool, platform, async (c) => {
           await c.query(
             `INSERT INTO core.tenants (tenant_id, slug, display_name) VALUES ($1,$2,'T 2B')`,
             [tenant, `t-2b-${tenant.slice(0, 8)}`],
@@ -430,6 +437,7 @@ describe('PG17 admin model prices and atomic installation successor (2B)', () =>
         ).rejects.toThrow();
       } finally {
         await listener.end().catch(() => undefined);
+        await seedPool.end();
         await pool.end();
       }
     } finally {
@@ -440,6 +448,13 @@ describe('PG17 admin model prices and atomic installation successor (2B)', () =>
   it('provisions through command ports, applies a module and authenticates a rotated worker', async () => {
     const containerName = 'agentdb-deploy-' + randomUUID().slice(0, 8);
     const pool = new pg.Pool(roleConfig('agentdb_api'));
+    // Fixture rows of the authority tables are seeded by the superuser: the runtime roles
+    // cannot write them directly.
+    const seedPool = new pg.Pool({
+      ...roleConfig('agentdb_local', 'replace-me-local-only'),
+      max: 2,
+    });
+    seedPool.on('error', () => undefined);
     const queue = new pg.Pool(roleConfig('agentdb_queue_api'));
     try {
       if (!external) await startEphemeralPostgres(containerName);
@@ -453,7 +468,7 @@ describe('PG17 admin model prices and atomic installation successor (2B)', () =>
         agentPrincipalId = randomUUID(),
         principalId = randomUUID();
       const platform = { scope: 'platform' as const, principalId: actorPrincipalId, tenantId };
-      await withTenantGucTransaction(pool, platform, async (c) => {
+      await withTenantGucTransaction(seedPool, platform, async (c) => {
         await c.query(
           "INSERT INTO core.tenants(tenant_id,slug,display_name) VALUES($1,$2,'Deployment')",
           [tenantId, 'test-' + tenantId],
@@ -639,8 +654,130 @@ describe('PG17 admin model prices and atomic installation successor (2B)', () =>
       await expect(verify(token)).rejects.toThrow();
       expect(await command('cohorts.retire', cohort)).toMatchObject({ status: 'disabled' });
     } finally {
+      await seedPool.end();
       await pool.end();
       await queue.end();
+      if (!external)
+        await execFileAsync(dockerBin, ['rm', '-f', containerName]).catch(() => undefined);
+    }
+  }, 180000);
+
+  it('keeps the runtime roles from writing authority tables directly', async () => {
+    const env = { ...process.env, [ROLE_CANARY_ENV]: CANARY };
+    const containerName = `agentdb-authority-${randomUUID().slice(0, 8)}`;
+    try {
+      if (!external) await startEphemeralPostgres(containerName);
+      await adminSql([
+        ...provisionRoleStatements(env),
+        'GRANT CREATE ON DATABASE agentdb TO agentdb_owner;',
+      ]);
+      await runCoreMigrations(repoRoot, roleConfig('agentdb_migrator'), { mode: 'up' });
+      const admin = new pg.Client(roleConfig('agentdb_local', 'replace-me-local-only'));
+      const apiPool = new pg.Pool({ ...roleConfig('agentdb_api'), max: 1 });
+      apiPool.on('error', () => undefined);
+      await admin.connect();
+      try {
+        await bootstrapLocalTestAdmin(apiPool);
+        const operator = '11111111-1111-4111-8111-111111111111';
+        const [tenant, member, forged] = [randomUUID(), randomUUID(), randomUUID()];
+        await admin.query(
+          "INSERT INTO core.tenants(tenant_id,slug,display_name) VALUES($1,'direct-dml','D')",
+          [tenant],
+        );
+        await admin.query(
+          "INSERT INTO core.principals(principal_id,kind,display_name) VALUES($1,'user','Member')",
+          [member],
+        );
+        await admin.query(
+          "INSERT INTO core.memberships(tenant_id,principal_id,role_name) VALUES($1,$2,'member')",
+          [tenant, member],
+        );
+        const revoked = (
+          await admin.query<{ grant_id: string }>(
+            `INSERT INTO core.capability_grants(tenant_id,principal_id,capability,scope,revoked_at)
+             VALUES($1,$2,'messages.read','{"recipientId":"ceo"}',clock_timestamp())
+             RETURNING grant_id`,
+            [tenant, member],
+          )
+        ).rows[0]!.grant_id;
+        const api = await apiPool.connect();
+        // One API transaction in the given request context; returns the SQLSTATE or 'ok'.
+        const attempt = async (scope: string, sql: string, params: unknown[] = []) => {
+          await api.query('BEGIN');
+          try {
+            await api.query(
+              'SELECT core.begin_request($1,$2,$3,gen_random_uuid(),gen_random_uuid())',
+              [scope, scope === 'tenant' ? tenant : null, scope === 'tenant' ? member : operator],
+            );
+            await api.query(sql, params);
+            return 'ok';
+          } catch (error) {
+            const e = error as { code?: string; message?: string };
+            return e.code === 'P0001' ? String(e.message) : String(e.code);
+          } finally {
+            await api.query('ROLLBACK');
+          }
+        };
+        try {
+          expect(
+            await attempt(
+              'platform',
+              "INSERT INTO core.principals(principal_id,kind,display_name) VALUES($1,'platform_admin','x')",
+              [forged],
+            ),
+          ).toBe('42501');
+          expect(
+            await attempt(
+              'platform',
+              `INSERT INTO core.principal_identities(principal_id,issuer,subject,key_id,key_algorithm)
+               VALUES($1,'https://issuer.invalid','me','k1','ML-DSA-65')`,
+              [member],
+            ),
+          ).toBe('42501');
+          expect(
+            await attempt(
+              'platform',
+              'UPDATE core.tenants SET lifecycle=lifecycle WHERE tenant_id=$1',
+              [tenant],
+            ),
+          ).toBe('42501');
+          expect(
+            await attempt(
+              'tenant',
+              "INSERT INTO core.memberships(tenant_id,principal_id,role_name) VALUES($1,$2,'tenant_admin')",
+              [tenant, member],
+            ),
+          ).toBe('42501');
+          expect(
+            await attempt(
+              'tenant',
+              `INSERT INTO core.capability_grants(tenant_id,principal_id,capability,scope)
+               VALUES($1,$2,'messages.read','{"recipientId":"ceo"}')`,
+              [tenant, member],
+            ),
+          ).toBe('42501');
+          expect(
+            await attempt(
+              'tenant',
+              'UPDATE core.capability_grants SET revoked_at=NULL WHERE grant_id=$1',
+              [revoked],
+            ),
+          ).toBe('42501');
+        } finally {
+          api.release();
+        }
+        const after = await admin.query(
+          `SELECT (SELECT count(*) FROM core.principals WHERE principal_id=$1)::int AS forged,
+                  (SELECT count(*) FROM core.capability_grants
+                    WHERE principal_id=$2 AND revoked_at IS NULL)::int AS live_grants`,
+          [forged, member],
+        );
+        expect(after.rows[0]).toEqual({ forged: 0, live_grants: 0 });
+      } finally {
+        await admin.end();
+        await apiPool.end();
+      }
+    } finally {
       if (!external)
         await execFileAsync(dockerBin, ['rm', '-f', containerName]).catch(() => undefined);
     }

@@ -92,7 +92,7 @@ describe('shared cross-caller outbox messaging and 15-minute pg-boss retention (
       },
       { mode: 'up' },
     );
-    expect(migrated.applied).toHaveLength(17);
+    expect(migrated.applied).toHaveLength(18);
 
     for (const sql of queueInstallPreludeStatements()) {
       await composeQuery(sql, { paths, env });
@@ -113,7 +113,9 @@ describe('shared cross-caller outbox messaging and 15-minute pg-boss retention (
     queueApiPool = makePool('agentdb_queue_api', 8);
 
     // Seed two tenants and 50 distinct caller principals + 1 delivery worker principal.
-    const seed = await apiPool.connect();
+    // The runtime roles cannot write tenants or principals directly; the migrator seeds them.
+    const seedPool = makePool('agentdb_migrator', 1);
+    const seed = await seedPool.connect();
     try {
       await seed.query('BEGIN');
       await seed.query("SELECT set_config('agentdb.scope', 'platform', true)");
@@ -150,6 +152,7 @@ describe('shared cross-caller outbox messaging and 15-minute pg-boss retention (
       throw error;
     } finally {
       seed.release();
+      await seedPool.end();
     }
   }, 180_000);
 

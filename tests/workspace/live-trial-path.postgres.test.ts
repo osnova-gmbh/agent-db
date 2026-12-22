@@ -128,6 +128,13 @@ describe('PG17 live trial path (T1444)', () => {
       await runCoreMigrations(repoRoot, roleConfig('agentdb_migrator'), { mode: 'up' });
 
       const pool = new pg.Pool({ ...roleConfig('agentdb_api'), max: 4 });
+      // Fixture rows of the authority tables are seeded by the superuser: the runtime roles
+      // cannot write them directly.
+      const seedPool = new pg.Pool({
+        ...roleConfig('agentdb_local', 'replace-me-local-only'),
+        max: 2,
+      });
+      seedPool.on('error', () => undefined);
       const queuePool = new pg.Pool({ ...roleConfig('agentdb_queue_api'), max: 2 });
       pool.on('error', () => undefined);
       queuePool.on('error', () => undefined);
@@ -182,7 +189,7 @@ describe('PG17 live trial path (T1444)', () => {
           principalId: LOCAL_ADMIN_PRINCIPAL_ID,
           tenantId,
         };
-        await withTenantGucTransaction(pool, platform, (c) =>
+        await withTenantGucTransaction(seedPool, platform, (c) =>
           c.query(
             `INSERT INTO core.principals(principal_id,kind,display_name)
              VALUES($1,'agent','Agent'),($2,'service','Worker'),($3,'user','Client')`,
@@ -318,7 +325,7 @@ describe('PG17 live trial path (T1444)', () => {
         expect(claim.context.snapshot.delivery).toEqual({
           inlineUtf8: '{"contextVersion":1,"items":[]}',
         });
-        expect(claim.release.schemaSurface).toBe('20261220000500__approved_module_dispatch');
+        expect(claim.release.schemaSurface).toBe('20261221000100__runtime_role_authority_writes');
         expect(claim.delivery).toMatchObject({ jobId: job['id'], deliveryGeneration: 0 });
 
         // The worker can drive the claimed attempt to completion.
@@ -396,6 +403,7 @@ describe('PG17 live trial path (T1444)', () => {
         ).rejects.toMatchObject({ code: 'validation_failed' });
       } finally {
         await directory.close();
+        await seedPool.end();
         await pool.end();
         await queuePool.end();
       }
