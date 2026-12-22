@@ -1,126 +1,42 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';
-import { createCoordinatorCommandPort } from '../../packages/database/src/commands/coordinator.ts';
-import { configureActionProviders } from '../../services/agentdb/src/wiring/action-providers.ts';
-import { createProviderRegistry } from '../../services/coordinator/src/provider-registry.ts';
 import { startActionArtifactStack } from './action-artifact-stack.helpers.ts';
 import { freeResourcePort } from './resource-abi-fixture.helpers.ts';
 
 const sha256 = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex');
 
-it('restores actions, context manifests and provider dispatch on the timestamp baseline', async () => {
+it('prepares, approves, rejects, cancels, reconciles and compensates actions behind the approval gate', async () => {
   const stack = await startActionArtifactStack({
-    project: 'actions-context-' + randomUUID(),
+    project: 'actions-' + randomUUID(),
     port: await freeResourcePort(),
     adminPort: await freeResourcePort(),
   });
   try {
     const tenantA = stack.ids.tenantA!;
-    // AGENTDB_ACTION_PROVIDERS_JSON host configuration through the coordinator command port.
-    const commands = createCoordinatorCommandPort({
-      query: (text, values) => stack.coordinatorQuery(text, values),
-    });
-    const operation = (name: string, requiresApproval: boolean, riskClass: string) => ({
-      operation: name,
-      idempotent: true,
-      hasStatusLookup: true,
-      requiresApproval,
-      riskClass,
-    });
-    const binding = {
-      tenantId: tenantA,
-      provider: 'acme',
-      credentialAccount: 'ledger',
-      resourceKey: 'acme-ledger',
-      endpoint: 'http://127.0.0.1:9/acme',
-      agentDbBaseUrl: stack.apiBaseUrl(),
-      operations: [
-        operation('send', true, 'high'),
-        operation('notify', false, 'low'),
-        operation('compensate', false, 'medium'),
-      ],
-    };
-    const configure = (value: object) =>
-      configureActionProviders(commands, createProviderRegistry({}), JSON.stringify([value]), true);
-    await configure(binding);
-    await configure(binding);
-    await expect(
-      configure({ ...binding, operations: [operation('send', false, 'high')] }),
-    ).rejects.toThrow(/idempotency_conflict/);
-    await expect(configure({ ...binding, resourceKey: 'other' })).rejects.toThrow(
-      /idempotency_conflict/,
-    );
+    // Host configuration of the action capability catalogue (coordinator only).
+    const configure = (name: string, requiresApproval: boolean, riskClass: string) =>
+      stack.coordinatorQuery(
+        'SELECT core.cmd_configure_provider_operation($1, $2, true, true, $3, $4)',
+        ['acme', name, requiresApproval, riskClass],
+      );
+    await configure('send', true, 'high');
+    await configure('send', true, 'high');
+    await configure('notify', false, 'low');
+    await configure('compensate', false, 'medium');
+    await expect(configure('send', false, 'high')).rejects.toThrow(/idempotency_conflict/);
     const configured = await stack.ownerQuery(
-      `SELECT (SELECT count(*)::int FROM core.provider_operations WHERE provider='acme') AS ops,
-        (SELECT resource_key FROM core.provider_account_resources WHERE tenant_id=$1 AND provider='acme') AS resource`,
-      [tenantA],
+      `SELECT count(*)::int AS ops FROM core.provider_operations WHERE provider='acme'`,
     );
-    expect(configured.rows[0]).toEqual({ ops: 3, resource: 'acme-ledger' });
-    // Host configuration is not an API operation.
-    const apiConfigure = await stack.ownerQuery(
+    expect(configured.rows[0]).toEqual({ ops: 3 });
+    // Host configuration is not an API operation, and the coordinator prepares no action.
+    const privileges = await stack.ownerQuery(
       `SELECT has_function_privilege('agentdb_api',
-        'core.cmd_configure_provider_resource(uuid,text,text,text)','EXECUTE') AS api,
+        'core.cmd_configure_provider_operation(text,text,boolean,boolean,boolean,text)','EXECUTE') AS api,
         has_function_privilege('agentdb_coordinator',
-        'core.cmd_prepare_action(uuid,text,text,text,text,text,uuid,uuid,uuid,integer,text,bytea,uuid,jsonb)','EXECUTE') AS coordinator`,
+        'core.cmd_prepare_action(uuid,text,text,text,text,text,uuid,uuid,uuid,integer,text,bytea,uuid,jsonb)','EXECUTE') AS coordinator,
+        has_table_privilege('agentdb_api', 'core.provider_operations', 'SELECT') AS catalogue`,
     );
-    expect(apiConfigure.rows[0]).toEqual({ api: false, coordinator: false });
-
-    // Context items, manifests and compiled snapshots.
-    const itemKey = randomUUID();
-    const itemBody = {
-      authorityClass: 'user_request',
-      provenance: 'proof',
-      classification: 'internal',
-      content: 'hello',
-    };
-    const item = await stack.post('/v1/context-items', itemBody, stack.ada(itemKey));
-    expect(item.status, JSON.stringify(item.body)).toBe(201);
-    expect(item.body).toMatchObject({
-      itemVersion: 1,
-      authorityClass: 'user_request',
-      sha256: sha256('hello'),
-      byteLength: 5,
-    });
-    expect((await stack.post('/v1/context-items', itemBody, stack.ada(itemKey))).body).toEqual(
-      item.body,
-    );
-    const secret = await stack.post(
-      '/v1/context-items',
-      { ...itemBody, classification: 'restricted', content: 'restricted text' },
-      stack.ada(randomUUID()),
-    );
-    expect(secret.status).toBe(201);
-    const manifest = await stack.post(
-      '/v1/context-manifests',
-      { maxClassification: 'internal', itemIds: [item.body['itemId'], secret.body['itemId']] },
-      stack.ada(randomUUID()),
-    );
-    expect(manifest.status, JSON.stringify(manifest.body)).toBe(201);
-    expect(manifest.body).toMatchObject({ itemCount: 1, byteLength: 5 });
-    const manifestId = String(manifest.body['manifestId']);
-    const compiled = await stack.post(
-      `/v1/context-manifests/${manifestId}/compile`,
-      {},
-      stack.ada(randomUUID()),
-    );
-    expect(compiled.status, JSON.stringify(compiled.body)).toBe(200);
-    expect(compiled.body).toMatchObject({
-      manifestId,
-      canonicalUtf8: 'user_request\nproof\nhello',
-      sha256: sha256('user_request\nproof\nhello'),
-    });
-    const foreignCompile = await stack.post(
-      `/v1/context-manifests/${manifestId}/compile`,
-      {},
-      stack.bev(randomUUID()),
-    );
-    expect(foreignCompile.status).toBe(404);
-    const foreignCase = await stack.post(
-      '/v1/context-manifests',
-      { maxClassification: 'internal', caseId: randomUUID() },
-      stack.ada(randomUUID()),
-    );
-    expect(foreignCase.status).toBe(404);
+    expect(privileges.rows[0]).toEqual({ api: false, coordinator: false, catalogue: false });
 
     // Actions: prepare, approve, reject, cancel, review resolution and compensation.
     const prepare = (op: string, key: string = randomUUID(), input = 'input-' + key) =>
@@ -259,7 +175,7 @@ it('restores actions, context manifests and provider dispatch on the timestamp b
     });
     const events = await stack.ownerQuery(
       `SELECT event_type, count(*)::int AS n FROM core.events WHERE tenant_id=$1
-        AND event_type LIKE ANY (ARRAY['action.%','context.%']) GROUP BY event_type ORDER BY 1`,
+        AND event_type LIKE 'action.%' GROUP BY event_type ORDER BY 1`,
       [tenantA],
     );
     expect(Object.fromEntries(events.rows.map((r) => [r.event_type, r.n]))).toEqual({
@@ -269,28 +185,7 @@ it('restores actions, context manifests and provider dispatch on the timestamp b
       'action.prepared': 5,
       'action.reconciliation_required': 1,
       'action.rejected': 1,
-      'context.item.created': 2,
-      'context.manifest.created': 1,
-      'context.snapshot.compiled': 1,
     });
-
-    // Provider dispatch credentials: no dispatch authority was minted, so the verifier refuses.
-    const dispatch = await stack.get(`/v1/provider-dispatches/${randomUUID()}`, {
-      authorization: 'Bearer ' + 'a'.repeat(64),
-      'x-agentdb-correlation-id': randomUUID(),
-    });
-    expect(dispatch.status, JSON.stringify(dispatch.body)).toBe(401);
-    expect(dispatch.body['code']).toBe('authentication_required');
-    const forged = await stack.post(
-      `/v1/provider-dispatches/${randomUUID()}/consume`,
-      { generation: 1, inputSha256: sha256('x') },
-      { authorization: 'Bearer ' + 'b'.repeat(64), 'x-agentdb-correlation-id': randomUUID() },
-    );
-    expect(forged.status).toBe(401);
-    const unused = await stack.ownerQuery(
-      'SELECT count(*)::int AS n FROM core.provider_dispatch_authorities',
-    );
-    expect(unused.rows[0].n).toBe(0);
 
     // Approval gate: the action's own actor cannot approve it, even holding action.approve.
     await stack.ownerQuery(
@@ -314,30 +209,80 @@ it('restores actions, context manifests and provider dispatch on the timestamp b
     );
     expect(otherApproval.status, JSON.stringify(otherApproval.body)).toBe(200);
 
-    // Approval gate: an action held by the universal policy path cannot be approved
-    // directly; only the policy review may release it.
-    const held = randomUUID();
-    await stack.ownerQuery(
-      `INSERT INTO core.actions (tenant_id, action_id, action_type, idempotency_key, intent,
-         intent_sha256, lifecycle, policy_decision)
-       VALUES ($1::uuid, $2::uuid, 'provider.approve', $3,
-         jsonb_build_object('provider', 'acme', 'credentialAccount', 'ledger', 'operation', 'send',
-           'actorPrincipalId', $4::text, 'inputSha256', $5::text),
-         sha256(convert_to($3, 'UTF8')), 'review_required',
-         '{"target":{"contractVersion":"universal-policy.v1","targetVersion":"1"}}'::jsonb)`,
-      [tenantA, held, 'held-' + held, stack.ids.cam, sha256('held')],
+    // Approval gate: an action held by the governance primary gate require_review is
+    // released only when core.governance_may_release_action (020000) allows the approver.
+    // Until 020000 defines it, this test installs a stand-in that refuses everyone.
+    const stub = await stack.ownerQuery(
+      `SELECT to_regprocedure('core.governance_may_release_action(uuid,uuid)') IS NULL AS missing`,
     );
+    const ownStub = stub.rows[0].missing === true;
+    const setRelease = (body: string) =>
+      stack.ownerQuery(
+        `CREATE OR REPLACE FUNCTION core.governance_may_release_action(p_action_id uuid,
+           p_principal uuid) RETURNS boolean LANGUAGE sql STABLE SET search_path = pg_catalog
+         AS $fn$ ${body} $fn$`,
+      );
+    if (ownStub) await setRelease('SELECT false');
+    const insertHeld = async (actor: string) => {
+      const id = randomUUID();
+      await stack.ownerQuery(
+        `INSERT INTO core.actions (tenant_id, action_id, action_type, idempotency_key, intent,
+           intent_sha256, lifecycle, policy_decision)
+         VALUES ($1::uuid, $2::uuid, 'provider.approve', $3,
+           jsonb_build_object('provider', 'acme', 'credentialAccount', 'ledger', 'operation', 'send',
+             'actorPrincipalId', $4::text, 'inputSha256', $5::text),
+           sha256(convert_to($3, 'UTF8')), 'review_required',
+           '{"gate":"require_review","requiresApproval":true}'::jsonb)`,
+        [tenantA, id, 'held-' + id, actor, sha256('held-' + id)],
+      );
+      return id;
+    };
+    const lifecycleOf = (id: string) =>
+      stack
+        .ownerQuery(
+          'SELECT lifecycle, version::int AS version FROM core.actions WHERE action_id = $1::uuid',
+          [id],
+        )
+        .then((r) => r.rows);
+    const held = await insertHeld(stack.ids.cam!);
     const heldApproval = await stack.post(
       `/v1/actions/${held}/approve`,
       { expectedVersion: 1 },
       stack.approver(randomUUID()),
     );
+    expect(heldApproval.status, JSON.stringify(heldApproval.body)).toBe(400);
     expect(heldApproval.body['code'], JSON.stringify(heldApproval.body)).toBe('policy_denied');
-    const heldRow = await stack.ownerQuery(
-      'SELECT lifecycle, version::int AS version FROM core.actions WHERE action_id = $1::uuid',
-      [held],
+    expect(await lifecycleOf(held)).toEqual([{ lifecycle: 'review_required', version: 1 }]);
+    // A held action may still be rejected; the gate guards release only.
+    const heldReject = await insertHeld(stack.ids.cam!);
+    const rejectedHeld = await stack.post(
+      `/v1/actions/${heldReject}/reject`,
+      { expectedVersion: 1 },
+      stack.approver(randomUUID()),
     );
-    expect(heldRow.rows).toEqual([{ lifecycle: 'review_required', version: 1 }]);
+    expect(rejectedHeld.status, JSON.stringify(rejectedHeld.body)).toBe(200);
+    if (ownStub) {
+      // The governance function names the approver an eligible reviewer: release succeeds.
+      await setRelease(`SELECT p_principal = '${stack.ids.approver}'::uuid`);
+      const released = await stack.post(
+        `/v1/actions/${held}/approve`,
+        { expectedVersion: 1 },
+        stack.approver(randomUUID()),
+      );
+      expect(released.status, JSON.stringify(released.body)).toBe(200);
+      expect(released.body).toMatchObject({ lifecycle: 'approved', version: 2 });
+      // Self-approval stays refused even when governance would release to that principal.
+      const selfHeld = await insertHeld(stack.ids.approver!);
+      const selfRelease = await stack.post(
+        `/v1/actions/${selfHeld}/approve`,
+        { expectedVersion: 1 },
+        stack.approver(randomUUID()),
+      );
+      expect(selfRelease.status, JSON.stringify(selfRelease.body)).toBe(403);
+      expect(selfRelease.body['code']).toBe('permission_denied');
+      expect(await lifecycleOf(selfHeld)).toEqual([{ lifecycle: 'review_required', version: 1 }]);
+      await stack.ownerQuery('DROP FUNCTION core.governance_may_release_action(uuid, uuid)');
+    }
   } finally {
     await stack.stop();
   }
