@@ -1,8 +1,0 @@
-{
-  "purpose": "Test-only format-2 rehearsal of the Invoice module re-release; never installed by platform migrations or shipped as platform business logic",
-  "derivedFrom": "tests/workspace/fixtures/invoice-package/bundle",
-  "change": "formatVersion 2 and platform.contract 1.0 in place of minSchema 177 and maxSchema 199; version 1.0.1 so it has its own trusted digest; every migration and file is byte for byte the same",
-  "moduleKey": "cogit.invoice",
-  "moduleVersion": "1.0.1",
-  "artifactSha256": "b060c733b9a0407abe4db00be1419af2a0f61339f047f7b13c70a8a55496e863"
-}
