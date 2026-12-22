@@ -629,7 +629,7 @@ BEGIN
   RETURN result;
 END $$;
 CREATE FUNCTION core.sweep_due_timer_waits(p_limit integer DEFAULT 100)
-RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE prior text := current_setting('agentdb.scope', true); w core.waits; successor uuid;
   fired integer := 0;
 BEGIN
@@ -657,7 +657,7 @@ BEGIN
   RETURN fired;
 END $$;
 CREATE FUNCTION core.sweep_expired_leases(p_limit integer DEFAULT 100)
-RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE prior text := current_setting('agentdb.scope', true); a core.work_attempts; q core.queue;
   resume jsonb; poison text; swept integer := 0;
 BEGIN
@@ -708,7 +708,7 @@ BEGIN
 END $$;
 CREATE FUNCTION core.sweep_queue_retention(p_limit integer DEFAULT 500,
   p_window interval DEFAULT interval '7 days')
-RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE prior text := current_setting('agentdb.scope', true);
   cutoff timestamptz := clock_timestamp() - coalesce(p_window, interval '7 days'); deleted integer;
 BEGIN
@@ -716,10 +716,7 @@ BEGIN
     PERFORM core.fail_closed('validation_failed', 'retention window');
   END IF;
   PERFORM set_config('agentdb.scope', 'platform', true);
-  CREATE TEMP TABLE IF NOT EXISTS queue_retention_batch (tenant_id uuid, item_id uuid) ON COMMIT DROP;
-  TRUNCATE queue_retention_batch;
-  INSERT INTO queue_retention_batch
-    SELECT q.tenant_id, q.item_id FROM core.queue q
+  WITH cand AS (SELECT q.tenant_id, q.item_id FROM core.queue q
      WHERE ((q.state = 'done' AND q.updated_at < cutoff)
          OR (q.state = 'dead' AND q.discarded_at IS NOT NULL AND q.discarded_at < cutoff))
        AND NOT EXISTS (SELECT FROM core.checkpoints c WHERE c.tenant_id = q.tenant_id AND c.work_item_id = q.item_id)
@@ -730,17 +727,16 @@ BEGIN
        AND NOT EXISTS (SELECT FROM core.attention_items n WHERE n.tenant_id = q.tenant_id AND n.work_item_id = q.item_id)
      ORDER BY q.updated_at
      LIMIT LEAST(GREATEST(coalesce(p_limit, 500), 1), 5000)
-     FOR UPDATE OF q SKIP LOCKED;
-  DELETE FROM queue_retention_batch b WHERE EXISTS (SELECT FROM core.queue c
+     FOR UPDATE OF q SKIP LOCKED),
+  -- Lineage: keep a row while a row outside the batch still points at it.
+  batch AS (SELECT b.tenant_id, b.item_id FROM cand b WHERE NOT EXISTS (SELECT FROM core.queue c
     WHERE c.tenant_id = b.tenant_id AND (c.parent_item_id = b.item_id OR c.root_item_id = b.item_id)
       AND c.item_id <> b.item_id
-      AND NOT EXISTS (SELECT FROM queue_retention_batch o WHERE o.tenant_id = c.tenant_id AND o.item_id = c.item_id));
-  DELETE FROM core.executions e USING queue_retention_batch b
-   WHERE e.tenant_id = b.tenant_id AND e.work_item_id = b.item_id;
-  DELETE FROM core.work_attempts a USING queue_retention_batch b
-   WHERE a.tenant_id = b.tenant_id AND a.work_item_id = b.item_id;
-  DELETE FROM core.queue q USING queue_retention_batch b
-   WHERE q.tenant_id = b.tenant_id AND q.item_id = b.item_id; GET DIAGNOSTICS deleted = ROW_COUNT;
+      AND NOT EXISTS (SELECT FROM cand o WHERE o.tenant_id = c.tenant_id AND o.item_id = c.item_id))),
+  de AS (DELETE FROM core.executions e USING batch b WHERE e.tenant_id = b.tenant_id AND e.work_item_id = b.item_id),
+  da AS (DELETE FROM core.work_attempts a USING batch b WHERE a.tenant_id = b.tenant_id AND a.work_item_id = b.item_id),
+  dq AS (DELETE FROM core.queue q USING batch b WHERE q.tenant_id = b.tenant_id AND q.item_id = b.item_id RETURNING 1)
+  SELECT count(*) INTO deleted FROM dq;
   PERFORM set_config('agentdb.scope', coalesce(prior, ''), true);
   RETURN deleted;
 END $$;
