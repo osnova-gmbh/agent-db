@@ -138,7 +138,7 @@ try {
     [id.tenant, id.publisher],
   );
   await admin.query(
-    "INSERT INTO core.agent_definitions(tenant_id,definition_id,publisher_id,slug,display_name,queue_name) VALUES($1,$2,$3,'proof','Proof','proof.queue')",
+    "INSERT INTO core.agent_definitions(tenant_id,definition_id,publisher_id,slug,display_name) VALUES($1,$2,$3,'proof','Proof')",
     [id.tenant, id.definition, id.publisher],
   );
   await admin.query(
@@ -158,7 +158,7 @@ try {
     [id.tenant, id.worker, id.pool, id.workerPrincipal],
   );
   await admin.query(
-    "INSERT INTO core.agent_deployments(tenant_id,definition_id,installation_id,pool_id,queue_name) VALUES($1,$2,$3,$4,'proof.queue')",
+    'INSERT INTO core.agent_deployments(tenant_id,definition_id,installation_id,pool_id) VALUES($1,$2,$3,$4)',
     [id.tenant, id.definition, id.installation, id.pool],
   );
   const bundlePath = fileURLToPath(new URL('./reference-module-v2/', import.meta.url));
@@ -245,9 +245,10 @@ try {
     "INSERT INTO core.runs(tenant_id,run_id,installation_id,definition_id,version_id,lifecycle) VALUES($1,$2,$3,$4,$5,'running')",
     [id.tenant, id.run, id.installation, id.definition, id.version],
   );
+  // The claimed work row on the single queue, routed by definition and installation.
   await admin.query(
-    "INSERT INTO core.work_items(tenant_id,work_item_id,run_id,definition_id,queue_name,lifecycle) VALUES($1,$2,$3,$4,'proof.queue','claimed')",
-    [id.tenant, id.work, id.run, id.definition],
+    "INSERT INTO core.queue(tenant_id,item_id,definition_id,installation_id,kind,run_id,state,attempt_count) VALUES($1,$2,$3,$4,'work',$5,'claimed',1)",
+    [id.tenant, id.work, id.definition, id.installation, id.run],
   );
   await admin.query(
     "INSERT INTO core.work_attempts(tenant_id,attempt_id,work_item_id,run_id,worker_id,generation,attempt_token_sha256,lease_expires_at) VALUES($1,$2,$3,$4,$5,1,sha256('proof-attempt'),clock_timestamp()+interval '10 minutes')",
@@ -804,10 +805,10 @@ try {
         "UPDATE core.work_attempts SET lifecycle='completed' WHERE tenant_id=$1 AND attempt_id=$2",
         [id.tenant, id.attempt],
       );
-      await admin.query(
-        "UPDATE core.work_items SET lifecycle='settled',settlement_kind='completed' WHERE tenant_id=$1 AND work_item_id=$2",
-        [id.tenant, id.work],
-      );
+      await admin.query("UPDATE core.queue SET state='done' WHERE tenant_id=$1 AND item_id=$2", [
+        id.tenant,
+        id.work,
+      ]);
       await admin.query(
         "UPDATE core.executions SET status='succeeded' WHERE tenant_id=$1 AND execution_id=$2",
         [id.tenant, id.execution],
