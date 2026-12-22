@@ -1,7 +1,5 @@
 import {
   parseAllocateArtifactUploadRequest,
-  parseCreateContextItemRequest,
-  parseCreateContextManifestRequest,
   parseExpectedVersionRequest,
   parsePrepareActionRequest,
   parseProviderCallbackRequest,
@@ -36,16 +34,6 @@ export async function dispatchM4Http(
   if (method === 'GET' && artifact) return query('artifacts.get', { artifactId: artifact[1] });
   const content = new RegExp(`^/v1/artifacts/(${UUID})/(?:content|bytes)$`).exec(path);
   if (method === 'GET' && content) return query('artifacts.get', { artifactId: content[1] });
-  if (method === 'POST' && path === '/v1/context-items') {
-    return command('context.items.create', parseCreateContextItemRequest(body), 201);
-  }
-  if (method === 'POST' && path === '/v1/context-manifests') {
-    return command('context.manifests.create', parseCreateContextManifestRequest(body), 201);
-  }
-  const compile = new RegExp(`^/v1/context-manifests/(${UUID})/compile$`).exec(path);
-  if (method === 'POST' && compile) {
-    return command('context.manifests.compile', { manifestId: compile[1] }, 200);
-  }
   if (method === 'POST' && path === '/v1/actions') {
     const parsed = parsePrepareActionRequest(body);
     return command(
@@ -120,25 +108,9 @@ export async function dispatchM4Http(
         caseId: parsed.caseId,
         executionId: workerAction[1],
         generation: parsed.generation,
-        ...(parsed.governanceSnapshotId === undefined
-          ? {}
-          : {
-              governanceSnapshotId: parsed.governanceSnapshotId,
-              governanceFacts: parsed.governanceFacts,
-              evidenceArtifactId: parsed.evidenceArtifactId,
-              evidenceSha256: parsed.evidenceSha256,
-            }),
       },
       201,
     );
-  }
-  if (method === 'POST' && path === '/v1/admin/recovery/unfreeze') {
-    if (process.env['AGENTDB_RECOVERY_MODE'] !== 'freeze') {
-      throw new HttpCommandError('not_found', 'unfreeze');
-    }
-    if (!idempotencyKey)
-      throw new HttpCommandError('validation_failed', 'Idempotency-Key required');
-    return command('admin.recovery.unfreeze', {}, 200);
   }
   return undefined;
 }

@@ -16,18 +16,10 @@ export type {
   StructuredLogValue,
   StructuredLoggingPort,
 } from './logging-ports.js';
-export type {
-  AgentDbError,
-  AgentDbId,
-  CohortTransitionResource,
-  RequestIdentity,
-  RequestScope,
-} from '@agentdb/contracts';
+export type { AgentDbError, AgentDbId, RequestIdentity, RequestScope } from '@agentdb/contracts';
 export { isErrorCode } from '@agentdb/contracts';
 export type {
   ApiArtifactTransferPort,
-  ApiActionReviewPort,
-  ApiMailboxQueuePort,
   ApiCoreCommandPort,
   ApiCoreQueryPort,
   ApiQueueDeliveryPort,

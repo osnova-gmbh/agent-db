@@ -1,7 +1,6 @@
 import { readRegistration } from './registration-readback.js';
 import { dispatchQueueCleanupCommand, dispatchQueueCleanupQuery } from './queue-cleanup.js';
 import { dispatchCapabilityGrantCommand, listCapabilityGrants } from './capability-grants.js';
-import { dispatchProviderCommand, dispatchProviderQuery } from './provider-dispatch.js';
 import { dispatchModuleCommand, dispatchModuleQuery } from './modules.js';
 import { createHash } from 'node:crypto';
 import type { ApiCoreCommandPort, ApiCoreQueryPort } from '@agentdb/application';
@@ -9,28 +8,21 @@ import { correctAttribution, createObject, relateObjects } from './objects.js';
 import { createMembership, resolvePrincipal } from './principals.js';
 import { getCase, getCaseGraph, getCaseTimeline, type CaseGraphQuery } from './cases.js';
 import { getRun, getRunEvents, getRunResult } from './query-run.js';
-import { createTenant, getTenantPurgeStatus, purgeTenant, transitionTenant } from './tenants.js';
+import { createTenant, transitionTenant } from './tenants.js';
 import { dispatchM2Command } from './dispatch-m2.js';
 import { dispatchM3Command } from './dispatch-m3.js';
 import { dispatchM4Command, dispatchM4Query } from './dispatch-m4.js';
 import { dispatchProcessingCommand, dispatchProcessingQuery } from './processing.js';
-import { dispatchHumanDecisionCommand } from './human-decisions.js';
-import { dispatchSpecializationCommand, dispatchSpecializationQuery } from './specialization.js';
 import { dispatchProcessingEventsCommand } from './processing-events.js';
 import { dispatchRuntimeAuditCommand } from './runtime-audit.js';
-import { dispatchGovernanceCommand, dispatchGovernanceQuery } from './governance.js';
-import { dispatchUniversalPolicyCommand } from './universal-policy.js';
 import { dispatchM5Command } from './dispatch-m5.js';
 import { dispatchWave1Command, dispatchWave1Query } from './wave1-http.js';
-import { dispatchModelSpendCommand } from './model-spend.js';
 import {
   dispatchWave2Command,
   dispatchWave2Query,
   type Wave2CommandOptions,
 } from './wave2-http.js';
 import { getAuthorizedTimeline, type TimelineQuery } from './event-timelines.js';
-import { readRecoveryMode } from './recovery.js';
-import { listDeadLetterWork, listQueueItems, redriveDeadWork } from './queue.js';
 import { queryOne, type SqlClient } from '../sql.js';
 
 export function requestHash(input: unknown): Buffer {
@@ -145,13 +137,6 @@ export function createCommandPort(
             idempotencyKey,
             requestHash: hash,
           });
-        case 'admin.tenants.purge':
-          return purgeTenant(client, {
-            tenantId: text(input, 'tenantId'),
-            expectedVersion: Number(input['expectedVersion']),
-            idempotencyKey,
-            requestHash: hash,
-          });
         case 'admin.principals.resolve':
           return resolvePrincipal(client, {
             issuer: text(input, 'issuer'),
@@ -212,31 +197,19 @@ export function createCommandPort(
             idempotencyKey,
             requestHash: hash,
           });
-        case 'queue.redrive':
-          return redriveDeadWork(client, {
-            workItemId: text(input, 'workItemId'),
-            idempotencyKey,
-            requestHash: hash,
-          });
         default: {
           const handled =
-            dispatchQueueCleanupCommand(client, command.name, input, idempotencyKey, hash) ??
             dispatchModuleCommand(client, command.name, input, idempotencyKey) ??
-            dispatchUniversalPolicyCommand(client, command.name, input, idempotencyKey, hash) ??
-            dispatchGovernanceCommand(client, command.name, input, idempotencyKey, hash) ??
-            dispatchSpecializationCommand(client, command.name, input, idempotencyKey, hash) ??
             dispatchProcessingEventsCommand(client, command.name, input, idempotencyKey) ??
             dispatchRuntimeAuditCommand(client, command.name, input, idempotencyKey) ??
-            dispatchProviderCommand(client, command.name, input, idempotencyKey, hash) ??
             dispatchM2Command(client, command.name, input, idempotencyKey, hash) ??
             dispatchM3Command(client, command.name, input, idempotencyKey, hash) ??
             dispatchM4Command(client, command.name, input, idempotencyKey, hash) ??
             dispatchM5Command(client, command.name, input, idempotencyKey, hash) ??
-            dispatchModelSpendCommand(client, command.name, input) ??
             dispatchWave1Command(client, command.name, input) ??
             dispatchWave2Command(client, command.name, input, options) ??
             dispatchProcessingCommand(client, command.name, input, idempotencyKey, hash) ??
-            dispatchHumanDecisionCommand(client, command.name, input, idempotencyKey, hash);
+            dispatchQueueCleanupCommand(client, command.name, input, idempotencyKey, hash);
           if (handled) return handled;
           throw new Error('route_not_found');
         }
@@ -252,9 +225,6 @@ export function createQueryPort(client: SqlClient): ApiCoreQueryPort {
       const input = asRecord(query.input);
       if (query.name === 'admin.registration.readback') return readRegistration(client, input);
       if (query.name === 'admin.capability-grants.list') return listCapabilityGrants(client, input);
-      if (query.name === 'admin.tenants.purge_status') {
-        return getTenantPurgeStatus(client, text(input, 'tenantId'));
-      }
       const wave2 = dispatchWave2Query(client, query.name, input);
       if (wave2 !== undefined) return wave2;
       const module = dispatchModuleQuery(client, query.name, input);
@@ -313,24 +283,8 @@ export function createQueryPort(client: SqlClient): ApiCoreQueryPort {
           timelineQuery(input),
         );
       }
-      if (query.name === 'recovery.status') {
-        const mode = await readRecoveryMode(client);
-        return { mode, dispatchFrozen: mode === 'freeze' };
-      }
-      if (query.name === 'queue.items') {
-        return listQueueItems(client, timelineQuery(input));
-      }
-      if (query.name === 'queue.dead_letter') {
-        return listDeadLetterWork(client, timelineQuery(input));
-      }
       const cleanup = dispatchQueueCleanupQuery(client, query.name, input);
       if (cleanup !== undefined) return cleanup;
-      const provider = await dispatchProviderQuery(client, query.name, input);
-      const governance = dispatchGovernanceQuery(client, query.name, input);
-      if (governance !== undefined) return governance;
-      const specialization = dispatchSpecializationQuery(client, query.name, input);
-      if (specialization !== undefined) return specialization;
-      if (provider !== undefined) return provider;
       const processing = await dispatchProcessingQuery(client, query.name, input);
       if (processing) return processing;
       const wave1 = await dispatchWave1Query(client, query.name, input);

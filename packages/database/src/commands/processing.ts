@@ -5,14 +5,12 @@ const COMMANDS: Readonly<Record<string, string>> = {
   'processing.admit': 'cmd_admit_processing_intake',
   'processing.outcome': 'cmd_settle_processing_attempt',
   'processing.requeue': 'cmd_requeue_processing_item',
-  'discovery.put': 'cmd_put_discovery_checkpoint',
 };
 const QUERIES: Readonly<Record<string, string>> = {
   'processing.get': 'get_processing_item',
   'processing.batch': 'get_processing_batch',
   'processing.lookup': 'lookup_processing_item',
   'processing.receipt': 'lookup_intake_receipt',
-  'discovery.get': 'get_discovery_checkpoint',
 };
 
 export function dispatchProcessingCommand(
@@ -24,17 +22,12 @@ export function dispatchProcessingCommand(
 ): Promise<unknown> | undefined {
   const fn = COMMANDS[name];
   if (!fn) return undefined;
-  const guarded =
-    name === 'processing.admit' && input['governanceSnapshotId'] !== undefined
-      ? 'cmd_admit_governed_processing_intake'
-      : fn;
   const payload = { ...input };
-  if (guarded === 'cmd_admit_governed_processing_intake') delete payload['idempotencyKey'];
-  return queryOne<{ result: unknown }>(
-    client,
-    `SELECT core.${guarded}($1::jsonb, $2, $3) AS result`,
-    [JSON.stringify(payload), key, hash],
-  ).then((row) => row?.result);
+  return queryOne<{ result: unknown }>(client, `SELECT core.${fn}($1::jsonb, $2, $3) AS result`, [
+    JSON.stringify(payload),
+    key,
+    hash,
+  ]).then((row) => row?.result);
 }
 
 export function dispatchProcessingQuery(

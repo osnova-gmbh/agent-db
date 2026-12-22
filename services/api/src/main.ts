@@ -2,8 +2,6 @@ import type { TlsOptions } from 'node:tls';
 import type { ApiMessagingPort, MessageTracer } from '@agentdb/application';
 import type {
   ApiArtifactTransferPort,
-  ApiActionReviewPort,
-  ApiMailboxQueuePort,
   ApiQueueDeliveryPort,
   ApiRequestUnitOfWorkPort,
   StructuredLoggingPort,
@@ -27,8 +25,6 @@ export const API_RUNTIME_ROLES = [API_CORE_ROLE, API_QUEUE_ROLE] as const;
 export interface ApiFactoryOptions {
   unitOfWork: ApiRequestUnitOfWorkPort;
   queueDelivery?: ApiQueueDeliveryPort;
-  actionReview?: ApiActionReviewPort;
-  mailboxQueue?: ApiMailboxQueuePort;
   messaging?: ApiMessagingPort;
   messageTracer?: MessageTracer;
   artifacts: ApiArtifactTransferPort;
@@ -53,8 +49,6 @@ export function createApi(options: ApiFactoryOptions): ApiServer {
   const adminOptions: Parameters<typeof createAdminHttpServer>[0] = {
     unitOfWork: options.unitOfWork,
     ...(options.queueDelivery ? { queueDelivery: options.queueDelivery } : {}),
-    ...(options.actionReview ? { actionReview: options.actionReview } : {}),
-    ...(options.mailboxQueue ? { mailboxQueue: options.mailboxQueue } : {}),
     ...(options.messaging ? { messaging: options.messaging } : {}),
     ...(options.messageTracer ? { messageTracer: options.messageTracer } : {}),
     auth: options.auth,

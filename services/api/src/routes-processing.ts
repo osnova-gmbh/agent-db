@@ -6,8 +6,6 @@ import {
   parseRequeueProcessingItemRequest,
   parseLookupCaseIntakeRequest,
   parseLookupProcessingItemRequest,
-  parseLookupDiscoveryCheckpointRequest,
-  parsePutDiscoveryCheckpointRequest,
 } from '@agentdb/contracts';
 
 type Result = Promise<{ status: number; body: unknown }>;
@@ -36,10 +34,6 @@ export function dispatchProcessingHttp(
       return query('processing.receipt', parseLookupCaseIntakeRequest(body));
     if (path === '/v1/processing-items/lookup')
       return query('processing.lookup', parseLookupProcessingItemRequest(body));
-    if (path === '/v1/discovery-checkpoints/lookup')
-      return query('discovery.get', parseLookupDiscoveryCheckpointRequest(body));
-    if (path === '/v1/discovery-checkpoints')
-      return command('discovery.put', parsePutDiscoveryCheckpointRequest(body), 200);
     const outcome = /^\/v1\/worker\/attempts\/([0-9a-f-]{36})\/processing-outcome$/.exec(path);
     if (outcome)
       return command(

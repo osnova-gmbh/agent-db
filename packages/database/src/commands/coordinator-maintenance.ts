@@ -25,14 +25,3 @@ export async function expireStaleWorkAttempts(
   const value = row?.cmd_expire_stale_work_attempts;
   return Array.isArray(value) ? (value as Record<string, unknown>[]) : [];
 }
-
-export async function readRecoveryMode(client: SqlClient): Promise<string> {
-  const row = await queryOne<{ cmd_read_recovery_mode: string }>(
-    client,
-    `SELECT core.cmd_read_recovery_mode()`,
-  );
-  if (!row?.cmd_read_recovery_mode) {
-    throw new Error('recovery state missing');
-  }
-  return row.cmd_read_recovery_mode;
-}

@@ -124,30 +124,3 @@ export async function reopenCase(
   );
   return row?.cmd_reopen_case ?? {};
 }
-
-export async function mutateParticipant(
-  client: SqlClient,
-  input: {
-    caseId: string;
-    principalId: string;
-    role?: string;
-    remove?: boolean;
-    idempotencyKey: string;
-    requestHash: Buffer;
-  },
-): Promise<Record<string, unknown>> {
-  const row = await queryOne<{ cmd_mutate_participant: Record<string, unknown> }>(
-    client,
-    `SELECT core.cmd_mutate_participant($1::uuid, $2::uuid, $3::uuid, $4, $5, $6, $7)`,
-    [
-      randomUUID(),
-      input.caseId,
-      input.principalId,
-      input.role ?? null,
-      input.remove === true,
-      input.idempotencyKey,
-      input.requestHash,
-    ],
-  );
-  return row?.cmd_mutate_participant ?? {};
-}

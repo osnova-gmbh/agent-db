@@ -8,16 +8,10 @@ import {
   recordActionReconciliation,
   recordActionResult,
 } from './action-dispatch.js';
-import {
-  claimDueTimers,
-  expireStaleWorkAttempts,
-  readRecoveryMode,
-} from './coordinator-maintenance.js';
+import { claimDueTimers, expireStaleWorkAttempts } from './coordinator-maintenance.js';
 import { claimMaintenance, failMaintenance, finishMaintenance } from './maintenance-claim.js';
 import { rebuildProjection, recordProjectionRebuildFailure } from './projection-rebuild.js';
 import { claimQueueOutbox, finishQueueOutbox } from './worker.js';
-import { dispatchTenantPurgeCommand, TENANT_PURGE_COMMANDS } from './tenant-purge.js';
-import { listPendingDispatches, observeDispatchJobs, replaceDispatch } from './recovery.js';
 import { queryOne, type SqlClient } from '../sql.js';
 import { bindNewQueueDispatches } from '../queue-delivery/bind-new.js';
 import { rollbackForReuse } from '../connection-recovery.js';
@@ -27,7 +21,6 @@ const DISPATCH_PRODUCERS = new Set([
   'coordinator.attempts.expire',
   'coordinator.actions.record',
   'coordinator.actions.record_reconcile',
-  'coordinator.dispatches.replace',
 ]);
 
 function transactionalProducerPort(
@@ -157,9 +150,6 @@ export function createCoordinatorCommandPort(
       if (command.name === 'coordinator.attempts.expire') {
         return expireStaleWorkAttempts(client, Number(input['limit'] ?? 20));
       }
-      if (command.name === 'coordinator.recovery.mode') {
-        return readRecoveryMode(client);
-      }
       if (command.name === 'coordinator.providers.operation')
         return queryOne(client, 'SELECT core.cmd_configure_provider_operation($1,$2,$3,$4,$5,$6)', [
           input['provider'],
@@ -230,36 +220,6 @@ export function createCoordinatorCommandPort(
           [Number(input['limit'] ?? 20)],
         );
         return row?.released ?? [];
-      }
-      if (TENANT_PURGE_COMMANDS.has(command.name)) {
-        return dispatchTenantPurgeCommand(client, command.name, input);
-      }
-      if (command.name === 'coordinator.dispatches.list') {
-        return listPendingDispatches(client);
-      }
-      if (command.name === 'coordinator.dispatches.observe') {
-        return observeDispatchJobs(
-          client,
-          String(input['dispatchId']),
-          Number(input['liveJobCount'] ?? 0),
-        );
-      }
-      if (command.name === 'coordinator.dispatches.replace') {
-        return replaceDispatch(client, String(input['dispatchId']));
-      }
-      if (command.name === 'coordinator.dispatches.job_counts') {
-        try {
-          const result = await client.query<{ jobId: string; liveJobCount: number }>(
-            `SELECT COALESCE(j.singletonkey, '') AS "jobId", count(*)::int AS "liveJobCount"
-               FROM pgboss.job j
-              WHERE j.name = 'agentdb.work'
-                AND j.state IN ('created', 'active', 'retry')
-              GROUP BY j.singletonkey`,
-          );
-          return result.rows;
-        } catch {
-          return [];
-        }
       }
       throw new Error('route_not_found');
     },

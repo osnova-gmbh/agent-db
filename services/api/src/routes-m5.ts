@@ -1,11 +1,7 @@
 import {
   parseAcceptCaseIntakeRequest,
-  parseAdmitCaseIntakeTriageRequest,
-  parseCreateCaseStartTemplateRequest,
   parseQuarantineCaseIntakeRequest,
-  parseRecordResolutionCandidateRequest,
   parseRejectCaseIntakeRequest,
-  parseResolveCaseIntakeRequest,
 } from '@agentdb/contracts';
 
 const UUID = '[0-9a-f-]{36}';
@@ -53,9 +49,6 @@ export async function dispatchM5Http(
   if (method === 'POST' && path === '/v1/case-intakes') {
     return command('intakes.accept', parseAcceptCaseIntakeRequest(body), 201);
   }
-  if (method === 'POST' && path === '/v1/case-start-templates') {
-    return command('case_start_templates.create', parseCreateCaseStartTemplateRequest(body), 201);
-  }
   const transition = new RegExp(`^/v1/case-intakes/(${UUID})/(reject|quarantine)$`).exec(path);
   if (method === 'POST' && transition) {
     if (transition[2] === 'reject') {
@@ -68,30 +61,6 @@ export async function dispatchM5Http(
     return command(
       'intakes.quarantine',
       { intakeId: transition[1], ...parseQuarantineCaseIntakeRequest(body) },
-      200,
-    );
-  }
-  const triage = new RegExp(`^/v1/case-intakes/(${UUID})/triage$`).exec(path);
-  if (method === 'POST' && triage) {
-    return command(
-      'intakes.admit_triage',
-      { intakeId: triage[1], ...parseAdmitCaseIntakeTriageRequest(body) },
-      202,
-    );
-  }
-  const candidate = new RegExp(`^/v1/case-intakes/(${UUID})/resolution-candidates$`).exec(path);
-  if (method === 'POST' && candidate) {
-    return command(
-      'intakes.propose_resolution',
-      { intakeId: candidate[1], ...parseRecordResolutionCandidateRequest(body) },
-      201,
-    );
-  }
-  const resolve = new RegExp(`^/v1/case-intakes/(${UUID})/resolve$`).exec(path);
-  if (method === 'POST' && resolve) {
-    return command(
-      'intakes.resolve',
-      { intakeId: resolve[1], ...parseResolveCaseIntakeRequest(body) },
       200,
     );
   }

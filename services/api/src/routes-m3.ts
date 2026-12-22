@@ -6,7 +6,6 @@ import {
   parseCreateTaskRequest,
   parseCreateWaitRequest,
   parseExpectedVersionRequest,
-  parseMutateParticipantRequest,
   parseRequestAttentionRequest,
   parseTransitionCaseRequest,
   parseTransitionTaskRequest,
@@ -85,14 +84,6 @@ export async function dispatchM3Http(
       'cases.reopen',
       { caseId: reopen[1], ...parseExpectedVersionRequest(body) },
       200,
-    );
-  }
-  const participants = new RegExp(`^/v1/cases/(${UUID})/participants$`).exec(path);
-  if (method === 'POST' && participants) {
-    return command(
-      'cases.participants',
-      { caseId: participants[1], ...parseMutateParticipantRequest(body) },
-      201,
     );
   }
   const tasks = new RegExp(`^/v1/cases/(${UUID})/tasks$`).exec(path);

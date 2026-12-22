@@ -112,7 +112,7 @@ export async function prepareProtectedAction(
  AND w.principal_id=core.current_principal_id() AND w.status='active' AND w.revoked_at IS NULL
  AND e.execution_id=$1 AND e.generation=$2 AND e.status='running' AND a.lifecycle='active'
  AND a.lease_expires_at>clock_timestamp() AND i.lifecycle IN ('active','draining','retained')
- FOR UPDATE OF a FOR SHARE OF e,w,i`,
+ FOR UPDATE OF a FOR KEY SHARE OF e,w,i`,
     [p['executionId'], p['generation']],
   );
   if (!e) throw new CommandError('stale_attempt');
@@ -132,14 +132,14 @@ export async function prepareProtectedAction(
  AND g.revoked_at IS NULL AND m.module_key=$4 AND m.status='active'
  AND g.scope=jsonb_build_object('moduleKey',$4::text)
  AND b.approved_exports @> '[{"kind":"command","key":"action.evaluate","contractId":"universal-policy.v1"}]'
- FOR SHARE OF g,m`,
+ FOR KEY SHARE OF g,m`,
     [e.tenant_id, e.run_id, e.principal_id, moduleKey],
   );
   if (!allowed) throw new CommandError('permission_denied');
   const artifact = await queryOne(
     client,
     `SELECT 1 FROM core.artifacts WHERE tenant_id=$1 AND run_id=$2
- AND artifact_id=$3 AND content_sha256=decode($4,'hex') AND status='finalized' AND byte_size<=1000000 FOR SHARE`,
+ AND artifact_id=$3 AND content_sha256=decode($4,'hex') AND status='finalized' AND byte_size<=1000000 FOR KEY SHARE`,
     [e.tenant_id, e.run_id, p['inputArtifactId'], p['inputSha256']],
   );
   if (!artifact) throw new CommandError('permission_denied');
