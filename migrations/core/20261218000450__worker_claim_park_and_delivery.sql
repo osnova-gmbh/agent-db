@@ -313,7 +313,9 @@ BEGIN
   PERFORM core.require_scope('tenant');
   PERFORM core.require_active_tenant(t);
   PERFORM core.queue_require_recovery_active();
-  PERFORM core.lock_request_key(t, actor, 'queries.accept', p_idempotency_key);
+  -- Serialize the first submission of a key as well as its retries.
+  PERFORM pg_advisory_xact_lock(hashtextextended(t::text || actor::text || 'queries.accept:'
+    || coalesce(p_idempotency_key, ''), 190));
   replay := core.claim_idempotency(t, actor, 'queries.accept', p_idempotency_key, p_request_hash);
   IF replay IS NOT NULL THEN
     RETURN replay;
@@ -322,11 +324,23 @@ BEGIN
     PERFORM core.fail_closed('validation_failed', 'case and task must be supplied together');
   END IF;
   IF p_case_id IS NOT NULL THEN
-    PERFORM core.require_case_writer(t, actor, p_case_id);
-    IF NOT EXISTS (SELECT FROM core.tasks WHERE tenant_id = t AND case_id = p_case_id
-        AND task_id = p_task_id AND lifecycle = 'ready') THEN
+    -- Case writers: an active member or tenant admin of the tenant's default workspace.
+    IF NOT EXISTS (SELECT FROM core.memberships m JOIN core.workspaces w USING (tenant_id)
+        WHERE m.tenant_id = t AND m.principal_id = actor AND m.role_name IN ('member', 'tenant_admin')
+          AND w.is_default AND w.lifecycle = 'active'
+          AND (m.workspace_id IS NULL OR m.workspace_id = w.workspace_id)
+          AND m.revoked_at IS NULL AND m.valid_from <= clock_timestamp()
+          AND (m.valid_until IS NULL OR m.valid_until > clock_timestamp())) THEN
+      PERFORM core.fail_closed('permission_denied', 'case writer');
+    END IF;
+    IF NOT EXISTS (SELECT FROM core.cases c JOIN core.tasks k USING (tenant_id, case_id)
+        WHERE c.tenant_id = t AND c.case_id = p_case_id AND c.lifecycle IN ('open', 'in_progress')
+          AND k.task_id = p_task_id AND k.lifecycle = 'ready') THEN
       PERFORM core.fail_closed('not_found', 'ready case task');
     END IF;
+  END IF;
+  IF p_model_spend IS NOT NULL THEN
+    PERFORM core.fail_closed('validation_failed', 'modelSpend admission is not supported');
   END IF;
   IF p_input_attachments IS NOT NULL AND jsonb_typeof(p_input_attachments) = 'array'
      AND jsonb_array_length(p_input_attachments) > 0 THEN
@@ -358,7 +372,6 @@ BEGIN
                          request_id, config_fingerprint, lifecycle)
   VALUES (t, p_run_id, p_case_id, p_task_id, inst.installation_id, inst.definition_id, inst.version_id,
           left(p_idempotency_key, 128), inst.config_fingerprint, 'queued');
-  PERFORM core.snapshot_run_model_spend(t, p_run_id, inst.installation_id, p_model_spend);
   INSERT INTO core.queue (tenant_id, item_id, definition_id, installation_id, kind, case_id, task_id,
                           run_id, root_item_id, state)
   VALUES (t, p_work_item_id, inst.definition_id, inst.installation_id, 'work', p_case_id, p_task_id,
@@ -558,7 +571,6 @@ BEGIN
     VALUES (t, item.run_id, item.case_id, item.task_id, inst.installation_id, inst.definition_id,
             inst.version_id, left(item.external_key, 128), inst.config_fingerprint, 'queued',
             coalesce(item.payload->'input', '{}'::jsonb) - 'delivery');
-    PERFORM core.snapshot_run_model_spend(t, item.run_id, inst.installation_id, NULL);
     UPDATE core.queue SET run_id = item.run_id WHERE tenant_id = t AND item_id = item.item_id;
   END IF;
 
@@ -606,16 +618,10 @@ BEGIN
     -- Task-only work exposes no run parent and no run spend (claim contract).
     result := (result - 'runId') || jsonb_build_object('parentShape', 'task', 'parents',
       jsonb_build_object('parentShape', 'task', 'caseId', item.case_id, 'taskId', item.task_id));
-  ELSE
-    IF item.task_id IS NOT NULL THEN
-      result := result || jsonb_build_object('parentShape', 'run_plus_task', 'parents',
-        jsonb_build_object('parentShape', 'run_plus_task', 'runId', item.run_id,
-          'caseId', item.case_id, 'taskId', item.task_id));
-    END IF;
-    SELECT result || jsonb_build_object('modelSpend', core.model_spend_balance(t, item.run_id) ||
-      jsonb_build_object('installationId', b.installation_id, 'settingsSha256', encode(b.settings_sha256, 'hex')))
-      INTO result FROM core.run_model_spend b WHERE b.tenant_id = t AND b.run_id = item.run_id;
-    IF NOT FOUND THEN PERFORM core.fail_closed('not_found', 'run spend snapshot'); END IF;
+  ELSIF item.task_id IS NOT NULL THEN
+    result := result || jsonb_build_object('parentShape', 'run_plus_task', 'parents',
+      jsonb_build_object('parentShape', 'run_plus_task', 'runId', item.run_id,
+        'caseId', item.case_id, 'taskId', item.task_id));
   END IF;
   PERFORM core.finish_idempotency(t, actor, 'queue_claim', p_key, 201, result - 'token', 'attempt', p_attempt);
   RETURN result;

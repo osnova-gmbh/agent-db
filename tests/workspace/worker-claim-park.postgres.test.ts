@@ -237,7 +237,7 @@ describe('worker claim, park and delivery on core.queue', () => {
         const wB = await enroll(tenantB, poolB, 'worker-b');
 
         // Queue rows are produced by admission and intake commands of other slices; the
-        // fixture writes them directly with their run and run spend snapshot.
+        // fixture writes them directly with their run.
         const enqueue = async (
           tenant: string,
           agent: Agent,
@@ -259,12 +259,6 @@ describe('worker claim, park and delivery on core.queue', () => {
               installation_id: agent.installation,
               definition_id: agent.definition,
               version_id: agent.version,
-            });
-            await insert('run_model_spend', {
-              tenant_id: tenant,
-              run_id: run,
-              installation_id: agent.installation,
-              cap: 0,
             });
           }
           await insert('queue', {
