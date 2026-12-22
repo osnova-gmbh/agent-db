@@ -1,451 +1,980 @@
-import { randomUUID } from 'node:crypto';
-import { expect, it } from 'vitest';
-import { parseClaimResource } from '../../packages/contracts/src/claim-resource-parse.ts';
-import { freeResourcePort } from './resource-abi-fixture.helpers.ts';
-import { startWorkLineageStack } from './work-lineage-settlement-kind.helpers.ts';
+import { execFile } from 'node:child_process';
+import { createHash, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { promisify } from 'node:util';
+import { fileURLToPath } from 'node:url';
+import pg from 'pg';
+import { describe, expect, it } from 'vitest';
+import {
+  ROLE_CANARY_ENV,
+  provisionRoleStatements,
+} from '../../packages/db-core/src/roles/index.ts';
+import { runCoreMigrations } from '../../packages/db-core/src/migration/index.ts';
 
-const key = () => randomUUID();
+/**
+ * Cases, tasks, waits, attention, timelines, admission, resume, run cancellation and the
+ * dead-letter path of the single core.queue table (20261218000400), driven through the SQL
+ * commands as agentdb_api on a fresh PostgreSQL 17 that boots the migration chain. Set
+ * AGENTDB_EXTERNAL_PG=1 to use an already running server on AGENTDB_EXTERNAL_PG_PORT.
+ */
+const execFileAsync = promisify(execFile);
+const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
+const CANARY = 'CANARY_case_queue_pg17_do_not_print';
+const testPort = process.env['AGENTDB_CASE_QUEUE_TEST_PORT'] ?? '55452';
+const external = process.env['AGENTDB_EXTERNAL_PG'] === '1';
+const dockerBin = process.env['AGENTDB_DOCKER_BIN'] ?? 'docker';
+const pgImage = process.env['AGENTDB_POSTGRES_IMAGE'] ?? 'agentdb-postgres:17';
+const SPEC_FILE = 'migrations/core/20261218000400__cases_tasks_runs_and_waits.sql';
 
-it('drives cases, tasks, waits, attention, timelines, run access and queue administration through the API', async () => {
-  const stack = await startWorkLineageStack({
-    project: `cases-${randomUUID()}`,
-    port: await freeResourcePort(),
-    adminPort: await freeResourcePort(),
-  });
+function roleConfig(user: string, password = CANARY): pg.ClientConfig {
+  return {
+    host: '127.0.0.1',
+    port: Number(external ? (process.env['AGENTDB_EXTERNAL_PG_PORT'] ?? '55447') : testPort),
+    connectionTimeoutMillis: 5_000,
+    user,
+    password,
+    database: 'agentdb',
+  };
+}
+
+async function superuser<T extends pg.QueryResultRow = pg.QueryResultRow>(
+  sql: string,
+  values: unknown[] = [],
+): Promise<pg.QueryResult<T>> {
+  const client = new pg.Client(roleConfig('agentdb_local', 'replace-me-local-only'));
+  await client.connect();
   try {
-    const { ada, bev, cam, mailboxAdmin, post, get } = stack;
-    const installationId = stack.ids.installationA;
-    const camId = stack.ids.cam;
-
-    // Cases: owner reads and transitions; another tenant and a non-participant get 404.
-    const opened = await post('/v1/cases', { title: 'Restore' }, ada(key()));
-    expect(opened.status, JSON.stringify(opened.body)).toBe(201);
-    const caseId = String(opened.body['caseId']);
-    const casePath = `/v1/cases/${caseId}`;
-    expect((await get(casePath, ada(key()))).body).toMatchObject({
-      caseId,
-      lifecycle: 'open',
-      version: 1,
-    });
-    expect((await get(casePath, bev(key()))).status).toBe(404);
-    expect((await get(casePath, cam(key()))).status).toBe(404);
-    const transitionKey = key();
-    const waiting = await post(
-      `${casePath}/transitions`,
-      { expectedVersion: 1, lifecycle: 'waiting' },
-      ada(transitionKey),
-    );
-    expect(waiting.status, JSON.stringify(waiting.body)).toBe(200);
-    expect(waiting.body).toMatchObject({ lifecycle: 'waiting', version: 2 });
-    expect(
-      (
-        await post(
-          `${casePath}/transitions`,
-          { expectedVersion: 1, lifecycle: 'waiting' },
-          ada(transitionKey),
-        )
-      ).body,
-    ).toEqual(waiting.body);
-    expect(
-      (await post(`${casePath}/transitions`, { expectedVersion: 1, lifecycle: 'open' }, ada(key())))
-        .status,
-    ).toBe(409);
-    expect(
-      (await post(`${casePath}/transitions`, { expectedVersion: 2, lifecycle: 'open' }, bev(key())))
-        .status,
-    ).toBe(404);
-    expect(
-      (await post(`${casePath}/transitions`, { expectedVersion: 2, lifecycle: 'open' }, ada(key())))
-        .body,
-    ).toMatchObject({ lifecycle: 'open', version: 3 });
-
-    // Participants: a member reads the case but cannot complete it.
-    const added = await post(
-      `${casePath}/participants`,
-      { principalId: camId, role: 'member' },
-      ada(key()),
-    );
-    expect(added.status, JSON.stringify(added.body)).toBe(201);
-    expect(added.body).toMatchObject({ caseId, principalId: camId, role: 'member' });
-    expect(
-      (await post(`${casePath}/participants`, { principalId: camId }, bev(key()))).status,
-    ).toBe(404);
-    expect((await get(casePath, cam(key()))).status).toBe(200);
-    expect((await post(`${casePath}/complete`, { expectedVersion: 3 }, cam(key()))).status).toBe(
-      403,
-    );
-
-    // Tasks: dependency blocks the successor until its predecessor completes.
-    const task = async (title: string) => {
-      const created = await post(`${casePath}/tasks`, { title }, ada(key()));
-      expect(created.status, JSON.stringify(created.body)).toBe(201);
-      return String(created.body['taskId']);
-    };
-    const first = await task('first');
-    const second = await task('second');
-    const depend = await post(
-      `/v1/tasks/${second}/dependencies`,
-      { predecessorTaskId: first, condition: 'completed' },
-      ada(key()),
-    );
-    expect(depend.status, JSON.stringify(depend.body)).toBe(201);
-    expect(depend.body).toMatchObject({
-      predecessorId: first,
-      successorId: second,
-      condition: 'completed',
-    });
-    expect(
-      (await post(`/v1/tasks/${first}/dependencies`, { predecessorTaskId: second }, ada(key())))
-        .status,
-    ).toBe(400);
-    expect(
-      (await post(`/v1/tasks/${second}/dependencies`, { predecessorTaskId: first }, bev(key())))
-        .status,
-    ).toBe(404);
-    const assigned = await post(
-      `/v1/tasks/${first}/assignments`,
-      { principalId: camId },
-      ada(key()),
-    );
-    expect(assigned.status, JSON.stringify(assigned.body)).toBe(201);
-    expect(assigned.body).toMatchObject({ taskId: first, principalId: camId });
-    expect(
-      (await post(`/v1/tasks/${first}/assignments`, { principalId: camId }, bev(key()))).status,
-    ).toBe(404);
-    const move = (
-      taskId: string,
-      expectedVersion: number,
-      lifecycle: string,
-      headers = ada(key()),
-    ) => post(`/v1/tasks/${taskId}/transitions`, { expectedVersion, lifecycle }, headers);
-    expect((await move(second, 2, 'ready')).status).toBe(409);
-    expect((await move(first, 1, 'in_progress', bev(key()))).status).toBe(404);
-    expect((await move(first, 1, 'in_progress')).body).toMatchObject({
-      lifecycle: 'in_progress',
-      version: 2,
-    });
-    const done = await move(first, 2, 'completed', cam(key()));
-    expect(done.status, JSON.stringify(done.body)).toBe(200);
-    const graph = await get(`${casePath}/graph`, ada(key()));
-    expect(graph.status, JSON.stringify(graph.body)).toBe(200);
-    expect(graph.body['nodes']).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({ nodeId: `task:${second}`, lifecycle: 'ready' }),
-        expect.objectContaining({ nodeId: `participant:${camId}`, summary: 'member' }),
-      ]),
-    );
-    expect((await get(`${casePath}/graph`, bev(key()))).status).toBe(404);
-
-    // Waits and attention gate completion; satisfying and resolving them clears the gate.
-    const wait = await post(`${casePath}/waits`, { kind: 'human' }, ada(key()));
-    expect(wait.status, JSON.stringify(wait.body)).toBe(201);
-    expect(wait.body).toMatchObject({
-      caseId,
-      kind: 'human',
-      mandatory: true,
-      lifecycle: 'pending',
-    });
-    expect((await post(`${casePath}/waits`, { kind: 'time' }, ada(key()))).status).toBe(400);
-    expect((await post(`${casePath}/waits`, { kind: 'human' }, bev(key()))).status).toBe(404);
-    const timer = await post(
-      `${casePath}/waits`,
-      { kind: 'time', dueAt: '2099-01-01T00:00:00.000Z', mandatory: false },
-      ada(key()),
-    );
-    expect(timer.status, JSON.stringify(timer.body)).toBe(201);
-    const attention = await post(`${casePath}/attention`, { reason: 'check' }, ada(key()));
-    expect(attention.status, JSON.stringify(attention.body)).toBe(201);
-    expect((await post(`${casePath}/attention`, { reason: 'x' }, bev(key()))).status).toBe(404);
-    const current = async () => Number((await get(casePath, ada(key()))).body['version']);
-    expect((await move(second, 3, 'in_progress')).status).toBe(200);
-    expect((await move(second, 4, 'completed')).status).toBe(200);
-    const blocked = await post(
-      `${casePath}/complete`,
-      { expectedVersion: await current() },
-      ada(key()),
-    );
-    expect(blocked.status).toBe(409);
-    expect(blocked.body).toMatchObject({ code: 'completion_requirements_unmet' });
-    expect((await post(`/v1/waits/${wait.body['waitId']}/satisfy`, {}, bev(key()))).status).toBe(
-      404,
-    );
-    expect(
-      (await post(`/v1/waits/${wait.body['waitId']}/satisfy`, {}, ada(key()))).body,
-    ).toMatchObject({ lifecycle: 'satisfied' });
-    expect(
-      (await post(`/v1/waits/${timer.body['waitId']}/cancel`, {}, ada(key()))).body,
-    ).toMatchObject({ lifecycle: 'cancelled' });
-    expect(
-      (await post(`/v1/attention/${attention.body['attentionId']}/resolve`, {}, bev(key()))).status,
-    ).toBe(404);
-    expect(
-      (await post(`/v1/attention/${attention.body['attentionId']}/resolve`, {}, ada(key()))).body,
-    ).toMatchObject({ lifecycle: 'resolved' });
-    const completed = await post(
-      `${casePath}/complete`,
-      { expectedVersion: await current() },
-      ada(key()),
-    );
-    expect(completed.status, JSON.stringify(completed.body)).toBe(200);
-    expect(completed.body).toMatchObject({ lifecycle: 'completed', outcome: 'completed' });
-    const reopened = await post(
-      `${casePath}/reopen`,
-      { expectedVersion: completed.body['version'] },
-      ada(key()),
-    );
-    expect(reopened.body).toMatchObject({ lifecycle: 'open', priorOutcome: 'completed' });
-    expect(
-      (await post(`${casePath}/reopen`, { expectedVersion: reopened.body['version'] }, bev(key())))
-        .status,
-    ).toBe(404);
-
-    // Timelines: participants read the case, only a tenant admin reads the tenant.
-    const timeline = await get(`${casePath}/timeline`, ada(key()));
-    expect(timeline.status, JSON.stringify(timeline.body)).toBe(200);
-    const types = (timeline.body['items'] as Array<{ typeKey: string }>).map(
-      (item) => item.typeKey,
-    );
-    expect(types).toEqual(
-      expect.arrayContaining([
-        'case.created',
-        'case.transitioned',
-        'task.unblocked',
-        'wait.satisfied',
-        'case.completed',
-        'case.reopened',
-      ]),
-    );
-    expect((await get(`${casePath}/timeline`, bev(key()))).status).toBe(404);
-    expect((await get(`/v1/tasks/${first}/timeline`, ada(key()))).status).toBe(200);
-    const tenant = await get('/v1/tenant/timeline?limit=2', mailboxAdmin(key()));
-    expect(tenant.status, JSON.stringify(tenant.body)).toBe(200);
-    expect(tenant.body).toMatchObject({ scopeKind: 'tenant', scopeId: stack.ids.tenantA });
-    expect(tenant.body['items']).toHaveLength(2);
-    expect(tenant.body['after']).toEqual(expect.any(String));
-    expect((await get('/v1/tenant/timeline', ada(key()))).status).toBe(404);
-
-    // Case start templates: created once, replayed, conflicting content refused.
-    const template = {
-      templateKey: 'restore.start',
-      templateVersion: 1,
-      installationId,
-      tasks: [{ title: 'Intake' }],
-    };
-    const templateKey = key();
-    const saved = await post('/v1/case-start-templates', template, ada(templateKey));
-    expect(saved.status, JSON.stringify(saved.body)).toBe(201);
-    expect(saved.body).toMatchObject({
-      templateKey: 'restore.start',
-      tasks: [{ title: 'Intake', required: true }],
-    });
-    expect((await post('/v1/case-start-templates', template, ada(templateKey))).body).toEqual(
-      saved.body,
-    );
-    expect(
-      (
-        await post(
-          '/v1/case-start-templates',
-          { ...template, tasks: [{ title: 'Other' }] },
-          ada(key()),
-        )
-      ).status,
-    ).toBe(409);
-    expect(
-      (await post('/v1/case-start-templates', template, stack.worker('worker-1', key()))).status,
-    ).toBe(401);
-    // Another tenant cannot bind its template to this tenant's installation.
-    expect((await post('/v1/case-start-templates', template, bev(key()))).status).toBe(404);
-
-    // Resume: parked work continues only after its mandatory wait is satisfied.
-    const resumeTask = await task('resume');
-    const query = await post(
-      '/v1/queries',
-      { installationId, caseId, taskId: resumeTask, input: { text: 'resume' } },
-      ada(key()),
-    );
-    expect(query.status, JSON.stringify(query.body)).toBe(202);
-    await stack.admitFixtureDispatch(String(query.body['dispatchId']));
-    const claimed = await post(
-      '/v1/worker/claims',
-      { poolId: stack.ids.pool },
-      stack.worker('worker-1', key()),
-    );
-    expect(claimed.status, JSON.stringify(claimed.body)).toBe(201);
-    const work = parseClaimResource(claimed.body);
-    const worker = (path: string, body: object) =>
-      post(
-        `/v1/worker/${path}`,
-        { generation: work.generation, ...body },
-        stack.workerAttempt(work.token, key()),
-      );
-    const execution = await worker(`attempts/${work.attemptId}/executions`, {});
-    expect(execution.status, JSON.stringify(execution.body)).toBe(201);
-    const gate = await post(`${casePath}/waits`, { kind: 'api', taskId: resumeTask }, ada(key()));
-    expect(gate.status, JSON.stringify(gate.body)).toBe(201);
-    const checkpoint = await worker(`executions/${execution.body['executionId']}/checkpoints`, {
-      payload: {
-        format: 'agentdb.checkpoint.v2',
-        resumeFormat: 'agentdb.checkpoint.v2',
-        cursor: { kind: 'proof', value: 'resume' },
-        completedActions: [],
-        pendingWaits: [String(gate.body['waitId'])],
-        pendingActions: [],
-      },
-    });
-    expect(checkpoint.status, JSON.stringify(checkpoint.body)).toBe(201);
-    const parked = await worker(`attempts/${work.attemptId}/park`, {
-      checkpointId: checkpoint.body['checkpointId'],
-    });
-    expect(parked.status, JSON.stringify(parked.body)).toBe(200);
-    expect(parked.body).toMatchObject({ waiting: true });
-    const resume = (headers: Record<string, string>) =>
-      post(`/v1/tasks/${resumeTask}/resume`, {}, headers);
-    expect((await resume(ada(key()))).status).toBe(409);
-    expect((await post(`/v1/waits/${gate.body['waitId']}/satisfy`, {}, ada(key()))).status).toBe(
-      200,
-    );
-    expect((await resume(bev(key()))).status).toBe(404);
-    // The queue-backed API hands the successor to pg-boss in the resume transaction
-    // (core.queue_transaction_targets and core.queue_bind_transaction_job).
-    const resumed = await resume(ada(key()));
-    expect(resumed.status, JSON.stringify(resumed.body)).toBe(200);
-    expect(resumed.body).toMatchObject({
-      dispatchesCreated: 1,
-      supersedesWorkItemId: work.workItemId,
-    });
-    const lineage = (workItemId: string) =>
-      stack.ownerQuery(
-        `SELECT lifecycle, job_id IS NOT NULL bound,
-           (SELECT count(*)::int FROM core.work_items s WHERE s.parent_work_item_id=w.work_item_id) successors
-           FROM core.work_items w WHERE work_item_id=$1`,
-        [workItemId],
-      );
-    expect((await lineage(work.workItemId)).rows).toEqual([
-      { lifecycle: 'settled', bound: true, successors: 1 },
-    ]);
-    const successor = await stack.ownerQuery(
-      `SELECT w.lifecycle, j.state, j.data->>'dispatchId' AS dispatch
-         FROM core.work_items w JOIN pgboss.job j ON j.id=w.job_id AND j.name=w.queue_name
-        WHERE w.work_item_id=$1`,
-      [String(resumed.body['workItemId'])],
-    );
-    expect(successor.rows).toEqual([
-      { lifecycle: 'queued', state: 'created', dispatch: String(resumed.body['workItemId']) },
-    ]);
-
-    // Run access: the submitter grants, the grantee reads the queue but cannot cancel.
-    const runQuery = await post(
-      '/v1/queries',
-      { installationId, input: { text: 'run' } },
-      ada(key()),
-    );
-    expect(runQuery.status, JSON.stringify(runQuery.body)).toBe(202);
-    const runId = String(runQuery.body['runId']);
-    const runItem = String(runQuery.body['dispatchId']);
-    const visible = async (headers: Record<string, string>) =>
-      ((await get('/v1/queue/items', headers)).body['items'] as Array<{ workItemId: string }>).map(
-        (item) => item.workItemId,
-      );
-    expect(await visible(ada(key()))).toContain(runItem);
-    expect(await visible(cam(key()))).not.toContain(runItem);
-    expect(await visible(bev(key()))).toEqual([]);
-    expect(
-      (
-        await post(
-          `/v1/runs/${runId}/grants`,
-          { principalId: camId, permissions: ['run.read'] },
-          bev(key()),
-        )
-      ).status,
-    ).toBe(404);
-    const granted = await post(
-      `/v1/runs/${runId}/grants`,
-      { principalId: camId, permissions: ['run.read'] },
-      ada(key()),
-    );
-    expect(granted.status, JSON.stringify(granted.body)).toBe(201);
-    expect(granted.body).toMatchObject({ principalId: camId, permissions: ['run.read'] });
-    expect(await visible(cam(key()))).toContain(runItem);
-    expect(
-      (await post(`/v1/runs/${runId}/cancel`, { expectedVersion: 1 }, cam(key()))).status,
-    ).toBe(404);
-    const revoked = await post(
-      `/v1/runs/${runId}/grants/${granted.body['grantId']}/revoke`,
-      {},
-      ada(key()),
-    );
-    expect(revoked.status, JSON.stringify(revoked.body)).toBe(200);
-    expect(revoked.body).toEqual({ grantId: granted.body['grantId'], revoked: true });
-    expect(await visible(cam(key()))).not.toContain(runItem);
-    expect(
-      (await post(`/v1/runs/${runId}/cancel`, { expectedVersion: 1 }, bev(key()))).status,
-    ).toBe(404);
-    const cancelled = await post(`/v1/runs/${runId}/cancel`, { expectedVersion: 1 }, ada(key()));
-    expect(cancelled.status, JSON.stringify(cancelled.body)).toBe(200);
-    expect(cancelled.body).toMatchObject({ runId, lifecycle: 'cancelled', version: 2 });
-    const settled = await stack.ownerQuery(
-      `SELECT i.lifecycle, j.state FROM core.work_items i JOIN pgboss.job j ON j.id=i.job_id AND j.name=i.queue_name
-        WHERE i.work_item_id=$1`,
-      [runItem],
-    );
-    expect(settled.rows).toEqual([{ lifecycle: 'cancelled', state: 'cancelled' }]);
-
-    // Dead letter: the baseline has no producer of dead work yet, so mark an admitted item
-    // dead the way exhaustion would and redrive it through the API.
-    const deadQuery = await post(
-      '/v1/queries',
-      { installationId, input: { text: 'dead' } },
-      ada(key()),
-    );
-    expect(deadQuery.status, JSON.stringify(deadQuery.body)).toBe(202);
-    const deadItem = String(deadQuery.body['dispatchId']);
-    await stack.ownerQuery(`UPDATE core.work_items SET lifecycle='dead' WHERE work_item_id=$1`, [
-      deadItem,
-    ]);
-    const dead = async (headers: Record<string, string>) =>
-      (
-        (await get('/v1/queue/dead-letter', headers)).body['items'] as Array<{ workItemId: string }>
-      ).map((item) => item.workItemId);
-    expect(await dead(ada(key()))).toEqual([deadItem]);
-    expect(await dead(bev(key()))).toEqual([]);
-    expect((await post(`/v1/queue/dead-letter/${deadItem}/redrive`, {}, bev(key()))).status).toBe(
-      404,
-    );
-    expect((await post(`/v1/queue/dead-letter/${deadItem}/redrive`, {}, cam(key()))).status).toBe(
-      404,
-    );
-    // Redrive queues one successor and hands it to pg-boss in the same transaction.
-    const redriven = await post(`/v1/queue/dead-letter/${deadItem}/redrive`, {}, ada(key()));
-    expect(redriven.status, JSON.stringify(redriven.body)).toBe(200);
-    expect(redriven.body).toMatchObject({ dispatchesCreated: 1, supersedesWorkItemId: deadItem });
-    expect((await lineage(deadItem)).rows).toEqual([
-      { lifecycle: 'dead', bound: true, successors: 1 },
-    ]);
-    expect((await lineage(String(redriven.body['workItemId']))).rows).toEqual([
-      { lifecycle: 'queued', bound: true, successors: 0 },
-    ]);
-    expect(await dead(ada(key()))).toEqual([]);
-
-    // Case cancellation propagates to its open waits and tasks.
-    const later = await post(`${casePath}/waits`, { kind: 'human' }, ada(key()));
-    expect(later.status).toBe(201);
-    expect(
-      (await post(`${casePath}/cancel`, { expectedVersion: await current() }, bev(key()))).status,
-    ).toBe(404);
-    const cancelledCase = await post(
-      `${casePath}/cancel`,
-      { expectedVersion: await current() },
-      ada(key()),
-    );
-    expect(cancelledCase.status, JSON.stringify(cancelledCase.body)).toBe(200);
-    expect(cancelledCase.body).toMatchObject({ lifecycle: 'cancelled', outcome: 'cancelled' });
-    const after = await stack.ownerQuery(
-      `SELECT (SELECT status FROM core.waits WHERE wait_id=$1) wait,
-              (SELECT lifecycle FROM core.tasks WHERE task_id=$2) task`,
-      [later.body['waitId'], resumeTask],
-    );
-    expect(after.rows).toEqual([{ wait: 'cancelled', task: 'cancelled' }]);
+    return await client.query<T>(sql, values);
   } finally {
-    await stack.stop();
+    await client.end();
   }
+}
+
+async function startEphemeralPostgres(name: string): Promise<void> {
+  await execFileAsync(dockerBin, ['rm', '-f', name]).catch(() => undefined);
+  const args = [
+    'run',
+    '-d',
+    '--rm',
+    '--name',
+    name,
+    '--cpus',
+    '1',
+    '--memory',
+    '1g',
+    '-p',
+    `127.0.0.1:${testPort}:5432`,
+    '-e',
+    'POSTGRES_USER=agentdb_local',
+    '-e',
+    'POSTGRES_PASSWORD=replace-me-local-only',
+    '-e',
+    'POSTGRES_DB=agentdb',
+    '-e',
+    'POSTGRES_INITDB_ARGS=--encoding=UTF8 --locale=C.UTF-8',
+    '-e',
+    'LANG=C.UTF-8',
+    '-e',
+    'LC_ALL=C.UTF-8',
+  ];
+  const extraLabel = process.env['AGENTDB_DOCKER_LABEL'];
+  if (extraLabel) args.push('--label', extraLabel);
+  args.push(pgImage, 'postgres', '-c', 'statement_timeout=30s', '-c', 'max_connections=50');
+  await execFileAsync(dockerBin, args);
+  const deadline = Date.now() + 45_000;
+  while (Date.now() < deadline) {
+    const ok = await superuser('SELECT 1')
+      .then(() => true)
+      .catch(() => false);
+    if (ok) return;
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
+  throw new Error(`PostgreSQL container ${name} did not become ready in time`);
+}
+
+type Actor = { scope: 'tenant' | 'platform'; tenantId?: string; principalId: string };
+const key = () => randomUUID();
+const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(value)).digest();
+
+describe('PG cases, tasks, waits, runs and the core.queue table', () => {
+  it('drives the 000400 commands and the dead-letter path on core.queue', async () => {
+    const name = `agentdb-case-queue-${randomUUID().slice(0, 8)}`;
+    const env = { ...process.env, [ROLE_CANARY_ENV]: CANARY };
+    let pool: pg.Pool | undefined;
+    try {
+      if (!external) await startEphemeralPostgres(name);
+      for (const sql of provisionRoleStatements(env)) await superuser(sql);
+      await superuser('GRANT CREATE ON DATABASE agentdb TO agentdb_owner;');
+      await runCoreMigrations(repoRoot, roleConfig('agentdb_migrator'), { mode: 'up' });
+      pool = new pg.Pool({ ...roleConfig('agentdb_api'), max: 4 });
+      pool.on('error', () => undefined);
+      const api = pool;
+
+      // Runs one command as agentdb_api inside a transaction carrying the GUC context.
+      const as = async <T = Record<string, unknown>>(
+        actor: Actor,
+        sql: string,
+        values: unknown[] = [],
+      ): Promise<T> => {
+        const client = await api.connect();
+        try {
+          await client.query('BEGIN');
+          await client.query(
+            `SELECT set_config('agentdb.scope', $1, true), set_config('agentdb.tenant_id', $2, true),
+                    set_config('agentdb.principal_id', $3, true), set_config('agentdb.request_id', $4, true)`,
+            [actor.scope, actor.tenantId ?? '', actor.principalId, randomUUID()],
+          );
+          const result = await client.query(sql, values);
+          await client.query('COMMIT');
+          const row = result.rows[0] as Record<string, unknown> | undefined;
+          return (row && Object.keys(row).length === 1 ? Object.values(row)[0] : result.rows) as T;
+        } catch (error) {
+          await client.query('ROLLBACK').catch(() => undefined);
+          throw error;
+        } finally {
+          client.release();
+        }
+      };
+      const fails = async (promise: Promise<unknown>, code: string) => {
+        await expect(promise).rejects.toMatchObject({ message: code });
+      };
+
+      // --- Schema: one queue, the frozen state set, dependants reference core.queue. ---
+      const specText = readFileSync(`${repoRoot}/${SPEC_FILE}`, 'utf8');
+      expect(specText.startsWith('-- ')).toBe(true);
+      expect(specText).toMatch(/^SET LOCAL check_function_bodies = off;$/m);
+      for (const forbidden of [
+        'FOR SHARE',
+        'request_contexts',
+        'rl_signals',
+        'component_versions',
+        'pgboss.',
+        'queue_name',
+        'work_items',
+        'processing_items',
+      ]) {
+        expect(specText.includes(forbidden), forbidden).toBe(false);
+      }
+      const schema = await superuser<{ name: string }>(
+        `SELECT to_regclass('core.work_items')::text AS work_items,
+                to_regclass('core.queue')::text AS queue,
+                (SELECT pg_get_constraintdef(oid) FROM pg_constraint
+                  WHERE conname = 'queue_state_check') AS states,
+                (SELECT array_agg(conrelid::regclass::text ORDER BY conrelid::regclass::text)
+                   FROM pg_constraint WHERE contype = 'f' AND confrelid = 'core.queue'::regclass
+                    AND conrelid <> 'core.queue'::regclass
+                    AND conrelid::regclass::text IN ('core.work_attempts', 'core.executions',
+                      'core.checkpoints')) AS dependants,
+                (SELECT pg_get_indexdef('core.queue_claim_idx'::regclass)) AS claim_index,
+                (SELECT count(*)::int FROM information_schema.columns
+                  WHERE table_schema = 'core' AND column_name = 'queue_name'
+                    AND table_name IN ('queue', 'work_attempts', 'executions', 'checkpoints',
+                      'waits', 'attention_items', 'runs', 'cases', 'tasks')) AS queue_name_columns`,
+      );
+      expect(schema.rows[0]).toEqual({
+        work_items: null,
+        queue: 'core.queue',
+        states:
+          "CHECK ((state = ANY (ARRAY['ready'::text, 'claimed'::text, 'held'::text, 'parked'::text, 'done'::text, 'dead'::text])))",
+        dependants: ['core.checkpoints', 'core.executions', 'core.work_attempts'],
+        claim_index:
+          "CREATE INDEX queue_claim_idx ON core.queue USING btree (definition_id, tenant_id, priority DESC, available_at) WHERE (state = 'ready'::text)",
+        queue_name_columns: 0,
+      });
+
+      // --- Fixture: two tenants, their principals and one deployed agent in tenant A. ---
+      const tenantA = randomUUID();
+      const tenantB = randomUUID();
+      const [ada, cam, admin, bev, agent] = [1, 2, 3, 4, 5].map(() => randomUUID()) as [
+        string,
+        string,
+        string,
+        string,
+        string,
+      ];
+      await superuser(
+        `INSERT INTO core.tenants (tenant_id, slug, display_name)
+           VALUES ($1, 'case-a', 'Case A'), ($2, 'case-b', 'Case B');
+         INSERT INTO core.workspaces (tenant_id, slug, display_name, is_default)
+           VALUES ($1, 'default', 'Default', true), ($2, 'default', 'Default', true);
+         INSERT INTO core.principals (principal_id, kind, display_name) VALUES
+           ($3, 'user', 'Ada'), ($4, 'user', 'Cam'), ($5, 'user', 'Admin'),
+           ($6, 'user', 'Bev'), ($7, 'agent', 'Agent');
+         INSERT INTO core.memberships (tenant_id, principal_id, role_name) VALUES
+           ($1, $3, 'member'), ($1, $4, 'member'), ($1, $5, 'tenant_admin'),
+           ($2, $6, 'member'), ($2, $6, 'tenant_admin')`.replace(
+          /\$(\d)/g,
+          (_, n) =>
+            [
+              '',
+              `'${tenantA}'`,
+              `'${tenantB}'`,
+              `'${ada}'`,
+              `'${cam}'`,
+              `'${admin}'`,
+              `'${bev}'`,
+              `'${agent}'`,
+            ][Number(n)]!,
+        ),
+      );
+      const definitionId = randomUUID();
+      const versionId = randomUUID();
+      const installationId = randomUUID();
+      const poolId = randomUUID();
+      const publisherId = randomUUID();
+      const columns = async (table: string) =>
+        (
+          await superuser<{ column_name: string }>(
+            `SELECT column_name FROM information_schema.columns
+              WHERE table_schema = 'core' AND table_name = $1`,
+            [table],
+          )
+        ).rows.map((row) => row.column_name);
+      // Seeds work whether or not the 000300 slice still carries routing names.
+      const withQueueName = (cols: string[], base: Record<string, unknown>) =>
+        cols.includes('queue_name') ? { ...base, queue_name: 'case-queue-agent' } : base;
+      const insert = async (table: string, row: Record<string, unknown>) => {
+        const keys = Object.keys(row);
+        await superuser(
+          `INSERT INTO core.${table} (${keys.join(', ')})
+           VALUES (${keys.map((_, i) => `$${i + 1}`).join(', ')})`,
+          Object.values(row),
+        );
+      };
+      await insert('publishers', {
+        tenant_id: tenantA,
+        publisher_id: publisherId,
+        slug: 'pub',
+        display_name: 'Pub',
+      });
+      await insert(
+        'agent_definitions',
+        withQueueName(await columns('agent_definitions'), {
+          tenant_id: tenantA,
+          definition_id: definitionId,
+          publisher_id: publisherId,
+          slug: 'case-agent',
+          display_name: 'Case agent',
+        }),
+      );
+      await insert('agent_versions', {
+        tenant_id: tenantA,
+        version_id: versionId,
+        definition_id: definitionId,
+        semantic_version: '1.0.0',
+        status: 'published',
+      });
+      await insert('agent_installations', {
+        tenant_id: tenantA,
+        installation_id: installationId,
+        definition_id: definitionId,
+        version_id: versionId,
+        principal_id: agent,
+      });
+      await insert('deployment_pools', {
+        tenant_id: tenantA,
+        pool_id: poolId,
+        slug: 'pool',
+        display_name: 'Pool',
+      });
+      await insert(
+        'agent_deployments',
+        withQueueName(await columns('agent_deployments'), {
+          tenant_id: tenantA,
+          definition_id: definitionId,
+          installation_id: installationId,
+          pool_id: poolId,
+        }),
+      );
+
+      const A = (principalId: string): Actor => ({
+        scope: 'tenant',
+        tenantId: tenantA,
+        principalId,
+      });
+      const B: Actor = { scope: 'tenant', tenantId: tenantB, principalId: bev };
+      const asAda = A(ada);
+      const asCam = A(cam);
+      const asAdmin = A(admin);
+
+      // --- Cases: the owner reads and transitions; another tenant and a non-owner get 404. ---
+      const caseId = randomUUID();
+      const createKey = key();
+      const opened = await as<Record<string, unknown>>(
+        asAda,
+        'SELECT core.cmd_create_case($1, $2, $3, $4)',
+        [caseId, 'Restore', createKey, hash(['case', 'Restore'])],
+      );
+      expect(opened).toMatchObject({ caseId, lifecycle: 'open', version: 1 });
+      expect(
+        await as(asAda, 'SELECT core.cmd_create_case($1, $2, $3, $4)', [
+          caseId,
+          'Restore',
+          createKey,
+          hash(['case', 'Restore']),
+        ]),
+      ).toEqual(opened);
+      await fails(
+        as(asAda, 'SELECT core.cmd_create_case($1, $2, $3, $4)', [
+          randomUUID(),
+          'Other',
+          createKey,
+          hash(['case', 'Other']),
+        ]),
+        'idempotency_conflict',
+      );
+      expect(await as(asAda, 'SELECT core.cmd_get_case($1)', [caseId])).toMatchObject({
+        caseId,
+        lifecycle: 'open',
+        version: 1,
+      });
+      await fails(as(B, 'SELECT core.cmd_get_case($1)', [caseId]), 'not_found');
+      await fails(as(asCam, 'SELECT core.cmd_get_case($1)', [caseId]), 'not_found');
+      const transition = (actor: Actor, version: number, lifecycle: string, k = key()) =>
+        as<Record<string, unknown>>(actor, 'SELECT core.cmd_transition_case($1, $2, $3, $4, $5)', [
+          caseId,
+          version,
+          lifecycle,
+          k,
+          hash([version, lifecycle]),
+        ]);
+      const transitionKey = key();
+      const waiting = await transition(asAda, 1, 'waiting', transitionKey);
+      expect(waiting).toMatchObject({ lifecycle: 'waiting', version: 2 });
+      expect(await transition(asAda, 1, 'waiting', transitionKey)).toEqual(waiting);
+      await fails(transition(asAda, 1, 'open'), 'version_conflict');
+      await fails(transition(B, 2, 'open'), 'not_found');
+      await fails(transition(asCam, 2, 'open'), 'not_found');
+      expect(await transition(asAda, 2, 'open')).toMatchObject({ lifecycle: 'open', version: 3 });
+      // Only members of the default workspace write cases; another tenant's member cannot
+      // add tasks to this case.
+      await fails(
+        as(
+          { scope: 'tenant', tenantId: tenantA, principalId: agent },
+          'SELECT core.cmd_create_case($1, $2, $3, $4)',
+          [randomUUID(), 'x', key(), hash('x')],
+        ),
+        'permission_denied',
+      );
+
+      // --- Tasks: a dependency blocks the successor until its predecessor completes. ---
+      const task = async (title: string, actor = asAda) => {
+        const id = randomUUID();
+        const created = await as<Record<string, unknown>>(
+          actor,
+          'SELECT core.cmd_create_task($1, $2, $3, $4, $5, $6)',
+          [id, caseId, title, null, key(), hash(title)],
+        );
+        expect(created).toMatchObject({ caseId, taskId: id, lifecycle: 'ready', required: true });
+        return id;
+      };
+      const first = await task('first');
+      const second = await task('second');
+      await fails(task('foreign', B), 'not_found');
+      await fails(task('not owner', asCam), 'not_found');
+      const depend = (actor: Actor, succ: string, pred: string, condition: string | null = null) =>
+        as<Record<string, unknown>>(
+          actor,
+          'SELECT core.cmd_add_task_dependency($1, $2, $3, $4, $5, $6)',
+          [randomUUID(), succ, pred, condition, key(), hash([succ, pred])],
+        );
+      expect(await depend(asAda, second, first, 'completed')).toMatchObject({
+        predecessorId: first,
+        successorId: second,
+        condition: 'completed',
+      });
+      await fails(depend(asAda, first, second), 'validation_failed');
+      await fails(depend(B, second, first), 'not_found');
+      const assigned = await as<Record<string, unknown>>(
+        asAda,
+        'SELECT core.cmd_assign_task($1, $2, $3, $4, $5)',
+        [randomUUID(), first, cam, key(), hash(['assign', cam])],
+      );
+      expect(assigned).toMatchObject({ taskId: first, principalId: cam });
+      await fails(
+        as(asAda, 'SELECT core.cmd_assign_task($1, $2, $3, $4, $5)', [
+          randomUUID(),
+          first,
+          bev,
+          key(),
+          hash(['assign', bev]),
+        ]),
+        'validation_failed',
+      );
+      await fails(
+        as(B, 'SELECT core.cmd_assign_task($1, $2, $3, $4, $5)', [
+          randomUUID(),
+          first,
+          cam,
+          key(),
+          hash(['assign', cam]),
+        ]),
+        'not_found',
+      );
+      const move = (taskId: string, version: number, lifecycle: string, actor = asAda) =>
+        as<Record<string, unknown>>(actor, 'SELECT core.cmd_transition_task($1, $2, $3, $4, $5)', [
+          taskId,
+          version,
+          lifecycle,
+          key(),
+          hash([taskId, version, lifecycle]),
+        ]);
+      await fails(move(second, 2, 'ready'), 'invalid_transition');
+      await fails(move(first, 1, 'in_progress', B), 'not_found');
+      expect(await move(first, 1, 'in_progress')).toMatchObject({
+        lifecycle: 'in_progress',
+        version: 2,
+      });
+      expect(await move(first, 2, 'completed')).toMatchObject({
+        lifecycle: 'completed',
+        version: 3,
+      });
+      const graph = await as<Record<string, unknown>>(asAda, 'SELECT core.cmd_get_case_graph($1)', [
+        caseId,
+      ]);
+      expect(graph['nodes']).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ nodeId: `task:${second}`, lifecycle: 'ready' }),
+          expect.objectContaining({ nodeId: `participant:${ada}`, summary: 'owner' }),
+        ]),
+      );
+      await fails(as(B, 'SELECT core.cmd_get_case_graph($1)', [caseId]), 'not_found');
+
+      // --- Waits and attention gate completion; settling them clears the gate. ---
+      const wait = (
+        actor: Actor,
+        kind: string,
+        extra: { task?: string; due?: string; mandatory?: boolean } = {},
+      ) =>
+        as<Record<string, unknown>>(
+          actor,
+          'SELECT core.cmd_create_wait($1, $2, $3, $4, $5, $6, $7, $8)',
+          [
+            randomUUID(),
+            caseId,
+            extra.task ?? null,
+            kind,
+            extra.due ?? null,
+            extra.mandatory ?? null,
+            key(),
+            hash(kind),
+          ],
+        );
+      const human = await wait(asAda, 'human');
+      expect(human).toMatchObject({ caseId, kind: 'human', mandatory: true, lifecycle: 'pending' });
+      await fails(wait(asAda, 'time'), 'validation_failed');
+      await fails(wait(B, 'human'), 'not_found');
+      const timer = await wait(asAda, 'time', {
+        due: '2099-01-01T00:00:00.000Z',
+        mandatory: false,
+      });
+      expect(timer).toMatchObject({
+        kind: 'time',
+        dueAt: '2099-01-01T00:00:00.000Z',
+        mandatory: false,
+      });
+      const attentionId = randomUUID();
+      expect(
+        await as(asAda, 'SELECT core.cmd_request_attention($1, $2, $3, $4, $5)', [
+          attentionId,
+          caseId,
+          'check',
+          key(),
+          hash('check'),
+        ]),
+      ).toMatchObject({ attentionId, lifecycle: 'open' });
+      await fails(
+        as(B, 'SELECT core.cmd_request_attention($1, $2, $3, $4, $5)', [
+          randomUUID(),
+          caseId,
+          'x',
+          key(),
+          hash('x'),
+        ]),
+        'not_found',
+      );
+      const current = async () =>
+        Number(
+          (await as<Record<string, unknown>>(asAda, 'SELECT core.cmd_get_case($1)', [caseId]))[
+            'version'
+          ],
+        );
+      expect(await move(second, 3, 'in_progress')).toMatchObject({ version: 4 });
+      expect(await move(second, 4, 'completed')).toMatchObject({ version: 5 });
+      const complete = async (actor: Actor) =>
+        as<Record<string, unknown>>(actor, 'SELECT core.cmd_complete_case($1, $2, $3, $4)', [
+          caseId,
+          await current(),
+          key(),
+          hash('complete'),
+        ]);
+      await fails(complete(asAda), 'completion_requirements_unmet');
+      const finish = (actor: Actor, waitId: unknown, lifecycle: string) =>
+        as<Record<string, unknown>>(actor, 'SELECT core.cmd_finish_wait($1, $2, $3, $4)', [
+          waitId,
+          lifecycle,
+          key(),
+          hash(lifecycle),
+        ]);
+      await fails(finish(B, human['waitId'], 'satisfied'), 'not_found');
+      expect(await finish(asAda, human['waitId'], 'satisfied')).toMatchObject({
+        lifecycle: 'satisfied',
+      });
+      await fails(finish(asAda, human['waitId'], 'cancelled'), 'invalid_transition');
+      expect(await finish(asAda, timer['waitId'], 'cancelled')).toMatchObject({
+        lifecycle: 'cancelled',
+      });
+      await fails(
+        as(B, 'SELECT core.cmd_resolve_attention($1, $2, $3)', [attentionId, key(), hash('r')]),
+        'not_found',
+      );
+      expect(
+        await as(asAda, 'SELECT core.cmd_resolve_attention($1, $2, $3)', [
+          attentionId,
+          key(),
+          hash('r'),
+        ]),
+      ).toMatchObject({ lifecycle: 'resolved' });
+      const completed = await complete(asAda);
+      expect(completed).toMatchObject({ lifecycle: 'completed', outcome: 'completed' });
+      const reopen = (actor: Actor, version: unknown) =>
+        as<Record<string, unknown>>(actor, 'SELECT core.cmd_reopen_case($1, $2, $3, $4)', [
+          caseId,
+          version,
+          key(),
+          hash('reopen'),
+        ]);
+      const reopened = await reopen(asAda, completed['version']);
+      expect(reopened).toMatchObject({
+        lifecycle: 'open',
+        priorOutcome: 'completed',
+        outcome: null,
+      });
+      await fails(reopen(B, reopened['version']), 'not_found');
+
+      // --- Timelines: the owner reads the case; only a tenant admin reads the tenant. ---
+      const timeline = await as<{ items: Array<{ typeKey: string }> }>(
+        asAda,
+        "SELECT core.cmd_get_authorized_timeline('case', $1)",
+        [caseId],
+      );
+      expect(timeline.items.map((item) => item.typeKey)).toEqual(
+        expect.arrayContaining([
+          'case.created',
+          'case.transitioned',
+          'task.created',
+          'task.unblocked',
+          'wait.satisfied',
+          'attention.resolved',
+          'case.completed',
+          'case.reopened',
+        ]),
+      );
+      await fails(
+        as(B, "SELECT core.cmd_get_authorized_timeline('case', $1)", [caseId]),
+        'not_found',
+      );
+      const taskTimeline = await as<{ items: unknown[] }>(
+        asAda,
+        "SELECT core.cmd_get_authorized_timeline('task', $1)",
+        [first],
+      );
+      expect(taskTimeline.items.length).toBeGreaterThan(0);
+      const tenantTimeline = await as<Record<string, unknown>>(
+        asAdmin,
+        "SELECT core.cmd_get_authorized_timeline('tenant', NULL, 2)",
+      );
+      expect(tenantTimeline).toMatchObject({ scopeKind: 'tenant', scopeId: tenantA });
+      expect(tenantTimeline['items']).toHaveLength(2);
+      expect(tenantTimeline['after']).toEqual(expect.any(String));
+      await fails(
+        as(asAda, "SELECT core.cmd_get_authorized_timeline('tenant', NULL)"),
+        'not_found',
+      );
+
+      // --- Admission: a query on a ready case task inserts one kind='work' root row. ---
+      const resumeTask = await task('resume');
+      const accept = (
+        actor: Actor,
+        run: string,
+        item: string,
+        text: string,
+        caseTask?: [string, string],
+      ) =>
+        as<Record<string, unknown>>(
+          actor,
+          'SELECT core.cmd_accept_query($1, $2, $3, $4, NULL, $5, $6, $7, $8, $9, $10, NULL)',
+          [
+            run,
+            item,
+            randomUUID(),
+            randomUUID(),
+            text,
+            installationId,
+            key(),
+            hash(text),
+            caseTask?.[0] ?? null,
+            caseTask?.[1] ?? null,
+          ],
+        );
+      const resumeRun = randomUUID();
+      const resumeItem = randomUUID();
+      const admitted = await accept(asAda, resumeRun, resumeItem, 'resume', [caseId, resumeTask]);
+      expect(admitted).toMatchObject({
+        runId: resumeRun,
+        status: 'queued',
+        itemId: resumeItem,
+        rootItemId: resumeItem,
+        parentShape: 'run_plus_task',
+      });
+      await fails(
+        accept(B, randomUUID(), randomUUID(), 'foreign', [caseId, resumeTask]),
+        'not_found',
+      );
+      await fails(
+        accept(asAda, randomUUID(), randomUUID(), 'half', [caseId, null as never]),
+        'validation_failed',
+      );
+      const row = async (item: string) =>
+        (
+          await superuser(
+            `SELECT kind, state, generation, attempt_count, definition_id, installation_id, root_item_id,
+                    parent_item_id, case_id, task_id, run_id, dead_reason, dead_at IS NOT NULL AS dead,
+                    discarded_at IS NOT NULL AS discarded, payload ? 'input' AS has_input
+               FROM core.queue WHERE item_id = $1`,
+            [item],
+          )
+        ).rows[0];
+      expect(await row(resumeItem)).toMatchObject({
+        kind: 'work',
+        state: 'ready',
+        generation: 1,
+        attempt_count: 0,
+        definition_id: definitionId,
+        installation_id: installationId,
+        root_item_id: resumeItem,
+        parent_item_id: null,
+        case_id: caseId,
+        task_id: resumeTask,
+        run_id: resumeRun,
+        has_input: true,
+      });
+
+      // Expired timer waits: a due timer expires when a resume reads the wait set.
+      const dueTimer = await wait(asAda, 'time', { due: '2000-01-01T00:00:00.000Z' });
+
+      // --- Resume: parked work continues only after its mandatory wait is settled. ---
+      // The worker path (claim, execution, checkpoint, park) belongs to 20261218000450;
+      // its end state is written here directly.
+      const attemptId = randomUUID();
+      const executionId = randomUUID();
+      const checkpointId = randomUUID();
+      await superuser(
+        `INSERT INTO core.work_attempts (tenant_id, attempt_id, item_id, run_id, generation,
+             attempt_token_sha256, lifecycle, lease_expires_at, finished_at)
+           VALUES ($1, $2, $3, $4, 1, sha256('token'::bytea), 'parked', now(), now());
+         INSERT INTO core.executions (tenant_id, execution_id, run_id, item_id, attempt_id, generation, status)
+           VALUES ($1, $5, $4, $3, $2, 1, 'parked');
+         INSERT INTO core.checkpoints (tenant_id, checkpoint_id, run_id, item_id, attempt_id, execution_id,
+             generation, state, state_sha256)
+           VALUES ($1, $6, $4, $3, $2, $5, 1, '{"format":"agentdb.checkpoint.v2"}', sha256('cp'::bytea));
+         UPDATE core.queue SET state = 'parked', attempt_count = 1,
+             payload = payload || jsonb_build_object('resume', jsonb_build_object(
+               'checkpointId', $6::text, 'priorExecutionId', $5::text))
+           WHERE tenant_id = $1 AND item_id = $3;
+         UPDATE core.runs SET lifecycle = 'waiting' WHERE tenant_id = $1 AND run_id = $4;
+         UPDATE core.tasks SET lifecycle = 'running' WHERE tenant_id = $1 AND task_id = $7;`.replace(
+          /\$(\d)/g,
+          (_, n) =>
+            [
+              '',
+              `'${tenantA}'`,
+              `'${attemptId}'`,
+              `'${resumeItem}'`,
+              `'${resumeRun}'`,
+              `'${executionId}'`,
+              `'${checkpointId}'`,
+              `'${resumeTask}'`,
+            ][Number(n)]!,
+        ),
+      );
+      const gate = await wait(asAda, 'api', { task: resumeTask });
+      const resume = (actor: Actor, item = randomUUID()) =>
+        as<Record<string, unknown>>(actor, 'SELECT core.cmd_resume_task($1, $2, $3, $4)', [
+          item,
+          resumeTask,
+          key(),
+          hash('resume'),
+        ]);
+      await fails(resume(asAda), 'completion_requirements_unmet');
+      await finish(asAda, gate['waitId'], 'satisfied');
+      await fails(resume(B), 'not_found');
+      const continuation = randomUUID();
+      const resumed = await resume(asAda, continuation);
+      expect(resumed).toMatchObject({
+        itemId: continuation,
+        generation: 2,
+        supersedesItemId: resumeItem,
+        rootItemId: resumeItem,
+        checkpointId,
+        priorExecutionId: executionId,
+      });
+      expect(await row(resumeItem)).toMatchObject({ state: 'done' });
+      expect(await row(continuation)).toMatchObject({
+        kind: 'work',
+        state: 'ready',
+        generation: 2,
+        parent_item_id: resumeItem,
+        root_item_id: resumeItem,
+        run_id: resumeRun,
+      });
+      // The due timer expired during the resume, and nothing is left to resume.
+      const expired = await superuser('SELECT status FROM core.waits WHERE wait_id = $1', [
+        dueTimer['waitId'],
+      ]);
+      expect(expired.rows).toEqual([{ status: 'expired' }]);
+      await fails(resume(asAda), 'validation_failed');
+
+      // --- Run cancellation: the submitter cancels; unfinished queue rows close as done. ---
+      const runId = randomUUID();
+      const runItem = randomUUID();
+      await accept(asAda, runId, runItem, 'run');
+      const cancelRun = (actor: Actor, version: number) =>
+        as<Record<string, unknown>>(actor, 'SELECT core.cmd_cancel_run($1, $2, $3, $4)', [
+          runId,
+          version,
+          key(),
+          hash('cancel'),
+        ]);
+      await fails(cancelRun(asCam, 1), 'not_found');
+      await fails(cancelRun(B, 1), 'not_found');
+      await fails(cancelRun(asAda, 7), 'version_conflict');
+      expect(await cancelRun(asAda, 1)).toMatchObject({
+        runId,
+        lifecycle: 'cancelled',
+        version: 2,
+      });
+      expect(await row(runItem)).toMatchObject({ state: 'done' });
+      const runTimeline = await as<{ items: Array<{ typeKey: string }> }>(
+        asAda,
+        "SELECT core.cmd_get_authorized_timeline('run', $1)",
+        [runId],
+      );
+      expect(runTimeline.items.map((item) => item.typeKey)).toEqual(
+        expect.arrayContaining(['run.accepted', 'run.cancelled']),
+      );
+      await fails(
+        as(asCam, "SELECT core.cmd_get_authorized_timeline('run', $1)", [runId]),
+        'not_found',
+      );
+
+      // --- Dead letter: list, redrive (new generation, attempts reset, audited), discard. ---
+      const deadItem = randomUUID();
+      await accept(asAda, randomUUID(), deadItem, 'dead');
+      const nextItem = randomUUID();
+      await accept(asAda, randomUUID(), nextItem, 'next');
+      // Exhaustion is the worker path's (000450); its end state is written directly.
+      await superuser(
+        `UPDATE core.queue SET state = 'dead', attempt_count = max_attempts,
+            dead_reason = 'attempts_exhausted', dead_at = now() WHERE item_id = $1`,
+        [deadItem],
+      );
+      // A dead row without a reason, or a held row without a reason, is refused.
+      await expect(
+        superuser(`UPDATE core.queue SET dead_reason = NULL WHERE item_id = $1`, [deadItem]),
+      ).rejects.toThrow(/queue_dead_check/);
+      await expect(
+        superuser(`UPDATE core.queue SET state = 'held' WHERE item_id = $1`, [nextItem]),
+      ).rejects.toThrow(/queue_hold_check/);
+      const listDead = (actor: Actor, definition: string | null = null) =>
+        as<{ items: Array<Record<string, unknown>> }>(
+          actor,
+          'SELECT core.cmd_list_dead_queue_items($1)',
+          [definition],
+        );
+      const listed = await listDead(asAdmin);
+      expect(listed.items).toEqual([
+        expect.objectContaining({
+          itemId: deadItem,
+          state: 'dead',
+          deadReason: 'attempts_exhausted',
+          attemptCount: 5,
+          generation: 1,
+          definitionId,
+        }),
+      ]);
+      expect((await listDead(asAdmin, definitionId)).items).toHaveLength(1);
+      expect((await listDead(asAdmin, randomUUID())).items).toEqual([]);
+      expect(
+        (await listDead({ scope: 'tenant', tenantId: tenantB, principalId: bev })).items,
+      ).toEqual([]);
+      await fails(listDead(asAda), 'not_found');
+      // The dead row does not block the row behind it: it is still ready to claim.
+      expect(await row(nextItem)).toMatchObject({ state: 'ready' });
+
+      const redrive = (actor: Actor, item: string, reason: string | null, k = key()) =>
+        as<Record<string, unknown>>(actor, 'SELECT core.cmd_redrive_queue_item($1, $2, $3, $4)', [
+          item,
+          reason,
+          k,
+          hash(['redrive', item, reason]),
+        ]);
+      await fails(redrive(asAda, deadItem, 'retry'), 'not_found');
+      await fails(redrive(B, deadItem, 'retry'), 'not_found');
+      await fails(redrive(asAdmin, deadItem, null), 'validation_failed');
+      await fails(redrive(asAdmin, deadItem, '  '), 'validation_failed');
+      const redriveKey = key();
+      const redriven = await redrive(asAdmin, deadItem, 'upstream fixed', redriveKey);
+      expect(redriven).toMatchObject({
+        itemId: deadItem,
+        state: 'ready',
+        generation: 2,
+        attemptCount: 0,
+      });
+      expect(redriven).not.toHaveProperty('deadReason');
+      expect(await redrive(asAdmin, deadItem, 'upstream fixed', redriveKey)).toEqual(redriven);
+      expect(await row(deadItem)).toMatchObject({
+        state: 'ready',
+        generation: 2,
+        attempt_count: 0,
+        dead_reason: null,
+        dead: false,
+      });
+      expect((await listDead(asAdmin)).items).toEqual([]);
+      await fails(redrive(asAdmin, deadItem, 'again'), 'not_found');
+      const audit = await superuser(
+        `SELECT event_type, actor_principal_id, payload->>'reason' AS reason, (payload->>'generation')::int AS generation
+           FROM core.events WHERE work_item_id = $1 AND event_type IN ('queue.redriven', 'queue.discarded')
+          ORDER BY seq`,
+        [deadItem],
+      );
+      expect(audit.rows).toEqual([
+        {
+          event_type: 'queue.redriven',
+          actor_principal_id: admin,
+          reason: 'upstream fixed',
+          generation: 2,
+        },
+      ]);
+
+      // A platform operator redrives too, acting in the row's tenant.
+      await superuser(
+        `UPDATE core.queue SET state = 'dead', attempt_count = max_attempts,
+            dead_reason = 'poison_payload', dead_at = now() WHERE item_id = $1`,
+        [deadItem],
+      );
+      const operator = randomUUID();
+      await superuser(
+        `INSERT INTO core.principals (principal_id, kind, display_name) VALUES ($1, 'platform_admin', 'Op')`,
+        [operator],
+      );
+      expect(
+        await redrive({ scope: 'platform', principalId: operator }, deadItem, 'operator retry'),
+      ).toMatchObject({ itemId: deadItem, state: 'ready', generation: 3, attemptCount: 0 });
+
+      // Discard closes a dead row for good; it can then be neither listed nor redriven.
+      await superuser(
+        `UPDATE core.queue SET state = 'dead', attempt_count = max_attempts,
+            dead_reason = 'poison_payload', dead_at = now() WHERE item_id = $1`,
+        [deadItem],
+      );
+      const discard = (actor: Actor, reason: string | null) =>
+        as<Record<string, unknown>>(actor, 'SELECT core.cmd_discard_queue_item($1, $2, $3, $4)', [
+          deadItem,
+          reason,
+          key(),
+          hash(['discard', reason]),
+        ]);
+      await fails(discard(asAda, 'drop'), 'not_found');
+      await fails(discard(asAdmin, null), 'validation_failed');
+      const discarded = await discard(asAdmin, 'bad input');
+      expect(discarded).toMatchObject({
+        itemId: deadItem,
+        state: 'dead',
+        deadReason: 'poison_payload',
+      });
+      expect(discarded['discardedAt']).toEqual(expect.any(String));
+      expect(await row(deadItem)).toMatchObject({ state: 'dead', discarded: true });
+      expect((await listDead(asAdmin)).items).toEqual([]);
+      await fails(redrive(asAdmin, deadItem, 'retry'), 'not_found');
+      await fails(discard(asAdmin, 'twice'), 'not_found');
+      const discardAudit = await superuser(
+        `SELECT payload->>'reason' AS reason, payload->>'deadReason' AS dead_reason
+           FROM core.events WHERE work_item_id = $1 AND event_type = 'queue.discarded'`,
+        [deadItem],
+      );
+      expect(discardAudit.rows).toEqual([{ reason: 'bad input', dead_reason: 'poison_payload' }]);
+
+      // --- queue_stats: count and oldest-ready age per (tenant, definition, state). ---
+      await superuser(
+        `UPDATE core.queue SET available_at = now() - interval '90 seconds' WHERE item_id = $1`,
+        [nextItem],
+      );
+      const stats = await as<Array<Record<string, unknown>>>(
+        asAda,
+        `SELECT tenant_id, definition_id, state, item_count::int AS item_count,
+                oldest_ready_age_seconds >= 90 AS old_enough, oldest_ready_age_seconds IS NULL AS no_age
+           FROM core.queue_stats ORDER BY state`,
+      );
+      expect(stats).toEqual([
+        {
+          tenant_id: tenantA,
+          definition_id: definitionId,
+          state: 'done',
+          item_count: 2,
+          old_enough: null,
+          no_age: true,
+        },
+        {
+          tenant_id: tenantA,
+          definition_id: definitionId,
+          state: 'ready',
+          item_count: 2,
+          old_enough: true,
+          no_age: false,
+        },
+      ]);
+      expect(await as(B, 'SELECT count(*)::int AS n FROM core.queue_stats')).toBe(0);
+
+      // --- Case cancellation propagates to its open waits, tasks, queue rows and runs. ---
+      const later = await wait(asAda, 'human');
+      const cancel = async (actor: Actor) =>
+        as<Record<string, unknown>>(actor, 'SELECT core.cmd_cancel_case($1, $2, $3, $4)', [
+          caseId,
+          await current(),
+          key(),
+          hash('cancel'),
+        ]);
+      await fails(cancel(B), 'not_found');
+      expect(await cancel(asAda)).toMatchObject({ lifecycle: 'cancelled', outcome: 'cancelled' });
+      const after = await superuser(
+        `SELECT (SELECT status FROM core.waits WHERE wait_id = $1) AS wait,
+                (SELECT lifecycle FROM core.tasks WHERE task_id = $2) AS task,
+                (SELECT state FROM core.queue WHERE item_id = $3) AS item,
+                (SELECT lifecycle FROM core.runs WHERE run_id = $4) AS run`,
+        [later['waitId'], resumeTask, continuation, resumeRun],
+      );
+      expect(after.rows).toEqual([
+        { wait: 'cancelled', task: 'cancelled', item: 'done', run: 'cancelled' },
+      ]);
+      const propagated = await superuser(
+        `SELECT payload->'dispositions' AS d FROM core.events
+          WHERE case_id = $1 AND event_type = 'case.cancellation.propagated'`,
+        [caseId],
+      );
+      expect(propagated.rows[0]?.d).toMatchObject({
+        waitsCancelled: 1,
+        workCancelled: 1,
+        runsCancelled: 1,
+      });
+
+      // The runtime role cannot call the private helpers.
+      await expect(as(asAda, 'SELECT core.require_queue_admin()')).rejects.toThrow(
+        /permission denied/,
+      );
+    } finally {
+      await pool?.end().catch(() => undefined);
+      if (!external) await execFileAsync(dockerBin, ['rm', '-f', name]).catch(() => undefined);
+    }
+  }, 240_000);
 });
