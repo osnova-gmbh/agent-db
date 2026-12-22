@@ -1,115 +1,63 @@
--- Baseline 4: cases, case intakes, tasks, attributed runs, the single core.queue table,
--- generation-fenced work attempts, executions, predicate-capable waits, attention items
--- and checkpoints, with the case, task, wait, attention, resume, timeline, admission and
--- dead-letter commands.
---
--- One queue for the whole database: core.queue holds every unit of work (kind 'work') and
--- every admitted intake (kind 'intake'). tenant_id is the row-security boundary and
--- definition_id says which installed agent may take a row; there are no queue names.
--- Worker claim, park and delivery live in 20261218000450; intake processing in 000500.
 SET LOCAL check_function_bodies = off;
-
 CREATE TABLE core.cases (
   tenant_id uuid NOT NULL REFERENCES core.tenants (tenant_id),
-  case_id uuid NOT NULL DEFAULT gen_random_uuid(),
-  workspace_id uuid,
+  case_id uuid NOT NULL DEFAULT gen_random_uuid(), workspace_id uuid,
   owner_principal_id uuid REFERENCES core.principals (principal_id),
-  object_type text NOT NULL DEFAULT 'generic',
-  object_id text,
-  external_key text,
-  title text NOT NULL,
-  lifecycle text NOT NULL DEFAULT 'open',
-  outcome text,
-  prior_outcome text,
-  completion_policy_version integer NOT NULL DEFAULT 1,
-  priority integer NOT NULL DEFAULT 100,
-  metadata jsonb NOT NULL DEFAULT '{}'::jsonb,
-  version bigint NOT NULL DEFAULT 1,
+  object_type text NOT NULL DEFAULT 'generic', object_id text, external_key text,
+  title text NOT NULL, lifecycle text NOT NULL DEFAULT 'open', outcome text, prior_outcome text,
+  completion_policy_version integer NOT NULL DEFAULT 1, priority integer NOT NULL DEFAULT 100,
+  metadata jsonb NOT NULL DEFAULT '{}'::jsonb, version bigint NOT NULL DEFAULT 1,
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  closed_at timestamptz,
+  updated_at timestamptz NOT NULL DEFAULT clock_timestamp(), closed_at timestamptz,
   PRIMARY KEY (tenant_id, case_id),
   FOREIGN KEY (tenant_id, workspace_id) REFERENCES core.workspaces (tenant_id, workspace_id),
-  CONSTRAINT cases_object_type_check
-    CHECK (object_type = lower(btrim(object_type)) AND object_type ~ '^[a-z][a-z0-9._-]{0,127}$'),
+  CONSTRAINT cases_object_type_check CHECK (object_type = lower(btrim(object_type)) AND object_type ~ '^[a-z][a-z0-9._-]{0,127}$'),
   CONSTRAINT cases_title_check CHECK (char_length(btrim(title)) BETWEEN 1 AND 512),
-  CONSTRAINT cases_lifecycle_check
-    CHECK (lifecycle IN ('open', 'in_progress', 'waiting', 'resolved', 'closed', 'cancelled')),
+  CONSTRAINT cases_lifecycle_check CHECK (lifecycle IN ('open', 'in_progress', 'waiting', 'resolved', 'closed', 'cancelled')),
   CONSTRAINT cases_outcome_check CHECK (outcome IS NULL OR outcome IN ('completed', 'cancelled')),
-  CONSTRAINT cases_prior_outcome_check
-    CHECK (prior_outcome IS NULL OR prior_outcome IN ('completed', 'cancelled')),
+  CONSTRAINT cases_prior_outcome_check CHECK (prior_outcome IS NULL OR prior_outcome IN ('completed', 'cancelled')),
   CONSTRAINT cases_metadata_check CHECK (jsonb_typeof(metadata) = 'object'),
   CONSTRAINT cases_version_check CHECK (version >= 1)
 );
-CREATE UNIQUE INDEX cases_external_key_uidx
-  ON core.cases (tenant_id, external_key)
-  WHERE external_key IS NOT NULL;
-CREATE INDEX cases_object_ref_idx
-  ON core.cases (tenant_id, object_type, object_id)
-  WHERE object_id IS NOT NULL;
-CREATE INDEX cases_lifecycle_idx
-  ON core.cases (tenant_id, lifecycle, updated_at DESC);
+CREATE UNIQUE INDEX cases_external_key_uidx ON core.cases (tenant_id, external_key) WHERE external_key IS NOT NULL;
+CREATE INDEX cases_object_ref_idx ON core.cases (tenant_id, object_type, object_id) WHERE object_id IS NOT NULL;
+CREATE INDEX cases_lifecycle_idx ON core.cases (tenant_id, lifecycle, updated_at DESC);
 ALTER TABLE core.cases OWNER TO agentdb_owner;
-REVOKE ALL ON TABLE core.cases FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE ON TABLE core.cases TO agentdb_api, agentdb_coordinator;
 SELECT core.apply_forced_rls('core.cases');
-CREATE POLICY cases_isolation ON core.cases
-  USING (core.tenant_visible(tenant_id))
+CREATE POLICY cases_isolation ON core.cases USING (core.tenant_visible(tenant_id))
   WITH CHECK (core.tenant_visible(tenant_id));
-
 CREATE TABLE core.case_intakes (
   tenant_id uuid NOT NULL REFERENCES core.tenants (tenant_id),
-  intake_id uuid NOT NULL DEFAULT gen_random_uuid(),
-  case_id uuid,
-  source_kind text NOT NULL,
-  source_key text NOT NULL,
-  payload jsonb NOT NULL DEFAULT '{}'::jsonb,
-  payload_sha256 bytea NOT NULL,
-  status text NOT NULL DEFAULT 'received',
-  received_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  accepted_at timestamptz,
-  PRIMARY KEY (tenant_id, intake_id),
-  UNIQUE (tenant_id, source_kind, source_key),
+  intake_id uuid NOT NULL DEFAULT gen_random_uuid(), case_id uuid, source_kind text NOT NULL,
+  source_key text NOT NULL, payload jsonb NOT NULL DEFAULT '{}'::jsonb,
+  payload_sha256 bytea NOT NULL, status text NOT NULL DEFAULT 'received',
+  received_at timestamptz NOT NULL DEFAULT clock_timestamp(), accepted_at timestamptz,
+  PRIMARY KEY (tenant_id, intake_id), UNIQUE (tenant_id, source_kind, source_key),
   FOREIGN KEY (tenant_id, case_id) REFERENCES core.cases (tenant_id, case_id),
-  CONSTRAINT case_intakes_source_kind_check
-    CHECK (char_length(btrim(source_kind)) BETWEEN 1 AND 128),
-  CONSTRAINT case_intakes_source_key_check
-    CHECK (char_length(btrim(source_key)) BETWEEN 1 AND 256),
+  CONSTRAINT case_intakes_source_kind_check CHECK (char_length(btrim(source_kind)) BETWEEN 1 AND 128),
+  CONSTRAINT case_intakes_source_key_check CHECK (char_length(btrim(source_key)) BETWEEN 1 AND 256),
   CONSTRAINT case_intakes_payload_check CHECK (jsonb_typeof(payload) = 'object'),
   CONSTRAINT case_intakes_sha256_check CHECK (octet_length(payload_sha256) = 32),
-  CONSTRAINT case_intakes_status_check
-    CHECK (status IN ('received', 'accepted', 'rejected', 'deduplicated'))
+  CONSTRAINT case_intakes_status_check CHECK (status IN ('received', 'accepted', 'rejected', 'deduplicated'))
 );
 ALTER TABLE core.case_intakes OWNER TO agentdb_owner;
-REVOKE ALL ON TABLE core.case_intakes FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE ON TABLE core.case_intakes TO agentdb_api, agentdb_coordinator;
 SELECT core.apply_forced_rls('core.case_intakes');
-CREATE POLICY case_intakes_isolation ON core.case_intakes
-  USING (core.tenant_visible(tenant_id))
+CREATE POLICY case_intakes_isolation ON core.case_intakes USING (core.tenant_visible(tenant_id))
   WITH CHECK (core.tenant_visible(tenant_id));
-
 CREATE TABLE core.tasks (
   tenant_id uuid NOT NULL REFERENCES core.tenants (tenant_id),
-  task_id uuid NOT NULL DEFAULT gen_random_uuid(),
-  case_id uuid NOT NULL,
-  parent_task_id uuid,
-  title text NOT NULL,
-  task_type text NOT NULL DEFAULT 'work',
-  lifecycle text NOT NULL DEFAULT 'pending',
-  required boolean NOT NULL DEFAULT true,
+  task_id uuid NOT NULL DEFAULT gen_random_uuid(), case_id uuid NOT NULL, parent_task_id uuid,
+  title text NOT NULL, task_type text NOT NULL DEFAULT 'work',
+  lifecycle text NOT NULL DEFAULT 'pending', required boolean NOT NULL DEFAULT true,
   dependency_condition jsonb NOT NULL DEFAULT '{}'::jsonb,
-  input jsonb NOT NULL DEFAULT '{}'::jsonb,
-  output jsonb,
-  version bigint NOT NULL DEFAULT 1,
+  input jsonb NOT NULL DEFAULT '{}'::jsonb, output jsonb, version bigint NOT NULL DEFAULT 1,
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  settled_at timestamptz,
+  updated_at timestamptz NOT NULL DEFAULT clock_timestamp(), settled_at timestamptz,
   PRIMARY KEY (tenant_id, task_id),
   FOREIGN KEY (tenant_id, case_id) REFERENCES core.cases (tenant_id, case_id),
   FOREIGN KEY (tenant_id, parent_task_id) REFERENCES core.tasks (tenant_id, task_id),
   CONSTRAINT tasks_title_check CHECK (char_length(btrim(title)) BETWEEN 1 AND 512),
-  CONSTRAINT tasks_lifecycle_check
-    CHECK (lifecycle IN ('pending', 'ready', 'running', 'waiting', 'succeeded', 'failed', 'cancelled')),
+  CONSTRAINT tasks_lifecycle_check CHECK (lifecycle IN ('pending', 'ready', 'running', 'waiting', 'succeeded', 'failed', 'cancelled')),
   CONSTRAINT tasks_dependency_check CHECK (jsonb_typeof(dependency_condition) = 'object'),
   CONSTRAINT tasks_input_check CHECK (jsonb_typeof(input) = 'object'),
   CONSTRAINT tasks_output_check CHECK (output IS NULL OR jsonb_typeof(output) = 'object'),
@@ -117,43 +65,27 @@ CREATE TABLE core.tasks (
 );
 CREATE INDEX tasks_case_lifecycle_idx ON core.tasks (tenant_id, case_id, lifecycle);
 ALTER TABLE core.tasks OWNER TO agentdb_owner;
-REVOKE ALL ON TABLE core.tasks FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE ON TABLE core.tasks TO agentdb_api, agentdb_coordinator;
 SELECT core.apply_forced_rls('core.tasks');
-CREATE POLICY tasks_isolation ON core.tasks
-  USING (core.tenant_visible(tenant_id))
+CREATE POLICY tasks_isolation ON core.tasks USING (core.tenant_visible(tenant_id))
   WITH CHECK (core.tenant_visible(tenant_id));
-
--- Only the SECURITY DEFINER commands below read or write assignments and dependencies.
 CREATE TABLE core.task_assignments (
-  tenant_id uuid NOT NULL REFERENCES core.tenants (tenant_id),
-  assignment_id uuid NOT NULL,
-  task_id uuid NOT NULL,
-  principal_id uuid NOT NULL REFERENCES core.principals (principal_id),
-  assigned_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  unassigned_at timestamptz,
+  tenant_id uuid NOT NULL REFERENCES core.tenants (tenant_id), assignment_id uuid NOT NULL,
+  task_id uuid NOT NULL, principal_id uuid NOT NULL REFERENCES core.principals (principal_id),
+  assigned_at timestamptz NOT NULL DEFAULT clock_timestamp(), unassigned_at timestamptz,
   PRIMARY KEY (tenant_id, assignment_id),
   FOREIGN KEY (tenant_id, task_id) REFERENCES core.tasks (tenant_id, task_id)
 );
-CREATE UNIQUE INDEX task_assignments_active_uidx
-  ON core.task_assignments (tenant_id, task_id) WHERE unassigned_at IS NULL;
+CREATE UNIQUE INDEX task_assignments_active_uidx ON core.task_assignments (tenant_id, task_id) WHERE unassigned_at IS NULL;
 ALTER TABLE core.task_assignments OWNER TO agentdb_owner;
-REVOKE ALL ON TABLE core.task_assignments FROM PUBLIC;
 SELECT core.apply_forced_rls('core.task_assignments');
-CREATE POLICY task_assignments_isolation ON core.task_assignments
-  USING (core.tenant_visible(tenant_id))
+CREATE POLICY task_assignments_isolation ON core.task_assignments USING (core.tenant_visible(tenant_id))
   WITH CHECK (core.tenant_visible(tenant_id));
-
 CREATE TABLE core.task_dependencies (
-  tenant_id uuid NOT NULL REFERENCES core.tenants (tenant_id),
-  dependency_id uuid NOT NULL,
-  case_id uuid NOT NULL,
-  predecessor_id uuid NOT NULL,
-  successor_id uuid NOT NULL,
+  tenant_id uuid NOT NULL REFERENCES core.tenants (tenant_id), dependency_id uuid NOT NULL,
+  case_id uuid NOT NULL, predecessor_id uuid NOT NULL, successor_id uuid NOT NULL,
   condition_kind text NOT NULL DEFAULT 'terminal',
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  PRIMARY KEY (tenant_id, dependency_id),
-  UNIQUE (tenant_id, predecessor_id, successor_id),
+  PRIMARY KEY (tenant_id, dependency_id), UNIQUE (tenant_id, predecessor_id, successor_id),
   FOREIGN KEY (tenant_id, case_id) REFERENCES core.cases (tenant_id, case_id),
   FOREIGN KEY (tenant_id, predecessor_id) REFERENCES core.tasks (tenant_id, task_id),
   FOREIGN KEY (tenant_id, successor_id) REFERENCES core.tasks (tenant_id, task_id),
@@ -161,91 +93,47 @@ CREATE TABLE core.task_dependencies (
 );
 CREATE INDEX task_dependencies_successor_idx ON core.task_dependencies (tenant_id, successor_id);
 ALTER TABLE core.task_dependencies OWNER TO agentdb_owner;
-REVOKE ALL ON TABLE core.task_dependencies FROM PUBLIC;
 SELECT core.apply_forced_rls('core.task_dependencies');
-CREATE POLICY task_dependencies_isolation ON core.task_dependencies
-  USING (core.tenant_visible(tenant_id))
+CREATE POLICY task_dependencies_isolation ON core.task_dependencies USING (core.tenant_visible(tenant_id))
   WITH CHECK (core.tenant_visible(tenant_id));
-
--- Runs stamp immutable request_id and config_fingerprint for attribution and replay.
 CREATE TABLE core.runs (
   tenant_id uuid NOT NULL REFERENCES core.tenants (tenant_id),
-  run_id uuid NOT NULL DEFAULT gen_random_uuid(),
-  case_id uuid,
-  task_id uuid,
-  installation_id uuid NOT NULL,
-  definition_id uuid NOT NULL,
-  version_id uuid NOT NULL,
-  request_id text,
-  config_fingerprint jsonb NOT NULL DEFAULT '{}'::jsonb,
-  lifecycle text NOT NULL DEFAULT 'queued',
-  input jsonb NOT NULL DEFAULT '{}'::jsonb,
-  output jsonb,
-  version bigint NOT NULL DEFAULT 1,
-  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  started_at timestamptz,
-  finished_at timestamptz,
-  PRIMARY KEY (tenant_id, run_id),
+  run_id uuid NOT NULL DEFAULT gen_random_uuid(), case_id uuid, task_id uuid,
+  installation_id uuid NOT NULL, definition_id uuid NOT NULL, version_id uuid NOT NULL,
+  request_id text, config_fingerprint jsonb NOT NULL DEFAULT '{}'::jsonb,
+  lifecycle text NOT NULL DEFAULT 'queued', input jsonb NOT NULL DEFAULT '{}'::jsonb, output jsonb,
+  version bigint NOT NULL DEFAULT 1, created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  updated_at timestamptz NOT NULL DEFAULT clock_timestamp(), started_at timestamptz,
+  finished_at timestamptz, PRIMARY KEY (tenant_id, run_id),
   FOREIGN KEY (tenant_id, case_id) REFERENCES core.cases (tenant_id, case_id),
   FOREIGN KEY (tenant_id, task_id) REFERENCES core.tasks (tenant_id, task_id),
   FOREIGN KEY (tenant_id, installation_id) REFERENCES core.agent_installations (tenant_id, installation_id),
   FOREIGN KEY (tenant_id, definition_id) REFERENCES core.agent_definitions (tenant_id, definition_id),
   FOREIGN KEY (tenant_id, version_id) REFERENCES core.agent_versions (tenant_id, version_id),
-  CONSTRAINT runs_request_id_check
-    CHECK (request_id IS NULL OR (char_length(btrim(request_id)) BETWEEN 1 AND 128)),
+  CONSTRAINT runs_request_id_check CHECK (request_id IS NULL OR (char_length(btrim(request_id)) BETWEEN 1 AND 128)),
   CONSTRAINT runs_config_fingerprint_check CHECK (jsonb_typeof(config_fingerprint) = 'object'),
-  CONSTRAINT runs_lifecycle_check
-    CHECK (lifecycle IN ('queued', 'running', 'waiting', 'succeeded', 'failed', 'cancelled')),
+  CONSTRAINT runs_lifecycle_check CHECK (lifecycle IN ('queued', 'running', 'waiting', 'succeeded', 'failed', 'cancelled')),
   CONSTRAINT runs_input_check CHECK (jsonb_typeof(input) = 'object'),
   CONSTRAINT runs_output_check CHECK (output IS NULL OR jsonb_typeof(output) = 'object'),
   CONSTRAINT runs_version_check CHECK (version >= 1)
 );
-CREATE INDEX runs_request_id_idx
-  ON core.runs (tenant_id, request_id)
-  WHERE request_id IS NOT NULL;
-CREATE INDEX runs_installation_lifecycle_idx
-  ON core.runs (tenant_id, installation_id, lifecycle);
+CREATE INDEX runs_request_id_idx ON core.runs (tenant_id, request_id) WHERE request_id IS NOT NULL;
+CREATE INDEX runs_installation_lifecycle_idx ON core.runs (tenant_id, installation_id, lifecycle);
 ALTER TABLE core.runs OWNER TO agentdb_owner;
-REVOKE ALL ON TABLE core.runs FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE ON TABLE core.runs TO agentdb_api, agentdb_coordinator;
 SELECT core.apply_forced_rls('core.runs');
-CREATE POLICY runs_isolation ON core.runs
-  USING (core.tenant_visible(tenant_id))
+CREATE POLICY runs_isolation ON core.runs USING (core.tenant_visible(tenant_id))
   WITH CHECK (core.tenant_visible(tenant_id));
-
--- The one queue. A failed attempt returns its row to 'ready' (with available_at backoff)
--- or, at max_attempts, moves it to 'dead'; 'failed' is not a state. A continuation is a
--- new row with a higher generation whose parent_item_id names its predecessor.
--- discarded_at closes a dead row for good: only discarded dead rows and done rows are
--- removed by the retention sweep.
 CREATE TABLE core.queue (
   tenant_id uuid NOT NULL REFERENCES core.tenants (tenant_id),
-  item_id uuid NOT NULL DEFAULT gen_random_uuid(),
-  definition_id uuid NOT NULL,
-  installation_id uuid NOT NULL,
-  kind text NOT NULL DEFAULT 'work',
-  source_id uuid,
-  external_key text,
-  case_id uuid,
-  task_id uuid,
-  run_id uuid,
-  parent_item_id uuid,
-  root_item_id uuid,
-  generation integer NOT NULL DEFAULT 1,
-  state text NOT NULL DEFAULT 'ready',
-  dead_reason text,
-  dead_at timestamptz,
-  discarded_at timestamptz,
-  hold_reason text,
-  priority integer NOT NULL DEFAULT 100,
-  available_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  max_attempts integer NOT NULL DEFAULT 5,
-  attempt_count integer NOT NULL DEFAULT 0,
-  payload jsonb NOT NULL DEFAULT '{}'::jsonb,
-  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  PRIMARY KEY (tenant_id, item_id),
+  item_id uuid NOT NULL DEFAULT gen_random_uuid(), definition_id uuid NOT NULL,
+  installation_id uuid NOT NULL, kind text NOT NULL DEFAULT 'work', source_id uuid,
+  external_key text, case_id uuid, task_id uuid, run_id uuid, parent_item_id uuid,
+  root_item_id uuid, generation integer NOT NULL DEFAULT 1, state text NOT NULL DEFAULT 'ready',
+  dead_reason text, dead_at timestamptz, discarded_at timestamptz, hold_reason text,
+  priority integer NOT NULL DEFAULT 100, available_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  max_attempts integer NOT NULL DEFAULT 5, attempt_count integer NOT NULL DEFAULT 0,
+  payload jsonb NOT NULL DEFAULT '{}'::jsonb, created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  updated_at timestamptz NOT NULL DEFAULT clock_timestamp(), PRIMARY KEY (tenant_id, item_id),
   FOREIGN KEY (tenant_id, definition_id) REFERENCES core.agent_definitions (tenant_id, definition_id),
   FOREIGN KEY (tenant_id, installation_id) REFERENCES core.agent_installations (tenant_id, installation_id),
   FOREIGN KEY (tenant_id, case_id) REFERENCES core.cases (tenant_id, case_id),
@@ -254,51 +142,27 @@ CREATE TABLE core.queue (
   FOREIGN KEY (tenant_id, parent_item_id) REFERENCES core.queue (tenant_id, item_id),
   FOREIGN KEY (tenant_id, root_item_id) REFERENCES core.queue (tenant_id, item_id),
   CONSTRAINT queue_kind_check CHECK (kind IN ('intake', 'work')),
-  CONSTRAINT queue_state_check
-    CHECK (state IN ('ready', 'claimed', 'held', 'parked', 'done', 'dead')),
-  CONSTRAINT queue_dead_check CHECK (
-    (state = 'dead') = (dead_at IS NOT NULL)
-    AND (state <> 'dead' OR coalesce(char_length(btrim(dead_reason)), 0) BETWEEN 1 AND 512)
-    AND (discarded_at IS NULL OR state = 'dead')
-  ),
-  CONSTRAINT queue_hold_check
-    CHECK (state <> 'held' OR coalesce(char_length(btrim(hold_reason)), 0) BETWEEN 1 AND 512),
-  CONSTRAINT queue_external_key_check
-    CHECK (external_key IS NULL OR char_length(btrim(external_key)) BETWEEN 1 AND 512),
+  CONSTRAINT queue_state_check CHECK (state IN ('ready', 'claimed', 'held', 'parked', 'done', 'dead')),
+  CONSTRAINT queue_dead_check CHECK ( (state = 'dead') = (dead_at IS NOT NULL) AND (state <> 'dead' OR coalesce(char_length(btrim(dead_reason)), 0) BETWEEN 1 AND 512) AND (discarded_at IS NULL OR state = 'dead') ),
+  CONSTRAINT queue_hold_check CHECK (state <> 'held' OR coalesce(char_length(btrim(hold_reason)), 0) BETWEEN 1 AND 512),
+  CONSTRAINT queue_external_key_check CHECK (external_key IS NULL OR char_length(btrim(external_key)) BETWEEN 1 AND 512),
   CONSTRAINT queue_generation_check CHECK (generation >= 1),
   CONSTRAINT queue_attempts_check CHECK (max_attempts >= 1 AND attempt_count >= 0),
   CONSTRAINT queue_payload_check CHECK (jsonb_typeof(payload) = 'object')
 );
--- The claim path: SELECT ... FOR UPDATE SKIP LOCKED over this index for the worker's
--- definitions, priority DESC then available_at ASC.
-CREATE INDEX queue_claim_idx
-  ON core.queue (definition_id, tenant_id, priority DESC, available_at)
-  WHERE state = 'ready';
-CREATE UNIQUE INDEX queue_intake_identity_uidx
-  ON core.queue (tenant_id, source_id, external_key)
-  WHERE source_id IS NOT NULL AND external_key IS NOT NULL;
+CREATE INDEX queue_claim_idx ON core.queue (definition_id, tenant_id, priority DESC, available_at) WHERE state = 'ready';
+CREATE UNIQUE INDEX queue_intake_identity_uidx ON core.queue (tenant_id, source_id, external_key) WHERE source_id IS NOT NULL AND external_key IS NOT NULL;
 CREATE INDEX queue_run_idx ON core.queue (tenant_id, run_id, generation DESC) WHERE run_id IS NOT NULL;
 CREATE INDEX queue_task_idx ON core.queue (tenant_id, task_id) WHERE task_id IS NOT NULL;
 CREATE INDEX queue_case_idx ON core.queue (tenant_id, case_id) WHERE case_id IS NOT NULL;
 CREATE INDEX queue_parent_idx ON core.queue (tenant_id, parent_item_id) WHERE parent_item_id IS NOT NULL;
-CREATE INDEX queue_dead_idx
-  ON core.queue (tenant_id, definition_id, dead_at DESC, item_id)
-  WHERE state = 'dead' AND discarded_at IS NULL;
--- Retention: done rows and discarded dead rows older than the window.
-CREATE INDEX queue_retention_idx
-  ON core.queue (updated_at)
-  WHERE state = 'done' OR discarded_at IS NOT NULL;
+CREATE INDEX queue_dead_idx ON core.queue (tenant_id, definition_id, dead_at DESC, item_id) WHERE state = 'dead' AND discarded_at IS NULL;
+CREATE INDEX queue_retention_idx ON core.queue (updated_at) WHERE state = 'done' OR discarded_at IS NOT NULL;
 ALTER TABLE core.queue OWNER TO agentdb_owner;
-REVOKE ALL ON TABLE core.queue FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE ON TABLE core.queue TO agentdb_api, agentdb_coordinator;
 GRANT DELETE ON TABLE core.queue TO agentdb_coordinator;
 SELECT core.apply_forced_rls('core.queue');
-CREATE POLICY queue_isolation ON core.queue
-  USING (core.tenant_visible(tenant_id))
+CREATE POLICY queue_isolation ON core.queue USING (core.tenant_visible(tenant_id))
   WITH CHECK (core.tenant_visible(tenant_id));
-
--- Operations view: per (tenant, definition, state) the row count and the age of the oldest
--- ready row. Invoker rights, so row security limits a caller to its own tenant.
 CREATE VIEW core.queue_stats WITH (security_invoker = true) AS
   SELECT q.tenant_id, q.definition_id, q.state, count(*)::bigint AS item_count,
     CASE WHEN q.state = 'ready'
@@ -308,103 +172,60 @@ CREATE VIEW core.queue_stats WITH (security_invoker = true) AS
   WHERE q.discarded_at IS NULL
   GROUP BY q.tenant_id, q.definition_id, q.state;
 ALTER VIEW core.queue_stats OWNER TO agentdb_owner;
-REVOKE ALL ON TABLE core.queue_stats FROM PUBLIC;
 GRANT SELECT ON TABLE core.queue_stats TO agentdb_api, agentdb_coordinator;
-
--- Generation-fenced work attempts with single-round-trip token verification.
 CREATE TABLE core.work_attempts (
   tenant_id uuid NOT NULL REFERENCES core.tenants (tenant_id),
-  attempt_id uuid NOT NULL DEFAULT gen_random_uuid(),
-  work_item_id uuid NOT NULL,
-  run_id uuid NOT NULL,
-  worker_id uuid,
-  generation integer NOT NULL,
-  attempt_token_sha256 bytea NOT NULL,
-  lifecycle text NOT NULL DEFAULT 'active',
+  attempt_id uuid NOT NULL DEFAULT gen_random_uuid(), work_item_id uuid NOT NULL,
+  run_id uuid NOT NULL, worker_id uuid, generation integer NOT NULL,
+  attempt_token_sha256 bytea NOT NULL, lifecycle text NOT NULL DEFAULT 'active',
   lease_expires_at timestamptz NOT NULL,
-  heartbeat_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  error_code text,
-  error_detail text,
-  retry_hint jsonb,
-  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  finished_at timestamptz,
-  PRIMARY KEY (tenant_id, attempt_id),
+  heartbeat_at timestamptz NOT NULL DEFAULT clock_timestamp(), error_code text, error_detail text,
+  retry_hint jsonb, created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  finished_at timestamptz, PRIMARY KEY (tenant_id, attempt_id),
   UNIQUE (tenant_id, work_item_id, generation),
   FOREIGN KEY (tenant_id, work_item_id) REFERENCES core.queue (tenant_id, item_id),
   FOREIGN KEY (tenant_id, run_id) REFERENCES core.runs (tenant_id, run_id),
   FOREIGN KEY (tenant_id, worker_id) REFERENCES core.pool_workers (tenant_id, worker_id),
   CONSTRAINT work_attempts_generation_check CHECK (generation >= 1),
   CONSTRAINT work_attempts_token_sha256_check CHECK (octet_length(attempt_token_sha256) = 32),
-  CONSTRAINT work_attempts_lifecycle_check
-    CHECK (lifecycle IN ('active', 'completed', 'failed', 'parked', 'expired', 'cancelled')),
-  CONSTRAINT work_attempts_retry_hint_check
-    CHECK (retry_hint IS NULL OR jsonb_typeof(retry_hint) = 'object')
+  CONSTRAINT work_attempts_lifecycle_check CHECK (lifecycle IN ('active', 'completed', 'failed', 'parked', 'expired', 'cancelled')),
+  CONSTRAINT work_attempts_retry_hint_check CHECK (retry_hint IS NULL OR jsonb_typeof(retry_hint) = 'object')
 );
-CREATE INDEX work_attempts_active_lease_idx
-  ON core.work_attempts (lease_expires_at)
-  WHERE lifecycle = 'active';
+CREATE INDEX work_attempts_active_lease_idx ON core.work_attempts (lease_expires_at) WHERE lifecycle = 'active';
 ALTER TABLE core.work_attempts OWNER TO agentdb_owner;
-REVOKE ALL ON TABLE core.work_attempts FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE ON TABLE core.work_attempts TO agentdb_api, agentdb_coordinator;
 SELECT core.apply_forced_rls('core.work_attempts');
-CREATE POLICY work_attempts_isolation ON core.work_attempts
-  USING (core.tenant_visible(tenant_id))
+CREATE POLICY work_attempts_isolation ON core.work_attempts USING (core.tenant_visible(tenant_id))
   WITH CHECK (core.tenant_visible(tenant_id));
-
 CREATE TABLE core.executions (
   tenant_id uuid NOT NULL REFERENCES core.tenants (tenant_id),
-  execution_id uuid NOT NULL DEFAULT gen_random_uuid(),
-  run_id uuid NOT NULL,
-  work_item_id uuid NOT NULL,
-  attempt_id uuid NOT NULL,
-  generation integer NOT NULL,
-  request_id text,
-  config_fingerprint jsonb NOT NULL DEFAULT '{}'::jsonb,
+  execution_id uuid NOT NULL DEFAULT gen_random_uuid(), run_id uuid NOT NULL,
+  work_item_id uuid NOT NULL, attempt_id uuid NOT NULL, generation integer NOT NULL,
+  request_id text, config_fingerprint jsonb NOT NULL DEFAULT '{}'::jsonb,
   status text NOT NULL DEFAULT 'running',
-  started_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  finished_at timestamptz,
+  started_at timestamptz NOT NULL DEFAULT clock_timestamp(), finished_at timestamptz,
   PRIMARY KEY (tenant_id, execution_id),
   FOREIGN KEY (tenant_id, run_id) REFERENCES core.runs (tenant_id, run_id),
   FOREIGN KEY (tenant_id, work_item_id) REFERENCES core.queue (tenant_id, item_id),
   FOREIGN KEY (tenant_id, attempt_id) REFERENCES core.work_attempts (tenant_id, attempt_id),
   CONSTRAINT executions_generation_check CHECK (generation >= 1),
-  CONSTRAINT executions_config_fingerprint_check
-    CHECK (jsonb_typeof(config_fingerprint) = 'object'),
-  CONSTRAINT executions_status_check
-    CHECK (status IN ('running', 'succeeded', 'failed', 'parked', 'cancelled'))
+  CONSTRAINT executions_config_fingerprint_check CHECK (jsonb_typeof(config_fingerprint) = 'object'),
+  CONSTRAINT executions_status_check CHECK (status IN ('running', 'succeeded', 'failed', 'parked', 'cancelled'))
 );
 CREATE INDEX executions_run_idx ON core.executions (tenant_id, run_id, started_at DESC);
 CREATE INDEX executions_item_idx ON core.executions (tenant_id, work_item_id);
 ALTER TABLE core.executions OWNER TO agentdb_owner;
-REVOKE ALL ON TABLE core.executions FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE ON TABLE core.executions TO agentdb_api, agentdb_coordinator;
 SELECT core.apply_forced_rls('core.executions');
-CREATE POLICY executions_isolation ON core.executions
-  USING (core.tenant_visible(tenant_id))
+CREATE POLICY executions_isolation ON core.executions USING (core.tenant_visible(tenant_id))
   WITH CHECK (core.tenant_visible(tenant_id));
-
--- Predicate-capable waits with at-most-one continuation materialization guarantee.
--- A wait belongs to a run, a case, or both.
 CREATE TABLE core.waits (
   tenant_id uuid NOT NULL REFERENCES core.tenants (tenant_id),
-  wait_id uuid NOT NULL DEFAULT gen_random_uuid(),
-  run_id uuid,
-  case_id uuid,
-  task_id uuid,
-  work_item_id uuid,
-  attempt_id uuid,
-  wait_kind text NOT NULL,
-  predicate jsonb NOT NULL DEFAULT '{}'::jsonb,
-  wake_at timestamptz,
-  mandatory boolean NOT NULL DEFAULT true,
-  status text NOT NULL DEFAULT 'waiting',
-  satisfied_by_signal_id uuid,
-  continuation_work_item_id uuid,
-  continuation_key text,
-  version bigint NOT NULL DEFAULT 1,
-  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  satisfied_at timestamptz,
+  wait_id uuid NOT NULL DEFAULT gen_random_uuid(), run_id uuid, case_id uuid, task_id uuid,
+  work_item_id uuid, attempt_id uuid, wait_kind text NOT NULL,
+  predicate jsonb NOT NULL DEFAULT '{}'::jsonb, wake_at timestamptz,
+  mandatory boolean NOT NULL DEFAULT true, status text NOT NULL DEFAULT 'waiting',
+  satisfied_by_signal_id uuid, continuation_work_item_id uuid, continuation_key text,
+  version bigint NOT NULL DEFAULT 1, created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  updated_at timestamptz NOT NULL DEFAULT clock_timestamp(), satisfied_at timestamptz,
   PRIMARY KEY (tenant_id, wait_id),
   FOREIGN KEY (tenant_id, run_id) REFERENCES core.runs (tenant_id, run_id),
   FOREIGN KEY (tenant_id, case_id) REFERENCES core.cases (tenant_id, case_id),
@@ -413,83 +234,49 @@ CREATE TABLE core.waits (
   FOREIGN KEY (tenant_id, attempt_id) REFERENCES core.work_attempts (tenant_id, attempt_id),
   FOREIGN KEY (tenant_id, continuation_work_item_id) REFERENCES core.queue (tenant_id, item_id),
   CONSTRAINT waits_parent_check CHECK (run_id IS NOT NULL OR case_id IS NOT NULL),
-  CONSTRAINT waits_kind_check
-    CHECK (wait_kind IN ('timer', 'signal', 'human_decision', 'action_review', 'composite')),
+  CONSTRAINT waits_kind_check CHECK (wait_kind IN ('timer', 'signal', 'human_decision', 'action_review', 'composite')),
   CONSTRAINT waits_timer_check CHECK (wait_kind <> 'timer' OR wake_at IS NOT NULL),
   CONSTRAINT waits_predicate_check CHECK (jsonb_typeof(predicate) = 'object'),
   CONSTRAINT waits_status_check CHECK (status IN ('waiting', 'satisfied', 'expired', 'cancelled')),
   CONSTRAINT waits_version_check CHECK (version >= 1)
 );
-CREATE UNIQUE INDEX waits_continuation_once_uidx
-  ON core.waits (tenant_id, wait_id, continuation_key)
-  WHERE continuation_key IS NOT NULL;
-CREATE INDEX waits_active_wake_idx
-  ON core.waits (wake_at)
-  WHERE status = 'waiting' AND wake_at IS NOT NULL;
-CREATE INDEX waits_active_signal_idx
-  ON core.waits (tenant_id, wait_kind)
-  WHERE status = 'waiting';
+CREATE UNIQUE INDEX waits_continuation_once_uidx ON core.waits (tenant_id, wait_id, continuation_key) WHERE continuation_key IS NOT NULL;
+CREATE INDEX waits_active_wake_idx ON core.waits (wake_at) WHERE status = 'waiting' AND wake_at IS NOT NULL;
+CREATE INDEX waits_active_signal_idx ON core.waits (tenant_id, wait_kind) WHERE status = 'waiting';
 CREATE INDEX waits_case_idx ON core.waits (tenant_id, case_id) WHERE case_id IS NOT NULL;
 ALTER TABLE core.waits OWNER TO agentdb_owner;
-REVOKE ALL ON TABLE core.waits FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE ON TABLE core.waits TO agentdb_api, agentdb_coordinator;
 SELECT core.apply_forced_rls('core.waits');
-CREATE POLICY waits_isolation ON core.waits
-  USING (core.tenant_visible(tenant_id))
+CREATE POLICY waits_isolation ON core.waits USING (core.tenant_visible(tenant_id))
   WITH CHECK (core.tenant_visible(tenant_id));
-
 CREATE TABLE core.attention_items (
   tenant_id uuid NOT NULL REFERENCES core.tenants (tenant_id),
-  attention_id uuid NOT NULL DEFAULT gen_random_uuid(),
-  case_id uuid,
-  task_id uuid,
-  run_id uuid,
-  work_item_id uuid,
-  severity text NOT NULL DEFAULT 'medium',
-  category text NOT NULL,
-  summary text NOT NULL,
-  details jsonb NOT NULL DEFAULT '{}'::jsonb,
-  status text NOT NULL DEFAULT 'open',
+  attention_id uuid NOT NULL DEFAULT gen_random_uuid(), case_id uuid, task_id uuid, run_id uuid,
+  work_item_id uuid, severity text NOT NULL DEFAULT 'medium', category text NOT NULL,
+  summary text NOT NULL, details jsonb NOT NULL DEFAULT '{}'::jsonb, status text NOT NULL DEFAULT 'open',
   assigned_principal_id uuid REFERENCES core.principals (principal_id),
-  version bigint NOT NULL DEFAULT 1,
-  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  resolved_at timestamptz,
+  version bigint NOT NULL DEFAULT 1, created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  updated_at timestamptz NOT NULL DEFAULT clock_timestamp(), resolved_at timestamptz,
   PRIMARY KEY (tenant_id, attention_id),
   FOREIGN KEY (tenant_id, case_id) REFERENCES core.cases (tenant_id, case_id),
   FOREIGN KEY (tenant_id, task_id) REFERENCES core.tasks (tenant_id, task_id),
   FOREIGN KEY (tenant_id, run_id) REFERENCES core.runs (tenant_id, run_id),
   FOREIGN KEY (tenant_id, work_item_id) REFERENCES core.queue (tenant_id, item_id),
   CONSTRAINT attention_items_severity_check CHECK (severity IN ('low', 'medium', 'high', 'critical')),
-  CONSTRAINT attention_items_status_check
-    CHECK (status IN ('open', 'acknowledged', 'resolved', 'dismissed')),
+  CONSTRAINT attention_items_status_check CHECK (status IN ('open', 'acknowledged', 'resolved', 'dismissed')),
   CONSTRAINT attention_items_details_check CHECK (jsonb_typeof(details) = 'object'),
   CONSTRAINT attention_items_version_check CHECK (version >= 1)
 );
-CREATE INDEX attention_items_open_idx
-  ON core.attention_items (tenant_id, severity, created_at DESC)
-  WHERE status IN ('open', 'acknowledged');
+CREATE INDEX attention_items_open_idx ON core.attention_items (tenant_id, severity, created_at DESC) WHERE status IN ('open', 'acknowledged');
 ALTER TABLE core.attention_items OWNER TO agentdb_owner;
-REVOKE ALL ON TABLE core.attention_items FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE ON TABLE core.attention_items TO agentdb_api, agentdb_coordinator;
 SELECT core.apply_forced_rls('core.attention_items');
-CREATE POLICY attention_items_isolation ON core.attention_items
-  USING (core.tenant_visible(tenant_id))
+CREATE POLICY attention_items_isolation ON core.attention_items USING (core.tenant_visible(tenant_id))
   WITH CHECK (core.tenant_visible(tenant_id));
-
--- A checkpoint names the execution that wrote it; a continuation never infers it.
 CREATE TABLE core.checkpoints (
   tenant_id uuid NOT NULL REFERENCES core.tenants (tenant_id),
-  checkpoint_id uuid NOT NULL DEFAULT gen_random_uuid(),
-  run_id uuid NOT NULL,
-  work_item_id uuid NOT NULL,
-  attempt_id uuid NOT NULL,
-  execution_id uuid,
-  generation integer NOT NULL,
-  format_version integer NOT NULL DEFAULT 2,
-  state jsonb NOT NULL,
-  state_sha256 bytea NOT NULL,
-  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  checkpoint_id uuid NOT NULL DEFAULT gen_random_uuid(), run_id uuid NOT NULL,
+  work_item_id uuid NOT NULL, attempt_id uuid NOT NULL, execution_id uuid,
+  generation integer NOT NULL, format_version integer NOT NULL DEFAULT 2, state jsonb NOT NULL,
+  state_sha256 bytea NOT NULL, created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   PRIMARY KEY (tenant_id, checkpoint_id),
   FOREIGN KEY (tenant_id, run_id) REFERENCES core.runs (tenant_id, run_id),
   FOREIGN KEY (tenant_id, work_item_id) REFERENCES core.queue (tenant_id, item_id),
@@ -502,52 +289,45 @@ CREATE TABLE core.checkpoints (
 );
 CREATE INDEX checkpoints_run_idx ON core.checkpoints (tenant_id, run_id, created_at DESC);
 ALTER TABLE core.checkpoints OWNER TO agentdb_owner;
-REVOKE ALL ON TABLE core.checkpoints FROM PUBLIC;
 GRANT SELECT, INSERT ON TABLE core.checkpoints TO agentdb_api, agentdb_coordinator;
 SELECT core.apply_forced_rls('core.checkpoints');
-CREATE POLICY checkpoints_isolation ON core.checkpoints
-  USING (core.tenant_visible(tenant_id))
+CREATE POLICY checkpoints_isolation ON core.checkpoints USING (core.tenant_visible(tenant_id))
   WITH CHECK (core.tenant_visible(tenant_id));
 CREATE TRIGGER checkpoints_immutable
   BEFORE UPDATE OR DELETE ON core.checkpoints
   FOR EACH ROW EXECUTE FUNCTION core.reject_immutable_mutation();
-
--- Helpers --------------------------------------------------------------------------------
-
--- Serialize the first insert as well as retries: claim_idempotency only locks rows that
--- already exist, so two simultaneous first submissions could race.
+REVOKE ALL ON TABLE
+  core.cases, core.case_intakes, core.tasks, core.task_assignments, core.task_dependencies,
+  core.runs, core.queue, core.queue_stats, core.work_attempts, core.executions, core.waits,
+  core.attention_items, core.checkpoints
+  FROM PUBLIC;
+GRANT SELECT, INSERT, UPDATE ON TABLE
+  core.cases, core.case_intakes, core.tasks, core.runs, core.queue, core.work_attempts,
+  core.executions, core.waits, core.attention_items
+  TO agentdb_api, agentdb_coordinator;
 CREATE FUNCTION core.lock_request_key(t uuid, actor uuid, op text, k text)
 RETURNS void LANGUAGE sql SET search_path = pg_catalog AS $$
-  SELECT pg_advisory_xact_lock(hashtextextended(t::text || actor::text || op || ':' || k, 190));
-$$;
-
--- API <-> stored lifecycle vocabulary (task blocked/in_progress/completed =
--- pending/running/succeeded, case completed = resolved, wait pending = waiting, wait kinds
--- time/human/api = timer/human_decision/signal).
+  SELECT pg_advisory_xact_lock(hashtextextended(t::text || actor::text || op || ':' || k, 190)); $$;
 CREATE FUNCTION core.task_api_lifecycle(s text) RETURNS text LANGUAGE sql IMMUTABLE
 SET search_path = pg_catalog AS $$
   SELECT CASE s WHEN 'pending' THEN 'blocked' WHEN 'running' THEN 'in_progress'
-    WHEN 'succeeded' THEN 'completed' ELSE s END;
-$$;
+    WHEN 'succeeded' THEN 'completed' ELSE s END; $$;
 CREATE FUNCTION core.task_store_lifecycle(s text) RETURNS text LANGUAGE sql IMMUTABLE
 SET search_path = pg_catalog AS $$
   SELECT CASE s WHEN 'blocked' THEN 'pending' WHEN 'in_progress' THEN 'running'
     WHEN 'completed' THEN 'succeeded' WHEN 'ready' THEN 'ready' WHEN 'waiting' THEN 'waiting'
-    WHEN 'failed' THEN 'failed' WHEN 'cancelled' THEN 'cancelled' END;
-$$;
+    WHEN 'failed' THEN 'failed' WHEN 'cancelled' THEN 'cancelled' END; $$;
 CREATE FUNCTION core.wait_api_kind(s text) RETURNS text LANGUAGE sql IMMUTABLE
 SET search_path = pg_catalog AS $$
   SELECT CASE s WHEN 'timer' THEN 'time' WHEN 'human_decision' THEN 'human'
-    WHEN 'signal' THEN 'api' ELSE s END;
-$$;
+    WHEN 'signal' THEN 'api' ELSE s END; $$;
 CREATE FUNCTION core.case_json(c core.cases) RETURNS jsonb LANGUAGE sql STABLE
 SET search_path = pg_catalog AS $$
   SELECT jsonb_build_object('caseId', c.case_id, 'title', c.title,
     'lifecycle', CASE c.lifecycle WHEN 'resolved' THEN 'completed' WHEN 'in_progress' THEN 'open'
       ELSE c.lifecycle END,
     'completionPolicyVersion', c.completion_policy_version, 'outcome', c.outcome,
-    'priorOutcome', c.prior_outcome, 'version', c.version);
-$$;
+    'priorOutcome', c.prior_outcome, 'version', c.version); $$;
 CREATE FUNCTION core.wait_json(w core.waits) RETURNS jsonb LANGUAGE sql STABLE
 SET search_path = pg_catalog AS $$
   SELECT jsonb_strip_nulls(jsonb_build_object('waitId', w.wait_id, 'caseId', w.case_id,
@@ -555,8 +335,7 @@ SET search_path = pg_catalog AS $$
     'dueAt', to_char(w.wake_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
     'mandatory', w.mandatory,
     'lifecycle', CASE w.status WHEN 'waiting' THEN 'pending' ELSE w.status END,
-    'version', w.version));
-$$;
+    'version', w.version)); $$;
 CREATE FUNCTION core.queue_item_json(q core.queue) RETURNS jsonb LANGUAGE sql STABLE
 SET search_path = pg_catalog AS $$
   SELECT jsonb_strip_nulls(jsonb_build_object('itemId', q.item_id, 'kind', q.kind,
@@ -567,24 +346,18 @@ SET search_path = pg_catalog AS $$
     'deadAt', to_char(q.dead_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
     'discardedAt', to_char(q.discarded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
     'attemptCount', q.attempt_count, 'maxAttempts', q.max_attempts, 'priority', q.priority,
-    'updatedAt', to_char(q.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')));
-$$;
-
--- Case, task and queue events land on their id columns so the timelines can find them.
+    'updatedAt', to_char(q.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))); $$;
 CREATE FUNCTION core.record_work_event(t uuid, kind text, payload jsonb, c uuid,
   task uuid DEFAULT NULL, run uuid DEFAULT NULL, item uuid DEFAULT NULL)
 RETURNS uuid LANGUAGE plpgsql SET search_path = pg_catalog AS $$
 DECLARE e uuid := gen_random_uuid(); p jsonb := coalesce(payload, '{}'::jsonb);
 BEGIN
   INSERT INTO core.events (tenant_id, event_id, event_type, case_id, task_id, run_id, work_item_id,
-    actor_principal_id, request_id, payload, payload_sha256)
+      actor_principal_id, request_id, payload, payload_sha256)
   VALUES (t, e, kind, c, task, run, item, core.current_principal_id(),
     nullif(current_setting('agentdb.request_id', true), ''), p, sha256(convert_to(p::text, 'UTF8')));
   RETURN e;
 END $$;
-
--- The case creator owns the case. Only the owner reaches it; anyone else (another tenant
--- included, since every read is tenant-qualified) gets not_found.
 CREATE FUNCTION core.require_case_owner(c uuid, lock_case boolean DEFAULT false)
 RETURNS core.cases LANGUAGE plpgsql SET search_path = pg_catalog AS $$
 DECLARE t uuid := core.current_tenant_id(); rec core.cases;
@@ -600,9 +373,6 @@ BEGIN
   IF t IS NULL OR c IS NULL OR NOT FOUND THEN PERFORM core.fail_closed('not_found', 'case'); END IF;
   RETURN rec;
 END $$;
-
--- A case writer is an active member or tenant admin of the tenant's default workspace;
--- with a parent case, also its owner while the case is open.
 CREATE FUNCTION core.require_case_writer(t uuid, actor uuid, parent uuid DEFAULT NULL)
 RETURNS void LANGUAGE plpgsql SET search_path = pg_catalog AS $$
 BEGIN
@@ -624,18 +394,12 @@ BEGIN
     IF NOT FOUND THEN PERFORM core.fail_closed('not_found', 'writable case'); END IF;
   END IF;
 END $$;
-
--- A run is reachable by the principal who submitted its input.
 CREATE FUNCTION core.run_permitted(t uuid, actor uuid, run uuid) RETURNS boolean
 LANGUAGE sql STABLE SET search_path = pg_catalog AS $$
   SELECT EXISTS (SELECT FROM core.runs r JOIN core.artifacts a USING (tenant_id, run_id)
     WHERE r.tenant_id = t AND r.run_id = run AND a.artifact_id::text = r.input->>'artifactId'
-      AND a.created_by_principal_id = actor);
-$$;
-
--- A tenant administrator of the caller's tenant, or a platform operator.
-CREATE FUNCTION core.require_queue_admin() RETURNS uuid
-LANGUAGE plpgsql STABLE SET search_path = pg_catalog AS $$
+      AND a.created_by_principal_id = actor); $$;
+CREATE FUNCTION core.require_queue_admin() RETURNS uuid LANGUAGE plpgsql STABLE SET search_path = pg_catalog AS $$
 DECLARE t uuid := core.current_tenant_id();
 BEGIN
   IF core.current_scope() = 'platform' THEN RETURN NULL; END IF;
@@ -648,7 +412,6 @@ BEGIN
   END IF;
   RETURN t;
 END $$;
-
 CREATE FUNCTION core.completion_unmet(t uuid, c uuid) RETURNS jsonb
 LANGUAGE sql STABLE SET search_path = pg_catalog AS $$
   SELECT CASE WHEN cardinality(r) > 0 THEN jsonb_build_object('unmet', to_jsonb(r)) END
@@ -660,10 +423,7 @@ LANGUAGE sql STABLE SET search_path = pg_catalog AS $$
     CASE WHEN EXISTS (SELECT FROM core.attention_items WHERE tenant_id = t AND case_id = c
       AND status IN ('open', 'acknowledged')) THEN 'open_attention' END,
     CASE WHEN EXISTS (SELECT FROM core.actions WHERE tenant_id = t AND case_id = c
-      AND lifecycle = 'dispatched') THEN 'uncertain_action' END], NULL) r) x;
-$$;
-
--- Due timer waits of a case expire before a resume reads its mandatory wait set.
+      AND lifecycle = 'dispatched') THEN 'uncertain_action' END], NULL) r) x; $$;
 CREATE FUNCTION core.expire_due_waits(t uuid, c uuid) RETURNS integer
 LANGUAGE plpgsql SET search_path = pg_catalog AS $$
 DECLARE w core.waits; n integer := 0;
@@ -680,21 +440,16 @@ BEGIN
   END IF;
   RETURN n;
 END $$;
-
 CREATE FUNCTION core.dependency_condition_satisfied(pred text, cond text) RETURNS boolean
 LANGUAGE sql IMMUTABLE STRICT SET search_path = pg_catalog AS $$
   SELECT CASE cond WHEN 'completed' THEN pred = 'succeeded'
-    WHEN 'terminal' THEN pred IN ('succeeded', 'cancelled') ELSE false END;
-$$;
+    WHEN 'terminal' THEN pred IN ('succeeded', 'cancelled') ELSE false END; $$;
 CREATE FUNCTION core.task_all_dependencies_satisfied(t uuid, succ uuid) RETURNS boolean
 LANGUAGE sql STABLE SET search_path = pg_catalog AS $$
   SELECT NOT EXISTS (SELECT FROM core.task_dependencies d JOIN core.tasks p
       ON p.tenant_id = d.tenant_id AND p.task_id = d.predecessor_id
     WHERE d.tenant_id = t AND d.successor_id = succ
-      AND NOT core.dependency_condition_satisfied(p.lifecycle, d.condition_kind));
-$$;
--- Settle the successors of a predecessor that reached a terminal lifecycle. An edge whose
--- condition can no longer hold raises one attention item keyed by the dependency id.
+      AND NOT core.dependency_condition_satisfied(p.lifecycle, d.condition_kind)); $$;
 CREATE FUNCTION core.evaluate_dependency_successors(t uuid, pred uuid, pred_lifecycle text)
 RETURNS void LANGUAGE plpgsql SET search_path = pg_catalog AS $$
 DECLARE d core.task_dependencies; s core.tasks;
@@ -728,9 +483,6 @@ BEGIN
     END IF;
   END LOOP;
 END $$;
-
--- Cases ----------------------------------------------------------------------------------
-
 CREATE FUNCTION core.cmd_create_case(id uuid, title_text text, k text, h bytea)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE t uuid := core.current_tenant_id(); actor uuid := core.current_principal_id(); result jsonb;
@@ -752,19 +504,14 @@ BEGIN
   PERFORM core.finish_idempotency(t, actor, 'cases.create', k, 201, result, 'case', id);
   RETURN result;
 END $$;
-
 CREATE FUNCTION core.cmd_get_case(p_case uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
-BEGIN
-  RETURN core.case_json(core.require_case_owner(p_case));
-END $$;
-
+BEGIN RETURN core.case_json(core.require_case_owner(p_case)); END $$;
 CREATE FUNCTION core.cmd_transition_case(p_case uuid, p_version bigint, p_lifecycle text, k text, h bytea)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE t uuid := core.current_tenant_id(); actor uuid := core.current_principal_id(); c core.cases; result jsonb;
 BEGIN
-  PERFORM core.require_scope('tenant');
-  PERFORM core.lock_request_key(t, actor, 'cases.transition', k);
+  PERFORM core.require_scope('tenant'); PERFORM core.lock_request_key(t, actor, 'cases.transition', k);
   result := core.claim_idempotency(t, actor, 'cases.transition', k, h);
   IF result IS NOT NULL THEN RETURN result; END IF;
   c := core.require_case_owner(p_case, true);
@@ -781,14 +528,12 @@ BEGIN
   PERFORM core.finish_idempotency(t, actor, 'cases.transition', k, 200, result, 'case', p_case);
   RETURN result;
 END $$;
-
 CREATE FUNCTION core.cmd_complete_case(p_case uuid, p_version bigint, k text, h bytea)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE t uuid := core.current_tenant_id(); actor uuid := core.current_principal_id(); c core.cases;
   unmet jsonb; result jsonb;
 BEGIN
-  PERFORM core.require_scope('tenant');
-  PERFORM core.lock_request_key(t, actor, 'cases.complete', k);
+  PERFORM core.require_scope('tenant'); PERFORM core.lock_request_key(t, actor, 'cases.complete', k);
   result := core.claim_idempotency(t, actor, 'cases.complete', k, h);
   IF result IS NOT NULL THEN RETURN result; END IF;
   c := core.require_case_owner(p_case, true);
@@ -806,18 +551,13 @@ BEGIN
   PERFORM core.finish_idempotency(t, actor, 'cases.complete', k, 200, result, 'case', p_case);
   RETURN result;
 END $$;
-
--- Waits, tasks, live queue rows, runs and undispatched actions of the case are cancelled
--- with it. A dispatched action is left to its provider settlement. Unfinished queue rows
--- of the case close as 'done'; the run and case lifecycles carry the cancellation.
 CREATE FUNCTION core.cmd_cancel_case(p_case uuid, p_version bigint, k text, h bytea)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE t uuid := core.current_tenant_id(); actor uuid := core.current_principal_id(); c core.cases;
   result jsonb; ev uuid; n_waits integer; n_tasks integer; n_exec integer; n_attempts integer;
   n_work integer; n_runs integer; n_actions integer;
 BEGIN
-  PERFORM core.require_scope('tenant');
-  PERFORM core.lock_request_key(t, actor, 'cases.cancel', k);
+  PERFORM core.require_scope('tenant'); PERFORM core.lock_request_key(t, actor, 'cases.cancel', k);
   result := core.claim_idempotency(t, actor, 'cases.cancel', k, h);
   IF result IS NOT NULL THEN RETURN result; END IF;
   c := core.require_case_owner(p_case, true);
@@ -826,20 +566,17 @@ BEGIN
     PERFORM core.fail_closed('invalid_transition', c.lifecycle);
   END IF;
   UPDATE core.waits SET status = 'cancelled', version = version + 1, updated_at = clock_timestamp()
-    WHERE tenant_id = t AND case_id = p_case AND status = 'waiting';
-  GET DIAGNOSTICS n_waits = ROW_COUNT;
+    WHERE tenant_id = t AND case_id = p_case AND status = 'waiting'; GET DIAGNOSTICS n_waits = ROW_COUNT;
   UPDATE core.tasks SET lifecycle = 'cancelled', settled_at = clock_timestamp(), version = version + 1,
       updated_at = clock_timestamp()
     WHERE tenant_id = t AND case_id = p_case AND lifecycle IN ('pending', 'ready', 'running', 'waiting');
   GET DIAGNOSTICS n_tasks = ROW_COUNT;
   UPDATE core.executions e SET status = 'cancelled', finished_at = clock_timestamp() FROM core.queue q
     WHERE q.tenant_id = t AND q.case_id = p_case AND e.tenant_id = q.tenant_id AND e.work_item_id = q.item_id
-      AND e.status = 'running';
-  GET DIAGNOSTICS n_exec = ROW_COUNT;
+      AND e.status = 'running'; GET DIAGNOSTICS n_exec = ROW_COUNT;
   UPDATE core.work_attempts a SET lifecycle = 'cancelled', finished_at = clock_timestamp() FROM core.queue q
     WHERE q.tenant_id = t AND q.case_id = p_case AND a.tenant_id = q.tenant_id AND a.work_item_id = q.item_id
-      AND a.lifecycle = 'active';
-  GET DIAGNOSTICS n_attempts = ROW_COUNT;
+      AND a.lifecycle = 'active'; GET DIAGNOSTICS n_attempts = ROW_COUNT;
   UPDATE core.queue SET state = 'done', updated_at = clock_timestamp()
     WHERE tenant_id = t AND case_id = p_case AND state IN ('ready', 'claimed', 'held', 'parked');
   GET DIAGNOSTICS n_work = ROW_COUNT;
@@ -866,13 +603,11 @@ BEGIN
   PERFORM core.finish_idempotency(t, actor, 'cases.cancel', k, 200, result, 'case', p_case);
   RETURN result;
 END $$;
-
 CREATE FUNCTION core.cmd_reopen_case(p_case uuid, p_version bigint, k text, h bytea)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE t uuid := core.current_tenant_id(); actor uuid := core.current_principal_id(); c core.cases; result jsonb;
 BEGIN
-  PERFORM core.require_scope('tenant');
-  PERFORM core.lock_request_key(t, actor, 'cases.reopen', k);
+  PERFORM core.require_scope('tenant'); PERFORM core.lock_request_key(t, actor, 'cases.reopen', k);
   result := core.claim_idempotency(t, actor, 'cases.reopen', k, h);
   IF result IS NOT NULL THEN RETURN result; END IF;
   c := core.require_case_owner(p_case, true);
@@ -887,9 +622,6 @@ BEGIN
   PERFORM core.finish_idempotency(t, actor, 'cases.reopen', k, 200, result, 'case', p_case);
   RETURN result;
 END $$;
-
--- Tasks ----------------------------------------------------------------------------------
-
 CREATE FUNCTION core.cmd_create_task(id uuid, parent uuid, title_text text, mandatory boolean, k text, h bytea)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE t uuid := core.current_tenant_id(); actor uuid := core.current_principal_id(); result jsonb;
@@ -909,14 +641,12 @@ BEGIN
   PERFORM core.finish_idempotency(t, actor, 'tasks.create', k, 201, result, 'task', id);
   RETURN result;
 END $$;
-
 CREATE FUNCTION core.cmd_transition_task(p_task uuid, p_version bigint, p_lifecycle text, k text, h bytea)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE t uuid := core.current_tenant_id(); actor uuid := core.current_principal_id(); task core.tasks;
   target text := core.task_store_lifecycle(p_lifecycle); ok boolean; result jsonb;
 BEGIN
-  PERFORM core.require_scope('tenant');
-  PERFORM core.lock_request_key(t, actor, 'tasks.transition', k);
+  PERFORM core.require_scope('tenant'); PERFORM core.lock_request_key(t, actor, 'tasks.transition', k);
   result := core.claim_idempotency(t, actor, 'tasks.transition', k, h);
   IF result IS NOT NULL THEN RETURN result; END IF;
   SELECT * INTO task FROM core.tasks WHERE tenant_id = t AND task_id = p_task;
@@ -943,19 +673,16 @@ BEGIN
   PERFORM core.finish_idempotency(t, actor, 'tasks.transition', k, 200, result, 'task', p_task);
   RETURN result;
 END $$;
-
 CREATE FUNCTION core.cmd_assign_task(p_id uuid, p_task uuid, p_principal uuid, k text, h bytea)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE t uuid := core.current_tenant_id(); actor uuid := core.current_principal_id(); c uuid; result jsonb;
 BEGIN
-  PERFORM core.require_scope('tenant');
-  PERFORM core.lock_request_key(t, actor, 'tasks.assign', k);
+  PERFORM core.require_scope('tenant'); PERFORM core.lock_request_key(t, actor, 'tasks.assign', k);
   result := core.claim_idempotency(t, actor, 'tasks.assign', k, h);
   IF result IS NOT NULL THEN RETURN result; END IF;
   SELECT case_id INTO c FROM core.tasks WHERE tenant_id = t AND task_id = p_task;
   IF NOT FOUND THEN PERFORM core.fail_closed('not_found', 'task'); END IF;
   PERFORM core.require_case_owner(c, true);
-  -- The assignee must be a principal of this tenant.
   IF p_principal IS NULL OR NOT EXISTS (SELECT FROM core.memberships m WHERE m.tenant_id = t
       AND m.principal_id = p_principal AND m.revoked_at IS NULL) THEN
     PERFORM core.fail_closed('validation_failed', 'assignee');
@@ -970,14 +697,12 @@ BEGIN
   PERFORM core.finish_idempotency(t, actor, 'tasks.assign', k, 201, result, 'assignment', p_id);
   RETURN result;
 END $$;
-
 CREATE FUNCTION core.cmd_add_task_dependency(p_id uuid, p_succ uuid, p_pred uuid, p_condition text, k text, h bytea)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE t uuid := core.current_tenant_id(); actor uuid := core.current_principal_id(); succ core.tasks;
   pred core.tasks; cond text := coalesce(p_condition, 'terminal'); result jsonb;
 BEGIN
-  PERFORM core.require_scope('tenant');
-  PERFORM core.lock_request_key(t, actor, 'tasks.depend', k);
+  PERFORM core.require_scope('tenant'); PERFORM core.lock_request_key(t, actor, 'tasks.depend', k);
   result := core.claim_idempotency(t, actor, 'tasks.depend', k, h);
   IF result IS NOT NULL THEN RETURN result; END IF;
   IF cond NOT IN ('completed', 'terminal') THEN PERFORM core.fail_closed('validation_failed', 'dependency condition'); END IF;
@@ -1009,25 +734,19 @@ BEGIN
   PERFORM core.finish_idempotency(t, actor, 'tasks.depend', k, 201, result, 'dependency', p_id);
   RETURN result;
 END $$;
-
--- Waits and attention --------------------------------------------------------------------
-
 CREATE FUNCTION core.cmd_create_wait(p_id uuid, p_case uuid, p_task uuid, p_kind text, p_due timestamptz,
   p_mandatory boolean, k text, h bytea)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE t uuid := core.current_tenant_id(); actor uuid := core.current_principal_id(); w core.waits;
   kind text := CASE p_kind WHEN 'time' THEN 'timer' WHEN 'human' THEN 'human_decision'
-    WHEN 'api' THEN 'signal' END;
-  result jsonb;
+    WHEN 'api' THEN 'signal' END; result jsonb;
 BEGIN
-  PERFORM core.require_scope('tenant');
-  PERFORM core.lock_request_key(t, actor, 'waits.create', k);
+  PERFORM core.require_scope('tenant'); PERFORM core.lock_request_key(t, actor, 'waits.create', k);
   result := core.claim_idempotency(t, actor, 'waits.create', k, h);
   IF result IS NOT NULL THEN RETURN result; END IF;
   PERFORM core.require_case_owner(p_case, true);
   IF kind IS NULL THEN PERFORM core.fail_closed('validation_failed', 'wait kind'); END IF;
   IF kind = 'timer' AND p_due IS NULL THEN PERFORM core.fail_closed('validation_failed', 'dueAt required'); END IF;
-  -- The task must belong to the authorized case.
   IF p_task IS NOT NULL AND NOT EXISTS (SELECT FROM core.tasks
       WHERE tenant_id = t AND task_id = p_task AND case_id = p_case) THEN
     PERFORM core.fail_closed('not_found', 'task');
@@ -1046,14 +765,11 @@ BEGIN
   PERFORM core.finish_idempotency(t, actor, 'waits.create', k, 201, result, 'wait', p_id);
   RETURN result;
 END $$;
-
--- A wait bound to a governance decision is settled only by that decision.
 CREATE FUNCTION core.cmd_finish_wait(p_wait uuid, p_lifecycle text, k text, h bytea)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE t uuid := core.current_tenant_id(); actor uuid := core.current_principal_id(); w core.waits; result jsonb;
 BEGIN
-  PERFORM core.require_scope('tenant');
-  PERFORM core.lock_request_key(t, actor, 'waits.finish', k);
+  PERFORM core.require_scope('tenant'); PERFORM core.lock_request_key(t, actor, 'waits.finish', k);
   result := core.claim_idempotency(t, actor, 'waits.finish', k, h);
   IF result IS NOT NULL THEN RETURN result; END IF;
   SELECT * INTO w FROM core.waits WHERE tenant_id = t AND wait_id = p_wait;
@@ -1081,13 +797,11 @@ BEGIN
   PERFORM core.finish_idempotency(t, actor, 'waits.finish', k, 200, result, 'wait', p_wait);
   RETURN result;
 END $$;
-
 CREATE FUNCTION core.cmd_request_attention(p_id uuid, p_case uuid, p_reason text, k text, h bytea)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE t uuid := core.current_tenant_id(); actor uuid := core.current_principal_id(); result jsonb;
 BEGIN
-  PERFORM core.require_scope('tenant');
-  PERFORM core.lock_request_key(t, actor, 'attention.request', k);
+  PERFORM core.require_scope('tenant'); PERFORM core.lock_request_key(t, actor, 'attention.request', k);
   result := core.claim_idempotency(t, actor, 'attention.request', k, h);
   IF result IS NOT NULL THEN RETURN result; END IF;
   PERFORM core.require_case_owner(p_case, true);
@@ -1102,14 +816,12 @@ BEGIN
   PERFORM core.finish_idempotency(t, actor, 'attention.request', k, 201, result, 'attention', p_id);
   RETURN result;
 END $$;
-
 CREATE FUNCTION core.cmd_resolve_attention(p_id uuid, k text, h bytea)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE t uuid := core.current_tenant_id(); actor uuid := core.current_principal_id();
   a core.attention_items; result jsonb;
 BEGIN
-  PERFORM core.require_scope('tenant');
-  PERFORM core.lock_request_key(t, actor, 'attention.resolve', k);
+  PERFORM core.require_scope('tenant'); PERFORM core.lock_request_key(t, actor, 'attention.resolve', k);
   result := core.claim_idempotency(t, actor, 'attention.resolve', k, h);
   IF result IS NOT NULL THEN RETURN result; END IF;
   SELECT * INTO a FROM core.attention_items WHERE tenant_id = t AND attention_id = p_id;
@@ -1126,20 +838,12 @@ BEGIN
   PERFORM core.finish_idempotency(t, actor, 'attention.resolve', k, 200, result, 'attention', p_id);
   RETURN result;
 END $$;
-
--- Resume ---------------------------------------------------------------------------------
-
--- Continue the task's single parked leaf once no mandatory wait of the case, the task or
--- the run is pending. The continuation is a new ready row of the same lineage with the
--- next generation that carries the parked checkpoint (payload.resume); the parked row
--- closes as done. p_dispatch keeps the caller's signature: a dispatch is its queue row.
 CREATE FUNCTION core.cmd_resume_task(p_item uuid, p_dispatch uuid, p_task uuid, k text, h bytea)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE t uuid := core.current_tenant_id(); actor uuid := core.current_principal_id(); task core.tasks;
   c core.cases; prior core.queue; run core.runs; n integer; result jsonb;
 BEGIN
-  PERFORM core.require_scope('tenant');
-  PERFORM core.lock_request_key(t, actor, 'tasks.resume', k);
+  PERFORM core.require_scope('tenant'); PERFORM core.lock_request_key(t, actor, 'tasks.resume', k);
   result := core.claim_idempotency(t, actor, 'tasks.resume', k, h);
   IF result IS NOT NULL THEN RETURN result; END IF;
   SELECT * INTO task FROM core.tasks WHERE tenant_id = t AND task_id = p_task;
@@ -1181,8 +885,8 @@ BEGIN
         AND cp.execution_id::text = prior.payload #>> '{resume,priorExecutionId}') THEN
     PERFORM core.fail_closed('validation_failed', 'park checkpoint binding');
   END IF;
-  INSERT INTO core.queue (tenant_id, item_id, definition_id, installation_id, kind, case_id, task_id, run_id,
-      parent_item_id, root_item_id, generation, priority, max_attempts, payload)
+  INSERT INTO core.queue (tenant_id, item_id, definition_id, installation_id, kind, case_id,
+      task_id, run_id, parent_item_id, root_item_id, generation, priority, max_attempts, payload)
     VALUES (t, p_item, prior.definition_id, prior.installation_id, 'work', prior.case_id, prior.task_id,
       prior.run_id, prior.item_id, coalesce(prior.root_item_id, prior.item_id), prior.generation + 1,
       prior.priority, prior.max_attempts, prior.payload);
@@ -1200,11 +904,6 @@ BEGIN
   PERFORM core.finish_idempotency(t, actor, 'tasks.resume', k, 200, result, 'work', p_item);
   RETURN result;
 END $$;
-
--- Runs -----------------------------------------------------------------------------------
-
--- Cancel a run the caller submitted. Its unfinished queue rows close as done, their live
--- attempts and executions as cancelled.
 CREATE FUNCTION core.cmd_cancel_run(p_run uuid, p_version bigint, k text, h bytea)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE t uuid := core.current_tenant_id(); actor uuid := core.current_principal_id(); r core.runs; result jsonb;
@@ -1233,11 +932,6 @@ BEGIN
   PERFORM core.finish_idempotency(t, actor, 'runs.cancel', k, 200, result, 'run', p_run);
   RETURN result;
 END $$;
-
--- Read models ----------------------------------------------------------------------------
-
--- Timeline over core.events. Tenant scope needs tenant_admin; case and task scope need the
--- case owner; run and execution scope need the run's submitter.
 CREATE FUNCTION core.cmd_get_authorized_timeline(p_kind text, p_scope uuid, p_limit integer DEFAULT NULL,
   p_after text DEFAULT NULL, p_purpose text DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
@@ -1302,8 +996,6 @@ BEGIN
     'redactionPolicyVersion', 1, 'items', items,
     'after', CASE WHEN fetched > lim THEN last_seq::text END));
 END $$;
-
--- Case graph: owner, intakes, tasks, the owner's runs, waits and actions of the case.
 CREATE FUNCTION core.cmd_get_case_graph(p_case uuid, p_limit integer DEFAULT NULL, p_after text DEFAULT NULL,
   p_edge_limit integer DEFAULT NULL, p_edge_after text DEFAULT NULL, p_purpose text DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
@@ -1377,11 +1069,6 @@ BEGIN
     'after', CASE WHEN fetched > lim THEN cursor_key WHEN efetched > elim THEN 'end' END,
     'edgeAfter', CASE WHEN efetched > elim THEN ecursor WHEN fetched > lim THEN 'end' END));
 END $$;
-
--- Dead letter ----------------------------------------------------------------------------
-
--- GET /v1/queue/dead?definition_id=: the undiscarded dead rows of the caller's tenant,
--- newest first. A tenant administrator or a platform operator only.
 CREATE FUNCTION core.cmd_list_dead_queue_items(p_definition uuid DEFAULT NULL, p_limit integer DEFAULT NULL,
   p_after text DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
@@ -1400,8 +1087,6 @@ BEGIN
   RETURN jsonb_strip_nulls(jsonb_build_object('items', items,
     'after', CASE WHEN jsonb_array_length(items) = lim THEN items->(lim - 1)->>'itemId' END));
 END $$;
-
--- Locks an undiscarded dead row the caller may administer.
 CREATE FUNCTION core.lock_dead_queue_item(p_item uuid, p_reason text) RETURNS core.queue
 LANGUAGE plpgsql SET search_path = pg_catalog AS $$
 DECLARE t uuid := core.require_queue_admin(); q core.queue;
@@ -1414,14 +1099,9 @@ BEGIN
   IF NOT FOUND THEN PERFORM core.fail_closed('not_found', 'dead queue item'); END IF;
   RETURN q;
 END $$;
-
--- POST /v1/queue/dead/{itemId}/redrive: the row returns to ready with a new generation and
--- attempt_count 0, audited as a queue.redriven event. A failed task whose only dead work
--- this was runs again, and the attention raised for the dead row closes as redriven.
 CREATE FUNCTION core.cmd_redrive_queue_item(p_item uuid, p_reason text, k text, h bytea)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE actor uuid := core.current_principal_id(); q core.queue; result jsonb;
-  -- A platform operator acts in the row's tenant.
   it uuid := coalesce(core.current_tenant_id(), (SELECT tenant_id FROM core.queue WHERE item_id = p_item LIMIT 1));
 BEGIN
   IF it IS NULL THEN PERFORM core.fail_closed('not_found', 'dead queue item'); END IF;
@@ -1448,17 +1128,12 @@ BEGIN
   PERFORM core.record_work_event(q.tenant_id, 'queue.redriven', jsonb_build_object('itemId', q.item_id,
     'generation', q.generation, 'reason', btrim(p_reason), 'definitionId', q.definition_id),
     q.case_id, q.task_id, q.run_id, q.item_id);
-  PERFORM core.finish_idempotency(it, actor, 'queue.redrive', k, 200, result,
-    'queue_item', q.item_id);
+  PERFORM core.finish_idempotency(it, actor, 'queue.redrive', k, 200, result, 'queue_item', q.item_id);
   RETURN result;
 END $$;
-
--- POST /v1/queue/dead/{itemId}/discard: closes a dead row for good, audited as a
--- queue.discarded event. Retention removes it after the window.
 CREATE FUNCTION core.cmd_discard_queue_item(p_item uuid, p_reason text, k text, h bytea)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE actor uuid := core.current_principal_id(); q core.queue; result jsonb;
-  -- A platform operator acts in the row's tenant.
   it uuid := coalesce(core.current_tenant_id(), (SELECT tenant_id FROM core.queue WHERE item_id = p_item LIMIT 1));
 BEGIN
   IF it IS NULL THEN PERFORM core.fail_closed('not_found', 'dead queue item'); END IF;
@@ -1472,13 +1147,9 @@ BEGIN
   PERFORM core.record_work_event(q.tenant_id, 'queue.discarded', jsonb_build_object('itemId', q.item_id,
     'generation', q.generation, 'reason', btrim(p_reason), 'deadReason', q.dead_reason,
     'definitionId', q.definition_id), q.case_id, q.task_id, q.run_id, q.item_id);
-  PERFORM core.finish_idempotency(it, actor, 'queue.discard', k, 200, result,
-    'queue_item', q.item_id);
+  PERFORM core.finish_idempotency(it, actor, 'queue.discard', k, 200, result, 'queue_item', q.item_id);
   RETURN result;
 END $$;
-
--- Ownership and grants -------------------------------------------------------------------
-
 DO $$
 DECLARE f regprocedure;
 BEGIN
@@ -1511,8 +1182,6 @@ BEGIN
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
   END LOOP;
 END $$;
-
--- Commands are executable by the API role only; helpers stay private.
 GRANT EXECUTE ON FUNCTION
   core.cmd_create_case(uuid,text,text,bytea), core.cmd_get_case(uuid),
   core.cmd_transition_case(uuid,bigint,text,text,bytea), core.cmd_complete_case(uuid,bigint,text,bytea),
