@@ -1,6 +1,9 @@
 -- Baseline 1: Extensions, internal PostgreSQL roles, schema hardening,
 -- immutability guards, recovery/test clock state, and inlinable GUC context helpers.
--- Zero core.request_contexts table: every transaction sets transaction-local GUCs.
+-- No request context table: every transaction sets transaction-local GUCs.
+-- Also: the request context entry points, scope checks and the shared JSON validators.
+
+SET LOCAL check_function_bodies = off;
 
 REVOKE ALL ON SCHEMA core FROM PUBLIC;
 
@@ -241,3 +244,58 @@ END;
 $$;
 ALTER FUNCTION core.set_test_clock(timestamptz) OWNER TO agentdb_owner;
 REVOKE ALL ON FUNCTION core.set_test_clock(timestamptz) FROM PUBLIC;
+
+-- Scope and input checks shared by every command.
+CREATE FUNCTION core.require_scope(p_scope text)
+RETURNS void
+LANGUAGE plpgsql
+STABLE
+SET search_path = pg_catalog
+AS $$
+BEGIN
+  IF core.current_scope() IS DISTINCT FROM p_scope THEN
+    PERFORM core.fail_closed('permission_denied', 'scope');
+  END IF;
+END;
+$$;
+ALTER FUNCTION core.require_scope(text) OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.require_scope(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION core.require_scope(text) TO agentdb_api, agentdb_coordinator;
+
+CREATE FUNCTION core.require_sha256(p_hex text)
+RETURNS bytea
+LANGUAGE plpgsql
+IMMUTABLE
+SET search_path = pg_catalog
+AS $$
+BEGIN
+  IF p_hex IS NULL OR p_hex !~ '^[0-9a-f]{64}$' THEN
+    PERFORM core.fail_closed('validation_failed', 'sha256');
+  END IF;
+  RETURN decode(p_hex, 'hex');
+END;
+$$;
+ALTER FUNCTION core.require_sha256(text) OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.require_sha256(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION core.require_sha256(text) TO agentdb_api, agentdb_coordinator;
+
+CREATE FUNCTION core.assert_jsonb_exact_keys(p jsonb, keys text[]) RETURNS void
+LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+BEGIN
+  IF jsonb_typeof(p) IS DISTINCT FROM 'object' OR NOT (p ?& keys) OR p - keys <> '{}'::jsonb THEN
+    PERFORM core.fail_closed('validation_failed','model spend fields');
+  END IF;
+END $$;
+ALTER FUNCTION core.assert_jsonb_exact_keys(jsonb,text[]) OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.assert_jsonb_exact_keys(jsonb,text[]) FROM PUBLIC;
+
+CREATE FUNCTION core.assert_jsonb_int_range(v jsonb, lo integer, hi integer, field text) RETURNS void
+LANGUAGE plpgsql SET search_path=pg_catalog AS $$
+BEGIN
+  IF jsonb_typeof(v) IS DISTINCT FROM 'number' OR v::text !~ '^[0-9]+$'
+     OR v::numeric NOT BETWEEN lo AND hi THEN
+    PERFORM core.fail_closed('validation_failed',field);
+  END IF;
+END $$;
+ALTER FUNCTION core.assert_jsonb_int_range(jsonb,integer,integer,text) OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.assert_jsonb_int_range(jsonb,integer,integer,text) FROM PUBLIC;

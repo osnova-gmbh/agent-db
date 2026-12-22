@@ -479,7 +479,7 @@ describe('operator bootstrap script on PG17', () => {
            VALUES($1,$2,'messages.read','{"recipientId":"ceo"}')`,
           [tenant, member],
         ),
-      ).toBe('permission_denied');
+      ).toBe('42501');
       expect(
         await attempt(
           'tenant',
@@ -487,15 +487,17 @@ describe('operator bootstrap script on PG17', () => {
           [revoked],
         ),
       ).toBe('42501');
-      // Module installation still provisions module-scoped grants directly.
-      expect(
-        await attempt(
-          'tenant',
-          `INSERT INTO core.capability_grants(tenant_id,principal_id,capability,scope)
-           VALUES($1,$2,'invoice.read','{"moduleKey":"acme.invoice"}')`,
-          [tenant, member],
-        ),
-      ).toBe('ok');
+      // A module-scoped grant is no exception: even the platform administrator writes
+      // grants only through core.cmd_grant_capability.
+      for (const scope of ['tenant', 'platform'])
+        expect(
+          await attempt(
+            scope,
+            `INSERT INTO core.capability_grants(tenant_id,principal_id,capability,scope)
+             VALUES($1,$2,'invoice.read','{"moduleKey":"acme.invoice"}')`,
+            [tenant, member],
+          ),
+        ).toBe('42501');
       // The un-revoke and the forged grant left the recipient authority closed.
       await api.query('BEGIN');
       try {
@@ -510,6 +512,247 @@ describe('operator bootstrap script on PG17', () => {
       } finally {
         await api.query('ROLLBACK');
       }
+    } finally {
+      await api.end();
+      await admin.end();
+    }
+  });
+  it('gives both runtime roles SELECT only on every identity and grant table', async () => {
+    const admin = new pg.Client(roleConfig(SUPERUSER.user, SUPERUSER.password));
+    await admin.connect();
+    try {
+      const tables = [
+        'tenants',
+        'workspaces',
+        'principals',
+        'principal_identities',
+        'agent_groups',
+        'agent_group_members',
+        'memberships',
+        'operator_bootstrap',
+        'capability_grants',
+      ];
+      const rows = await admin.query(
+        `SELECT r.role, t.name,
+                has_table_privilege(r.role, 'core.'||t.name, 'SELECT') AS can_select,
+                has_table_privilege(r.role, 'core.'||t.name, 'INSERT') AS can_insert,
+                has_table_privilege(r.role, 'core.'||t.name, 'UPDATE') AS can_update,
+                has_table_privilege(r.role, 'core.'||t.name, 'DELETE') AS can_delete,
+                has_any_column_privilege(r.role, 'core.'||t.name, 'UPDATE') AS can_update_column,
+                has_table_privilege(r.role, 'core.'||t.name, 'TRUNCATE') AS can_truncate
+           FROM unnest(ARRAY['agentdb_api','agentdb_coordinator']) r(role)
+          CROSS JOIN unnest($1::text[]) t(name) ORDER BY 1, 2`,
+        [tables],
+      );
+      expect(rows.rows).toHaveLength(tables.length * 2);
+      for (const row of rows.rows)
+        expect(row).toEqual({
+          role: row.role,
+          name: row.name,
+          can_select: true,
+          can_insert: false,
+          can_update: false,
+          can_delete: false,
+          can_update_column: false,
+          can_truncate: false,
+        });
+
+      // And in practice: each runtime role, in platform scope as the operator, is refused
+      // INSERT, UPDATE and DELETE on principals, memberships and grants (42501).
+      const [tenant, member] = [randomUUID(), randomUUID()];
+      await admin.query(
+        "INSERT INTO core.tenants(tenant_id,slug,display_name) VALUES($1,'priv-case','P')",
+        [tenant],
+      );
+      await admin.query(
+        "INSERT INTO core.principals(principal_id,kind,display_name) VALUES($1,'user','M')",
+        [member],
+      );
+      await admin.query(
+        "INSERT INTO core.memberships(tenant_id,principal_id,role_name) VALUES($1,$2,'member')",
+        [tenant, member],
+      );
+      await admin.query(
+        `INSERT INTO core.capability_grants(tenant_id,principal_id,capability,scope)
+         VALUES($1,$2,'messages.read','{"recipientId":"x"}')`,
+        [tenant, member],
+      );
+      const statements: Array<[string, unknown[]]> = [
+        ["INSERT INTO core.principals(kind,display_name) VALUES('user','x')", []],
+        ["UPDATE core.principals SET status='revoked' WHERE principal_id=$1", [member]],
+        ['DELETE FROM core.principals WHERE principal_id=$1', [member]],
+        [
+          "INSERT INTO core.memberships(tenant_id,principal_id,role_name) VALUES($1,$2,'tenant_admin')",
+          [tenant, member],
+        ],
+        ["UPDATE core.memberships SET role_name='tenant_admin' WHERE tenant_id=$1", [tenant]],
+        ['DELETE FROM core.memberships WHERE tenant_id=$1', [tenant]],
+        [
+          `INSERT INTO core.capability_grants(tenant_id,principal_id,capability,scope)
+           VALUES($1,$2,'messages.send','{"recipientId":"x"}')`,
+          [tenant, member],
+        ],
+        ['UPDATE core.capability_grants SET updated_at=now() WHERE tenant_id=$1', [tenant]],
+        ['DELETE FROM core.capability_grants WHERE tenant_id=$1', [tenant]],
+      ];
+      for (const role of ['agentdb_api', 'agentdb_coordinator']) {
+        const client = new pg.Client(roleConfig(role));
+        await client.connect();
+        try {
+          for (const [sql, params] of statements) {
+            await client.query('BEGIN');
+            try {
+              await client.query(
+                "SELECT core.begin_request('platform',NULL,$1,gen_random_uuid(),gen_random_uuid())",
+                [OPERATOR],
+              );
+              const outcome = await client.query(sql, params).then(
+                () => 'ok',
+                (error: { code?: string }) => String(error.code),
+              );
+              expect({ role, sql, outcome }).toEqual({ role, sql, outcome: '42501' });
+            } finally {
+              await client.query('ROLLBACK');
+            }
+          }
+        } finally {
+          await client.end();
+        }
+      }
+      const intact = await admin.query(
+        `SELECT (SELECT status FROM core.principals WHERE principal_id=$2) AS status,
+                (SELECT count(*)::int FROM core.memberships WHERE tenant_id=$1) AS memberships,
+                (SELECT count(*)::int FROM core.capability_grants WHERE tenant_id=$1) AS grants`,
+        [tenant, member],
+      );
+      expect(intact.rows[0]).toEqual({ status: 'active', memberships: 1, grants: 1 });
+    } finally {
+      await admin.end();
+    }
+  });
+
+  it('deletes a suspended tenant for the platform administrator and tombstones its events', async () => {
+    const admin = new pg.Client(roleConfig(SUPERUSER.user, SUPERUSER.password));
+    const api = new pg.Client(roleConfig('agentdb_api'));
+    await admin.connect();
+    await api.connect();
+    try {
+      const [doomed, kept, member] = [randomUUID(), randomUUID(), randomUUID()];
+      await admin.query(
+        `INSERT INTO core.tenants(tenant_id,slug,display_name,lifecycle)
+         VALUES($1,'doomed','D','active'),($2,'kept','K','active')`,
+        [doomed, kept],
+      );
+      await admin.query(
+        "INSERT INTO core.principals(principal_id,kind,display_name) VALUES($1,'user','M')",
+        [member],
+      );
+      for (const tenant of [doomed, kept]) {
+        await admin.query(
+          `INSERT INTO core.workspaces(tenant_id,slug,display_name,is_default) VALUES($1,'default','W',true)`,
+          [tenant],
+        );
+        await admin.query(
+          "INSERT INTO core.memberships(tenant_id,principal_id,role_name) VALUES($1,$2,'member')",
+          [tenant, member],
+        );
+        await admin.query(
+          `INSERT INTO core.capability_grants(tenant_id,principal_id,capability,scope)
+           VALUES($1,$2,'messages.read','{"recipientId":"x"}')`,
+          [tenant, member],
+        );
+        await admin.query(
+          `INSERT INTO core.events(tenant_id,event_type,payload,payload_sha256,request_id)
+           VALUES($1,'case.note','{"secret":"personal data"}',sha256('{"secret":"personal data"}'),'r1')`,
+          [tenant],
+        );
+      }
+      const before = await admin.query(
+        'SELECT seq, payload_sha256 FROM core.events WHERE tenant_id=$1 ORDER BY seq',
+        [doomed],
+      );
+      const run = async (scope: string, principal: string, tenant: string | null) => {
+        await api.query('BEGIN');
+        try {
+          await api.query(
+            'SELECT core.begin_request($1,$2,$3,gen_random_uuid(),gen_random_uuid())',
+            [scope, tenant, principal],
+          );
+          const row = await api.query('SELECT core.cmd_delete_tenant($1) AS r', [doomed]);
+          await api.query('COMMIT');
+          return row.rows[0].r as Record<string, unknown>;
+        } catch (error) {
+          await api.query('ROLLBACK');
+          throw error;
+        }
+      };
+      // A tenant member is refused; an active tenant is refused even for the operator.
+      await expect(run('tenant', member, doomed)).rejects.toThrow(/permission_denied/);
+      await expect(run('platform', OPERATOR, null)).rejects.toThrow(/invalid_transition/);
+      await admin.query("UPDATE core.tenants SET lifecycle='suspended' WHERE tenant_id=$1", [
+        doomed,
+      ]);
+      const result = await run('platform', OPERATOR, null);
+      expect(result).toMatchObject({
+        tenantId: doomed,
+        lifecycle: 'deleted',
+        tombstonedEvents: 1,
+      });
+      expect(Number(result['deletedRows'])).toBeGreaterThanOrEqual(3);
+      // Deleting again finds no suspended tenant.
+      await expect(run('platform', OPERATOR, null)).rejects.toThrow(/invalid_transition/);
+
+      const counts = async (tenant: string) =>
+        (
+          await admin.query(
+            `SELECT (SELECT lifecycle FROM core.tenants WHERE tenant_id=$1) AS lifecycle,
+                    (SELECT count(*)::int FROM core.workspaces WHERE tenant_id=$1) AS workspaces,
+                    (SELECT count(*)::int FROM core.memberships WHERE tenant_id=$1) AS memberships,
+                    (SELECT count(*)::int FROM core.capability_grants WHERE tenant_id=$1) AS grants`,
+            [tenant],
+          )
+        ).rows[0];
+      expect(await counts(doomed)).toEqual({
+        lifecycle: 'deleted',
+        workspaces: 0,
+        memberships: 0,
+        grants: 0,
+      });
+      expect(await counts(kept)).toEqual({
+        lifecycle: 'active',
+        workspaces: 1,
+        memberships: 1,
+        grants: 1,
+      });
+      // The event keeps its place and digest but loses its payload; the deletion is audited.
+      const after = await admin.query(
+        `SELECT seq, payload_sha256, payload, request_id, event_type, actor_principal_id
+           FROM core.events WHERE tenant_id=$1 ORDER BY seq`,
+        [doomed],
+      );
+      expect(after.rows[0]).toEqual({
+        seq: before.rows[0].seq,
+        payload_sha256: before.rows[0].payload_sha256,
+        payload: {},
+        request_id: null,
+        event_type: 'case.note',
+        actor_principal_id: null,
+      });
+      expect(after.rows.at(-1)).toMatchObject({
+        event_type: 'tenant.deleted',
+        payload: {},
+        actor_principal_id: OPERATOR,
+      });
+      const other = await admin.query('SELECT payload FROM core.events WHERE tenant_id=$1', [kept]);
+      expect(other.rows).toEqual([{ payload: { secret: 'personal data' } }]);
+      // The immutability guard on events is back in force after the command.
+      await expect(
+        admin.query("UPDATE core.events SET payload='{}' WHERE tenant_id=$1", [kept]),
+      ).rejects.toThrow();
+      // The slug of a deleted tenant is free again.
+      await admin.query(
+        "INSERT INTO core.tenants(tenant_id,slug,display_name) VALUES(gen_random_uuid(),'doomed','D2')",
+      );
     } finally {
       await api.end();
       await admin.end();

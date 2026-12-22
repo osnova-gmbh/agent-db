@@ -1,3 +1,5 @@
+SET LOCAL check_function_bodies = off;
+
 -- Baseline 7: Model price versions and O(1) hierarchical token & EUR/USD spend
 -- budget counters with burn-rate pacing watermarks across agent, agent_group,
 -- tenant, and system scopes.
