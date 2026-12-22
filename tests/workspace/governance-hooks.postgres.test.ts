@@ -195,6 +195,17 @@ describe('PG lifecycle governance hooks', () => {
              VALUES ($1, 'gov-a', 'Gov A'), ($2, 'gov-b', 'Gov B')`,
             [tenantA, tenantB],
           );
+          // Publishing in either plane needs governance.publish (CONTEXT 3.3).
+          await c.query(
+            `INSERT INTO core.principals (principal_id, kind, display_name)
+             VALUES ($1, 'agent', 'Publisher')`,
+            [agent],
+          );
+          await c.query(
+            `INSERT INTO core.capability_grants (tenant_id, principal_id, capability)
+             VALUES ($1, $3, 'governance.publish'), ($2, $3, 'governance.publish')`,
+            [tenantA, tenantB, agent],
+          );
         });
 
         // --- 1. All six hooks, cumulative lattice and primary gate precedence. ---
