@@ -320,19 +320,6 @@ async function seed() {
   });
   if (membership.status !== 201) fail(`membership: ${membership.status} ${membership.buffer}`);
   const ada = (key) => ({ token: 'ada', key: `${key}-${suffix}` });
-  const opened = await http('POST', '/v1/cases', {
-    ...ada('case'),
-    body: { title: 'Lifecycle case' },
-  });
-  if (opened.status !== 201) fail(`open case: ${opened.status} ${opened.buffer}`);
-  state.caseId = opened.json.caseId;
-  const task = await http('POST', `/v1/cases/${state.caseId}/tasks`, {
-    ...ada('task'),
-    body: { title: 'Lifecycle task' },
-  });
-  if (task.status !== 201) fail(`create task: ${task.status} ${task.buffer}`);
-  state.taskId = task.json.taskId;
-
   const body = Buffer.from(`operator lifecycle artifact ${suffix}\n`, 'utf8');
   const sha256 = createHash('sha256').update(body).digest('hex');
   const alloc = await http('POST', '/v1/artifact-uploads', {
@@ -360,6 +347,29 @@ async function seed() {
   state.artifact = { artifactId: fin.json.artifactId, sha256, byteLength: body.length };
   saveState(state);
   log(`seeded: ${JSON.stringify(state)}`);
+}
+
+// Case and task need the case commands, which are installed by migrations newer than the previous
+// release; they are therefore created on the candidate, after the upgrade.
+async function seedWork() {
+  const state = loadState();
+  const suffix = randomUUID().slice(0, 8);
+  const ada = (key) => ({ token: 'ada', key: `${key}-${suffix}` });
+  const opened = await http('POST', '/v1/cases', {
+    ...ada('case'),
+    body: { title: 'Lifecycle case' },
+  });
+  if (opened.status !== 201) fail(`open case: ${opened.status} ${opened.buffer}`);
+  state.caseId = opened.json.caseId;
+  const task = await http('POST', `/v1/cases/${state.caseId}/tasks`, {
+    ...ada('task'),
+    body: { title: 'Lifecycle task' },
+  });
+  if (task.status !== 201) fail(`create task: ${task.status} ${task.buffer}`);
+  state.taskId = task.json.taskId;
+
+  saveState(state);
+  log(`seeded work: case ${state.caseId} task ${state.taskId}`);
 }
 
 // Creates the messages.read grant through the admin route when the candidate has the function.
@@ -547,6 +557,8 @@ async function main() {
   switch (command) {
     case 'seed':
       return seed();
+    case 'seed-work':
+      return seedWork();
     case 'grant':
       return grant();
     case 'freeze':

@@ -98,7 +98,7 @@ jobs:
           node "$CAND/scripts/operator-lifecycle.mjs" ready --stack "$PREV" --state "$LIFECYCLE"
 
       # 2. Put data in.
-      - name: 2. Seed tenant, principal, membership, case, task and artifact
+      - name: 2. Seed tenant, principal, membership and artifact on the previous release
         run: |
           set -euo pipefail
           node "$CAND/scripts/operator-lifecycle.mjs" seed --stack "$PREV" --state "$LIFECYCLE"
@@ -124,10 +124,11 @@ jobs:
           node "$CAND/scripts/operator-lifecycle.mjs" snapshot --label 2-upgraded --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
           node "$CAND/scripts/operator-lifecycle.mjs" compare --a 1-previous --b 2-upgraded --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
 
-      - name: 3b. Capability grant through the admin route on the candidate
+      - name: 3b. Case, task and capability grant on the candidate
         run: |
           set -euo pipefail
           export AGENTDB_SERVICE_IMAGE=agentdb-service:candidate
+          node "$CAND/scripts/operator-lifecycle.mjs" seed-work --stack "$CAND" --state "$LIFECYCLE"
           node "$CAND/scripts/operator-lifecycle.mjs" grant ${REQUIRE_GRANTS} --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
           node "$CAND/scripts/operator-lifecycle.mjs" snapshot --label 3-granted --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
 
