@@ -1,8 +1,13 @@
 import type { Pool } from 'pg';
 import type { MaintenanceSweepBackend, MaintenanceSweepStep } from '@agentdb/coordinator';
-import { MAINTENANCE_SWEEP_STEPS } from '@agentdb/coordinator';
 
-const STEPS: ReadonlySet<string> = new Set(MAINTENANCE_SWEEP_STEPS);
+/** One fixed statement per step: no SQL text is built from input. */
+const STEP_SQL: Readonly<Record<MaintenanceSweepStep, string>> = {
+  sweep_due_timer_waits: 'SELECT core.sweep_due_timer_waits($1::integer) AS handled',
+  sweep_expired_leases: 'SELECT core.sweep_expired_leases($1::integer) AS handled',
+  sweep_queue_retention: 'SELECT core.sweep_queue_retention($1::integer) AS handled',
+  sweep_outbox_retention: 'SELECT core.sweep_outbox_retention($1::integer) AS handled',
+};
 
 /**
  * PostgreSQL backend of the coordinator's maintenance sweep: each step is one
@@ -13,8 +18,8 @@ export function createPgMaintenanceSweepBackend(
 ): MaintenanceSweepBackend {
   return {
     async runStep(step: MaintenanceSweepStep, batchSize: number) {
-      // The function name is interpolated, so it must be one of the fixed steps.
-      if (!STEPS.has(step)) throw new Error(`unknown maintenance sweep step ${String(step)}`);
+      const sql = Object.hasOwn(STEP_SQL, step) ? STEP_SQL[step] : undefined;
+      if (!sql) throw new Error(`unknown maintenance sweep step ${String(step)}`);
       const client = await pool.connect();
       let discard = false;
       try {
@@ -22,10 +27,7 @@ export function createPgMaintenanceSweepBackend(
         await client.query(
           "SELECT set_config('agentdb.scope', 'platform', true), set_config('agentdb.tenant_id', '', true)",
         );
-        const result = await client.query<{ handled: number | string | null }>(
-          `SELECT core.${step}($1::integer) AS handled`,
-          [batchSize],
-        );
+        const result = await client.query<{ handled: number | string | null }>(sql, [batchSize]);
         await client.query('COMMIT');
         return Number(result.rows[0]?.handled ?? 0);
       } catch (error) {
