@@ -185,66 +185,18 @@ $$;
 ALTER FUNCTION core.worker_may_claim(uuid, uuid) OWNER TO agentdb_owner;
 REVOKE ALL ON FUNCTION core.worker_may_claim(uuid, uuid) FROM PUBLIC;
 
--- Bound worker exports resolved against the installed module artifact. A missing exact grant
--- is a readiness failure, never an invitation to use core authority.
-CREATE FUNCTION core.worker_module_grants(t uuid, inst uuid)
-RETURNS TABLE(module_key text, capability text, allowed boolean)
-LANGUAGE sql STABLE SET search_path = pg_catalog AS $$
-  SELECT DISTINCT b.module_key, ex->>'capability', EXISTS (
-    SELECT FROM core.capability_grants g WHERE g.tenant_id = t AND g.principal_id = i.principal_id
-      AND g.revoked_at IS NULL AND g.scope = jsonb_build_object('moduleKey', b.module_key)
-      AND g.capability = ex->>'capability')
-  FROM core.agent_installations i JOIN core.agent_installation_modules b USING (tenant_id, installation_id)
-    JOIN core.tenant_module_installations m USING (tenant_id, module_key)
-    JOIN core.module_versions v ON v.module_key = b.module_key AND v.version = m.module_version
-      AND v.artifact_sha256 = m.artifact_sha256
-    CROSS JOIN LATERAL jsonb_array_elements(v.manifest->'exports') ex
-  WHERE i.tenant_id = t AND i.installation_id = inst AND m.status = 'active'
-    AND ex->'callerKinds' ? 'fenced_worker'
-    AND b.approved_exports @> jsonb_build_array(jsonb_build_object('key', ex->>'key',
-      'kind', ex->>'kind', 'exportVersion', ex->>'version', 'contractId', ex->>'contractId'))
+-- Whether the installation's bound modules are all active and every bound worker export
+-- has its exact grant. core.worker_module_grants is defined by 010000.
+CREATE FUNCTION core.worker_installation_ready(t uuid, inst uuid)
+RETURNS boolean LANGUAGE sql STABLE SET search_path = pg_catalog AS $$
+  SELECT NOT EXISTS (
+      SELECT FROM core.agent_installation_modules b
+        JOIN core.tenant_module_installations m USING (tenant_id, module_key)
+       WHERE b.tenant_id = t AND b.installation_id = inst AND m.status <> 'active')
+    AND NOT EXISTS (SELECT FROM core.worker_module_grants(t, inst) WHERE NOT allowed)
 $$;
-ALTER FUNCTION core.worker_module_grants(uuid, uuid) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.worker_module_grants(uuid, uuid) FROM PUBLIC;
-
-CREATE FUNCTION core.get_module_readiness(p_inst uuid)
-RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = pg_catalog
-AS $$
-DECLARE
-  deployment record;
-  failures jsonb;
-BEGIN
-  PERFORM core.require_scope('worker');
-  SELECT i.tenant_id, i.version_id, d.deployment_id, d.pool_id INTO deployment
-    FROM core.agent_installations i
-    JOIN core.agent_deployments d USING (tenant_id, installation_id, definition_id)
-    JOIN core.pool_workers w USING (tenant_id, pool_id)
-    JOIN core.deployment_pools p USING (tenant_id, pool_id)
-    WHERE i.installation_id = p_inst AND i.lifecycle = 'active' AND d.lifecycle = 'active'
-      AND p.lifecycle = 'active'
-      AND w.principal_id = core.current_principal_id() AND w.status = 'active' AND w.revoked_at IS NULL
-      AND w.worker_id = coalesce(nullif(current_setting('agentdb.worker_id', true), '')::uuid, w.worker_id);
-  IF NOT FOUND THEN PERFORM core.fail_closed('not_found', 'agent installation'); END IF;
-  SELECT coalesce(jsonb_agg(jsonb_build_object('moduleKey', module_key, 'code', 'module_inactive',
-    'message', 'Required module is inactive') ORDER BY module_key), '[]') INTO failures
-    FROM core.agent_installation_modules JOIN core.tenant_module_installations USING (tenant_id, module_key)
-    WHERE tenant_id = deployment.tenant_id AND installation_id = p_inst AND status <> 'active';
-  SELECT failures || coalesce(jsonb_agg(jsonb_build_object('moduleKey', module_key,
-    'code', 'missing_grant', 'message', 'Required module capability is missing') ORDER BY module_key), '[]')
-    INTO failures FROM (SELECT DISTINCT module_key FROM core.worker_module_grants(deployment.tenant_id, p_inst)
-      WHERE NOT allowed) denied;
-  RETURN jsonb_build_object('ready', failures = '[]'::jsonb, 'installationId', p_inst,
-    'agentVersionId', deployment.version_id, 'deploymentId', deployment.deployment_id,
-    'poolId', deployment.pool_id, 'cohortStatus', 'active',
-    'runtimeContinuationFormats', jsonb_build_array('cogit.runtime.continuation.v1', 'cogit.runtime.continuation.v2'),
-    'databasePackages', core.installation_packages(deployment.tenant_id, p_inst), 'failures', failures);
-END;
-$$;
-ALTER FUNCTION core.get_module_readiness(uuid) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.get_module_readiness(uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION core.get_module_readiness(uuid) TO agentdb_api;
+ALTER FUNCTION core.worker_installation_ready(uuid, uuid) OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.worker_installation_ready(uuid, uuid) FROM PUBLIC;
 
 ------------------------------------------------------------------------------
 -- 2. Live attempt and execution fences
@@ -626,7 +578,7 @@ BEGIN
   SELECT coalesce(jsonb_agg(jsonb_build_object('name', capability, 'scope', jsonb_build_object('moduleKey', module_key))
       ORDER BY capability, module_key), '[]') INTO grants
     FROM core.worker_module_grants(t, item.installation_id) HAVING bool_and(allowed) IS NOT FALSE;
-  IF grants IS NULL OR NOT (core.get_module_readiness(item.installation_id)->>'ready')::boolean THEN
+  IF grants IS NULL OR NOT core.worker_installation_ready(t, item.installation_id) THEN
     PERFORM core.fail_closed('permission_denied', 'worker installation not ready');
   END IF;
 
@@ -696,7 +648,7 @@ BEGIN
       AND lease_expires_at > clock_timestamp()
       AND worker_id = nullif(current_setting('agentdb.worker_id', true), '')::uuid;
   IF NOT FOUND THEN PERFORM core.fail_closed('stale_attempt', 'claim expired'); END IF;
-  IF NOT (core.get_module_readiness((replay.response#>>'{route,installationId}')::uuid)->>'ready')::boolean
+  IF NOT core.worker_installation_ready(replay.tenant_id, (replay.response#>>'{route,installationId}')::uuid)
     OR replay.response->'effectiveCapabilities' IS DISTINCT FROM (
       SELECT coalesce(jsonb_agg(jsonb_build_object('name', capability, 'scope', jsonb_build_object('moduleKey', module_key))
         ORDER BY capability, module_key), '[]') FROM core.worker_module_grants(replay.tenant_id,
