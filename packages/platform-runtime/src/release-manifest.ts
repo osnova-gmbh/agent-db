@@ -32,7 +32,7 @@ export const RELEASE_MANIFEST = {
     schema: '20261223000300__query_admission_upload_owner',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: '96c0ade4e79fc6e7f62062d6d6328e22c6e85d4f9a553fea8290c9626ab74328',
+    openapi: '06bd4591a067f98a9f48c86a396f4d2245022f42d88c8b8f5be259293f6b608e',
     sdk: '1/0.1.12',
   },
   api: {
@@ -91,7 +91,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: '068312ef9fd18658468094244c81ec2a147eb3b0d8bd478449aaffc73fa6b3ea',
-    python: 'd0c4050bdf6c4c2ecc56788bf9633b1a03a6b8fc9fbc73294cec2515e99610c5',
+    typescript: '74a646f9be0f08b70ea8562b17959b67f82087cb6c8e9c53c22d7a0fa9c7522a',
+    python: 'cf5d7402f327d1d02ccf60d8e63dbbe7cda5b82fd49f49533d7094c08a985d03',
   },
 } as const;

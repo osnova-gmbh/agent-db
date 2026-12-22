@@ -21805,7 +21805,9 @@
             "oneOf": [
               {
                 "enum": [
-                  "budget_exceeded"
+                  "budget_exceeded",
+                  "cost_unbounded",
+                  "coverage_gap"
                 ]
               },
               {

@@ -802,7 +802,7 @@ class GovernanceHookResult:
     configFingerprint: dict[str, Any]
     winningRuleId: str | Literal[None] | None = None
     winningScope: Literal['system', 'tenant', 'agent_group', 'agent', 'agent_user'] | Literal[None] | None = None
-    reason: Literal['budget_exceeded'] | Literal[None] | None = None
+    reason: Literal['budget_exceeded', 'cost_unbounded', 'coverage_gap'] | Literal[None] | None = None
     budget: dict[str, Any] | Literal[None] | None = None
 
 
