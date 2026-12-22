@@ -904,23 +904,10 @@ BEGIN
   PERFORM core.finish_idempotency(t, actor, 'tasks.resume', k, 200, result, 'work', p_item);
   RETURN result;
 END $$;
--- Admit a query: a run for the named (or only) active installation with an active
--- deployment, and its root 'work' row on the queue carrying the input and context
--- commitments. With a case, the caller must own it and the task must be ready.
--- p_model_spend keeps the caller's signature; model spend is not admitted here (000700).
 CREATE FUNCTION core.cmd_accept_query(
-  p_run_id uuid,
-  p_item_id uuid,
-  p_input_artifact_id uuid,
-  p_context_manifest_id uuid,
-  p_input_sha256 text,
-  p_input_text text,
-  p_installation_id uuid,
-  p_idempotency_key text,
-  p_request_hash bytea,
-  p_case_id uuid,
-  p_task_id uuid,
-  p_input_attachments jsonb,
+  p_run_id uuid, p_item_id uuid, p_input_artifact_id uuid, p_context_manifest_id uuid,
+  p_input_sha256 text, p_input_text text, p_installation_id uuid, p_idempotency_key text,
+  p_request_hash bytea, p_case_id uuid, p_task_id uuid, p_input_attachments jsonb,
   p_model_spend jsonb DEFAULT NULL
 )
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
@@ -960,8 +947,6 @@ BEGIN
      AND jsonb_array_length(p_input_attachments) > 0 THEN
     PERFORM core.fail_closed('validation_failed', 'inputAttachments are not supported yet');
   END IF;
-
-  -- Route: the named active installation, or the tenant's only active one.
   IF p_installation_id IS NULL THEN
     SELECT count(*) INTO installations FROM core.agent_installations
      WHERE tenant_id = t AND lifecycle = 'active';
@@ -976,7 +961,6 @@ BEGIN
       AND installation_id = inst.installation_id AND lifecycle = 'active') THEN
     PERFORM core.fail_closed('not_found', 'active deployment');
   END IF;
-
   INSERT INTO core.runs (tenant_id, run_id, case_id, task_id, installation_id, definition_id, version_id,
                          request_id, config_fingerprint, lifecycle)
   VALUES (t, p_run_id, p_case_id, p_task_id, inst.installation_id, inst.definition_id, inst.version_id,
@@ -985,8 +969,6 @@ BEGIN
                           run_id, root_item_id)
   VALUES (t, p_item_id, inst.definition_id, inst.installation_id, 'work', p_case_id, p_task_id,
           p_run_id, p_item_id);
-
-  -- Input commitment.
   IF p_input_text IS NOT NULL THEN
     input_bytes := convert_to(p_input_text, 'UTF8');
     IF octet_length(input_bytes) > 65536 THEN
@@ -1037,8 +1019,6 @@ BEGIN
         'operationId', 'getClaimArtifactContent', 'authorization', 'attempt',
         'pathTemplate', '/v1/worker/attempts/{attemptId}/artifacts/{artifactId}/content')));
   END IF;
-
-  -- Compiled context: no items yet, delivered as the canonical empty snapshot.
   INSERT INTO core.artifacts (tenant_id, artifact_id, run_id, work_item_id, content_sha256,
                               byte_size, media_type, storage_backend, storage_handle,
                               classification, status, metadata, created_by_principal_id,
@@ -1052,8 +1032,7 @@ BEGIN
   context := jsonb_build_object(
     'manifest', jsonb_build_object(
       'manifestId', p_context_manifest_id, 'maxClassification', 'internal',
-      'classificationRegistryVersion', 1, 'itemCount', 0, 'byteLength', 0,
-      'items', '[]'::jsonb),
+      'classificationRegistryVersion', 1, 'itemCount', 0, 'byteLength', 0, 'items', '[]'::jsonb),
     'snapshot', jsonb_build_object(
       'artifactId', snapshot_artifact, 'sha256', encode(sha256(snapshot_bytes), 'hex'),
       'byteLength', octet_length(snapshot_bytes), 'mediaType', 'application/json',
@@ -1062,10 +1041,8 @@ BEGIN
       'provenance', jsonb_build_object(
         'compilerVersion', 1,
         'configurationDigest', encode(sha256(convert_to(inst.config_fingerprint::text, 'UTF8')), 'hex'),
-        'redactionPolicyVersion', 1),
-      'delivery', jsonb_build_object('inlineUtf8', snapshot_text),
+        'redactionPolicyVersion', 1), 'delivery', jsonb_build_object('inlineUtf8', snapshot_text),
       'itemVersions', '[]'::jsonb));
-
   UPDATE core.runs SET input = jsonb_build_object(
       'artifactId', input_commitment->'artifactId', 'sha256', input_commitment->'sha256',
       'byteLength', input_commitment->'byteLength', 'mediaType', input_commitment->'mediaType')
@@ -1076,14 +1053,11 @@ BEGIN
   PERFORM core.record_work_event(t, 'run.accepted', jsonb_build_object(
     'runId', p_run_id, 'itemId', p_item_id, 'installationId', inst.installation_id),
     p_case_id, p_task_id, p_run_id, p_item_id);
-
   result := jsonb_build_object(
     'runId', p_run_id, 'status', 'queued', 'version', 1,
     'parentShape', CASE WHEN p_task_id IS NULL THEN 'run' ELSE 'run_plus_task' END,
-    'itemId', p_item_id, 'rootItemId', p_item_id,
-    'links', jsonb_build_object(
-      'self', '/v1/runs/' || p_run_id,
-      'events', '/v1/runs/' || p_run_id || '/events',
+    'itemId', p_item_id, 'rootItemId', p_item_id, 'links', jsonb_build_object(
+      'self', '/v1/runs/' || p_run_id, 'events', '/v1/runs/' || p_run_id || '/events',
       'result', '/v1/runs/' || p_run_id || '/result'));
   PERFORM core.finish_idempotency(t, actor, 'queries.accept', p_idempotency_key, 202, result, 'run', p_run_id);
   RETURN result;
