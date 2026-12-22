@@ -160,7 +160,7 @@ CREATE INDEX governance_decisions_point_idx
   ON core.governance_decisions (tenant_id, enforcement_point) WHERE enforcement_point IS NOT NULL;
 ALTER TABLE core.governance_decisions OWNER TO agentdb_owner;
 REVOKE ALL ON TABLE core.governance_decisions FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE ON TABLE core.governance_decisions TO agentdb_api, agentdb_coordinator;
+GRANT SELECT ON TABLE core.governance_decisions TO agentdb_api, agentdb_coordinator;
 SELECT core.apply_forced_rls('core.governance_decisions');
 CREATE POLICY governance_decisions_isolation ON core.governance_decisions
   USING (core.tenant_visible(tenant_id)) WITH CHECK (core.tenant_visible(tenant_id));
