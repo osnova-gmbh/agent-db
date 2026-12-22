@@ -11,15 +11,7 @@ import {
   provisionRoleStatements,
   runCoreMigrations,
 } from '../../../packages/db-core/src/index.ts';
-import {
-  installQueueSchema,
-  queueInstallPreludeStatements,
-  queueOwnershipAndGrantStatements,
-} from '../../../packages/queue-boundary/src/install.ts';
-import {
-  COMPLETED_JOB_RETENTION_SECONDS,
-  createPgBossAdapters,
-} from '../../../packages/queue-pgboss/src/index.ts';
+import { withTenantGucTransaction } from '../../../packages/database/src/signals.ts';
 import { composePaths, composeQuery, composeReset, composeUp } from '../../../scripts/compose.mjs';
 
 const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
@@ -64,7 +56,7 @@ function extractPlanNodes(node: Record<string, unknown>, acc: Record<string, unk
   return acc;
 }
 
-describe('shared cross-caller outbox messaging and 15-minute pg-boss retention (PG17)', () => {
+describe('shared cross-caller outbox messaging, dead letter and retention (PG17)', () => {
   const env = isolatedEnv();
   let apiPool: pg.Pool;
   let queueApiPool: pg.Pool;
@@ -73,6 +65,8 @@ describe('shared cross-caller outbox messaging and 15-minute pg-boss retention (
   let tenantB: string;
   let callers: RequestIdentity[];
   let workerPrincipalId: string;
+  let operatorPrincipalId: string;
+  let tenantAdminId: string;
 
   beforeAll(async () => {
     await composeReset({ paths, env }).catch(() => undefined);
@@ -95,21 +89,6 @@ describe('shared cross-caller outbox messaging and 15-minute pg-boss retention (
       { mode: 'up' },
     );
     expect(migrated.applied.map((row) => row.identity)).toEqual(RELEASE_MANIFEST.core.migrations);
-
-    for (const sql of queueInstallPreludeStatements()) {
-      await composeQuery(sql, { paths, env });
-    }
-    const installed = await installQueueSchema({
-      host: '127.0.0.1',
-      port: PORT,
-      user: 'agentdb_queue_migrator',
-      password: CANARY,
-      database: 'agentdb',
-    });
-    expect(installed.schemaVersion).toBe(37);
-    for (const sql of queueOwnershipAndGrantStatements()) {
-      await composeQuery(sql, { paths, env });
-    }
 
     apiPool = makePool('agentdb_api', 24);
     queueApiPool = makePool('agentdb_queue_api', 8);
@@ -136,6 +115,19 @@ describe('shared cross-caller outbox messaging and 15-minute pg-boss retention (
         `INSERT INTO core.principals (kind, display_name) VALUES ('service', 'Outbox Delivery Worker') RETURNING principal_id`,
       );
       workerPrincipalId = workerRow.rows[0]!.principal_id;
+
+      const operatorRow = await seed.query<{ principal_id: string }>(
+        `INSERT INTO core.principals (kind, display_name) VALUES ('platform_admin', 'Outbox Operator') RETURNING principal_id`,
+      );
+      operatorPrincipalId = operatorRow.rows[0]!.principal_id;
+      const adminRow = await seed.query<{ principal_id: string }>(
+        `INSERT INTO core.principals (kind, display_name) VALUES ('user', 'Outbox Tenant Admin') RETURNING principal_id`,
+      );
+      tenantAdminId = adminRow.rows[0]!.principal_id;
+      await seed.query(
+        `INSERT INTO core.memberships (tenant_id, principal_id, role_name) VALUES ($1, $2, 'tenant_admin')`,
+        [tenantA, tenantAdminId],
+      );
 
       const principalRows = await seed.query<{ principal_id: string }>(
         `INSERT INTO core.principals (kind, display_name)
@@ -482,91 +474,250 @@ describe('shared cross-caller outbox messaging and 15-minute pg-boss retention (
     await backend.drain();
   }, 120_000);
 
-  it('enforces 15-minute (900s) pg-boss completed job retention on new, existing, and enqueued jobs', async () => {
-    expect(COMPLETED_JOB_RETENTION_SECONDS).toBe(900);
+  const asPlatform = <T>(work: (c: pg.PoolClient) => Promise<T>) =>
+    withTenantGucTransaction(
+      outboxPool,
+      { scope: 'platform', principalId: operatorPrincipalId },
+      work,
+    );
+  const asTenantAdmin = <T>(work: (c: pg.PoolClient) => Promise<T>) =>
+    withTenantGucTransaction(
+      outboxPool,
+      { scope: 'tenant', tenantId: tenantA, principalId: tenantAdminId },
+      work,
+    );
+  const asCaller = <T>(caller: RequestIdentity, work: (c: pg.PoolClient) => Promise<T>) =>
+    withTenantGucTransaction(
+      outboxPool,
+      { scope: 'tenant', tenantId: caller.tenantId!, principalId: caller.principalId },
+      work,
+    );
+  const outboundState = (deliveryId: string) =>
+    asPlatform(
+      async (c) =>
+        (
+          await c.query(
+            `SELECT outcome, attempt_count, dead_reason, discarded_at IS NOT NULL AS discarded,
+                    partition_tier
+               FROM core.message_outbound WHERE delivery_id = $1`,
+            [deliveryId],
+          )
+        ).rows[0],
+    );
 
-    const apiAdapters = createPgBossAdapters({
-      host: '127.0.0.1',
-      port: PORT,
-      user: 'agentdb_queue_api',
-      password: CANARY,
-      database: 'agentdb',
+  // Admits one delivery for caller 0 (tenant A) and returns its delivery id.
+  const admitOne = (messageId: string, who = 0) =>
+    asCaller(
+      callers[who]!,
+      async (c) =>
+        (
+          await c.query(
+            `SELECT delivery_id FROM core.outbox_admit_pending(
+               ARRAY[$1]::uuid[], ARRAY[$2]::uuid[], ARRAY['partner-peer'], ARRAY[$3::text],
+               ARRAY[$4::text], ARRAY['{"op":"notify.v1"}'::jsonb],
+               ARRAY[sha256(convert_to($3::text, 'UTF8'))],
+               ARRAY[NULL]::text[], ARRAY[now() + interval '1 hour'],
+               ARRAY[now() + interval '2 hours'])`,
+            [callers[who]!.tenantId, callers[who]!.principalId, messageId, DESTINATION_PIN],
+          )
+        ).rows[0].delivery_id as string,
+    );
+  const claimOne = (deliveryId: string, who = 0) =>
+    asPlatform(async (c) => {
+      const rows = (
+        await c.query(
+          `SELECT delivery_id, attempt_count FROM core.outbox_claim(8, 'dead-worker', 60, $1, $2)`,
+          [tenantA, callers[who]!.principalId],
+        )
+      ).rows;
+      const row = rows.find((r) => r.delivery_id === deliveryId);
+      expect(row).toBeDefined();
+      return row.attempt_count as number;
     });
-    const coordinatorAdapters = createPgBossAdapters({
-      host: '127.0.0.1',
-      port: PORT,
-      user: 'agentdb_queue_coordinator',
-      password: CANARY,
-      database: 'agentdb',
-    });
+  const settleRetry = (deliveryId: string, attempt: number) =>
+    asPlatform(
+      async (c) =>
+        (
+          await c.query(
+            `SELECT status FROM core.outbox_settle(ARRAY[1], ARRAY[$1]::uuid[], ARRAY[$2]::uuid[],
+               ARRAY[$3]::integer[], ARRAY[NULL]::text[], ARRAY['retry'], ARRAY[NULL]::jsonb[], 0)`,
+            [tenantA, deliveryId, attempt],
+          )
+        ).rows[0].status as string,
+    );
 
-    const workQueue = `agentdb.work.${randomUUID()}`;
-    const outboundQueue = `agentdb.message.outbound.${'c'.repeat(64)}`;
-
-    try {
-      const apiQueue = apiAdapters.createTransactionalApiQueue();
-      const coordinatorQueue = coordinatorAdapters.createCoordinatorQueue();
-
-      await coordinatorQueue.start();
-      await apiQueue.ensureQueue('agentdb.timer');
-      await apiQueue.ensureQueue(workQueue);
-      await apiQueue.ensureQueue(outboundQueue);
-
-      const queueRetention = async (name: string): Promise<number | undefined> => {
-        const res = await queueApiPool.query<{ deletion_seconds: number }>(
-          'SELECT deletion_seconds FROM pgboss.queue WHERE name = $1',
-          [name],
-        );
-        return res.rows[0]?.deletion_seconds;
-      };
-
-      expect(await queueRetention('agentdb.work')).toBe(900);
-      expect(await queueRetention('agentdb.timer')).toBe(900);
-      expect(await queueRetention(workQueue)).toBe(900);
-      expect(await queueRetention(outboundQueue)).toBe(900);
-
-      // Verify a job sent through the adapter carries 900s deletion_seconds.
-      const db = {
-        executeSql: async (sql: string, values?: unknown[]) => ({
-          rows: (await queueApiPool.query(sql, values)).rows,
-        }),
-      };
-      const jobId = await apiQueue.send(
-        workQueue,
-        { dispatchId: randomUUID(), businessKey: `work:${randomUUID()}` },
-        { retryLimit: 2, retryDelay: 5 },
-        db,
-      );
-      const jobRow = await queueApiPool.query<{ deletion_seconds: number }>(
-        'SELECT deletion_seconds FROM pgboss.job WHERE name = $1 AND id = $2::uuid',
-        [workQueue, jobId],
-      );
-      expect(jobRow.rows[0]?.deletion_seconds).toBe(900);
-
-      // Simulate a pre-existing queue configured with pg-boss's 7-day (604800s) default and
-      // verify a fresh adapter updates it to 900s on ensureQueue.
-      await queueApiPool.query(
-        'UPDATE pgboss.queue SET deletion_seconds = 604800 WHERE name = $1',
-        [workQueue],
-      );
-      expect(await queueRetention(workQueue)).toBe(604800);
-
-      const freshAdapters = createPgBossAdapters({
-        host: '127.0.0.1',
-        port: PORT,
-        user: 'agentdb_queue_api',
-        password: CANARY,
-        database: 'agentdb',
-      });
-      try {
-        await freshAdapters.createTransactionalApiQueue().ensureQueue(workQueue);
-        expect(await queueRetention(workQueue)).toBe(900);
-      } finally {
-        await freshAdapters.stop();
-      }
-    } finally {
-      await apiAdapters.stop();
-      await coordinatorAdapters.stop();
+  it('moves a poison delivery to dead at max attempts without blocking the next, then lists, redrives and discards it', async () => {
+    const poison = await admitOne('poison-1');
+    const next = await admitOne('after-poison', 1);
+    // max_attempts defaults to 5: four retries return it to pending, the fifth makes it dead.
+    for (let attempt = 1; attempt <= 4; attempt += 1) {
+      expect(await claimOne(poison)).toBe(attempt);
+      expect(await settleRetry(poison, attempt)).toBe('retry');
+      expect((await outboundState(poison)).outcome).toBe('pending');
     }
-  }, 120_000);
+    expect(await claimOne(poison)).toBe(5);
+    expect(await settleRetry(poison, 5)).toBe('dead');
+    expect(await outboundState(poison)).toMatchObject({
+      outcome: 'dead',
+      attempt_count: 5,
+      dead_reason: 'attempts_exhausted',
+      discarded: false,
+    });
+
+    // The delivery behind the dead one is still claimable.
+    expect(await claimOne(next, 1)).toBe(1);
+    expect(await settleRetry(next, 1)).toBe('retry');
+
+    // Only a tenant administrator of the tenant or an operator lists, redrives or discards.
+    await expect(
+      asCaller(callers[0]!, (c) =>
+        c.query('SELECT * FROM core.outbox_list_dead($1, 10)', [tenantA]),
+      ),
+    ).rejects.toMatchObject({ message: 'permission_denied' });
+    const listed = await asTenantAdmin((c) =>
+      c.query('SELECT delivery_id, dead_reason FROM core.outbox_list_dead($1, 10)', [tenantA]),
+    );
+    expect(listed.rows).toEqual([{ delivery_id: poison, dead_reason: 'attempts_exhausted' }]);
+    // A tenant administrator cannot reach another tenant's dead letters.
+    await expect(
+      asTenantAdmin((c) => c.query('SELECT * FROM core.outbox_list_dead($1, 10)', [tenantB])),
+    ).rejects.toMatchObject({ message: 'tenant_scope_violation' });
+
+    // Redrive needs a reason, resets the attempt budget and is audited.
+    await expect(
+      asTenantAdmin((c) =>
+        c.query('SELECT core.outbox_redrive($1, $2, $3)', [tenantA, poison, ' ']),
+      ),
+    ).rejects.toMatchObject({ message: 'validation_failed' });
+    await asTenantAdmin((c) =>
+      c.query('SELECT core.outbox_redrive($1, $2, $3)', [tenantA, poison, 'peer fixed']),
+    );
+    expect(await outboundState(poison)).toMatchObject({
+      outcome: 'pending',
+      attempt_count: 0,
+      dead_reason: null,
+    });
+    await expect(
+      asTenantAdmin((c) =>
+        c.query('SELECT core.outbox_redrive($1, $2, $3)', [tenantA, poison, 'again']),
+      ),
+    ).rejects.toMatchObject({ message: 'not_found' });
+
+    // The redriven delivery fails again, is killed, and the operator discards it for good.
+    for (let attempt = 1; attempt <= 5; attempt += 1) {
+      expect(await claimOne(poison)).toBe(attempt);
+      await settleRetry(poison, attempt);
+    }
+    expect((await outboundState(poison)).outcome).toBe('dead');
+    await asPlatform((c) =>
+      c.query('SELECT core.outbox_discard($1, $2, $3)', [tenantA, poison, 'poison confirmed']),
+    );
+    expect(await outboundState(poison)).toMatchObject({ outcome: 'dead', discarded: true });
+    expect(
+      (
+        await asTenantAdmin((c) =>
+          c.query('SELECT * FROM core.outbox_list_dead($1, 10)', [tenantA]),
+        )
+      ).rows,
+    ).toEqual([]);
+
+    const audit = await withTenantGucTransaction(
+      apiPool,
+      { scope: 'platform', principalId: operatorPrincipalId },
+      (c) =>
+        c.query(
+          `SELECT event_type FROM core.events
+          WHERE tenant_id = $1 AND event_type LIKE 'message.outbox_%' ORDER BY seq`,
+          [tenantA],
+        ),
+    );
+    expect(audit.rows.map((r) => r.event_type)).toEqual([
+      'message.outbox_redriven',
+      'message.outbox_discarded',
+    ]);
+  }, 60_000);
+
+  it('archives settled deliveries and deletes archived, discarded and expired ones in batches', async () => {
+    const settled = await admitOne('retention-settled', 2);
+    const claimedAttempt = await claimOne(settled, 2);
+    await asPlatform((c) =>
+      c.query(
+        `SELECT * FROM core.outbox_settle(ARRAY[1], ARRAY[$1]::uuid[], ARRAY[$2]::uuid[],
+           ARRAY[$3]::integer[], ARRAY[NULL]::text[], ARRAY['accepted'], ARRAY[NULL]::jsonb[], 0)`,
+        [tenantA, settled, claimedAttempt],
+      ),
+    );
+    const pending = await admitOne('retention-pending', 3);
+    const dead = await admitOne('retention-dead', 4);
+    for (let attempt = 1; attempt <= 5; attempt += 1) {
+      await claimOne(dead, 4);
+      await settleRetry(dead, attempt);
+    }
+    expect((await outboundState(dead)).outcome).toBe('dead');
+
+    // Nothing is old enough yet: a sweep with the default windows touches nothing.
+    expect(
+      (await asPlatform((c) => c.query('SELECT * FROM core.sweep_outbox_retention(1000)'))).rows,
+    ).toEqual([{ archived: 0, deleted: 0 }]);
+
+    // Settled rows older than the hot window move to the archive partition.
+    const archived = await asPlatform((c) =>
+      c.query("SELECT * FROM core.sweep_outbox_retention(1000, interval '0 seconds')"),
+    );
+    // Other settled deliveries of this suite are archived too; ours must be among them.
+    expect(archived.rows[0]).toMatchObject({ archived: expect.any(Number), deleted: 0 });
+    expect(archived.rows[0].archived).toBeGreaterThanOrEqual(1);
+    expect(await outboundState(settled)).toMatchObject({
+      outcome: 'accepted',
+      partition_tier: 'archive',
+    });
+    expect((await outboundState(pending)).partition_tier).toBe('hot');
+
+    // Retention has not passed (retain_until is two hours out), so the archive row stays.
+    // Age it and the undiscarded dead row: only the archived row and discarded dead rows go.
+    await composeQuery(
+      `BEGIN;
+       SET LOCAL session_replication_role = replica;
+       UPDATE core.message_outbound SET updated_at = clock_timestamp() - interval '1 hour',
+         created_at = clock_timestamp() - interval '4 hours',
+         retain_until = clock_timestamp() - interval '210 minutes',
+         expires_at = clock_timestamp() - interval '220 minutes'
+       WHERE delivery_id = '${settled}'::uuid;
+       COMMIT;`,
+      { paths, env },
+    );
+    const keptDead = await asPlatform((c) =>
+      c.query("SELECT * FROM core.sweep_outbox_retention(1000, interval '0 seconds')"),
+    );
+    expect(keptDead.rows[0]).toMatchObject({ deleted: 1 });
+    expect(await outboundState(settled)).toBeUndefined();
+    // An undiscarded dead delivery and a pending one are never deleted automatically.
+    expect((await outboundState(dead)).outcome).toBe('dead');
+    expect((await outboundState(pending)).outcome).toBe('pending');
+
+    // Once discarded, the dead delivery is removed after the dead window.
+    await asTenantAdmin((c) =>
+      c.query('SELECT core.outbox_discard($1, $2, $3)', [tenantA, dead, 'cleanup']),
+    );
+    const early = await asPlatform((c) =>
+      c.query(
+        "SELECT * FROM core.sweep_outbox_retention(1000, interval '1 day', interval '7 days')",
+      ),
+    );
+    expect(early.rows[0]).toMatchObject({ deleted: 0 });
+    expect((await outboundState(dead)).discarded).toBe(true);
+    const removed = await asPlatform((c) =>
+      c.query(
+        "SELECT * FROM core.sweep_outbox_retention(1000, interval '1 day', interval '0 seconds')",
+      ),
+    );
+    // The earlier discarded poison delivery goes with it.
+    expect(removed.rows[0]).toMatchObject({ deleted: 2 });
+    expect(await outboundState(dead)).toBeUndefined();
+
+    // A tenant request cannot run the sweep.
+    await expect(
+      asTenantAdmin((c) => c.query('SELECT * FROM core.sweep_outbox_retention(10)')),
+    ).rejects.toMatchObject({ message: expect.any(String) });
+  }, 60_000);
 });
