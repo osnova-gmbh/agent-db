@@ -541,7 +541,7 @@ class ClaimModelSpend:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['20261223000700__mailbox_queue_delivery']
+    schemaSurface: Literal['20261223000900__queue_and_dispatch_plumbing']
     queueSurface: Literal['12.27.0/37']
     sdkSurface: Literal['1/0.1.12']
     claimPayloadVersion: Literal[2]
@@ -2415,7 +2415,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['20261223000700__mailbox_queue_delivery']
+    schema: Literal['20261223000900__queue_and_dispatch_plumbing']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str

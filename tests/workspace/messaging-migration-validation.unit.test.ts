@@ -33,7 +33,7 @@ describe('isolated messaging migration preparation', () => {
     expect(proof.migrations.map((migration: { identity: string }) => migration.identity)).toEqual(
       RELEASE_MANIFEST.core.migrations,
     );
-    expect(proof.migrations.at(-1).identity).toBe('20261223000700__mailbox_queue_delivery');
+    expect(proof.migrations.at(-1).identity).toBe('20261223000900__queue_and_dispatch_plumbing');
     execFileSync(process.execPath, ['--check', join(snapshot, 'validate.cjs')]);
   });
 
