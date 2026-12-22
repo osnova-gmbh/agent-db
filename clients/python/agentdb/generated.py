@@ -415,7 +415,7 @@ class ClaimInputCommitment:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['20261222220000__governance_decision_read_resolution']
+    schemaSurface: Literal['20261222230000__governance_decision_read_parties']
     queueSurface: Literal['12.27.0/37']
     sdkSurface: Literal['1/0.1.12']
     claimPayloadVersion: Literal[2]
@@ -1548,7 +1548,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['20261222220000__governance_decision_read_resolution']
+    schema: Literal['20261222230000__governance_decision_read_parties']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str
