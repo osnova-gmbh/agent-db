@@ -85,8 +85,9 @@ function runProbe(container, mode, port, dir) {
 function keep(error, container) {
   try {
     process.stderr.write(docker('logs', '--tail', '50', container) + '\n');
-  } catch {
-    // The container may not have started; the original error is reported below.
+  } catch (logError) {
+    // The container may not have started; the original error is thrown below.
+    process.stderr.write(`No logs for ${container}: ${logError.message}\n`);
   }
   throw error;
 }
@@ -199,8 +200,10 @@ export function fingerprint({ postgresImage, serviceImage }) {
     for (const name of [pg, svc]) {
       try {
         docker('rm', '-f', '-v', name);
-      } catch {
-        // Not started.
+      } catch (cleanupError) {
+        // A container that never started has nothing to remove.
+        if (!/No such container/i.test(String(cleanupError.stderr ?? cleanupError.message)))
+          process.stderr.write(`Container cleanup ${name}: ${cleanupError.message}\n`);
       }
     }
     rmSync(dir, { recursive: true, force: true });
