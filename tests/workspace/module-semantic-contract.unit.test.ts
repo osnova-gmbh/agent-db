@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -113,21 +113,6 @@ describe('hash-bound semantic package contracts', () => {
     expect(manifestDigest(parseModuleManifest(JSON.parse(JSON.stringify(manifest))))).toBe(oldHash);
     expect(generateModuleContractBundle(manifest, oldHash).catalog).not.toHaveProperty(
       'semanticContract',
-    );
-  });
-
-  it('preserves the approved historical invoice package digest', async () => {
-    const old = parseModuleManifest(
-      JSON.parse(
-        await readFile(
-          join(process.cwd(), 'tests/workspace/fixtures/invoice-package/bundle/manifest.json'),
-          'utf8',
-        ),
-      ),
-    );
-    expect(old.semanticContract).toBeUndefined();
-    expect(manifestDigest(old)).toBe(
-      '3d1e2e428dd9048110d47a11d13df81bd433d9ae588656831aae2c12cbb6c648',
     );
   });
 

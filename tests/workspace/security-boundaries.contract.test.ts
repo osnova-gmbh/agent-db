@@ -12,6 +12,7 @@ import {
   type SecuritySnapshot,
 } from '../../packages/db-core/src/index.ts';
 import { discoverCoreMigrations } from '../../packages/db-core/src/migration/index.ts';
+import { RELEASE_MANIFEST } from '../../packages/platform-runtime/src/release-manifest.ts';
 import {
   QUEUE_RUNTIME_ROLES,
   queueInstallPreludeStatements,
@@ -273,42 +274,7 @@ describe('bootstrap and queue install contracts', () => {
     expect(harden).toMatch(/REVOKE CREATE ON SCHEMA public FROM PUBLIC/);
     expect(harden).not.toMatch(/GRANT (?!CONNECT\b)\w+ ON .* TO .*agentdb_health/);
     const discovered = discoverCoreMigrations(repoRoot);
-    expect(discovered.map((row) => row.identity)).toEqual([
-      '20261218000100__extensions_roles_and_guc_context',
-      '20261218000200__identity_tenants_groups_and_pq_principals',
-      '20261218000300__single_queue_definitions_and_pool_tokens',
-      '20261218000400__cases_tasks_runs_and_waits',
-      '20261218000500__processing_active_handoff_and_holds',
-      '20261218000600__actions_artifacts_and_idempotency',
-      '20261218000700__hierarchical_token_and_spend_budgets',
-      '20261218000800__shared_outbox_messaging',
-      '20261218000900__event_envelopes_signals_and_evolution',
-      '20261218010000__module_control_plane',
-      '20261218020000__governance_hooks_and_business_rules',
-      '20261219000000__identity_and_artifact_commands',
-      '20261220000100__publication_commands',
-      '20261220000200__worker_and_module_control',
-      '20261220000300__query_admission_and_claim_payload',
-      '20261220000400__recover_expired_delivery',
-      '20261220000500__approved_module_dispatch',
-      '20261220000600__parented_model_spend',
-      '20261220000700__worker_delivery',
-      '20261220000800__crash_redelivery',
-      '20261222000100__capability_grant_administration',
-      '20261223000100__cutover_gate_tenant_purge_and_recovery_freeze',
-      '20261223000300__case_task_wait_run_queue_commands',
-      '20261223000500__processing_intakes_and_human_decisions',
-      '20261223000600__governance_policy_settings_and_specializations',
-      '20261223000700__mailbox_queue_delivery',
-      '20261223000900__queue_and_dispatch_plumbing',
-      '20261223000901__actions_context_and_provider_dispatch',
-      '20261223001000__task_work_cohort_drain_park_replay',
-      '20261223001001__messaging_host_commands',
-      '20261223001100__runtime_role_authority_writes',
-      '20261223001200__action_approval_governance_gate',
-      '20261223001300__human_decision_redrive_guard',
-      '20261223001500__shared_outbox_queue_commands',
-    ]);
+    expect(discovered.map((row) => row.identity)).toEqual(RELEASE_MANIFEST.core.migrations);
   });
 
   it('keeps queue install grants on the two queue runtime roles only', () => {

@@ -9,7 +9,6 @@ import {
   parseCreateDefinitionRequest,
   parseCreateDeploymentRequest,
   parseCreateInstallationRequest,
-  parseCohortTransitionRequest,
   parseCreateMembershipRequest,
   parseCreatePoolRequest,
   parseCreatePoolWorkerRequest,
@@ -18,7 +17,6 @@ import {
   parseCreateVersionRequest,
   parseEvidenceRequest,
   parseFinishExecutionRequest,
-  parseGrantRunAccessRequest,
   parseParkAttemptRequest,
   parseResolvePrincipalRequest,
   parseWorkerAttemptRequest,
@@ -33,17 +31,11 @@ import { dispatchM5Http } from './routes-m5.js';
 import { dispatchWave1Http } from './routes-wave1.js';
 import { dispatchWave2Http, type Wave2Response } from './routes-wave2.js';
 import { dispatchProcessingHttp } from './routes-processing.js';
-import { dispatchHumanDecisionHttp } from './routes-human-decisions.js';
-import { dispatchSpecializationHttp } from './specialization-routes.js';
 import { dispatchProcessingEventsHttp } from './routes-processing-events.js';
 import { dispatchRuntimeAuditHttp } from './routes-runtime-audit.js';
-import { dispatchGovernanceHttp } from './routes-governance.js';
 import { dispatchQueueCleanupHttp } from './queue-cleanup-routes.js';
 import { dispatchGovernanceCoverageHttp } from './governance-coverage-routes.js';
-import { dispatchUniversalPolicyHttp } from './routes-universal-policy.js';
 import { dispatchModuleHttp } from './module-routes.js';
-import { dispatchQueueHttp } from './routes-queue.js';
-import { dispatchModelSpendHttp } from './routes-model-spend.js';
 
 const UUID = '[0-9a-f-]{36}';
 
@@ -112,18 +104,6 @@ export async function dispatchHttp(
     const name = activate[2] === 'suspend' ? 'admin.tenants.suspend' : 'admin.tenants.activate';
     return command(name, { tenantId: activate[1], expectedVersion: input.expectedVersion }, 200);
   }
-  const purge = new RegExp(`^/v1/admin/tenants/(${UUID})/purge$`).exec(path);
-  if (method === 'POST' && purge) {
-    const input = parseActivateTenantRequest(body);
-    return command(
-      'admin.tenants.purge',
-      { tenantId: purge[1], expectedVersion: input.expectedVersion },
-      202,
-    );
-  }
-  if (method === 'GET' && purge) {
-    return query('admin.tenants.purge_status', { tenantId: purge[1] });
-  }
   if (method === 'POST' && path === '/v1/admin/principals/resolve') {
     return command('admin.principals.resolve', parseResolvePrincipalRequest(body), 200);
   }
@@ -146,14 +126,6 @@ export async function dispatchHttp(
   }
   if (method === 'POST' && path === '/v1/admin/installations') {
     return command('admin.installations.create', parseCreateInstallationRequest(body), 201);
-  }
-  const cohort = new RegExp(`^/v1/admin/installations/(${UUID})/(retain|retire)$`).exec(path);
-  if (method === 'POST' && cohort) {
-    return command(
-      `admin.cohorts.${cohort[2]}`,
-      { installationId: cohort[1], ...parseCohortTransitionRequest(body) },
-      200,
-    );
   }
   if (method === 'POST' && path === '/v1/admin/pools') {
     return command('admin.pools.create', parseCreatePoolRequest(body), 201);
@@ -213,18 +185,6 @@ export async function dispatchHttp(
   const cancel = new RegExp(`^/v1/runs/(${UUID})/cancel$`).exec(path);
   if (method === 'POST' && cancel) {
     return command('runs.cancel', { runId: cancel[1], ...parseCancelRunRequest(body) }, 200);
-  }
-  const grants = new RegExp(`^/v1/runs/(${UUID})/grants$`).exec(path);
-  if (method === 'POST' && grants) {
-    return command(
-      'runs.grants.create',
-      { runId: grants[1], ...parseGrantRunAccessRequest(body) },
-      201,
-    );
-  }
-  const revoke = new RegExp(`^/v1/runs/(${UUID})/grants/(${UUID})/revoke$`).exec(path);
-  if (method === 'POST' && revoke) {
-    return command('runs.grants.revoke', { runId: revoke[1], grantId: revoke[2] }, 200);
   }
   if (method === 'POST' && path === '/v1/worker/claims') {
     return command('worker.claims', parseClaimWorkRequest(body), 201);
@@ -324,18 +284,10 @@ export async function dispatchHttp(
     listQuery as Record<string, unknown> | undefined,
   );
   if (module !== undefined) return module;
-  const universalPolicy = await dispatchUniversalPolicyHttp(method, path, body, command);
-  if (universalPolicy !== undefined) return universalPolicy;
-  const specialization = await dispatchSpecializationHttp(method, path, body, command, query);
   const cleanup =
     dispatchQueueCleanupHttp(method, path, body, identity, command, query, rawQuery) ??
     dispatchGovernanceCoverageHttp(method, path, identity, query, rawQuery);
   if (cleanup !== undefined) return cleanup;
-  const governance = await dispatchGovernanceHttp(method, path, body, command, query);
-  if (governance !== undefined) return governance;
-  const modelSpend = dispatchModelSpendHttp(method, path, body, identity, command);
-  if (modelSpend !== undefined) return modelSpend;
-  if (specialization !== undefined) return specialization;
   const stageEvents = await dispatchProcessingEventsHttp(
     method,
     path,
@@ -362,10 +314,6 @@ export async function dispatchHttp(
   if (wave1) return wave1;
   const processing = await dispatchProcessingHttp(method, path, body, command, query);
   if (processing) return processing;
-  const humanDecision = await dispatchHumanDecisionHttp(method, path, body, command);
-  if (humanDecision) return humanDecision;
-  const queue = await dispatchQueueHttp(method, path, command, query, listQueryInput(listQuery));
-  if (queue) return queue;
   const m3 = await dispatchM3Http(method, path, idempotencyKey, body, command, query, listQuery);
   if (m3) return m3;
   const m4 = await dispatchM4Http(method, path, idempotencyKey, body, command, query);

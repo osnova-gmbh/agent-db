@@ -9,11 +9,8 @@ import {
   createApiRequestUnitOfWork,
   createWorkerResolver,
   createApiQueueDelivery,
-  createApiActionReview,
-  createApiMailboxQueue,
   createPrincipalMembershipDirectory,
   createAttemptCredentialVerifier,
-  createProviderDispatchCredentialVerifier,
 } from '@agentdb/database';
 import { createApi } from '@agentdb/api';
 import { createPgBossAdapters } from '@agentdb/queue-pgboss';
@@ -129,7 +126,6 @@ export function buildApiRuntime(
     requestAuthentication,
     poolWorkerCredential: productionAuth.poolWorkerCredential,
     attemptCredential: createAttemptCredentialVerifier(pools.core as Pool),
-    providerDispatchCredential: createProviderDispatchCredentialVerifier(pools.core as Pool),
     providerCallbackVerification: productionAuth.providerCallbackVerification,
     providerCallbackPrincipalId,
   };
@@ -177,8 +173,6 @@ export function buildApiRuntime(
           queue,
           () => config.workerAuth.legacyDefaultPoolId,
         ),
-        actionReview: createApiActionReview(pools.queue as Pool, queue),
-        mailboxQueue: createApiMailboxQueue(pools.queue as Pool, queue),
         artifacts: artifacts.createApiTransfer(),
         telemetry: telemetryRuntime.telemetry,
         auth,

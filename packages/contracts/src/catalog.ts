@@ -26,5 +26,5 @@ export const API_VERSION = '0.1.0';
 export const SDK_MAJOR = 1;
 export const SDK_PACKAGE_VERSION = '0.1.12';
 export const SDK_SURFACE = '1/0.1.12';
-export const SCHEMA_SURFACE = '20261223001500__shared_outbox_queue_commands';
+export const SCHEMA_SURFACE = '20261223001300__human_decision_redrive_guard';
 export const QUEUE_SURFACE = '12.27.0/37';

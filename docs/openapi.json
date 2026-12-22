@@ -28570,7 +28570,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "20261223001500__shared_outbox_queue_commands"
+            "const": "20261223001300__human_decision_redrive_guard"
           },
           "queueSurface": {
             "type": "string",
@@ -40300,7 +40300,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "20261223001500__shared_outbox_queue_commands"
+            "const": "20261223001300__human_decision_redrive_guard"
           },
           "api": {
             "type": "string",
