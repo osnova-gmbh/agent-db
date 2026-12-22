@@ -92,6 +92,7 @@ it('keeps every PostgreSQL file runnable and migration/lifecycle proofs cold', a
   expect(cold).toHaveLength(29);
   expect([...reused].every((file) => files.includes(file))).toBe(true);
   for (const proof of [
+    'actions-context-provider-dispatch',
     'bootstrap-operator',
     'business-rules',
     'case-task-wait-run-queue',
