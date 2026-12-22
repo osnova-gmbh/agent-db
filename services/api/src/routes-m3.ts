@@ -9,6 +9,7 @@ import {
   parseRequestAttentionRequest,
   parseTransitionCaseRequest,
   parseTransitionTaskRequest,
+  type RequestIdentity,
 } from '@agentdb/contracts';
 import { HttpCommandError } from './errors.js';
 
@@ -44,6 +45,7 @@ export async function dispatchM3Http(
   command: CommandFn,
   query: QueryFn,
   listQuery?: { limit?: number; after?: string; purpose?: string },
+  identity?: RequestIdentity,
 ): Promise<{ status: number; body: unknown } | undefined> {
   if (method === 'POST' && path === '/v1/cases') {
     return command('cases.create', parseCreateCaseRequest(body), 201);
@@ -125,7 +127,15 @@ export async function dispatchM3Http(
   }
   const waits = new RegExp(`^/v1/cases/(${UUID})/waits$`).exec(path);
   if (method === 'POST' && waits) {
-    return command('waits.create', { caseId: waits[1], ...parseCreateWaitRequest(body) }, 201);
+    // createWait admits a client, or a worker inside its verified attempt (`clientOrAttempt`):
+    // the command then binds the wait to the attempt's claimed item, run and tenant.
+    const attempt =
+      identity?.scope === 'worker' && identity.attemptId ? { attemptId: identity.attemptId } : {};
+    return command(
+      'waits.create',
+      { caseId: waits[1], ...parseCreateWaitRequest(body), ...attempt },
+      201,
+    );
   }
   const satisfy = new RegExp(`^/v1/waits/(${UUID})/satisfy$`).exec(path);
   if (method === 'POST' && satisfy) return command('waits.satisfy', { waitId: satisfy[1] }, 200);

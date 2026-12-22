@@ -425,7 +425,7 @@
     "operationId": "createWait",
     "response": "WaitResource",
     "status": 201,
-    "auth": "client",
+    "auth": "clientOrAttempt",
     "request": "CreateWaitRequest"
   },
   {

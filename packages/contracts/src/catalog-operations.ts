@@ -49,7 +49,7 @@ export const HTTP_OPERATIONS: readonly HttpOperation[] = [
   {"method":"POST","path":"/v1/tasks/{taskId}/assignments","operationId":"assignTask","response":"TaskResource","status":201,"auth":"client","request":"AssignTaskRequest"},
   {"method":"POST","path":"/v1/tasks/{taskId}/dependencies","operationId":"addTaskDependency","response":"TaskResource","status":201,"auth":"client","request":"AddTaskDependencyRequest"},
   {"method":"POST","path":"/v1/tasks/{taskId}/resume","operationId":"resumeTask","response":"ResumedTaskResource","status":200,"auth":"client"},
-  {"method":"POST","path":"/v1/cases/{caseId}/waits","operationId":"createWait","response":"WaitResource","status":201,"auth":"client","request":"CreateWaitRequest"},
+  {"method":"POST","path":"/v1/cases/{caseId}/waits","operationId":"createWait","response":"WaitResource","status":201,"auth":"clientOrAttempt","request":"CreateWaitRequest"},
   {"method":"POST","path":"/v1/waits/{waitId}/satisfy","operationId":"satisfyWait","response":"WaitResource","status":200,"auth":"client"},
   {"method":"POST","path":"/v1/waits/{waitId}/cancel","operationId":"cancelWait","response":"WaitResource","status":200,"auth":"client"},
   {"method":"POST","path":"/v1/cases/{caseId}/attention","operationId":"requestAttention","response":"AttentionResource","status":201,"auth":"client","request":"RequestAttentionRequest"},

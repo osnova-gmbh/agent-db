@@ -127,6 +127,16 @@ describe('PG governance decision read: disclosure, definer wrapper and fail-clos
         const signalCount = async () =>
           Number((await admin('SELECT count(*)::int AS n FROM core.signals')).rows[0]?.['n']);
 
+        // A decision without a hook receipt names an active gating rule of its tenant.
+        await admin(
+          `BEGIN; SET LOCAL agentdb.scope = 'platform';
+           INSERT INTO core.governance_rules (tenant_id, rule_id, scope_level, hook_points, effect, rationale)
+           VALUES ('${tenantA}', 'rule.read', 'tenant', ARRAY['post-agent'], 'require_decision', 'read'),
+             ('${tenantA}', 'rule.other', 'tenant', ARRAY['post-agent'], 'require_decision', 'other'),
+             ('${tenantB}', 'rule.read', 'tenant', ARRAY['post-agent'], 'require_decision', 'read');
+           COMMIT;`,
+        );
+
         // --- The recorder opens a pending decision bound to its own wait. ---
         const waitId = randomUUID();
         const pending = await as(recorder).decide({
