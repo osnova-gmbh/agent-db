@@ -2,15 +2,11 @@ import { createServer as createHttpsServer } from 'node:https';
 import type { TlsOptions } from 'node:tls';
 import { dispatchMessagingHttp } from './messaging-routes.js';
 import type { ApiMessagingPort, MessageTracer } from '@agentdb/application';
-import { handleProviderDispatch } from './provider-dispatch.js';
-import { handleGovernanceMaterial } from './governance-material.js';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import { createApiTiming } from './request-timing.js';
 import type {
   ApiArtifactTransferPort,
-  ApiActionReviewPort,
-  ApiMailboxQueuePort,
   ApiQueueDeliveryPort,
   ApiRequestUnitOfWorkPort,
   TelemetryPort,
@@ -41,9 +37,6 @@ import { dispatchHttp } from './routes.js';
 import { parseModuleQuery } from './module-routes.js';
 import { handleModuleEvidence } from './module-evidence.js';
 import { dispatchQueueDeliveryHttp } from './queue-delivery-routes.js';
-import { dispatchActionReviewHttp } from './action-review-routes.js';
-import { dispatchMailboxQueueHttp } from './mailbox-queue-routes.js';
-import { isFrozenDispatchPath } from './freeze.js';
 import { handleArtifactUploadPut } from './artifact-upload.js';
 import { handleArtifactUploadFinalize } from './artifact-finalize.js';
 import {
@@ -169,8 +162,6 @@ export function parseListQuery(url: URL): {
 export function createAdminHttpServer(options: {
   unitOfWork: ApiRequestUnitOfWorkPort;
   queueDelivery?: ApiQueueDeliveryPort;
-  actionReview?: ApiActionReviewPort;
-  mailboxQueue?: ApiMailboxQueuePort;
   messaging?: ApiMessagingPort;
   /** Server spans for message routes; without it the trace context only propagates. */
   messageTracer?: MessageTracer;
@@ -282,28 +273,6 @@ export function createAdminHttpServer(options: {
         sendJson(response, 401, errorBody('authentication_required', correlationId));
         return;
       }
-      if (path.startsWith('/v1/provider-dispatches/')) {
-        if (!options.artifacts)
-          throw new HttpCommandError('invalid_transition', 'artifact store unavailable');
-        const result = await handleProviderDispatch({
-          method,
-          path,
-          identity,
-          unitOfWork: options.unitOfWork,
-          artifacts: options.artifacts,
-          body: method === 'POST' ? await readJsonBody(request, 6_100_000) : {},
-        });
-        if (result.bytes) {
-          response.writeHead(200, {
-            'content-type': 'application/octet-stream',
-            'content-length': result.bytes.length,
-            'cache-control': 'no-store',
-            'x-content-type-options': 'nosniff',
-          });
-          response.end(result.bytes);
-        } else sendJson(response, result.status, result.body);
-        return;
-      }
       const idempotencyKey = header(request, 'idempotency-key');
       const executionArtifact =
         method === 'POST'
@@ -315,44 +284,6 @@ export function createAdminHttpServer(options: {
             ? parseJsonBody(rawBody!)
             : await readJsonBody(request, executionArtifact ? 524288 : MAX_JSON_BODY_BYTES)
           : {};
-      if (method === 'POST' && isFrozenDispatchPath(path)) {
-        await options.unitOfWork.run(identity, async (scope) => {
-          const status = (await scope.queries.execute({
-            name: 'recovery.status',
-            input: {},
-          })) as { dispatchFrozen?: boolean };
-          if (status.dispatchFrozen) {
-            throw new HttpCommandError('permission_denied', 'recovery freeze', 503);
-          }
-        });
-      }
-      if (
-        method === 'POST' &&
-        /^\/v1\/worker\/executions\/[0-9a-f-]{36}\/(actions|governance\/evaluations)$/.test(path)
-      ) {
-        const governed =
-          path.endsWith('/evaluations') ||
-          (body !== null && typeof body === 'object' && 'governanceSnapshotId' in body);
-        if (governed) {
-          if (!idempotencyKey || !options.artifacts)
-            throw new HttpCommandError(
-              'invalid_transition',
-              'governance evidence store unavailable',
-            );
-          const result = await handleGovernanceMaterial({
-            path,
-            body,
-            identity,
-            idempotencyKey,
-            unitOfWork: options.unitOfWork,
-            artifacts: options.artifacts,
-          });
-          if (result) {
-            sendJson(response, result.status, result.body);
-            return;
-          }
-        }
-      }
       const message = await dispatchMessagingHttp(method, url, identity, body, options.messaging, {
         ...(options.messageTracer ? { tracer: options.messageTracer } : {}),
         ...(header(request, 'traceparent') ? { traceparent: header(request, 'traceparent')! } : {}),
@@ -375,36 +306,6 @@ export function createAdminHttpServer(options: {
           response.writeHead(204);
           response.end();
         } else sendJson(response, queued.status, queued.body);
-        return;
-      }
-      const reviewed = await dispatchActionReviewHttp(
-        method,
-        path,
-        identity,
-        idempotencyKey,
-        body,
-        options.actionReview,
-      );
-      if (reviewed) {
-        if (reviewed.status === 204) {
-          response.writeHead(204);
-          response.end();
-        } else sendJson(response, reviewed.status, reviewed.body);
-        return;
-      }
-      const mailbox = await dispatchMailboxQueueHttp(
-        method,
-        path,
-        identity,
-        idempotencyKey,
-        body,
-        options.mailboxQueue,
-      );
-      if (mailbox) {
-        if (mailbox.status === 204) {
-          response.writeHead(204);
-          response.end();
-        } else sendJson(response, mailbox.status, mailbox.body);
         return;
       }
       if (
@@ -487,15 +388,6 @@ export function createAdminHttpServer(options: {
         return;
       }
       const result = await options.unitOfWork.run(identity, async (scope) => {
-        if (method === 'POST' && isFrozenDispatchPath(path)) {
-          const status = (await scope.queries.execute({
-            name: 'recovery.status',
-            input: {},
-          })) as { dispatchFrozen?: boolean };
-          if (status.dispatchFrozen) {
-            throw new HttpCommandError('permission_denied', 'recovery freeze', 503);
-          }
-        }
         const listQuery =
           method === 'GET' &&
           (path.startsWith('/v1/data/') || path === '/v1/worker/module-readiness')
@@ -504,14 +396,16 @@ export function createAdminHttpServer(options: {
                 (path.endsWith('/events') ||
                   path.endsWith('/timeline') ||
                   path.endsWith('/graph') ||
-                  path.endsWith('/capability-grants') ||
-                  path === '/v1/queue/items' ||
-                  path === '/v1/queue/dead-letter')
+                  path.endsWith('/capability-grants'))
               ? parseListQuery(url)
               : undefined;
         const rawQuery =
           method === 'GET' &&
           (path === '/v1/signals' ||
+            path === '/v1/queue/dead' ||
+            path === '/v1/queue/stats' ||
+            path === '/v1/outbox/dead' ||
+            path === '/v1/governance/coverage' ||
             path.startsWith('/v1/evolution/') ||
             path === '/v1/business-rules/active')
             ? Object.fromEntries(url.searchParams.entries())

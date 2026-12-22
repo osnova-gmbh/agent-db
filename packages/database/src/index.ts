@@ -46,11 +46,6 @@ export {
   type WorkerStepOptions,
   type WorkerStepOutput,
 } from './queue-delivery/index.js';
-export { createCoordinatorActionQueue } from './action-queue.js';
-export { createCoordinatorTimerQueue } from './timer-queue.js';
-export { createQueueCutover, type CutoverInventory } from './commands/cutover/index.js';
-export { createApiActionReview } from './action-review.js';
-export { createApiMailboxQueue } from './mailbox-queue.js';
 export { beginRequest, switchRequestPrincipal } from './commands/begin-request.js';
 export {
   createCommandPort,
@@ -65,11 +60,6 @@ export {
   type ProjectionRebuildInput,
 } from './commands/projection-rebuild.js';
 export { claimQueueOutbox, finishQueueOutbox } from './commands/worker.js';
-export {
-  assertRecoveryActive,
-  enterRecoveryFreeze,
-  readRecoveryMode,
-} from './commands/recovery.js';
 export {
   AUTH_REVOCATION_CHANNEL,
   DEFAULT_AUTH_CACHE_MAX_ENTRIES,
@@ -96,12 +86,8 @@ export {
 export { appendEventAttributed } from './commands/events.js';
 export {
   acceptCaseIntake,
-  admitCaseIntakeTriage,
-  createCaseStartTemplate,
   quarantineCaseIntake,
-  recordResolutionCandidate,
   rejectCaseIntake,
-  resolveCaseIntake,
   type CommandIdentity,
 } from './commands/intakes.js';
 export type {
@@ -112,7 +98,6 @@ export type {
   EventRetentionInput,
   EventStreamMembershipInput,
 } from './commands/events.js';
-export { recordCompiledContext } from './commands/compiled-context-exact.js';
 export {
   CommandError,
   SET_TRANSACTION_CONTEXT_SQL,
@@ -122,8 +107,6 @@ export {
   transactionContextParams,
 } from './sql.js';
 export type { PipelineTransactionOptions, SqlClient, TransactionContextIdentity } from './sql.js';
-
-export { createProviderDispatchCredentialVerifier } from './provider-dispatch-credential.js';
 
 export {
   createApiMessaging,
