@@ -8,9 +8,9 @@ import { promisify } from 'node:util';
 import pg from 'pg';
 import { PgBoss } from '../../packages/queue-pgboss/node_modules/pg-boss/dist/index.js';
 import { expect, it } from 'vitest';
-import { disposableComposeProjectName } from '../../packages/deployment/src/index.ts';
+import { resolveStackNames, testStackName } from '../../packages/deployment/src/index.ts';
 import { planWorkerRotation } from '../../packages/deployment/src/installations/index.ts';
-import { ensureEnv, envFile, readEnvFile, runCompose } from '../../scripts/hndb.mjs';
+import { ensureEnv, envFile, readEnvFile, runCompose } from '../../scripts/agentdb.mjs';
 import { seedPublication } from '../workspace/query-wait.seed.ts';
 import {
   httpJson,
@@ -361,17 +361,14 @@ it('executes through a real Runtime process and preserves recovery across contai
     );
   const root = resolve(runtime);
   const createdEnv = !existsSync(envFile);
-  ensureEnv(false);
-  const project = disposableComposeProjectName('cogit-runtime', randomBytes(4).toString('hex'));
+  ensureEnv();
+  const project = testStackName('cogit-runtime', randomBytes(4).toString('hex'));
   const env: Record<string, string | undefined> = {
     ...process.env,
     ...readEnvFile(envFile),
-    COMPOSE_PROJECT_NAME: project,
-    AGENTDB_COMPOSE_OWNER: project,
-    AGENTDB_CLEANUP_PERMITTED: 'true',
-    AGENTDB_PG_VOLUME: `${project}_pg`,
-    AGENTDB_ARTIFACT_VOLUME: `${project}_artifacts`,
-    AGENTDB_PG_NETWORK: `${project}_net`,
+    // Every container, volume and network name follows from the stack name.
+    AGENTDB_STACK: project,
+    AGENTDB_PURPOSE: 'test',
     POSTGRES_HOST_PORT: '55519',
     AGENTDB_API_HOST_PORT: '18169',
     AGENTDB_API_PROBE_HOST_PORT: '18170',
@@ -389,15 +386,15 @@ it('executes through a real Runtime process and preserves recovery across contai
     port: 55519,
     user: env.POSTGRES_USER,
     password: env.POSTGRES_PASSWORD,
-    database: env.POSTGRES_DB,
+    database: resolveStackNames(env).derived.AGENTDB_POSTGRES_DATABASE,
   };
   let db: pg.Client | undefined;
   try {
-    await runCompose(['up', '-d', '--build', '--wait'], false, env);
+    await runCompose(['up', '-d', '--build', '--wait'], env);
     const ids: Record<string, string> = {};
     await seedPublication(post, ids);
     env.AGENTDB_WORKER_PRINCIPAL_ID = ids.worker1;
-    await runCompose(['up', '-d', '--no-deps', '--force-recreate', '--wait', 'api'], false, env);
+    await runCompose(['up', '-d', '--no-deps', '--force-recreate', '--wait', 'api'], env);
     db = new pg.Client(databaseConfig);
     await db.connect();
     const cohort = await publishProbeCohort(root, project, ids, db, post);
@@ -499,12 +496,11 @@ it('executes through a real Runtime process and preserves recovery across contai
     const abandonedJobId = await expirePgBossAttempt(
       db,
       String(abandoned['attemptId']),
-      String(env.POSTGRES_DB),
+      databaseConfig.database,
       String(env.AGENTDB_PASSWORD_agentdb_queue_coordinator),
     );
     await runCompose(
       ['up', '-d', '--no-deps', '--force-recreate', '--wait', 'api', 'coordinator'],
-      false,
       env,
     );
     expect(await pythonProbe(root, cohort, config)).toMatchObject({ claimed: 1, completed: 1 });
@@ -534,13 +530,11 @@ it('executes through a real Runtime process and preserves recovery across contai
     await db.end();
     db = undefined;
     await runCompose(
-      ['up', '-d', '--no-deps', '--force-recreate', '--wait', 'postgres'],
-      false,
+      ['up', '-d', '--no-deps', '--force-recreate', '--wait', 'db'],
       env,
     );
     await runCompose(
       ['up', '-d', '--no-deps', '--force-recreate', '--wait', 'api', 'coordinator'],
-      false,
       env,
     );
     db = new pg.Client(databaseConfig);
@@ -575,7 +569,7 @@ it('executes through a real Runtime process and preserves recovery across contai
   } finally {
     await db?.end();
     try {
-      await runCompose(['down', '-v', '--remove-orphans'], false, env);
+      await runCompose(['down', '-v', '--remove-orphans'], env);
     } finally {
       if (createdEnv && existsSync(envFile)) unlinkSync(envFile);
     }

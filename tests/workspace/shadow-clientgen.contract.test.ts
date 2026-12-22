@@ -82,7 +82,7 @@ describe('shadow clientgen integration', () => {
     const outputDir = join(shadowRoot, 'python-contract-test');
     const result = await generatePythonShadowClient({ outputDir, quiet: true });
 
-    expect(result.containerName).toMatch(/^hndb-clientgen-python-[0-9a-f]{8}$/);
+    expect(result.containerName).toMatch(/^agentdb-clientgen-python-[0-9a-f]{8}$/);
     expect(pythonShadowClientGenerated(outputDir)).toBe(true);
     const marker = JSON.parse(readFileSync(join(outputDir, 'AGENTDB_SHADOW_CLIENT.json'), 'utf8'));
     expect(marker.publisher).toBe('AgentDb');

@@ -20,37 +20,54 @@ import {
   normalizeSecuritySnapshot,
 } from '../packages/db-core/dist/index.js';
 import { queueOwnershipAndGrantStatements } from '../packages/queue-boundary/dist/install.js';
-import { composePaths, dockerBin, readComposeEnv, runCommand } from './compose.mjs';
+import {
+  composeArgs,
+  composePaths,
+  dockerBin,
+  fixtureEnvironment,
+  readComposeEnv,
+  runCommand,
+} from './compose.mjs';
+
+/**
+ * Where a dump or restore runs. By default the single-database fixture (infra/compose/compose.yaml,
+ * service postgres). `options.stack` names a standalone stack instead, with the Compose arguments,
+ * environment, service, user and database its launcher (scripts/agentdb.mjs) derived.
+ */
+function databaseTarget(options) {
+  if (options.stack) return options.stack;
+  const paths = options.paths ?? composePaths(options.repoRoot);
+  const env = fixtureEnvironment(options.env ?? process.env, paths);
+  const values = readComposeEnv(paths);
+  return {
+    env,
+    cwd: paths.composeDir,
+    args: (extra) => composeArgs(paths, extra, env),
+    service: 'postgres',
+    user: values.POSTGRES_USER || 'agentdb_local',
+    database: env.POSTGRES_DB,
+  };
+}
 
 async function execSql(sql, options = {}) {
-  const paths = options.paths ?? composePaths(options.repoRoot);
-  const env = options.env ?? process.env;
-  const values = readComposeEnv(paths);
-  const user = values.POSTGRES_USER || 'agentdb_local';
-  const db = values.POSTGRES_DB || 'agentdb';
+  const target = databaseTarget(options);
   await runCommand(
-    dockerBin(env),
-    [
-      'compose',
-      ...(env.AGENTDB_COMPOSE_PROJECT ? ['-p', env.AGENTDB_COMPOSE_PROJECT] : []),
-      '--env-file',
-      paths.envFile,
-      '-f',
-      paths.composeFile,
+    dockerBin(target.env),
+    target.args([
       'exec',
       '-T',
-      'postgres',
+      target.service,
       'psql',
       '-U',
-      user,
+      target.user,
       '-d',
-      db,
+      target.database,
       '-v',
       'ON_ERROR_STOP=1',
-    ],
+    ]),
     {
-      env,
-      cwd: paths.composeDir,
+      env: target.env,
+      cwd: target.cwd,
       timeoutMs: options.timeoutMs ?? 120_000,
       stdin: sql,
     },
@@ -206,31 +223,21 @@ export function migrationPrivilegeStatements(repoRoot) {
 }
 
 export async function backupPostgres(options = {}) {
-  const paths = options.paths ?? composePaths(options.repoRoot);
-  const env = options.env ?? process.env;
-  const values = readComposeEnv(paths);
-  const user = values.POSTGRES_USER || 'agentdb_local';
-  const db = values.POSTGRES_DB || 'agentdb';
+  const target = databaseTarget(options);
   const dumped = await runCommand(
-    dockerBin(env),
-    [
-      'compose',
-      ...(env.AGENTDB_COMPOSE_PROJECT ? ['-p', env.AGENTDB_COMPOSE_PROJECT] : []),
-      '--env-file',
-      paths.envFile,
-      '-f',
-      paths.composeFile,
+    dockerBin(target.env),
+    target.args([
       'exec',
       '-T',
-      'postgres',
+      target.service,
       'pg_dump',
       '-U',
-      user,
+      target.user,
       '-d',
-      db,
+      target.database,
       '--no-owner',
-    ],
-    { env, cwd: paths.composeDir, timeoutMs: options.timeoutMs ?? 120_000 },
+    ]),
+    { env: target.env, cwd: target.cwd, timeoutMs: options.timeoutMs ?? 120_000 },
   );
   if (options.outputPath) {
     await writeFile(options.outputPath, dumped.stdout);
@@ -244,48 +251,35 @@ export async function restoreRoleGrants(options = {}) {
 }
 
 export async function reapplySecurityCatalog(options = {}) {
-  const paths = options.paths ?? composePaths(options.repoRoot);
-  const env = options.env ?? process.env;
-  const repoRoot = options.repoRoot ?? paths.repoRoot;
   const statements = [REASSIGN_RESTORE_OWNERSHIP_SQL, ...queueOwnershipAndGrantStatements()];
   for (const sql of statements) {
-    await execSql(sql, { paths, env, repoRoot });
+    await execSql(sql, options);
   }
 }
 
 export async function restoreDump(options) {
-  const paths = options.paths ?? composePaths(options.repoRoot);
-  const env = options.env ?? process.env;
-  const values = readComposeEnv(paths);
-  const user = values.POSTGRES_USER || 'agentdb_local';
-  const db = values.POSTGRES_DB || 'agentdb';
+  const target = databaseTarget(options);
   const sql = options.sql ?? (options.dumpPath ? await readFile(options.dumpPath, 'utf8') : '');
   if (!sql) {
     throw new Error('restoreDump requires sql or dumpPath');
   }
   await runCommand(
-    dockerBin(env),
-    [
-      'compose',
-      ...(env.AGENTDB_COMPOSE_PROJECT ? ['-p', env.AGENTDB_COMPOSE_PROJECT] : []),
-      '--env-file',
-      paths.envFile,
-      '-f',
-      paths.composeFile,
+    dockerBin(target.env),
+    target.args([
       'exec',
       '-T',
-      'postgres',
+      target.service,
       'psql',
       '-U',
-      user,
+      target.user,
       '-d',
-      db,
+      target.database,
       '-v',
       'ON_ERROR_STOP=1',
-    ],
+    ]),
     {
-      env,
-      cwd: paths.composeDir,
+      env: target.env,
+      cwd: target.cwd,
       timeoutMs: options.timeoutMs ?? 120_000,
       stdin: sql,
     },

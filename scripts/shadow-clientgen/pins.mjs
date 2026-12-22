@@ -9,7 +9,7 @@ export const SHADOW_CLIENTGEN_PINS = {
   typescriptPackageVersion: '0.2.0-shadow.0',
   publisher: 'AgentDb',
   repositoryUrl: 'https://github.com/osnova-gmbh/agent-db',
-  dockerPythonContainerPrefix: 'hndb-clientgen-python',
+  dockerPythonContainerPrefix: 'agentdb-clientgen-python',
   cogitSources: {
     pythonConfig: 'packages/agentdb-client-python/openapi-generator.yaml',
     pythonTemplates: 'packages/agentdb-client-python/templates',

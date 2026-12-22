@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { expect } from 'vitest';
 import { dockerBin, runCommand } from '../../scripts/compose.mjs';
-import { runCompose } from '../../scripts/hndb.mjs';
+import { runCompose } from '../../scripts/agentdb.mjs';
 
 /** Artifact root mounted into the standalone service containers. */
 export const ARTIFACT_ROOT = '/var/lib/agentdb/artifacts';
@@ -186,7 +186,6 @@ export async function storedUploadFiles(
 ): Promise<StoredArtifactFile[]> {
   const result = await runCompose(
     ['exec', '-T', 'api', 'node', '-e', DESCRIBE_UPLOAD, ARTIFACT_ROOT, tenantId, uploadId],
-    false,
     env,
   );
   return JSON.parse(result.stdout) as StoredArtifactFile[];
@@ -226,7 +225,6 @@ export async function expectEmptyArtifactRoot(env: StackEnv): Promise<void> {
       "process.stdout.write(JSON.stringify(require('node:fs').readdirSync(process.argv[1])))",
       ARTIFACT_ROOT,
     ],
-    false,
     env,
   );
   expect(JSON.parse(result.stdout)).toEqual([]);
@@ -241,7 +239,6 @@ export async function expectStoredObject(
   const prefix = `/data/buckets/${bucket}/t/${artifact.tenantId}/u/${artifact.uploadId}/g`;
   const result = await runCompose(
     ['exec', '-T', 's3-test-server', 'sh', '-c', 'cd "$1" && sha256sum *', 'sh', prefix],
-    false,
     env,
   );
   const lines = result.stdout.split(/\r?\n/).filter(Boolean);
@@ -349,7 +346,7 @@ export async function verifyTenantSeparation(input: {
 }
 
 async function startedAt(env: StackEnv, service: string): Promise<string> {
-  const id = (await runCompose(['ps', '-q', service], false, env)).stdout.trim();
+  const id = (await runCompose(['ps', '-q', service], env)).stdout.trim();
   if (!id) throw new Error(`no running ${service} container`);
   const inspected = await runCommand(
     dockerBin(env),
@@ -363,7 +360,7 @@ async function waitHealthy(env: StackEnv, service: string, timeoutMs = 180_000):
   const deadline = Date.now() + timeoutMs;
   let status = 'unknown';
   while (Date.now() < deadline) {
-    const id = (await runCompose(['ps', '-q', service], false, env)).stdout.trim();
+    const id = (await runCompose(['ps', '-q', service], env)).stdout.trim();
     if (id) {
       status = (
         await runCommand(dockerBin(env), ['inspect', '--format', '{{.State.Health.Status}}', id], {
@@ -382,7 +379,7 @@ async function waitHealthy(env: StackEnv, service: string, timeoutMs = 180_000):
 export async function restartServices(env: StackEnv): Promise<void> {
   const services = ['api', 'coordinator'];
   const before = await Promise.all(services.map((service) => startedAt(env, service)));
-  await runCompose(['restart', ...services], false, env);
+  await runCompose(['restart', ...services], env);
   for (const service of services) await waitHealthy(env, service);
   const after = await Promise.all(services.map((service) => startedAt(env, service)));
   services.forEach((service, index) => {

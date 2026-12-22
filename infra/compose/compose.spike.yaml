@@ -1,9 +1,19 @@
-name: agentdb-slice-a-spike
+# Names come from the launcher (scripts/compose.mjs, through the naming module); started
+# without it this file stops with an error instead of inventing a name.
+name: ${AGENTDB_COMPOSE_PROJECT:?start it with node scripts/pgboss-spike.mjs}
 
 # Isolated PostgreSQL 17 instance for the pg-boss compatibility spike.
 # Uses the same official postgres:17 digest as the main profile but a distinct
 # project name, volume, network, and host port so the spike never races the
 # compose-postgres lifecycle test over shared Docker resources.
+
+x-agentdb-labels: &agentdb-labels
+  agentdb.repository: agent-db
+  agentdb.purpose: ${AGENTDB_PURPOSE:?start it with node scripts/pgboss-spike.mjs}
+  agentdb.owner: ${AGENTDB_OWNER:?start it with node scripts/pgboss-spike.mjs}
+  agentdb.agent: ${AGENTDB_AGENT?start it with node scripts/pgboss-spike.mjs}
+  agentdb.created-at: ${AGENTDB_CREATED_AT:?start it with node scripts/pgboss-spike.mjs}
+  agentdb.cleanup-permitted: ${AGENTDB_CLEANUP_PERMITTED:?start it with node scripts/pgboss-spike.mjs}
 
 services:
   postgres:
@@ -11,7 +21,7 @@ services:
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-agentdb_local}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-replace-me-local-only}
-      POSTGRES_DB: ${POSTGRES_DB:-agentdb}
+      POSTGRES_DB: ${POSTGRES_DB:?start it with node scripts/pgboss-spike.mjs}
       POSTGRES_INITDB_ARGS: '--encoding=UTF8 --locale=C.UTF-8'
       LANG: C.UTF-8
       LC_ALL: C.UTF-8
@@ -42,13 +52,19 @@ services:
       timeout: 5s
       retries: 30
       start_period: 10s
+    labels:
+      <<: *agentdb-labels
     restart: 'no'
 
 volumes:
   agentdb_pg_data:
-    name: ${AGENTDB_PG_VOLUME:-agentdb_pg_data_spike}
+    name: ${AGENTDB_PG_VOLUME:?start it with node scripts/pgboss-spike.mjs}
+    labels:
+      <<: *agentdb-labels
 
 networks:
   agentdb_local:
-    name: ${AGENTDB_PG_NETWORK:-agentdb_local_spike}
+    name: ${AGENTDB_PG_NETWORK:?start it with node scripts/pgboss-spike.mjs}
     driver: bridge
+    labels:
+      <<: *agentdb-labels

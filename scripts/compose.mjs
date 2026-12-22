@@ -2,6 +2,11 @@ import { spawn } from 'node:child_process';
 import { copyFileSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  namedStackName,
+  resolveStackNames,
+  stackLabels,
+} from '../packages/deployment/src/docker/naming.ts';
 
 export const PREFLIGHT_ERROR = 'Docker is required for AgentDb Compose.';
 
@@ -96,13 +101,48 @@ export function readComposeEnv(paths = composePaths()) {
   return values;
 }
 
-function composeArgs(paths, extra, env = process.env) {
-  const project = env.AGENTDB_COMPOSE_PROJECT;
-  const prefix = project ? ['compose', '-p', project] : ['compose'];
+/** Stack of the single-database development fixture when neither the caller nor .env names one. */
+export const FIXTURE_STACK = namedStackName('local');
+
+/**
+ * The fixture's Compose names, filled in from the naming module: the project from
+ * AGENTDB_COMPOSE_PROJECT (caller, then .env, then agentdb-local), the volume and network
+ * derived from it unless the caller or .env sets them on their own.
+ */
+export function fixtureEnvironment(env = process.env, paths = composePaths()) {
+  const values = existsSync(paths.envFile) ? readComposeEnv(paths) : {};
+  const project = env.AGENTDB_COMPOSE_PROJECT || values.AGENTDB_COMPOSE_PROJECT || FIXTURE_STACK;
+  const volume = env.AGENTDB_PG_VOLUME || values.AGENTDB_PG_VOLUME;
+  const network = env.AGENTDB_PG_NETWORK || values.AGENTDB_PG_NETWORK;
+  const derived = volume && network ? undefined : resolveStackNames({ AGENTDB_STACK: project }).derived;
+  // The fixture is a test database; proofs set AGENTDB_PURPOSE=proof.
+  const labels = stackLabels({
+    owner: project,
+    purpose: env.AGENTDB_PURPOSE || values.AGENTDB_PURPOSE || 'test',
+    createdAt: env.AGENTDB_CREATED_AT || new Date().toISOString(),
+  });
+  return {
+    ...env,
+    AGENTDB_OWNER: labels['agentdb.owner'],
+    AGENTDB_PURPOSE: labels['agentdb.purpose'],
+    AGENTDB_AGENT: '',
+    AGENTDB_CREATED_AT: labels['agentdb.created-at'],
+    AGENTDB_CLEANUP_PERMITTED: labels['agentdb.cleanup-permitted'],
+    AGENTDB_COMPOSE_PROJECT: project,
+    AGENTDB_PG_VOLUME: volume || derived.AGENTDB_DB_VOLUME,
+    AGENTDB_PG_NETWORK: network || derived.AGENTDB_NETWORK,
+    POSTGRES_DB: env.POSTGRES_DB || values.POSTGRES_DB || 'agentdb',
+  };
+}
+
+/** Compose arguments for the fixture; `env` must come from fixtureEnvironment. */
+export function composeArgs(paths, extra, env = process.env) {
   // Explicit isolated gate override; ordinary deployment retains its own network.
   const testOverride = env.AGENTDB_TEST_COMPOSE_OVERRIDE_FILE;
   return [
-    ...prefix,
+    'compose',
+    '-p',
+    env.AGENTDB_COMPOSE_PROJECT,
     '--env-file',
     paths.envFile,
     '-f',
@@ -114,9 +154,9 @@ function composeArgs(paths, extra, env = process.env) {
 
 export async function composeConfig(options = {}) {
   const paths = options.paths ?? composePaths();
-  const env = options.env ?? process.env;
-  await preflightDocker(env);
+  await preflightDocker(options.env ?? process.env);
   ensureLocalEnv(paths);
+  const env = fixtureEnvironment(options.env ?? process.env, paths);
   return runCommand(dockerBin(env), composeArgs(paths, ['config'], env), {
     env,
     cwd: paths.composeDir,
@@ -125,9 +165,21 @@ export async function composeConfig(options = {}) {
 
 export async function composeUp(options = {}) {
   const paths = options.paths ?? composePaths();
-  const env = options.env ?? process.env;
-  await preflightDocker(env);
+  await preflightDocker(options.env ?? process.env);
   ensureLocalEnv(paths);
+  const fresh = fixtureEnvironment(options.env ?? process.env, paths);
+  // Keep the created-at label of an existing stack, so a second `up` does not recreate it.
+  const existing = await runCommand(
+    dockerBin(fresh),
+    ['volume', 'inspect', '--format', '{{ index .Labels "agentdb.created-at" }}', fresh.AGENTDB_PG_VOLUME],
+    { env: fresh, timeoutMs: 10_000 },
+  ).then(
+    ({ stdout }) => stdout.trim(),
+    () => '',
+  );
+  const env = /^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(existing)
+    ? { ...fresh, AGENTDB_CREATED_AT: existing }
+    : fresh;
   return runCommand(dockerBin(env), composeArgs(paths, ['up', '-d', '--wait'], env), {
     env,
     cwd: paths.composeDir,
@@ -137,9 +189,9 @@ export async function composeUp(options = {}) {
 
 export async function composeStopService(service, options = {}) {
   const paths = options.paths ?? composePaths();
-  const env = options.env ?? process.env;
-  await preflightDocker(env);
+  await preflightDocker(options.env ?? process.env);
   ensureLocalEnv(paths);
+  const env = fixtureEnvironment(options.env ?? process.env, paths);
   return runCommand(dockerBin(env), composeArgs(paths, ['stop', '-t', '0', service], env), {
     env,
     cwd: paths.composeDir,
@@ -149,11 +201,11 @@ export async function composeStopService(service, options = {}) {
 
 export async function composeQuery(sql, options = {}) {
   const paths = options.paths ?? composePaths();
-  const env = options.env ?? process.env;
-  await preflightDocker(env);
+  await preflightDocker(options.env ?? process.env);
   const values = readComposeEnv(paths);
+  const env = fixtureEnvironment(options.env ?? process.env, paths);
   const user = options.user ?? (values.POSTGRES_USER || 'agentdb_local');
-  const db = options.database ?? (values.POSTGRES_DB || 'agentdb');
+  const db = options.database ?? env.POSTGRES_DB;
   return runCommand(
     dockerBin(env),
     composeArgs(
@@ -167,15 +219,14 @@ export async function composeQuery(sql, options = {}) {
 
 export async function composeReset(options = {}) {
   const paths = options.paths ?? composePaths();
-  const env = options.env ?? process.env;
-  await preflightDocker(env);
+  await preflightDocker(options.env ?? process.env);
   ensureLocalEnv(paths);
+  const env = fixtureEnvironment(options.env ?? process.env, paths);
   await runCommand(dockerBin(env), composeArgs(paths, ['down', '-v', '--remove-orphans'], env), {
     env,
     cwd: paths.composeDir,
   });
-  const values = readComposeEnv(paths);
-  const volume = env.AGENTDB_PG_VOLUME || values.AGENTDB_PG_VOLUME || 'agentdb_pg_data';
+  const volume = env.AGENTDB_PG_VOLUME;
   try {
     await runCommand(dockerBin(env), ['volume', 'inspect', volume], { env, timeoutMs: 10_000 });
     throw new Error(`named volume ${volume} still exists after reset`);

@@ -1,3 +1,4 @@
+import { stackLabels } from '../../packages/deployment/src/docker/naming.ts';
 import { spawnSync } from 'node:child_process';
 import {
   cpSync,
@@ -189,6 +190,12 @@ export async function generatePythonShadowClient(options = {}) {
         containerName,
         image,
         stagingDir,
+        // agentdb.* labels of the naming module, purpose clientgen.
+        labels: stackLabels({
+          owner: pins.dockerPythonContainerPrefix,
+          purpose: 'clientgen',
+          createdAt: new Date().toISOString(),
+        }),
       });
 
       await withDockerContainer(containerName, async () => {
