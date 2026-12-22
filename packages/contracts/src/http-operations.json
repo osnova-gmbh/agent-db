@@ -1013,7 +1013,7 @@
     "operationId": "governanceHookPreAgent",
     "response": "GovernanceHookResult",
     "status": 200,
-    "auth": "client",
+    "auth": "clientOrAttempt",
     "request": "GovernanceHookRequest"
   },
   {
@@ -1022,7 +1022,7 @@
     "operationId": "governanceHookPostAgent",
     "response": "GovernanceHookResult",
     "status": 200,
-    "auth": "client",
+    "auth": "clientOrAttempt",
     "request": "GovernanceHookRequest"
   },
   {
@@ -1031,7 +1031,7 @@
     "operationId": "governanceHookPreLlm",
     "response": "GovernanceHookResult",
     "status": 200,
-    "auth": "client",
+    "auth": "clientOrAttempt",
     "request": "GovernanceHookRequest"
   },
   {
@@ -1040,7 +1040,7 @@
     "operationId": "governanceHookPostLlm",
     "response": "GovernanceHookResult",
     "status": 200,
-    "auth": "client",
+    "auth": "clientOrAttempt",
     "request": "GovernanceHookRequest"
   },
   {
@@ -1049,7 +1049,7 @@
     "operationId": "governanceHookPreTool",
     "response": "GovernanceHookResult",
     "status": 200,
-    "auth": "client",
+    "auth": "clientOrAttempt",
     "request": "GovernanceHookRequest"
   },
   {
@@ -1058,7 +1058,7 @@
     "operationId": "governanceHookPostTool",
     "response": "GovernanceHookResult",
     "status": 200,
-    "auth": "client",
+    "auth": "clientOrAttempt",
     "request": "GovernanceHookRequest"
   },
   {
@@ -1067,7 +1067,7 @@
     "operationId": "recordGovernanceDecision",
     "response": "GovernanceDecisionResource",
     "status": 200,
-    "auth": "client",
+    "auth": "clientOrAttempt",
     "request": "GovernanceDecisionRequest"
   },
   {

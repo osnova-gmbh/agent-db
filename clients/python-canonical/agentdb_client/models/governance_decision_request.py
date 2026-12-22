@@ -33,6 +33,8 @@ class GovernanceDecisionRequest(BaseModel):
     decision_id: Optional[UUID] = Field(default=None, alias="decisionId")
     request_id: Optional[Annotated[str, Field(min_length=1, strict=True, max_length=128)]] = Field(default=None, alias="requestId")
     rule_id: Optional[Annotated[str, Field(min_length=1, strict=True, max_length=128)]] = Field(default=None, alias="ruleId")
+    enforcement_point: Optional[Annotated[str, Field(min_length=1, strict=True, max_length=160)]] = Field(default=None, alias="enforcementPoint")
+    subject_id: Optional[UUID] = Field(default=None, alias="subjectId")
     predicted_answer: Optional[GovernanceDecisionRequestPredictedAnswer] = Field(default=None, alias="predictedAnswer")
     predicted_confidence: Optional[Annotated[float, Field(le=1, ge=0)]] = Field(default=None, alias="predictedConfidence")
     verdict_receipt: Optional[Dict[str, Any]] = Field(default=None, alias="verdictReceipt")
@@ -40,7 +42,18 @@ class GovernanceDecisionRequest(BaseModel):
     signature_alg: Optional[StrictStr] = Field(default=None, alias="signatureAlg")
     human_resolution: Optional[GovernanceDecisionRequestHumanResolution] = Field(default=None, alias="humanResolution")
     wait_id: Optional[UUID] = Field(default=None, alias="waitId")
-    __properties: ClassVar[List[str]] = ["decisionId", "requestId", "ruleId", "predictedAnswer", "predictedConfidence", "verdictReceipt", "signatureHex", "signatureAlg", "humanResolution", "waitId"]
+    __properties: ClassVar[List[str]] = ["decisionId", "requestId", "ruleId", "enforcementPoint", "subjectId", "predictedAnswer", "predictedConfidence", "verdictReceipt", "signatureHex", "signatureAlg", "humanResolution", "waitId"]
+
+    @field_validator('enforcement_point', mode='before')
+    def enforcement_point_validate_regular_expression(cls, value):
+        """Validates the regular expression"""
+        if value is None:
+            return value
+
+        candidate = value
+        if not isinstance(candidate, str) or not re.match(r"^(?:action\.[a-z0-9][a-z0-9_-]*\.[a-z0-9][a-z0-9_.-]*|tool\.[a-z0-9][a-z0-9_.-]*|llm\.call|agent\.run|checkpoint(?:\.[a-z0-9][a-z0-9_.-]*)?)$", candidate):
+            raise ValueError(r"must validate the regular expression /^(?:action\.[a-z0-9][a-z0-9_-]*\.[a-z0-9][a-z0-9_.-]*|tool\.[a-z0-9][a-z0-9_.-]*|llm\.call|agent\.run|checkpoint(?:\.[a-z0-9][a-z0-9_.-]*)?)$/")
+        return value
 
     @field_validator('signature_hex', mode='before')
     def signature_hex_validate_regular_expression(cls, value):
@@ -126,6 +139,8 @@ class GovernanceDecisionRequest(BaseModel):
             "decisionId": obj.get("decisionId"),
             "requestId": obj.get("requestId"),
             "ruleId": obj.get("ruleId"),
+            "enforcementPoint": obj.get("enforcementPoint"),
+            "subjectId": obj.get("subjectId"),
             "predictedAnswer": GovernanceDecisionRequestPredictedAnswer.from_dict(obj["predictedAnswer"]) if obj.get("predictedAnswer") is not None else None,
             "predictedConfidence": obj.get("predictedConfidence"),
             "verdictReceipt": obj.get("verdictReceipt"),

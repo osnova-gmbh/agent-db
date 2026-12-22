@@ -44,11 +44,14 @@ export async function acceptQuery(
 }
 
 // The query input artifact identifies its submitter. Do not expose another
-// member's work, even inside the same tenant.
+// member's work, even inside the same tenant. RunResource has no waiting state: a run
+// parked on a wait is still in progress, so it reads as running.
 export async function getRun(client: SqlClient, runId: string): Promise<Record<string, unknown>> {
   const row = await queryOne(
     client,
-    `SELECT r.run_id AS "runId",r.lifecycle,r.version::int AS version,
+    `SELECT r.run_id AS "runId",
+    CASE r.lifecycle WHEN 'waiting' THEN 'running' ELSE r.lifecycle END AS lifecycle,
+    r.version::int AS version,
     r.installation_id AS "installationId",r.version_id AS "versionId"
     FROM core.runs r JOIN core.artifacts a USING(tenant_id,run_id)
     WHERE r.tenant_id=core.current_tenant_id() AND core.current_scope()='tenant'
