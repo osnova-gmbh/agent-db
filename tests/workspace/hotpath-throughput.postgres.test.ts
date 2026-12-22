@@ -205,8 +205,8 @@ describe('hot-path pool sizing, zero-WAL reads, GUC RLS, auth cache invalidation
           [tenantA, publisherId],
         );
         await seedClient.query(
-          `INSERT INTO core.agent_definitions (tenant_id, definition_id, publisher_id, slug, display_name, queue_name)
-           VALUES ($1, $2, $3, 'def-alpha', 'Def Alpha', 'agentdb.alpha.work')`,
+          `INSERT INTO core.agent_definitions (tenant_id, definition_id, publisher_id, slug, display_name)
+           VALUES ($1, $2, $3, 'def-alpha', 'Def Alpha')`,
           [tenantA, definitionId, publisherId],
         );
         await seedClient.query(
@@ -224,6 +224,13 @@ describe('hot-path pool sizing, zero-WAL reads, GUC RLS, auth cache invalidation
            VALUES ($1, $2, 'pool-alpha', 'Pool Alpha')`,
           [tenantA, poolId],
         );
+        // The definition's work is served by pool-alpha: on the single queue a deployment
+        // binds the definition and its installation to the pool.
+        await seedClient.query(
+          `INSERT INTO core.agent_deployments (tenant_id, definition_id, installation_id, pool_id)
+           VALUES ($1, $2, $3, $4)`,
+          [tenantA, definitionId, installationId, poolId],
+        );
         await seedClient.query(
           `INSERT INTO core.pool_workers (tenant_id, worker_id, pool_id, principal_id, worker_name, token_sha256)
            VALUES ($1, $2, $3, $4, 'worker-1', $5)`,
@@ -235,9 +242,9 @@ describe('hot-path pool sizing, zero-WAL reads, GUC RLS, auth cache invalidation
           [tenantA, runId, caseA, installationId, definitionId, versionId],
         );
         await seedClient.query(
-          `INSERT INTO core.work_items (tenant_id, work_item_id, run_id, case_id, definition_id, queue_name, lifecycle)
-           VALUES ($1, $2, $3, $4, $5, 'agentdb.alpha.work', 'claimed')`,
-          [tenantA, workItemId, runId, caseA, definitionId],
+          `INSERT INTO core.queue (tenant_id, item_id, definition_id, installation_id, kind, case_id, run_id, state)
+           VALUES ($1, $2, $3, $4, 'work', $5, $6, 'claimed')`,
+          [tenantA, workItemId, definitionId, installationId, caseA, runId],
         );
         await seedClient.query(
           `INSERT INTO core.work_attempts (
