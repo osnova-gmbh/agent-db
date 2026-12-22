@@ -1164,36 +1164,6 @@ REVOKE ALL ON FUNCTION core.guard_runtime_capability_grant() FROM PUBLIC;
 CREATE TRIGGER capability_grants_runtime_insert BEFORE INSERT ON core.capability_grants
   FOR EACH ROW EXECUTE FUNCTION core.guard_runtime_capability_grant();
 
--- Copies the unrevoked grants of a successor installation's predecessor principal to the
--- successor's principal (installation handoff). Row security limits both installations to
--- the caller's tenant.
-CREATE FUNCTION core.carry_installation_capability_grants(p_tenant uuid, p_successor uuid)
-RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
-DECLARE v_new uuid; v_old uuid; v_count integer;
-BEGIN
-  SELECT s.principal_id, o.principal_id INTO v_new, v_old
-    FROM core.agent_installations s
-    JOIN core.agent_installations o ON o.tenant_id = s.tenant_id
-     AND o.installation_id = s.successor_of_installation_id
-   WHERE s.tenant_id = p_tenant AND s.installation_id = p_successor AND s.lifecycle = 'active';
-  IF v_new IS NULL THEN
-    PERFORM core.fail_closed('not_found', 'successor installation');
-  END IF;
-  IF v_new = v_old THEN
-    RETURN 0;
-  END IF;
-  INSERT INTO core.capability_grants (tenant_id, principal_id, capability, scope)
-  SELECT g.tenant_id, v_new, g.capability, g.scope
-    FROM core.capability_grants g
-   WHERE g.tenant_id = p_tenant AND g.principal_id = v_old AND g.revoked_at IS NULL;
-  GET DIAGNOSTICS v_count = ROW_COUNT;
-  RETURN v_count;
-END $$;
-ALTER FUNCTION core.carry_installation_capability_grants(uuid, uuid) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.carry_installation_capability_grants(uuid, uuid) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION core.carry_installation_capability_grants(uuid, uuid)
-  TO agentdb_api, agentdb_coordinator;
-
 -- The explicit local test mapping (test mode only, and the integration fixtures). Never
 -- rebinds or revives an existing identity.
 CREATE FUNCTION core.bootstrap_local_test_admin() RETURNS void

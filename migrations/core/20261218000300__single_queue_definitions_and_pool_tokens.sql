@@ -489,36 +489,6 @@ $$;
 ALTER FUNCTION core.deployment_accepts_work(uuid, uuid) OWNER TO agentdb_owner;
 REVOKE ALL ON FUNCTION core.deployment_accepts_work(uuid, uuid) FROM PUBLIC;
 
--- Pool worker credentials ----------------------------------------------------------------------
-
--- Resolves a bearer digest to its worker. The worker must be active, in an active pool of an
--- active tenant, and the pool must hold a deployment that accepts work.
-CREATE FUNCTION core.resolve_worker_credential(p_digest bytea)
-RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = pg_catalog
-AS $$
-DECLARE
-  prior_scope text := core.current_scope();
-  result jsonb;
-BEGIN
-  PERFORM set_config('agentdb.scope','platform',true);
-  result := (SELECT jsonb_build_object('workerPrincipalId',w.principal_id,'tenantId',w.tenant_id,'workerId',w.worker_id,'poolId',w.pool_id)
-    FROM core.pool_workers w JOIN core.deployment_pools p USING(tenant_id,pool_id)
-    JOIN core.principals a ON a.principal_id=w.principal_id JOIN core.tenants t USING(tenant_id)
-    WHERE w.token_sha256=p_digest AND w.status='active' AND w.revoked_at IS NULL
-      AND a.status='active' AND p.lifecycle='active' AND t.lifecycle='active'
-      AND EXISTS (SELECT FROM core.agent_deployments d WHERE d.tenant_id=w.tenant_id
-                  AND d.pool_id=w.pool_id AND d.lifecycle='active'
-                  AND core.deployment_accepts_work(d.tenant_id, d.deployment_id)));
-  PERFORM set_config('agentdb.scope',coalesce(prior_scope,''),true);
-  RETURN result;
-END;
-$$;
-ALTER FUNCTION core.resolve_worker_credential(bytea) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.resolve_worker_credential(bytea) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION core.resolve_worker_credential(bytea) TO agentdb_api;
-
 -- Installation succession --------------------------------------------------------------------
 
 -- Internal step of core.cmd_succeed_installation: copies the unrevoked grants of the
@@ -527,8 +497,7 @@ GRANT EXECUTE ON FUNCTION core.resolve_worker_credential(bytea) TO agentdb_api;
 -- only from that successor's successor_of_installation_id, and skips every
 -- (capability, scope) the successor principal already holds, revoked or not, so a repeated
 -- call adds nothing and a revoked grant stays revoked. No runtime role may execute it.
--- CREATE OR REPLACE and the explicit REVOKE also replace an earlier, unrestricted definition.
-CREATE OR REPLACE FUNCTION core.carry_installation_capability_grants(p_tenant uuid, p_successor uuid)
+CREATE FUNCTION core.carry_installation_capability_grants(p_tenant uuid, p_successor uuid)
 RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE v_new uuid; v_old uuid; v_count integer;
 BEGIN
