@@ -21,7 +21,9 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr, field_
 from typing import Any, ClassVar, Dict, List, Optional
 from typing_extensions import Annotated
 from uuid import UUID
+from agentdb_client.models.create_experiment_request_started_at import CreateExperimentRequestStartedAt
 from agentdb_client.models.governance_decision_resource_audit_miss import GovernanceDecisionResourceAuditMiss
+from agentdb_client.models.governance_decision_resource_human_resolution import GovernanceDecisionResourceHumanResolution
 from agentdb_client.models.governance_decision_resource_signals_inner import GovernanceDecisionResourceSignalsInner
 from typing import Optional, Set
 from typing_extensions import Self
@@ -39,8 +41,10 @@ class GovernanceDecisionResource(BaseModel):
     wait_satisfied: Optional[StrictBool] = Field(default=None, alias="waitSatisfied")
     signals: Optional[Annotated[List[GovernanceDecisionResourceSignalsInner], Field(max_length=1024)]] = None
     sample_rate_ppm: Optional[Annotated[int, Field(strict=True, ge=0)]] = Field(default=None, alias="sampleRatePpm")
+    human_resolution: Optional[GovernanceDecisionResourceHumanResolution] = Field(default=None, alias="humanResolution")
+    resolved_at: Optional[CreateExperimentRequestStartedAt] = Field(default=None, alias="resolvedAt")
     additional_properties: Dict[str, Any] = {}
-    __properties: ClassVar[List[str]] = ["decisionId", "requestId", "ruleId", "status", "auditSampled", "auditMiss", "waitSatisfied", "signals", "sampleRatePpm"]
+    __properties: ClassVar[List[str]] = ["decisionId", "requestId", "ruleId", "status", "auditSampled", "auditMiss", "waitSatisfied", "signals", "sampleRatePpm", "humanResolution", "resolvedAt"]
 
     @field_validator('status')
     def status_validate_enum(cls, value):
@@ -99,6 +103,12 @@ class GovernanceDecisionResource(BaseModel):
                 if _item_signals:
                     _items.append(_item_signals.to_dict())
             _dict['signals'] = _items
+        # override the default output from pydantic by calling `to_dict()` of human_resolution
+        if self.human_resolution:
+            _dict['humanResolution'] = self.human_resolution.to_dict()
+        # override the default output from pydantic by calling `to_dict()` of resolved_at
+        if self.resolved_at:
+            _dict['resolvedAt'] = self.resolved_at.to_dict()
         # puts key-value pairs in additional_properties in the top level
         if self.additional_properties is not None:
             for _key, _value in self.additional_properties.items():
@@ -125,7 +135,9 @@ class GovernanceDecisionResource(BaseModel):
             "auditMiss": GovernanceDecisionResourceAuditMiss.from_dict(obj["auditMiss"]) if obj.get("auditMiss") is not None else None,
             "waitSatisfied": obj.get("waitSatisfied"),
             "signals": [GovernanceDecisionResourceSignalsInner.from_dict(_item) for _item in obj["signals"]] if obj.get("signals") is not None else None,
-            "sampleRatePpm": obj.get("sampleRatePpm")
+            "sampleRatePpm": obj.get("sampleRatePpm"),
+            "humanResolution": GovernanceDecisionResourceHumanResolution.from_dict(obj["humanResolution"]) if obj.get("humanResolution") is not None else None,
+            "resolvedAt": CreateExperimentRequestStartedAt.from_dict(obj["resolvedAt"]) if obj.get("resolvedAt") is not None else None
         })
         # store additional fields in additional_properties
         for _key in obj.keys():

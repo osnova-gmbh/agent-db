@@ -266,6 +266,10 @@ export const WAVE2_SCHEMAS: ContractSchemaRegistry = {
       waitSatisfied: { type: 'boolean' },
       signals: { type: 'array', maxItems: 1024, items: SIGNAL_RECEIPT },
       sampleRatePpm: { type: 'integer', minimum: 0 },
+      humanResolution: {
+        oneOf: [responseObject({ answer: ANSWER, note: NON_EMPTY_STRING(4096) }), { enum: [null] }],
+      },
+      resolvedAt: { oneOf: [ISO_TIMESTAMP, { enum: [null] }] },
     },
     ['decisionId', 'requestId', 'ruleId', 'status'],
   ),
