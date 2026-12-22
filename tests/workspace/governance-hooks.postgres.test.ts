@@ -141,6 +141,13 @@ describe('PG lifecycle governance hooks', () => {
       await runCoreMigrations(repoRoot, roleConfig('agentdb_migrator'), { mode: 'up' });
 
       const pool = new pg.Pool({ ...roleConfig('agentdb_api'), max: 4 });
+      // Fixture rows of the authority tables are seeded by the superuser: the runtime roles
+      // cannot write them directly.
+      const seedPool = new pg.Pool({
+        ...roleConfig('agentdb_local', 'replace-me-local-only'),
+        max: 2,
+      });
+      seedPool.on('error', () => undefined);
       pool.on('error', () => undefined);
       try {
         const tenantA = randomUUID();
@@ -182,7 +189,7 @@ describe('PG lifecycle governance hooks', () => {
             }>;
           });
 
-        await withTenantGucTransaction(pool, platform, async (c) => {
+        await withTenantGucTransaction(seedPool, platform, async (c) => {
           await c.query(
             `INSERT INTO core.tenants (tenant_id, slug, display_name)
              VALUES ($1, 'gov-a', 'Gov A'), ($2, 'gov-b', 'Gov B')`,
@@ -769,6 +776,7 @@ describe('PG lifecycle governance hooks', () => {
           code: 'validation_failed',
         });
       } finally {
+        await seedPool.end();
         await pool.end();
       }
     } finally {

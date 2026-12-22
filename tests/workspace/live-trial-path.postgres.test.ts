@@ -131,6 +131,13 @@ describe('PG17 live trial path (T1444)', () => {
       await runCoreMigrations(repoRoot, roleConfig('agentdb_migrator'), { mode: 'up' });
 
       const pool = new pg.Pool({ ...roleConfig('agentdb_api'), max: 4 });
+      // Fixture rows of the authority tables are seeded by the superuser: the runtime roles
+      // cannot write them directly.
+      const seedPool = new pg.Pool({
+        ...roleConfig('agentdb_local', 'replace-me-local-only'),
+        max: 2,
+      });
+      seedPool.on('error', () => undefined);
       const queuePool = new pg.Pool({
         ...roleConfig('agentdb_queue_api'),
         max: 2,
@@ -189,7 +196,7 @@ describe('PG17 live trial path (T1444)', () => {
           principalId: LOCAL_ADMIN_PRINCIPAL_ID,
           tenantId,
         };
-        await withTenantGucTransaction(pool, platform, (c) =>
+        await withTenantGucTransaction(seedPool, platform, (c) =>
           c.query(
             `INSERT INTO core.principals(principal_id,kind,display_name)
              VALUES($1,'agent','Agent'),($2,'service','Worker'),($3,'user','Client')`,
@@ -305,7 +312,7 @@ describe('PG17 live trial path (T1444)', () => {
         const taskId = randomUUID();
         const denied = { code: 'permission_denied' };
         await expect(messages.list(clientIdentity, 'inbox', 2)).rejects.toMatchObject(denied);
-        await withTenantGucTransaction(pool, platform, async (c) => {
+        await withTenantGucTransaction(seedPool, platform, async (c) => {
           for (const id of [client, agent]) {
             await c.query(
               "INSERT INTO core.memberships(tenant_id,principal_id,role_name) VALUES($1,$2,'member')",
@@ -423,7 +430,7 @@ describe('PG17 live trial path (T1444)', () => {
           });
           expect(await request(revoke, { expectedVersion: 1 }, 'revoke-inbox')).toEqual(revoked);
           expect((await request(revoke, { expectedVersion: 1 })).status).toBe(409);
-          await withTenantGucTransaction(pool, platform, async (c) => {
+          await withTenantGucTransaction(seedPool, platform, async (c) => {
             const events = await c.query(
               `SELECT event_type FROM core.events WHERE tenant_id=$1
             AND actor_principal_id=$2 AND payload->>'grantId'=$3 ORDER BY seq`,
@@ -570,6 +577,7 @@ describe('PG17 live trial path (T1444)', () => {
         ).rejects.toMatchObject({ code: 'validation_failed' });
       } finally {
         await directory.close();
+        await seedPool.end();
         await pool.end();
         await queuePool.end();
       }
