@@ -75,6 +75,7 @@ defined core.cmd_transition_tenant
 defined core.current_principal_id
 defined core.current_scope
 defined core.current_tenant_id
+defined core.decide_business_rule_change
 defined core.emit_governance_signal
 defined core.evaluate_governance_hook
 defined core.get_artifact_upload
