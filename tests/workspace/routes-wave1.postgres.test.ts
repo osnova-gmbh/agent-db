@@ -214,8 +214,8 @@ describe('PG17 Wave 1 HTTP routes through wave1-http.ts', () => {
             [tenantA, publisher],
           );
           await client.query(
-            `INSERT INTO core.agent_definitions (tenant_id, definition_id, publisher_id, slug, display_name, queue_name)
-             VALUES ($1, $2, $3, 'w1-worker', 'Wave1 Worker', 'svc.w1.worker')`,
+            `INSERT INTO core.agent_definitions (tenant_id, definition_id, publisher_id, slug, display_name)
+             VALUES ($1, $2, $3, 'w1-worker', 'Wave1 Worker')`,
             [tenantA, definition, publisher],
           );
           await client.query(
@@ -228,11 +228,13 @@ describe('PG17 Wave 1 HTTP routes through wave1-http.ts', () => {
              VALUES ($1, $2, $3, $4, $5)`,
             [tenantA, installation, definition, version, principal],
           );
+          // A processing item is an intake row of the single queue, routed by its definition
+          // and installation and admitted by the agent principal.
           await client.query(
-            `INSERT INTO core.processing_items
-               (tenant_id, processing_id, definition_id, installation_id, queue_name, external_key)
-             VALUES ($1, $2, $3, $4, 'svc.w1.worker', 'w1-item-1')`,
-            [tenantA, processingId, definition, installation],
+            `INSERT INTO core.queue
+               (tenant_id, item_id, definition_id, installation_id, kind, external_key, payload)
+             VALUES ($1, $2, $3, $4, 'intake', 'w1-item-1', jsonb_build_object('admittedBy', $5::text))`,
+            [tenantA, processingId, definition, installation, principal],
           );
         });
 
@@ -411,7 +413,8 @@ describe('PG17 Wave 1 HTTP routes through wave1-http.ts', () => {
         const otherTenantLearnings = await httpB('GET', '/v1/evolution/learnings', undefined, {});
         expect(itemsOf(otherTenantLearnings.body)).toHaveLength(0);
 
-        // Per-item hold and release.
+        // Per-item hold and release. On the single queue `version` is the item's generation,
+        // which a hold or a release does not advance.
         const held = await httpA('POST', `/v1/processing-items/${processingId}/hold`, {
           reason: 'operator audit',
         });
@@ -419,11 +422,11 @@ describe('PG17 Wave 1 HTTP routes through wave1-http.ts', () => {
           status: 200,
           body: {
             processingId,
-            tenantId: tenantA,
             state: 'held',
             holdReason: 'operator audit',
             heldByPrincipalId: principal,
-            version: 2,
+            generation: 1,
+            version: 1,
           },
         });
 
@@ -436,11 +439,13 @@ describe('PG17 Wave 1 HTTP routes through wave1-http.ts', () => {
           status: 200,
           body: {
             processingId,
-            state: 'queued',
+            kind: 'intake',
+            state: 'ready',
+            definitionId: definition,
             installationId: installation,
-            queueName: 'svc.w1.worker',
             releasedByPrincipalId: principal,
-            version: 3,
+            generation: 1,
+            version: 1,
           },
         });
         await expect(
@@ -451,13 +456,13 @@ describe('PG17 Wave 1 HTTP routes through wave1-http.ts', () => {
           apiPool,
           { scope: 'tenant', tenantId: tenantA, principalId: principal },
           (client) =>
-            client.query<{ state: string; hold_reason: string | null }>(
-              `SELECT state, hold_reason FROM core.processing_items
-                WHERE tenant_id = $1 AND processing_id = $2`,
+            client.query<{ tenant_id: string; state: string; hold_reason: string | null }>(
+              `SELECT tenant_id, state, hold_reason FROM core.queue
+                WHERE tenant_id = $1 AND item_id = $2`,
               [tenantA, processingId],
             ),
         );
-        expect(row.rows[0]).toEqual({ state: 'queued', hold_reason: null });
+        expect(row.rows).toEqual([{ tenant_id: tenantA, state: 'ready', hold_reason: null }]);
       } finally {
         await seedPool.end();
         await apiPool.end();
