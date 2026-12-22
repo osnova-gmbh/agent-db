@@ -415,7 +415,7 @@ class ClaimInputCommitment:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['20261222235000__tenant_purge_guards_and_module_exports']
+    schemaSurface: Literal['20261223000000__budget_only_model_call_coverage']
     queueSurface: Literal['12.27.0/37']
     sdkSurface: Literal['1/0.1.12']
     claimPayloadVersion: Literal[2]
@@ -751,6 +751,8 @@ class GovernanceDecisionRequest:
     decisionId: str | None = None
     requestId: str | None = None
     ruleId: str | None = None
+    enforcementPoint: str | None = None
+    subjectId: str | None = None
     predictedAnswer: str | float | bool | dict[str, Any] | None = None
     predictedConfidence: float | None = None
     verdictReceipt: dict[str, Any] | None = None
@@ -778,6 +780,8 @@ class GovernanceDecisionResource:
 @dataclass(frozen=True)
 class GovernanceHookRequest:
     requestId: str
+    enforcementPoint: str | None = None
+    subjectId: str | None = None
     agentId: str | None = None
     userId: str | None = None
     groupIds: list[str] | None = None
@@ -1548,7 +1552,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['20261222235000__tenant_purge_guards_and_module_exports']
+    schema: Literal['20261223000000__budget_only_model_call_coverage']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str
@@ -1843,7 +1847,9 @@ class AgentDbClient:
             headers['authorization'] = f'Bearer {options.bearer_token}'
         if auth == 'poolWorker' and options.service_token:
             headers['authorization'] = f'Bearer {options.service_token}'
-        if auth == 'attempt':
+        if auth == 'clientOrAttempt' and not options.attempt_token and options.bearer_token:
+            headers['authorization'] = f'Bearer {options.bearer_token}'
+        if auth == 'attempt' or (auth == 'clientOrAttempt' and options.attempt_token):
             if options.service_token:
                 headers['authorization'] = f'Bearer {options.service_token}'
             if options.attempt_token:
@@ -2340,25 +2346,25 @@ class AgentDbClient:
         return _decode(self._request('POST', self._path("/v1/admin/installations/{installationId}/successor", installationId=installationId), body, 'platformAdmin', options), 'InstallationSuccessorResponse')
 
     def governanceHookPreAgent(self, body: GovernanceHookRequest, options: AgentDbRequestOptions | None = None) -> GovernanceHookResult:
-        return _decode(self._request('POST', "/v1/governance/hooks/pre-agent", body, 'client', options), 'GovernanceHookResult')
+        return _decode(self._request('POST', "/v1/governance/hooks/pre-agent", body, 'clientOrAttempt', options), 'GovernanceHookResult')
 
     def governanceHookPostAgent(self, body: GovernanceHookRequest, options: AgentDbRequestOptions | None = None) -> GovernanceHookResult:
-        return _decode(self._request('POST', "/v1/governance/hooks/post-agent", body, 'client', options), 'GovernanceHookResult')
+        return _decode(self._request('POST', "/v1/governance/hooks/post-agent", body, 'clientOrAttempt', options), 'GovernanceHookResult')
 
     def governanceHookPreLlm(self, body: GovernanceHookRequest, options: AgentDbRequestOptions | None = None) -> GovernanceHookResult:
-        return _decode(self._request('POST', "/v1/governance/hooks/pre-llm", body, 'client', options), 'GovernanceHookResult')
+        return _decode(self._request('POST', "/v1/governance/hooks/pre-llm", body, 'clientOrAttempt', options), 'GovernanceHookResult')
 
     def governanceHookPostLlm(self, body: GovernanceHookRequest, options: AgentDbRequestOptions | None = None) -> GovernanceHookResult:
-        return _decode(self._request('POST', "/v1/governance/hooks/post-llm", body, 'client', options), 'GovernanceHookResult')
+        return _decode(self._request('POST', "/v1/governance/hooks/post-llm", body, 'clientOrAttempt', options), 'GovernanceHookResult')
 
     def governanceHookPreTool(self, body: GovernanceHookRequest, options: AgentDbRequestOptions | None = None) -> GovernanceHookResult:
-        return _decode(self._request('POST', "/v1/governance/hooks/pre-tool", body, 'client', options), 'GovernanceHookResult')
+        return _decode(self._request('POST', "/v1/governance/hooks/pre-tool", body, 'clientOrAttempt', options), 'GovernanceHookResult')
 
     def governanceHookPostTool(self, body: GovernanceHookRequest, options: AgentDbRequestOptions | None = None) -> GovernanceHookResult:
-        return _decode(self._request('POST', "/v1/governance/hooks/post-tool", body, 'client', options), 'GovernanceHookResult')
+        return _decode(self._request('POST', "/v1/governance/hooks/post-tool", body, 'clientOrAttempt', options), 'GovernanceHookResult')
 
     def recordGovernanceDecision(self, body: GovernanceDecisionRequest, options: AgentDbRequestOptions | None = None) -> GovernanceDecisionResource:
-        return _decode(self._request('POST', "/v1/governance/decisions", body, 'client', options), 'GovernanceDecisionResource')
+        return _decode(self._request('POST', "/v1/governance/decisions", body, 'clientOrAttempt', options), 'GovernanceDecisionResource')
 
     def publishBusinessRule(self, body: PublishBusinessRuleRequest, options: AgentDbRequestOptions | None = None) -> BusinessRuleVersionResource:
         return _decode(self._request('POST', "/v1/business-rules/publish", body, 'client', options), 'BusinessRuleVersionResource')

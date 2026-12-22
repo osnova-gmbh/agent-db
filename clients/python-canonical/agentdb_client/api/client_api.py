@@ -13554,6 +13554,7 @@ class ClientApi:
         self,
         idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
         governance_hook_request: GovernanceHookRequest,
+        x_agent_db_attempt_token: Optional[Annotated[str, Field(min_length=64, strict=True, max_length=64)]] = None,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -13574,6 +13575,8 @@ class ClientApi:
         :type idempotency_key: str
         :param governance_hook_request: (required)
         :type governance_hook_request: GovernanceHookRequest
+        :param x_agent_db_attempt_token:
+        :type x_agent_db_attempt_token: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -13599,6 +13602,7 @@ class ClientApi:
         _param = self._governance_hook_post_agent_serialize(
             idempotency_key=idempotency_key,
             governance_hook_request=governance_hook_request,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -13630,6 +13634,7 @@ class ClientApi:
         self,
         idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
         governance_hook_request: GovernanceHookRequest,
+        x_agent_db_attempt_token: Optional[Annotated[str, Field(min_length=64, strict=True, max_length=64)]] = None,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -13650,6 +13655,8 @@ class ClientApi:
         :type idempotency_key: str
         :param governance_hook_request: (required)
         :type governance_hook_request: GovernanceHookRequest
+        :param x_agent_db_attempt_token:
+        :type x_agent_db_attempt_token: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -13675,6 +13682,7 @@ class ClientApi:
         _param = self._governance_hook_post_agent_serialize(
             idempotency_key=idempotency_key,
             governance_hook_request=governance_hook_request,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -13706,6 +13714,7 @@ class ClientApi:
         self,
         idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
         governance_hook_request: GovernanceHookRequest,
+        x_agent_db_attempt_token: Optional[Annotated[str, Field(min_length=64, strict=True, max_length=64)]] = None,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -13726,6 +13735,8 @@ class ClientApi:
         :type idempotency_key: str
         :param governance_hook_request: (required)
         :type governance_hook_request: GovernanceHookRequest
+        :param x_agent_db_attempt_token:
+        :type x_agent_db_attempt_token: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -13751,6 +13762,7 @@ class ClientApi:
         _param = self._governance_hook_post_agent_serialize(
             idempotency_key=idempotency_key,
             governance_hook_request=governance_hook_request,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -13777,6 +13789,7 @@ class ClientApi:
         self,
         idempotency_key,
         governance_hook_request,
+        x_agent_db_attempt_token,
         _request_auth,
         _content_type,
         _headers,
@@ -13802,6 +13815,8 @@ class ClientApi:
         # process the header parameters
         if idempotency_key is not None:
             _header_params['Idempotency-Key'] = idempotency_key
+        if x_agent_db_attempt_token is not None:
+            _header_params['X-AgentDb-Attempt-Token'] = x_agent_db_attempt_token
         # process the form parameters
         # process the body parameter
         if governance_hook_request is not None:
@@ -13832,6 +13847,7 @@ class ClientApi:
 
         # authentication setting
         _auth_settings: List[str] = [
+            'attemptAuth',
             'oidcBearer'
         ]
 
@@ -13858,6 +13874,7 @@ class ClientApi:
         self,
         idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
         governance_hook_request: GovernanceHookRequest,
+        x_agent_db_attempt_token: Optional[Annotated[str, Field(min_length=64, strict=True, max_length=64)]] = None,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -13878,6 +13895,8 @@ class ClientApi:
         :type idempotency_key: str
         :param governance_hook_request: (required)
         :type governance_hook_request: GovernanceHookRequest
+        :param x_agent_db_attempt_token:
+        :type x_agent_db_attempt_token: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -13903,6 +13922,7 @@ class ClientApi:
         _param = self._governance_hook_post_llm_serialize(
             idempotency_key=idempotency_key,
             governance_hook_request=governance_hook_request,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -13934,6 +13954,7 @@ class ClientApi:
         self,
         idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
         governance_hook_request: GovernanceHookRequest,
+        x_agent_db_attempt_token: Optional[Annotated[str, Field(min_length=64, strict=True, max_length=64)]] = None,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -13954,6 +13975,8 @@ class ClientApi:
         :type idempotency_key: str
         :param governance_hook_request: (required)
         :type governance_hook_request: GovernanceHookRequest
+        :param x_agent_db_attempt_token:
+        :type x_agent_db_attempt_token: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -13979,6 +14002,7 @@ class ClientApi:
         _param = self._governance_hook_post_llm_serialize(
             idempotency_key=idempotency_key,
             governance_hook_request=governance_hook_request,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -14010,6 +14034,7 @@ class ClientApi:
         self,
         idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
         governance_hook_request: GovernanceHookRequest,
+        x_agent_db_attempt_token: Optional[Annotated[str, Field(min_length=64, strict=True, max_length=64)]] = None,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -14030,6 +14055,8 @@ class ClientApi:
         :type idempotency_key: str
         :param governance_hook_request: (required)
         :type governance_hook_request: GovernanceHookRequest
+        :param x_agent_db_attempt_token:
+        :type x_agent_db_attempt_token: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -14055,6 +14082,7 @@ class ClientApi:
         _param = self._governance_hook_post_llm_serialize(
             idempotency_key=idempotency_key,
             governance_hook_request=governance_hook_request,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -14081,6 +14109,7 @@ class ClientApi:
         self,
         idempotency_key,
         governance_hook_request,
+        x_agent_db_attempt_token,
         _request_auth,
         _content_type,
         _headers,
@@ -14106,6 +14135,8 @@ class ClientApi:
         # process the header parameters
         if idempotency_key is not None:
             _header_params['Idempotency-Key'] = idempotency_key
+        if x_agent_db_attempt_token is not None:
+            _header_params['X-AgentDb-Attempt-Token'] = x_agent_db_attempt_token
         # process the form parameters
         # process the body parameter
         if governance_hook_request is not None:
@@ -14136,6 +14167,7 @@ class ClientApi:
 
         # authentication setting
         _auth_settings: List[str] = [
+            'attemptAuth',
             'oidcBearer'
         ]
 
@@ -14162,6 +14194,7 @@ class ClientApi:
         self,
         idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
         governance_hook_request: GovernanceHookRequest,
+        x_agent_db_attempt_token: Optional[Annotated[str, Field(min_length=64, strict=True, max_length=64)]] = None,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -14182,6 +14215,8 @@ class ClientApi:
         :type idempotency_key: str
         :param governance_hook_request: (required)
         :type governance_hook_request: GovernanceHookRequest
+        :param x_agent_db_attempt_token:
+        :type x_agent_db_attempt_token: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -14207,6 +14242,7 @@ class ClientApi:
         _param = self._governance_hook_post_tool_serialize(
             idempotency_key=idempotency_key,
             governance_hook_request=governance_hook_request,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -14238,6 +14274,7 @@ class ClientApi:
         self,
         idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
         governance_hook_request: GovernanceHookRequest,
+        x_agent_db_attempt_token: Optional[Annotated[str, Field(min_length=64, strict=True, max_length=64)]] = None,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -14258,6 +14295,8 @@ class ClientApi:
         :type idempotency_key: str
         :param governance_hook_request: (required)
         :type governance_hook_request: GovernanceHookRequest
+        :param x_agent_db_attempt_token:
+        :type x_agent_db_attempt_token: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -14283,6 +14322,7 @@ class ClientApi:
         _param = self._governance_hook_post_tool_serialize(
             idempotency_key=idempotency_key,
             governance_hook_request=governance_hook_request,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -14314,6 +14354,7 @@ class ClientApi:
         self,
         idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
         governance_hook_request: GovernanceHookRequest,
+        x_agent_db_attempt_token: Optional[Annotated[str, Field(min_length=64, strict=True, max_length=64)]] = None,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -14334,6 +14375,8 @@ class ClientApi:
         :type idempotency_key: str
         :param governance_hook_request: (required)
         :type governance_hook_request: GovernanceHookRequest
+        :param x_agent_db_attempt_token:
+        :type x_agent_db_attempt_token: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -14359,6 +14402,7 @@ class ClientApi:
         _param = self._governance_hook_post_tool_serialize(
             idempotency_key=idempotency_key,
             governance_hook_request=governance_hook_request,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -14385,6 +14429,7 @@ class ClientApi:
         self,
         idempotency_key,
         governance_hook_request,
+        x_agent_db_attempt_token,
         _request_auth,
         _content_type,
         _headers,
@@ -14410,6 +14455,8 @@ class ClientApi:
         # process the header parameters
         if idempotency_key is not None:
             _header_params['Idempotency-Key'] = idempotency_key
+        if x_agent_db_attempt_token is not None:
+            _header_params['X-AgentDb-Attempt-Token'] = x_agent_db_attempt_token
         # process the form parameters
         # process the body parameter
         if governance_hook_request is not None:
@@ -14440,6 +14487,7 @@ class ClientApi:
 
         # authentication setting
         _auth_settings: List[str] = [
+            'attemptAuth',
             'oidcBearer'
         ]
 
@@ -14466,6 +14514,7 @@ class ClientApi:
         self,
         idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
         governance_hook_request: GovernanceHookRequest,
+        x_agent_db_attempt_token: Optional[Annotated[str, Field(min_length=64, strict=True, max_length=64)]] = None,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -14486,6 +14535,8 @@ class ClientApi:
         :type idempotency_key: str
         :param governance_hook_request: (required)
         :type governance_hook_request: GovernanceHookRequest
+        :param x_agent_db_attempt_token:
+        :type x_agent_db_attempt_token: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -14511,6 +14562,7 @@ class ClientApi:
         _param = self._governance_hook_pre_agent_serialize(
             idempotency_key=idempotency_key,
             governance_hook_request=governance_hook_request,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -14542,6 +14594,7 @@ class ClientApi:
         self,
         idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
         governance_hook_request: GovernanceHookRequest,
+        x_agent_db_attempt_token: Optional[Annotated[str, Field(min_length=64, strict=True, max_length=64)]] = None,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -14562,6 +14615,8 @@ class ClientApi:
         :type idempotency_key: str
         :param governance_hook_request: (required)
         :type governance_hook_request: GovernanceHookRequest
+        :param x_agent_db_attempt_token:
+        :type x_agent_db_attempt_token: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -14587,6 +14642,7 @@ class ClientApi:
         _param = self._governance_hook_pre_agent_serialize(
             idempotency_key=idempotency_key,
             governance_hook_request=governance_hook_request,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -14618,6 +14674,7 @@ class ClientApi:
         self,
         idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
         governance_hook_request: GovernanceHookRequest,
+        x_agent_db_attempt_token: Optional[Annotated[str, Field(min_length=64, strict=True, max_length=64)]] = None,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -14638,6 +14695,8 @@ class ClientApi:
         :type idempotency_key: str
         :param governance_hook_request: (required)
         :type governance_hook_request: GovernanceHookRequest
+        :param x_agent_db_attempt_token:
+        :type x_agent_db_attempt_token: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -14663,6 +14722,7 @@ class ClientApi:
         _param = self._governance_hook_pre_agent_serialize(
             idempotency_key=idempotency_key,
             governance_hook_request=governance_hook_request,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -14689,6 +14749,7 @@ class ClientApi:
         self,
         idempotency_key,
         governance_hook_request,
+        x_agent_db_attempt_token,
         _request_auth,
         _content_type,
         _headers,
@@ -14714,6 +14775,8 @@ class ClientApi:
         # process the header parameters
         if idempotency_key is not None:
             _header_params['Idempotency-Key'] = idempotency_key
+        if x_agent_db_attempt_token is not None:
+            _header_params['X-AgentDb-Attempt-Token'] = x_agent_db_attempt_token
         # process the form parameters
         # process the body parameter
         if governance_hook_request is not None:
@@ -14744,6 +14807,7 @@ class ClientApi:
 
         # authentication setting
         _auth_settings: List[str] = [
+            'attemptAuth',
             'oidcBearer'
         ]
 
@@ -14770,6 +14834,7 @@ class ClientApi:
         self,
         idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
         governance_hook_request: GovernanceHookRequest,
+        x_agent_db_attempt_token: Optional[Annotated[str, Field(min_length=64, strict=True, max_length=64)]] = None,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -14790,6 +14855,8 @@ class ClientApi:
         :type idempotency_key: str
         :param governance_hook_request: (required)
         :type governance_hook_request: GovernanceHookRequest
+        :param x_agent_db_attempt_token:
+        :type x_agent_db_attempt_token: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -14815,6 +14882,7 @@ class ClientApi:
         _param = self._governance_hook_pre_llm_serialize(
             idempotency_key=idempotency_key,
             governance_hook_request=governance_hook_request,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -14846,6 +14914,7 @@ class ClientApi:
         self,
         idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
         governance_hook_request: GovernanceHookRequest,
+        x_agent_db_attempt_token: Optional[Annotated[str, Field(min_length=64, strict=True, max_length=64)]] = None,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -14866,6 +14935,8 @@ class ClientApi:
         :type idempotency_key: str
         :param governance_hook_request: (required)
         :type governance_hook_request: GovernanceHookRequest
+        :param x_agent_db_attempt_token:
+        :type x_agent_db_attempt_token: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -14891,6 +14962,7 @@ class ClientApi:
         _param = self._governance_hook_pre_llm_serialize(
             idempotency_key=idempotency_key,
             governance_hook_request=governance_hook_request,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -14922,6 +14994,7 @@ class ClientApi:
         self,
         idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
         governance_hook_request: GovernanceHookRequest,
+        x_agent_db_attempt_token: Optional[Annotated[str, Field(min_length=64, strict=True, max_length=64)]] = None,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -14942,6 +15015,8 @@ class ClientApi:
         :type idempotency_key: str
         :param governance_hook_request: (required)
         :type governance_hook_request: GovernanceHookRequest
+        :param x_agent_db_attempt_token:
+        :type x_agent_db_attempt_token: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -14967,6 +15042,7 @@ class ClientApi:
         _param = self._governance_hook_pre_llm_serialize(
             idempotency_key=idempotency_key,
             governance_hook_request=governance_hook_request,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -14993,6 +15069,7 @@ class ClientApi:
         self,
         idempotency_key,
         governance_hook_request,
+        x_agent_db_attempt_token,
         _request_auth,
         _content_type,
         _headers,
@@ -15018,6 +15095,8 @@ class ClientApi:
         # process the header parameters
         if idempotency_key is not None:
             _header_params['Idempotency-Key'] = idempotency_key
+        if x_agent_db_attempt_token is not None:
+            _header_params['X-AgentDb-Attempt-Token'] = x_agent_db_attempt_token
         # process the form parameters
         # process the body parameter
         if governance_hook_request is not None:
@@ -15048,6 +15127,7 @@ class ClientApi:
 
         # authentication setting
         _auth_settings: List[str] = [
+            'attemptAuth',
             'oidcBearer'
         ]
 
@@ -15074,6 +15154,7 @@ class ClientApi:
         self,
         idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
         governance_hook_request: GovernanceHookRequest,
+        x_agent_db_attempt_token: Optional[Annotated[str, Field(min_length=64, strict=True, max_length=64)]] = None,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -15094,6 +15175,8 @@ class ClientApi:
         :type idempotency_key: str
         :param governance_hook_request: (required)
         :type governance_hook_request: GovernanceHookRequest
+        :param x_agent_db_attempt_token:
+        :type x_agent_db_attempt_token: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -15119,6 +15202,7 @@ class ClientApi:
         _param = self._governance_hook_pre_tool_serialize(
             idempotency_key=idempotency_key,
             governance_hook_request=governance_hook_request,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -15150,6 +15234,7 @@ class ClientApi:
         self,
         idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
         governance_hook_request: GovernanceHookRequest,
+        x_agent_db_attempt_token: Optional[Annotated[str, Field(min_length=64, strict=True, max_length=64)]] = None,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -15170,6 +15255,8 @@ class ClientApi:
         :type idempotency_key: str
         :param governance_hook_request: (required)
         :type governance_hook_request: GovernanceHookRequest
+        :param x_agent_db_attempt_token:
+        :type x_agent_db_attempt_token: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -15195,6 +15282,7 @@ class ClientApi:
         _param = self._governance_hook_pre_tool_serialize(
             idempotency_key=idempotency_key,
             governance_hook_request=governance_hook_request,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -15226,6 +15314,7 @@ class ClientApi:
         self,
         idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
         governance_hook_request: GovernanceHookRequest,
+        x_agent_db_attempt_token: Optional[Annotated[str, Field(min_length=64, strict=True, max_length=64)]] = None,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -15246,6 +15335,8 @@ class ClientApi:
         :type idempotency_key: str
         :param governance_hook_request: (required)
         :type governance_hook_request: GovernanceHookRequest
+        :param x_agent_db_attempt_token:
+        :type x_agent_db_attempt_token: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -15271,6 +15362,7 @@ class ClientApi:
         _param = self._governance_hook_pre_tool_serialize(
             idempotency_key=idempotency_key,
             governance_hook_request=governance_hook_request,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -15297,6 +15389,7 @@ class ClientApi:
         self,
         idempotency_key,
         governance_hook_request,
+        x_agent_db_attempt_token,
         _request_auth,
         _content_type,
         _headers,
@@ -15322,6 +15415,8 @@ class ClientApi:
         # process the header parameters
         if idempotency_key is not None:
             _header_params['Idempotency-Key'] = idempotency_key
+        if x_agent_db_attempt_token is not None:
+            _header_params['X-AgentDb-Attempt-Token'] = x_agent_db_attempt_token
         # process the form parameters
         # process the body parameter
         if governance_hook_request is not None:
@@ -15352,6 +15447,7 @@ class ClientApi:
 
         # authentication setting
         _auth_settings: List[str] = [
+            'attemptAuth',
             'oidcBearer'
         ]
 
@@ -19598,6 +19694,7 @@ class ClientApi:
         self,
         idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
         governance_decision_request: GovernanceDecisionRequest,
+        x_agent_db_attempt_token: Optional[Annotated[str, Field(min_length=64, strict=True, max_length=64)]] = None,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -19618,6 +19715,8 @@ class ClientApi:
         :type idempotency_key: str
         :param governance_decision_request: (required)
         :type governance_decision_request: GovernanceDecisionRequest
+        :param x_agent_db_attempt_token:
+        :type x_agent_db_attempt_token: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -19643,6 +19742,7 @@ class ClientApi:
         _param = self._record_governance_decision_serialize(
             idempotency_key=idempotency_key,
             governance_decision_request=governance_decision_request,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -19674,6 +19774,7 @@ class ClientApi:
         self,
         idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
         governance_decision_request: GovernanceDecisionRequest,
+        x_agent_db_attempt_token: Optional[Annotated[str, Field(min_length=64, strict=True, max_length=64)]] = None,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -19694,6 +19795,8 @@ class ClientApi:
         :type idempotency_key: str
         :param governance_decision_request: (required)
         :type governance_decision_request: GovernanceDecisionRequest
+        :param x_agent_db_attempt_token:
+        :type x_agent_db_attempt_token: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -19719,6 +19822,7 @@ class ClientApi:
         _param = self._record_governance_decision_serialize(
             idempotency_key=idempotency_key,
             governance_decision_request=governance_decision_request,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -19750,6 +19854,7 @@ class ClientApi:
         self,
         idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
         governance_decision_request: GovernanceDecisionRequest,
+        x_agent_db_attempt_token: Optional[Annotated[str, Field(min_length=64, strict=True, max_length=64)]] = None,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -19770,6 +19875,8 @@ class ClientApi:
         :type idempotency_key: str
         :param governance_decision_request: (required)
         :type governance_decision_request: GovernanceDecisionRequest
+        :param x_agent_db_attempt_token:
+        :type x_agent_db_attempt_token: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -19795,6 +19902,7 @@ class ClientApi:
         _param = self._record_governance_decision_serialize(
             idempotency_key=idempotency_key,
             governance_decision_request=governance_decision_request,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -19821,6 +19929,7 @@ class ClientApi:
         self,
         idempotency_key,
         governance_decision_request,
+        x_agent_db_attempt_token,
         _request_auth,
         _content_type,
         _headers,
@@ -19846,6 +19955,8 @@ class ClientApi:
         # process the header parameters
         if idempotency_key is not None:
             _header_params['Idempotency-Key'] = idempotency_key
+        if x_agent_db_attempt_token is not None:
+            _header_params['X-AgentDb-Attempt-Token'] = x_agent_db_attempt_token
         # process the form parameters
         # process the body parameter
         if governance_decision_request is not None:
@@ -19876,6 +19987,7 @@ class ClientApi:
 
         # authentication setting
         _auth_settings: List[str] = [
+            'attemptAuth',
             'oidcBearer'
         ]
 

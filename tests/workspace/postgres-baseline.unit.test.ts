@@ -97,6 +97,7 @@ it('keeps every PostgreSQL file runnable and migration/lifecycle proofs cold', a
     'business-rules',
     'case-task-wait-run-queue',
     'compose-foundation',
+    'governance-attempt-auth',
     'governance-decision-read',
     'governance-hooks',
     'installation-control',
