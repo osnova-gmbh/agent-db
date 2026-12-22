@@ -1,4 +1,4 @@
--- Follow-up 3: worker-prepared protected actions run through one definer command.
+-- Follow-up 4: worker-prepared protected actions run through one definer command.
 -- The worker action route read core.pool_workers, executions, work_attempts, runs and
 -- capability_grants as agentdb_api and row-locked them, which the runtime roles may not do
 -- (SELECT only on the authority tables), so every worker prepare failed with 42501.

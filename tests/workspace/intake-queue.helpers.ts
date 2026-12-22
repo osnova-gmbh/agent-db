@@ -233,7 +233,7 @@ export async function claim(itemId: string): Promise<{ attemptId: string; genera
     await seed(client, 'work_attempts', {
       tenant_id: ids.tenant,
       attempt_id: attemptId,
-      item_id: itemId,
+      work_item_id: itemId,
       run_id: runId,
       worker_id: ids.workerRow,
       generation,
