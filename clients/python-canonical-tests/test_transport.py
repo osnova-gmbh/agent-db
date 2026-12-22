@@ -71,12 +71,12 @@ class CanonicalTransportTests(unittest.TestCase):
     def test_version_and_package_identity(self) -> None:
         response(200, version_payload())
         version = PublicApi(self.client).get_version()
-        self.assertEqual(agentdb_client.__version__, "0.2.23")
+        self.assertEqual(agentdb_client.__version__, "0.2.24")
         self.assertEqual(version.api, "0.1.0")
         self.assertEqual(version.to_dict()["schema"], version_payload()["schema"])
         self.assertEqual(
             version.to_dict()["schema"],
-            "20261223000100__cutover_gate_tenant_purge_and_recovery_freeze",
+            "20261223000500__processing_intakes_and_human_decisions",
         )
         self.assertEqual(version.sdk, "1/0.1.12")
         self.assertEqual(Handler.requests[0][2]["X-AgentDb-Api-Version"], "0.1.0")

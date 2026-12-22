@@ -96,6 +96,7 @@ describe('production queue install and catalog audit', () => {
         '20261222000100__capability_grant_administration',
         '20261223000100__cutover_gate_tenant_purge_and_recovery_freeze',
         '20261223000300__case_task_wait_run_queue_commands',
+        '20261223000500__processing_intakes_and_human_decisions',
       ]);
       const second = await runCoreMigrations(
         repoRoot,

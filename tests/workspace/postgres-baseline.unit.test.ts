@@ -88,8 +88,8 @@ it('keeps every PostgreSQL file runnable and migration/lifecycle proofs cold', a
   const cold = files.filter((file) => !reused.has(file));
   expect(REUSABLE_POSTGRES_FILES).toHaveLength(0);
   expect(reused.size).toBe(1);
-  expect(files).toHaveLength(25);
-  expect(cold).toHaveLength(24);
+  expect(files).toHaveLength(26);
+  expect(cold).toHaveLength(25);
   expect([...reused].every((file) => files.includes(file))).toBe(true);
   for (const proof of [
     'bootstrap-operator',
@@ -98,6 +98,7 @@ it('keeps every PostgreSQL file runnable and migration/lifecycle proofs cold', a
     'compose-foundation',
     'governance-hooks',
     'installation-control',
+    'intake-processing-decisions',
     'hotpath-throughput',
     'migration-runner',
     'modules-generic-policy',
