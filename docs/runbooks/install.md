@@ -14,6 +14,10 @@
 
 The stable profile uses Compose project `hndb` and database container name `hndb-container`. Only one stable stack should run on a host because the container name is fixed.
 
+## Bind the first operator
+
+After migrations, bind the initial platform operator once with the steps in `docs/runbooks/operator-bootstrap.md`.
+
 ## Check a name before creation
 
 With the stack's PostgreSQL service running, run
