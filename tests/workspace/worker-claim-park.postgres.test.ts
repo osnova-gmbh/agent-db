@@ -538,7 +538,12 @@ describe('worker claim, park and delivery on core.queue', () => {
           sweep('sweep_expired_leases', [10]),
           sweep('sweep_expired_leases', [10]),
         ]);
-        expect([...s1, ...s2].filter((r: Row) => r['attemptId'] === c1.attemptId)).toHaveLength(1);
+        expect(s1 + s2).toBe(1);
+        const expired = await owner(
+          `SELECT lifecycle FROM core.work_attempts WHERE tenant_id=$1 AND work_item_id=$2`,
+          [tenantA, crashing],
+        );
+        expect(expired.rows).toEqual([{ lifecycle: 'expired' }]);
         expect(await item(tenantA, crashing)).toMatchObject({
           state: 'ready',
           generation: c1.generation + 1,
@@ -617,7 +622,7 @@ describe('worker claim, park and delivery on core.queue', () => {
         );
         expect(await park(wA, t1, tcp.id)).toMatchObject({ waiting: true });
         expect(await item(tenantA, sleeping)).toMatchObject({ state: 'parked' });
-        expect(await sweep('sweep_due_timer_waits', [10])).toEqual([]);
+        expect(await sweep('sweep_due_timer_waits', [10])).toBe(0);
         await owner(
           `UPDATE core.waits SET wake_at=clock_timestamp()-interval '1 second' WHERE wait_id=$1`,
           [wait],
@@ -626,9 +631,15 @@ describe('worker claim, park and delivery on core.queue', () => {
           sweep('sweep_due_timer_waits', [10]),
           sweep('sweep_due_timer_waits', [10]),
         ]);
-        const fired = [...f1s, ...f2s].filter((r: Row) => r['waitId'] === wait);
-        expect(fired).toHaveLength(1);
-        expect(await sweep('sweep_due_timer_waits', [10])).toEqual([]);
+        expect(f1s + f2s).toBe(1);
+        expect(await sweep('sweep_due_timer_waits', [10])).toBe(0);
+        const fired = (
+          await owner(
+            `SELECT continuation_work_item_id AS "continuationItemId", status FROM core.waits WHERE tenant_id=$1 AND wait_id=$2`,
+            [tenantA, wait],
+          )
+        ).rows;
+        expect(fired).toMatchObject([{ status: 'satisfied' }]);
         const continuations = await owner(
           'SELECT item_id, state, generation FROM core.queue WHERE tenant_id=$1 AND parent_item_id=$2',
           [tenantA, sleeping],
@@ -668,7 +679,7 @@ describe('worker claim, park and delivery on core.queue', () => {
           )
         ).rows[0].n;
         expect(doneBefore).toBeGreaterThan(20);
-        const deleted = await sweep('sweep_queue_retention', ['7 days', 1000]);
+        const deleted = await sweep('sweep_queue_retention', [1000, '7 days']);
         const left = await owner(
           `SELECT state, count(*)::int AS n FROM core.queue WHERE tenant_id=$1 GROUP BY state ORDER BY state`,
           [tenantA],
@@ -682,11 +693,13 @@ describe('worker claim, park and delivery on core.queue', () => {
         expect(doneLeft).toBeLessThan(doneBefore);
         // A discarded dead row is removed by the next sweep once past the window.
         await owner(
-          `UPDATE core.queue SET dead_reason='discarded' WHERE tenant_id=$1 AND item_id=$2`,
+          `UPDATE core.queue SET discarded_at=clock_timestamp()-interval '8 days' WHERE tenant_id=$1 AND item_id=$2`,
           [tenantA, fatal],
         );
-        expect(await sweep('sweep_queue_retention', ['7 days', 1000])).toBe(1);
+        expect(await sweep('sweep_queue_retention', [1000, '7 days'])).toBe(1);
         expect(await item(tenantA, fatal)).toBeUndefined();
+        // The coordinator calls each sweep with the batch size only (TS2).
+        expect(await sweep('sweep_queue_retention', [1000])).toBe(0);
         expect(await item(tenantA, poison)).toMatchObject({ state: 'dead' });
         // Tenant B's rows are untouched by tenant A's window.
         expect(await item(tenantB, onlyB)).toMatchObject({ state: 'done' });

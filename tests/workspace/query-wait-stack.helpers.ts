@@ -1,3 +1,4 @@
+import type { CoordinatorActionQueuePort } from '@agentdb/application';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -22,9 +23,6 @@ import {
   bootstrapLocalTestAdmin,
   createApiRequestUnitOfWork,
   createApiQueueDelivery,
-  createApiActionReview,
-  createApiMailboxQueue,
-  createCoordinatorActionQueue,
   createCoordinatorCommandPort,
 } from '../../packages/database/src/index.ts';
 import { withTenantGucTransaction } from '../../packages/database/src/signals.ts';
@@ -123,7 +121,7 @@ export async function startQueryWaitStack(options: {
   ownerQuery: (text: string, values?: unknown[]) => Promise<pg.QueryResult>;
   coordinatorQuery: (text: string, values?: unknown[]) => Promise<pg.QueryResult>;
   queueFixtureQuery: (text: string, values?: unknown[]) => Promise<pg.QueryResult>;
-  actionQueue?: ReturnType<typeof createCoordinatorActionQueue>;
+  actionQueue?: CoordinatorActionQueuePort;
   ada: (key: string) => Record<string, string>;
   bev: (key: string) => Record<string, string>;
   approver: (key: string) => Record<string, string>;
@@ -322,9 +320,8 @@ export async function startQueryWaitStack(options: {
     });
     runtimeCleanup.adapters = () => adapters.stop();
     const transactionalQueue = adapters.createTransactionalApiQueue();
-    const actionQueue = queueBacked
-      ? createCoordinatorActionQueue(coordinatorPool, transactionalQueue)
-      : undefined;
+    // The pg-boss action queue adapter is deleted with the v1 queue (CONTEXT §3.4).
+    const actionQueue: CoordinatorActionQueuePort | undefined = undefined;
     const telemetry = options.telemetry ?? {
       capability: 'redacted-telemetry',
       record: () => undefined,
@@ -352,8 +349,6 @@ export async function startQueryWaitStack(options: {
               transactionalQueue,
               options.legacyDefaultPoolId,
             ),
-            actionReview: createApiActionReview(queuePool, transactionalQueue),
-            mailboxQueue: createApiMailboxQueue(queuePool, transactionalQueue),
           }
         : {}),
       ...(messagePool && messageCorePool && options.messaging

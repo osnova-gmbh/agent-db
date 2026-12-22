@@ -105,7 +105,6 @@ defined core.get_module_dependencies
 defined core.get_module_readiness
 defined core.get_processing_batch
 defined core.get_processing_item
-missing core.list_active_memberships
 defined core.list_capability_grants
 missing core.lookup_identity
 defined core.lookup_intake_receipt
@@ -156,7 +155,6 @@ defined core.record_message_cancellation
 defined core.require_active_tenant
 defined core.require_message_capability
 defined core.require_scope
-missing core.resolve_request_principal
 defined core.resolve_worker_credential
 defined core.scan_governance_ablation
 defined core.sweep_due_timer_waits
