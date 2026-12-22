@@ -90,6 +90,7 @@ describe('production queue install and catalog audit', () => {
         '20261220000300__query_admission_and_claim_payload',
         '20261220000400__recover_expired_delivery',
         '20261220000500__approved_module_dispatch',
+        '20261221000100__runtime_role_authority_writes',
       ]);
       const second = await runCoreMigrations(
         repoRoot,

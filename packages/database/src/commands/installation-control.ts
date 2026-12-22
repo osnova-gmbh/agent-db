@@ -261,15 +261,13 @@ export async function succeedInstallation(
   // Carry forward capability grants when the agent principal changes.
   let carriedGrants = 0;
   if (principalId !== old.principal_id) {
-    const copied = await client.query(
-      `INSERT INTO core.capability_grants (tenant_id, principal_id, capability, scope)
-       SELECT tenant_id, $3::uuid, capability, scope
-         FROM core.capability_grants
-        WHERE tenant_id = $1 AND principal_id = $2 AND revoked_at IS NULL
-       RETURNING grant_id`,
-      [input.tenantId, old.principal_id, principalId],
+    // The owner function derives both principals from the successor installation.
+    const copied = await queryOne<{ n: number }>(
+      client,
+      'SELECT core.carry_installation_capability_grants($1::uuid, $2::uuid) AS n',
+      [input.tenantId, inst.installation_id],
     );
-    carriedGrants = copied.rows.length;
+    carriedGrants = Number(copied?.n ?? 0);
   } else {
     const n = await queryOne<{ n: string }>(
       client,
