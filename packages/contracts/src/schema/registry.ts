@@ -1,7 +1,6 @@
 import { MESSAGING_SCHEMAS } from './messaging-schemas.js';
 import { REGISTRATION_READBACK_SCHEMAS } from './registration-readback-schemas.js';
 import { CAPABILITY_GRANT_SCHEMAS } from './capability-grant-schemas.js';
-import { PROVIDER_DISPATCH_SCHEMAS } from './provider-dispatch-schemas.js';
 import { HTTP_OPERATIONS } from '../catalog.js';
 import { ADMIN_SCHEMAS } from './admin-schemas.js';
 import { ARTIFACTS_ACTIONS_SCHEMAS } from './artifacts-actions-schemas.js';
@@ -9,29 +8,21 @@ import { CASE_TYPE_SCHEMAS } from './case-type-schemas.js';
 import { CASES_SCHEMAS } from './cases-schemas.js';
 import { INFRA_SCHEMAS } from './infra-schemas.js';
 import { PUBLICATION_SCHEMAS } from './publication-schemas.js';
-import { COHORT_LIFECYCLE_SCHEMAS } from './cohort-lifecycle-schemas.js';
 import { CLAIM_RESOURCE_SCHEMAS } from './claim-resource-schemas.js';
 import { QUERY_RUN_SCHEMAS } from './query-run-schemas.js';
 import { QUEUE_SCHEMAS } from './queue-schemas.js';
 import { RELATIONSHIP_SCHEMAS } from './relationship-schemas.js';
 import { SIGNAL_TYPE_SCHEMAS } from './signal-type-schemas.js';
 import { SIGNAL_INSTANCE_SCHEMAS } from './signal-instance-schemas.js';
-import { COMPILED_CONTEXT_EXACT_SCHEMAS } from './compiled-context-exact-schemas.js';
 import { EVENT_SCHEMAS } from './event-schemas.js';
 import { PROCESSING_SCHEMAS } from './processing-schemas.js';
 import { PROCESSING_BATCH_SCHEMAS } from './processing-batch-schemas.js';
-import { SPECIALIZATION_SCHEMAS } from './specialization-schemas.js';
 import { PROCESSING_EVENTS_SCHEMAS } from './processing-events-schemas.js';
 import { RUNTIME_AUDIT_SCHEMAS } from './runtime-audit-schemas.js';
-import { GOVERNANCE_SCHEMAS } from './governance-schemas.js';
-import { UNIVERSAL_POLICY_SCHEMAS } from './universal-policy-schemas.js';
 import { MODULE_SCHEMAS } from './module-schemas.js';
 import { INTAKE_SCHEMAS } from './intake-schemas.js';
-import { MAILBOX_QUEUE_SCHEMAS } from './mailbox-queue-schemas.js';
-import { MODEL_SPEND_SCHEMAS } from './model-spend-schemas.js';
 import { SIGNAL_EVOLUTION_SCHEMAS } from './signal-evolution-schemas.js';
 import { WAVE2_SCHEMAS } from './wave2-schemas.js';
-import { HUMAN_DECISION_SCHEMAS } from './human-decision-schemas.js';
 import type { ContractSchemaRegistry, JsonSchema } from './types.js';
 
 const DOMAIN_REGISTRIES: readonly ContractSchemaRegistry[] = [
@@ -40,10 +31,8 @@ const DOMAIN_REGISTRIES: readonly ContractSchemaRegistry[] = [
   CAPABILITY_GRANT_SCHEMAS,
   MODULE_SCHEMAS,
   INFRA_SCHEMAS,
-  PROVIDER_DISPATCH_SCHEMAS,
   ADMIN_SCHEMAS,
   PUBLICATION_SCHEMAS,
-  COHORT_LIFECYCLE_SCHEMAS,
   QUERY_RUN_SCHEMAS,
   QUEUE_SCHEMAS,
   CLAIM_RESOURCE_SCHEMAS,
@@ -51,21 +40,14 @@ const DOMAIN_REGISTRIES: readonly ContractSchemaRegistry[] = [
   INTAKE_SCHEMAS,
   PROCESSING_SCHEMAS,
   PROCESSING_BATCH_SCHEMAS,
-  SPECIALIZATION_SCHEMAS,
   PROCESSING_EVENTS_SCHEMAS,
   RUNTIME_AUDIT_SCHEMAS,
-  GOVERNANCE_SCHEMAS,
-  UNIVERSAL_POLICY_SCHEMAS,
-  MAILBOX_QUEUE_SCHEMAS,
-  MODEL_SPEND_SCHEMAS,
   WAVE2_SCHEMAS,
-  HUMAN_DECISION_SCHEMAS,
   CASE_TYPE_SCHEMAS,
   RELATIONSHIP_SCHEMAS,
   SIGNAL_TYPE_SCHEMAS,
   SIGNAL_INSTANCE_SCHEMAS,
   SIGNAL_EVOLUTION_SCHEMAS,
-  COMPILED_CONTEXT_EXACT_SCHEMAS,
   ARTIFACTS_ACTIONS_SCHEMAS,
   EVENT_SCHEMAS,
 ];

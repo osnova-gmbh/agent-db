@@ -52,7 +52,6 @@ export {
   type DeploymentConfigScope,
   type DeploymentMode,
   type LoadedDeploymentConfig,
-  type RecoveryMode,
 } from './config/load.js';
 export {
   artifactStoreSettingsFromConfig,

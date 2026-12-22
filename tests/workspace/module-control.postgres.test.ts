@@ -258,7 +258,7 @@ describe('PG17 module control plane (apply/list)', () => {
         expect(fn.rows[0]?.n).toContain('2::bigint');
 
         // Non-authorized replace without grant/dev is rejected for a provisioner lacking allow_replace_function.
-        await withTenantGucTransaction(apiPool, { scope: 'platform' }, (client) =>
+        await withTenantGucTransaction(seedPool, { scope: 'platform' }, (client) =>
           client.query(
             `UPDATE core.tenant_provisioner_grants SET allow_replace_function = false
               WHERE tenant_id = $1`,
@@ -623,4 +623,105 @@ describe('PG17 module control plane (apply/list)', () => {
       await execFileAsync(dockerBin, ['rm', '-f', container]).catch(() => undefined);
     }
   }, 240_000);
+});
+
+describe('PG17 module control plane (folded surface)', () => {
+  it('defines the control-plane functions once, grants dispatch to the API only and enforces export grants', async () => {
+    const env = { ...process.env, [ROLE_CANARY_ENV]: CANARY };
+    const containerName = `agentdb-module-surface-${randomUUID().slice(0, 8)}`;
+    try {
+      await startEphemeralPostgres(containerName);
+      for (const sql of provisionRoleStatements(env)) await execAdminSql(containerName, sql);
+      await execAdminSql(containerName, 'GRANT CREATE ON DATABASE agentdb TO agentdb_owner;');
+      await runCoreMigrations(repoRoot, roleConfig('agentdb_migrator'), { mode: 'up' });
+      const seedPool = new pg.Pool({
+        ...roleConfig('agentdb_local', 'replace-me-local-only'),
+        max: 2,
+      });
+      seedPool.on('error', () => undefined);
+      try {
+        const { rows: fns } = await seedPool.query<{ proname: string; n: string }>(
+          `SELECT proname, count(*)::text AS n FROM pg_proc p JOIN pg_namespace s ON s.oid = p.pronamespace
+            WHERE s.nspname = 'core' AND proname = ANY($1) GROUP BY proname`,
+          [
+            [
+              'module_dispatch',
+              'module_resource_dispatch',
+              'module_catalog',
+              'get_module_readiness',
+              'get_module_dependencies',
+              'installation_packages',
+              'worker_module_grants',
+              'tenant_export_allowed',
+              'require_module_context',
+              'assert_module_value',
+            ],
+          ],
+        );
+        expect(fns).toHaveLength(10);
+        for (const f of fns) expect(f.n, f.proname).toBe('1');
+        const { rows: dropped } = await seedPool.query(
+          `SELECT 1 FROM pg_proc p JOIN pg_namespace s ON s.oid = p.pronamespace
+            WHERE s.nspname = 'core' AND proname = 'put_module_settings'`,
+        );
+        expect(dropped).toHaveLength(0);
+
+        const exec = async (role: string, fn: string): Promise<boolean> =>
+          (
+            await seedPool.query<{ ok: boolean }>(
+              `SELECT has_function_privilege($1, p.oid, 'EXECUTE') AS ok FROM pg_proc p
+                JOIN pg_namespace s ON s.oid = p.pronamespace WHERE s.nspname = 'core' AND proname = $2`,
+              [role, fn],
+            )
+          ).rows[0]!.ok;
+        for (const fn of [
+          'module_dispatch',
+          'module_resource_dispatch',
+          'module_catalog',
+          'get_module_readiness',
+          'get_module_dependencies',
+        ]) {
+          expect(await exec('agentdb_api', fn), fn).toBe(true);
+          expect(await exec('public', fn), fn).toBe(false);
+        }
+        for (const fn of ['tenant_export_allowed', 'worker_module_grants']) {
+          expect(await exec('agentdb_api', fn), fn).toBe(false);
+        }
+
+        const tenant = randomUUID();
+        const principal = randomUUID();
+        await withTenantGucTransaction(seedPool, { scope: 'platform' }, async (client) => {
+          await client.query(
+            `INSERT INTO core.tenants (tenant_id, slug, display_name) VALUES ($1, 'mc-surface', 'MC Surface')`,
+            [tenant],
+          );
+          await client.query(
+            `INSERT INTO core.principals (principal_id, kind, display_name) VALUES ($1, 'user', 'Reader')`,
+            [principal],
+          );
+          await client.query(
+            `INSERT INTO core.capability_grants (tenant_id, principal_id, capability, scope)
+             VALUES ($1, $2, 'acme.notes.*', '{}'::jsonb), ($1, $2, 'acme.other.read', '{}'::jsonb)`,
+            [tenant, principal],
+          );
+          const allowed = async (module: string, cap: string): Promise<boolean> =>
+            (
+              await client.query<{ ok: boolean }>(
+                'SELECT core.tenant_export_allowed($1, $2, $3, $4) AS ok',
+                [tenant, principal, module, cap],
+              )
+            ).rows[0]!.ok;
+          // The module wildcard covers any capability of its own module only.
+          expect(await allowed('acme.notes', 'acme.notes.list')).toBe(true);
+          expect(await allowed('acme.other', 'acme.other.read')).toBe(true);
+          expect(await allowed('acme.other', 'acme.other.write')).toBe(false);
+          expect(await allowed('acme.third', 'acme.third.list')).toBe(false);
+        });
+      } finally {
+        await seedPool.end().catch(() => undefined);
+      }
+    } finally {
+      await execFileAsync(dockerBin, ['rm', '-f', containerName]).catch(() => undefined);
+    }
+  }, 180_000);
 });

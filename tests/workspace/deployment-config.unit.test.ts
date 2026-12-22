@@ -45,7 +45,6 @@ function validEnv(overrides: Record<string, string | undefined> = {}): NodeJS.Pr
     AGENTDB_PASSWORD_agentdb_migrator: 'migrator',
     AGENTDB_PASSWORD_agentdb_queue_migrator: 'queue-migrator',
     AGENTDB_TELEMETRY_EXPORTER: 'none',
-    AGENTDB_RECOVERY_MODE: 'active',
     ...overrides,
   };
 }
@@ -58,7 +57,6 @@ describe('deployment configuration loader', () => {
     expect(config.mode).toBe('test');
     expect(config.api.productPort).toBe(18080);
     expect(config.objectStore.bucket).toBe('agentdb-artifacts');
-    expect(config.recoveryMode).toBe('active');
   });
 
   it('accepts only a valid explicit legacy worker pool UUID', () => {

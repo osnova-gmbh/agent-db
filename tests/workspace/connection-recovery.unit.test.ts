@@ -1,11 +1,8 @@
 import type { Pool, PoolClient } from 'pg';
 import type { ApiTransactionalQueuePort } from '@agentdb/application';
 import { describe, expect, it, vi } from 'vitest';
-import { createCoordinatorActionQueue } from '../../packages/database/src/action-queue.ts';
 import { createAttemptCredentialVerifier } from '../../packages/database/src/attempt-credential.ts';
 import { createCoordinatorCommandPort } from '../../packages/database/src/commands/coordinator.ts';
-import { cutoverTransaction } from '../../packages/database/src/commands/cutover/context.ts';
-import { createQueueCutover } from '../../packages/database/src/commands/cutover/index.ts';
 import {
   hasUnknownQueryOutcome,
   rollbackForReuse,
@@ -16,12 +13,7 @@ import {
 } from '../../packages/database/src/principal-directory.ts';
 import { withQueueTransaction } from '../../packages/database/src/queue-delivery/transaction.ts';
 import { CommandError } from '../../packages/database/src/sql.ts';
-import { createCoordinatorTimerQueue } from '../../packages/database/src/timer-queue.ts';
 import { createApiRequestUnitOfWork } from '../../packages/database/src/unit-of-work.ts';
-import {
-  applyStartupRecoveryMode,
-  readDispatchFrozenFromDb,
-} from '../../services/agentdb/src/wiring/recovery-startup.ts';
 
 const identity = {
   scope: 'platform' as const,
@@ -44,11 +36,6 @@ const transactions: Boundary[] = [
     pipelinedQueries: 2,
   },
   {
-    name: 'action queue',
-    run: (pool) => createCoordinatorActionQueue(pool, queue).claim('dispatch'),
-  },
-  { name: 'timer queue', run: (pool) => createCoordinatorTimerQueue(pool, queue).releaseDue() },
-  {
     name: 'coordinator producer',
     run: (pool) =>
       createCoordinatorCommandPort(pool, { queue }).execute({
@@ -56,8 +43,6 @@ const transactions: Boundary[] = [
         input: { limit: 1 },
       }),
   },
-  { name: 'cutover step', run: (pool) => cutoverTransaction(pool, queue, async () => 1) },
-  { name: 'cutover enable', run: (pool) => createQueueCutover(pool, queue).enable() },
 ];
 const reads: Boundary[] = [
   {
@@ -80,12 +65,13 @@ const reads: Boundary[] = [
     name: 'principal memberships',
     run: (pool) =>
       createPrincipalMembershipDirectory(pool).listActiveMemberships(identity.principalId),
+    pipelinedQueries: 3,
   },
   {
     name: 'combined principal lookup',
     run: (pool) => lookupPrincipalMemberships(pool, 'test', 'test'),
+    pipelinedQueries: 3,
   },
-  { name: 'cutover inventory', run: (pool) => createQueueCutover(pool, queue).inventory() },
 ];
 
 function failingConnection(error: Error, rollbackError?: Error) {
@@ -154,30 +140,5 @@ describe('uncertain PostgreSQL connection disposal', () => {
       await rollbackForReuse(fixture.client, new CommandError('database_response_timeout')),
     ).toBe(false);
     expect(fixture.query).not.toHaveBeenCalled();
-  });
-
-  it('keeps single-statement startup and readiness queries under pool ownership', async () => {
-    const query = vi.fn().mockRejectedValue(new Error('Query read timeout'));
-    const connect = vi.fn();
-    const pool = { query, connect } as unknown as Pool;
-    await expect(applyStartupRecoveryMode(pool, 'freeze')).rejects.toMatchObject({
-      code: 'database_response_timeout',
-      retryable: false,
-    });
-    await expect(readDispatchFrozenFromDb(pool)).rejects.toThrow('Query read timeout');
-    expect(query).toHaveBeenCalledTimes(2);
-    expect(connect).not.toHaveBeenCalled();
-  });
-
-  it('does not enter freeze on active startup and fails closed for missing readiness state', async () => {
-    const query = vi.fn().mockResolvedValue({ rows: [] });
-    const pool = { query } as unknown as Pool;
-    await applyStartupRecoveryMode(pool, 'active');
-    expect(query).not.toHaveBeenCalled();
-    await expect(readDispatchFrozenFromDb(pool)).rejects.toThrow('recovery state unreadable');
-    query.mockResolvedValueOnce({ rows: [{ mode: 'freeze' }] });
-    await expect(readDispatchFrozenFromDb(pool)).resolves.toBe(true);
-    query.mockResolvedValueOnce({ rows: [{ mode: 'active' }] });
-    await expect(readDispatchFrozenFromDb(pool)).resolves.toBe(false);
   });
 });

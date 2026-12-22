@@ -67,7 +67,7 @@ describe('verification and CI wiring contract', () => {
       expect(ci).toContain(`- ${check}`);
     }
     expect(ci).toContain('name: backup-restore');
-    expect(ci).toContain('recovery-freeze-backup.postgres.test.ts');
+    expect(ci).toContain('backup-restore.postgres.test.ts');
     expect(ci).toContain('- backup-restore');
     expect(ci).toContain('name: validate');
     expect(ci).toContain('name: Require every product CI suite');
@@ -146,7 +146,7 @@ describe('verification and CI wiring contract', () => {
   it('does not suppress tests with skip, todo, or only', async () => {
     const workspace = join(repoRoot, 'tests', 'workspace');
     const sources = (await readdir(workspace)).filter((name) => name.endsWith('.test.ts')).sort();
-    expect(sources).toHaveLength(171);
+    expect(sources).toHaveLength(165);
     for (const foundation of [
       'business-rules.postgres.test.ts',
       'compose-foundation.postgres.test.ts',
@@ -161,7 +161,7 @@ describe('verification and CI wiring contract', () => {
       'publication-fixture.postgres.test.ts',
       'queue-boundary.postgres.test.ts',
       'queue-install.postgres.test.ts',
-      'recovery-freeze-backup.postgres.test.ts',
+      'backup-restore.postgres.test.ts',
       'roles-provision.postgres.test.ts',
       'routes-wave1.postgres.test.ts',
       'runtime-pools.postgres.test.ts',

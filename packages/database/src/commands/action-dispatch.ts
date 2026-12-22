@@ -1,5 +1,17 @@
-import { recordActionDisposition } from './recovery.js';
 import { queryOne, type SqlClient } from '../sql.js';
+
+async function recordActionDisposition(
+  client: SqlClient,
+  actionId: string,
+  disposition: string,
+): Promise<Record<string, unknown>> {
+  const row = await queryOne<{ cmd_record_action_disposition: Record<string, unknown> }>(
+    client,
+    `SELECT core.cmd_record_action_disposition($1::uuid, $2)`,
+    [actionId, disposition],
+  );
+  return row?.cmd_record_action_disposition ?? {};
+}
 
 export async function claimActionDispatch(
   client: SqlClient,

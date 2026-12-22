@@ -90,7 +90,8 @@ export async function publishModelPrice(
   };
 }
 
-const HANDOFF_STATES = ['queued', 'retry', 'paused', 'held', 'review_required'];
+// Unclaimed rows of core.queue follow the successor installation (CONTEXT §3.2).
+const HANDOFF_STATES = ['ready', 'held', 'parked'];
 
 /**
  * Atomically succeeds an installation on the single stable logical service queue:
@@ -119,9 +120,9 @@ export async function succeedInstallation(
   if (old.lifecycle !== 'active')
     throw new CommandError('invalid_transition', 'only the active installation can be succeeded');
 
-  const dep = await queryOne<{ deployment_id: string; pool_id: string; queue_name: string }>(
+  const dep = await queryOne<{ deployment_id: string; pool_id: string }>(
     client,
-    `SELECT deployment_id, pool_id, queue_name
+    `SELECT deployment_id, pool_id
        FROM core.agent_deployments
       WHERE tenant_id = $1 AND installation_id = $2 AND lifecycle = 'active'
         FOR UPDATE`,
@@ -207,8 +208,8 @@ export async function succeedInstallation(
 
   const stillProcessing = await queryOne<{ n: string }>(
     client,
-    `SELECT count(*)::text AS n FROM core.processing_items
-      WHERE tenant_id = $1 AND installation_id = $2 AND state = 'processing'`,
+    `SELECT count(*)::text AS n FROM core.queue
+      WHERE tenant_id = $1 AND installation_id = $2 AND state = 'claimed'`,
     [input.tenantId, input.installationId],
   );
   const predecessorLifecycle = Number(stillProcessing?.n ?? '0') > 0 ? 'draining' : 'retired';
@@ -245,10 +246,10 @@ export async function succeedInstallation(
   const newDep = await queryOne<{ deployment_id: string }>(
     client,
     `INSERT INTO core.agent_deployments
-       (tenant_id, definition_id, installation_id, pool_id, queue_name)
-     VALUES ($1, $2, $3, $4, $5)
+       (tenant_id, definition_id, installation_id, pool_id)
+     VALUES ($1, $2, $3, $4)
      RETURNING deployment_id`,
-    [input.tenantId, old.definition_id, inst.installation_id, dep.pool_id, dep.queue_name],
+    [input.tenantId, old.definition_id, inst.installation_id, dep.pool_id],
   );
   if (!newDep) throw new CommandError('internal_error');
 
@@ -287,13 +288,13 @@ export async function succeedInstallation(
     [input.tenantId, input.installationId, inst.installation_id],
   );
 
-  // Hand off unclaimed work on the single stable logical queue.
+  // Hand off unclaimed rows of the single queue: an UPDATE of installation_id, no rename.
   const handed = await client.query(
-    `UPDATE core.processing_items
-        SET installation_id = $3, queue_name = $4, version = version + 1, updated_at = clock_timestamp()
-      WHERE tenant_id = $1 AND installation_id = $2 AND state = ANY($5::text[])
-      RETURNING processing_id`,
-    [input.tenantId, input.installationId, inst.installation_id, dep.queue_name, HANDOFF_STATES],
+    `UPDATE core.queue
+        SET installation_id = $3, updated_at = clock_timestamp()
+      WHERE tenant_id = $1 AND installation_id = $2 AND state = ANY($4::text[])
+      RETURNING item_id`,
+    [input.tenantId, input.installationId, inst.installation_id, HANDOFF_STATES],
   );
 
   return {
@@ -301,11 +302,10 @@ export async function succeedInstallation(
     installationId: inst.installation_id,
     definitionId: old.definition_id,
     versionId: version.version_id,
-    queueName: dep.queue_name,
     deploymentId: newDep.deployment_id,
     configFingerprint: fingerprint,
     rotatedWorkers: workers.map((w) => w.worker_name).sort(),
-    handedOffProcessingItems: handed.rows.length,
+    handedOffQueueItems: handed.rows.length,
     carriedGrants,
     carriedBudgetCounters: budgets.rows.length,
     predecessorLifecycle,

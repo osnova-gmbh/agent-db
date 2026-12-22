@@ -39,9 +39,9 @@ export function explicitTests(paths) {
     if (/^migrations\/core\//.test(path))
       add('migration-input.contract', 'migration-runner.postgres');
     // The inventory reads definitions from migrations/core and calls from
-    // packages/database/src and services; any of them can leave it stale.
+    // packages/*/src and services; any of them can leave it stale.
     if (
-      /^(migrations\/core\/|packages\/database\/src\/|services\/)|^scripts\/core-function-inventory\.mjs$|^docs\/db\/core-function-inventory\.txt$/.test(
+      /^(migrations\/core\/|packages\/[^/]+\/src\/|services\/)|^scripts\/core-function-inventory\.mjs$|^docs\/db\/core-function-inventory\.txt$/.test(
         path,
       )
     )

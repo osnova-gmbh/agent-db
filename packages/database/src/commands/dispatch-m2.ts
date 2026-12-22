@@ -1,5 +1,4 @@
 import { executionArtifactCommand } from './worker-artifacts.js';
-import { transitionAgentCohort } from './cohort-lifecycle.js';
 import {
   createDefinition,
   createDeployment,
@@ -9,7 +8,7 @@ import {
   createPublisher,
   createVersion,
 } from './publication.js';
-import { acceptQuery, cancelRun, grantRunAccess, revokeRunGrant } from './query-run.js';
+import { acceptQuery, cancelRun } from './query-run.js';
 import {
   claimWork,
   completeAttempt,
@@ -20,7 +19,6 @@ import {
   recordEvidence,
   startExecution,
 } from './worker.js';
-import { assertRecoveryActive } from './recovery.js';
 import type { SqlClient } from '../sql.js';
 
 function text(record: Record<string, unknown>, key: string): string {
@@ -42,16 +40,6 @@ export function dispatchM2Command(
   hash: Buffer,
 ): Promise<unknown> | undefined {
   switch (name) {
-    case 'admin.cohorts.retain':
-    case 'admin.cohorts.retire':
-      return transitionAgentCohort(client, {
-        tenantId: text(input, 'tenantId'),
-        installationId: text(input, 'installationId'),
-        deploymentId: text(input, 'deploymentId'),
-        transition: name === 'admin.cohorts.retain' ? 'retain' : 'retire',
-        idempotencyKey,
-        requestHash: hash,
-      });
     case 'admin.publishers.create':
       return createPublisher(client, {
         slug: text(input, 'slug'),
@@ -136,27 +124,12 @@ export function dispatchM2Command(
       const taskId = optionalText(input, 'taskId');
       if (caseId) query.caseId = caseId;
       if (taskId) query.taskId = taskId;
-      return assertRecoveryActive(client).then(() => acceptQuery(client, query));
+      return acceptQuery(client, query);
     }
     case 'runs.cancel':
       return cancelRun(client, {
         runId: text(input, 'runId'),
         expectedVersion: Number(input['expectedVersion']),
-        idempotencyKey,
-        requestHash: hash,
-      });
-    case 'runs.grants.create':
-      return grantRunAccess(client, {
-        runId: text(input, 'runId'),
-        principalId: text(input, 'principalId'),
-        permissions: input['permissions'] as string[],
-        idempotencyKey,
-        requestHash: hash,
-      });
-    case 'runs.grants.revoke':
-      return revokeRunGrant(client, {
-        runId: text(input, 'runId'),
-        grantId: text(input, 'grantId'),
         idempotencyKey,
         requestHash: hash,
       });
@@ -167,7 +140,7 @@ export function dispatchM2Command(
       };
       const dispatchId = optionalText(input, 'dispatchId');
       if (dispatchId) claim.dispatchId = dispatchId;
-      return assertRecoveryActive(client).then(() => claimWork(client, claim));
+      return claimWork(client, claim);
     }
     case 'worker.heartbeat':
       return heartbeatAttempt(client, {

@@ -4,7 +4,6 @@ import {
   parseDeploymentMode,
   parsePort,
   parsePositiveInt,
-  parseRecoveryMode,
   parseTelemetryExporter,
   readEnv,
   rejectTestIdentityInProduction,
@@ -27,16 +26,8 @@ export interface LoadDeploymentConfigOptions {
 
 const COMMON_SCOPE_PATHS = ['mode', 'core', 'artifactStore', 'objectStore'] as const;
 const SCOPE_PATHS: Record<Exclude<DeploymentConfigScope, 'all'>, readonly string[]> = {
-  api: [
-    ...COMMON_SCOPE_PATHS,
-    'api',
-    'oidc',
-    'workerAuth',
-    'providerCallback',
-    'telemetry',
-    'recoveryMode',
-  ],
-  coordinator: [...COMMON_SCOPE_PATHS, 'queue', 'coordinator', 'telemetry', 'recoveryMode'],
+  api: [...COMMON_SCOPE_PATHS, 'api', 'oidc', 'workerAuth', 'providerCallback', 'telemetry'],
+  coordinator: [...COMMON_SCOPE_PATHS, 'queue', 'coordinator', 'telemetry'],
   migrate: [...COMMON_SCOPE_PATHS, 'queue', 'migrator'],
   verify: [...COMMON_SCOPE_PATHS, 'queue', 'migrator', 'verifier'],
 };
@@ -227,8 +218,6 @@ function buildConfig(
       exporter: telemetryExporter ?? 'none',
       ...(telemetryEndpoint ? { endpoint: telemetryEndpoint } : {}),
     },
-    recoveryMode:
-      parseRecoveryMode(readEnv(env, 'AGENTDB_RECOVERY_MODE'), 'recoveryMode', issues) ?? 'active',
   };
 }
 
@@ -328,5 +317,4 @@ export type {
   DeploymentConfigScope,
   DeploymentMode,
   LoadedDeploymentConfig,
-  RecoveryMode,
 } from './types.js';

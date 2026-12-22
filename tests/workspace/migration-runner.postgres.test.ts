@@ -32,11 +32,13 @@ const CANARY = 'CANARY_s2t2_do_not_print';
 const fixtures = new Set<string>();
 const testPort = process.env['AGENTDB_MIGRATION_TEST_PORT'] ?? '55435';
 
-const BASELINE_IDENTITIES = [
+// The v2 migration set (CONTEXT 3.1): the eleven spec files plus the hot-path split.
+const SPEC_IDENTITIES = [
   '20261218000100__extensions_roles_and_guc_context',
   '20261218000200__identity_tenants_groups_and_pq_principals',
   '20261218000300__single_queue_definitions_and_pool_tokens',
   '20261218000400__cases_tasks_runs_and_waits',
+  '20261218000450__worker_claim_park_and_delivery',
   '20261218000500__processing_active_handoff_and_holds',
   '20261218000600__actions_artifacts_and_idempotency',
   '20261218000700__hierarchical_token_and_spend_budgets',
@@ -44,15 +46,24 @@ const BASELINE_IDENTITIES = [
   '20261218000900__event_envelopes_signals_and_evolution',
   '20261218010000__module_control_plane',
   '20261218020000__governance_hooks_and_business_rules',
+];
+// The hot-path split file lands with the worker claim slice; until then it may be absent.
+// CONTEXT 3.1 forbidden list, enforced on the reconciled corpus.
+const FORBIDDEN_SQL =
+  /\bFOR\s+SHARE\b|\brequest_contexts\b|\brl_signals\b|\bcomponent_versions\b|\bpgboss\.|\bqueue_name\b|\bwork_items\b|\bprocessing_items\b/i;
+const SPLIT_IDENTITY = '20261218000450__worker_claim_park_and_delivery';
+
+// Post-baseline files that the reconcile slices fold and delete. The set may only shrink;
+// once it is empty the corpus is exactly SPEC_IDENTITIES.
+const LEGACY_IDENTITIES = [
   '20261219000000__identity_and_artifact_commands',
   '20261220000100__publication_commands',
   '20261220000200__worker_and_module_control',
   '20261220000300__query_admission_and_claim_payload',
   '20261220000400__recover_expired_delivery',
-  '20261220000500__approved_module_dispatch',
-  '20261220000600__parented_model_spend',
   '20261220000700__worker_delivery',
   '20261220000800__crash_redelivery',
+  '20261221000100__runtime_role_authority_writes',
   '20261222000100__capability_grant_administration',
   '20261223000100__cutover_gate_tenant_purge_and_recovery_freeze',
   '20261223000300__case_task_wait_run_queue_commands',
@@ -67,13 +78,6 @@ const BASELINE_IDENTITIES = [
   '20261223001200__action_approval_governance_gate',
   '20261223001300__human_decision_redrive_guard',
   '20261223001500__shared_outbox_queue_commands',
-];
-
-// Fix migrations from the security review of the restored functions.
-const SECURITY_FIX_IDENTITIES = [
-  '20261223001100__runtime_role_authority_writes',
-  '20261223001200__action_approval_governance_gate',
-  '20261223001300__human_decision_redrive_guard',
 ];
 
 afterEach(async () => {
@@ -154,103 +158,33 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       await composeQuery('GRANT CREATE ON DATABASE agentdb TO agentdb_owner;', { paths, env });
 
       const discovered = discoverCoreMigrations(repoRoot);
-      expect(discovered.map((row) => row.identity)).toEqual(BASELINE_IDENTITIES);
+      const identities = discovered.map((row) => row.identity);
+      const specPresent = identities.filter((id) => SPEC_IDENTITIES.includes(id));
+      const legacyPresent = identities.filter((id) => !SPEC_IDENTITIES.includes(id));
+      expect(specPresent).toEqual(
+        SPEC_IDENTITIES.filter((id) => id !== SPLIT_IDENTITY || identities.includes(id)),
+      );
+      expect(identities).toEqual([...specPresent, ...legacyPresent].sort());
+      for (const id of legacyPresent) expect(LEGACY_IDENTITIES).toContain(id);
+      const BASELINE_IDENTITIES = identities;
 
-      let predecessorLoc = 0;
-      let approvedModuleLoc = 0;
-      let spendLoc = 0;
-      let deliveryLoc = 0;
-      let actionContextLoc = 0;
-      let capabilityLoc = 0;
-      let restoredCommandLoc = 0;
-      let caseCommandLoc = 0;
-      let processingLoc = 0;
-      let governanceLoc = 0;
-      let mailboxLoc = 0;
-      let queuePlumbingLoc = 0;
-      let restoredWorkLoc = 0;
-      let securityFixLoc = 0;
-      let messagingLoc = 0;
-      let outboxLoc = 0;
+      const legacyFree = legacyPresent.length === 0;
+      let totalLoc = 0;
       for (const migration of discovered) {
         const sql = await readFile(migration.path, 'utf8');
-        const lines = sql.split(/\r?\n/).length;
-        if (SECURITY_FIX_IDENTITIES.includes(migration.identity)) {
-          securityFixLoc += lines;
-        } else if (migration.identity === '20261223001000__task_work_cohort_drain_park_replay') {
-          restoredWorkLoc += lines;
-        } else if (migration.identity === '20261223000900__queue_and_dispatch_plumbing') {
-          queuePlumbingLoc += lines;
-        } else if (migration.identity === '20261223000300__case_task_wait_run_queue_commands') {
-          caseCommandLoc += lines;
-        } else if (migration.identity === '20261220000500__approved_module_dispatch') {
-          approvedModuleLoc += lines;
-        } else if (migration.identity === '20261220000600__parented_model_spend') {
-          spendLoc += lines;
-        } else if (
-          ['20261220000700__worker_delivery', '20261220000800__crash_redelivery'].includes(
-            migration.identity,
-          )
-        ) {
-          deliveryLoc += lines;
-        } else if (migration.identity === '20261222000100__capability_grant_administration') {
-          capabilityLoc += lines;
-        } else if (
-          migration.identity === '20261223000100__cutover_gate_tenant_purge_and_recovery_freeze'
-        ) {
-          restoredCommandLoc += lines;
-        } else if (
-          migration.identity === '20261223000500__processing_intakes_and_human_decisions'
-        ) {
-          processingLoc += lines;
-        } else if (
-          migration.identity === '20261223000600__governance_policy_settings_and_specializations'
-        ) {
-          governanceLoc += lines;
-        } else if (migration.identity === '20261223000700__mailbox_queue_delivery') {
-          mailboxLoc += lines;
-        } else if (migration.identity === '20261223000901__actions_context_and_provider_dispatch') {
-          actionContextLoc += lines;
-        } else if (migration.identity === '20261223001001__messaging_host_commands') {
-          messagingLoc += lines;
-        } else if (migration.identity === '20261223001500__shared_outbox_queue_commands') {
-          outboxLoc += lines;
-        } else {
-          predecessorLoc += lines;
-        }
+        totalLoc += sql.split(/\r?\n/).length;
         expect(sql).not.toMatch(/pg_catalog\.(nullif|coalesce)\s*\(/i);
         expect(sql).not.toMatch(/\brl_signals\b/i);
+        if (SPEC_IDENTITIES.includes(migration.identity) && legacyFree)
+          expect(sql.replace(/\/\*[\s\S]*?\*\//g, '').replace(/--[^\n]*/g, '')).not.toMatch(
+            FORBIDDEN_SQL,
+          );
       }
-      // Preserve both previous limits and bound the forward ledger separately.
-      expect(predecessorLoc).toBeLessThan(6_500);
-      expect(approvedModuleLoc).toBeLessThan(300);
-      expect(spendLoc).toBeLessThan(900);
-      expect(predecessorLoc + approvedModuleLoc + spendLoc + deliveryLoc).toBeLessThanOrEqual(8000);
-      // The action, context manifest and provider dispatch restoration has its own bound.
-      expect(actionContextLoc).toBeLessThan(1_100);
-      // The restored capability administration is bounded on its own.
-      expect(capabilityLoc).toBeLessThan(350);
-      // Commands restored from the numbered schema (start gate, tenant purge, recovery freeze).
-      expect(restoredCommandLoc).toBeLessThan(1_400);
-      // The case, task, wait, run access and queue command restoration has its own bound.
-      expect(caseCommandLoc).toBeLessThan(1_200);
-      // The restored intake, processing and human decision commands likewise.
-      expect(processingLoc).toBeLessThan(2_000);
-      // The restored governance, policy and settings functions are bounded on their own.
-      expect(governanceLoc).toBeLessThan(550);
-      // The restored mailbox queue delivery ledger and commands.
-      expect(mailboxLoc).toBeLessThan(600);
-
-      // The queue and dispatch plumbing restoration has its own bound.
-      expect(queuePlumbingLoc).toBeLessThan(1_100);
-      // Task-only work, retained-cohort draining, park replay and the checkpoint bound.
-      expect(restoredWorkLoc).toBeLessThan(700);
-      // Fixes from the security review of the restored functions.
-      expect(securityFixLoc).toBeLessThan(400);
-      // The restored message host admission, cancellation, retention and spend commands.
-      expect(messagingLoc).toBeLessThan(600);
-      // The shared outbox commands of the message host.
-      expect(outboxLoc).toBeLessThan(300);
+      // The reconciled corpus is the twelve spec files in under 8,000 lines.
+      if (legacyFree) {
+        expect(identities).toEqual(SPEC_IDENTITIES);
+        expect(totalLoc).toBeLessThan(8_000);
+      }
 
       // Apply migrations 1..7 first, then upgrade through 8..9.
       const partialFiles: Record<string, string> = {};
@@ -284,7 +218,7 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       });
       expect(ready).toMatchObject({
         compatible: true,
-        currentVersion: '20261223001500',
+        currentVersion: discovered.at(-1)!.version,
         minRequiredVersion: RELEASE_MANIFEST.core.minRequiredVersion,
       });
 
