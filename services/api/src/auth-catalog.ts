@@ -1,4 +1,8 @@
-import { HTTP_OPERATIONS, type HttpOperation } from '@agentdb/contracts';
+import {
+  HTTP_OPERATIONS,
+  QUEUE_CLEANUP_HTTP_OPERATIONS,
+  type HttpOperation,
+} from '@agentdb/contracts';
 
 const UUID = '[0-9a-f-]{36}';
 const PROVIDER = '[a-z][a-z0-9_-]{0,63}';
@@ -38,9 +42,9 @@ function patternFor(path: string): RegExp {
   return new RegExp(`^${keys}$`);
 }
 
-const CATALOG = HTTP_OPERATIONS.map((operation) => ({
+const CATALOG = [...HTTP_OPERATIONS, ...QUEUE_CLEANUP_HTTP_OPERATIONS].map((operation) => ({
   operation,
-  pattern: patternFor(operation.path),
+  pattern: patternFor(operation.path.replace(/\{(?:itemId|deliveryId)\}/g, '{workItemId}')),
 }));
 
 export function resolveHttpAuthClass(
