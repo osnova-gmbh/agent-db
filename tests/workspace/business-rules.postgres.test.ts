@@ -199,7 +199,11 @@ describe('PG typed deterministic business rules', () => {
           const proposed = await propose(input);
           if (proposed.status !== 'pending_approval') return proposed;
           const decided = await approve({ versionId: proposed.versionId });
-          expect(decided).toMatchObject({ state: 'published', proposedBy: agent, decidedBy: checker });
+          expect(decided).toMatchObject({
+            state: 'published',
+            proposedBy: agent,
+            decidedBy: checker,
+          });
           return { ...proposed, status: decided.state };
         };
         const bindApproved = async (input: Parameters<typeof bindBusinessRule>[1]) => {

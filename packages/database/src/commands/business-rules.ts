@@ -469,7 +469,12 @@ export interface BusinessRulePublishResult {
 }
 
 /** Four-eyes state of a rule change: versions use `published`, bindings `approved`. */
-export type BusinessRuleChangeState = 'pending_approval' | 'published' | 'approved' | 'rejected' | 'retired';
+export type BusinessRuleChangeState =
+  | 'pending_approval'
+  | 'published'
+  | 'approved'
+  | 'rejected'
+  | 'retired';
 
 function assertSetKey(setKey: unknown): string {
   if (typeof setKey !== 'string' || !SET_KEY.test(setKey)) invalid('bad setKey');
