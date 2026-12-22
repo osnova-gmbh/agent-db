@@ -17,6 +17,11 @@ import {
   runCoreMigrations,
 } from '../../packages/db-core/src/index.ts';
 import {
+  installQueueSchema,
+  queueInstallPreludeStatements,
+  queueOwnershipAndGrantStatements,
+} from '../../packages/queue-boundary/src/install.ts';
+import {
   backupArtifactDirectory,
   backupObjectStore,
   backupPostgres,
@@ -116,6 +121,21 @@ describe('backup and restore', () => {
       },
       { mode: 'up' },
     );
+    // The deployment migrator installs the pg-boss schema after the core migrations, and
+    // the restore re-applies its ownership and grants, so the source carries it too.
+    for (const sql of queueInstallPreludeStatements()) {
+      await composeQuery(sql, { paths, env: sourceEnv });
+    }
+    await installQueueSchema({
+      host: '127.0.0.1',
+      port: SOURCE_PORT,
+      user: 'agentdb_queue_migrator',
+      password: CANARY,
+      database: 'agentdb',
+    });
+    for (const sql of queueOwnershipAndGrantStatements()) {
+      await composeQuery(sql, { paths, env: sourceEnv });
+    }
   }, 240_000);
 
   afterAll(async () => {
