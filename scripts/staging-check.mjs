@@ -17,6 +17,8 @@ const git = (...args) => execFileSync('git', args, { encoding: 'utf8' }).trimEnd
 const run = (bin, ...args) => execFileSync(bin, args, { stdio: 'inherit' });
 const node = (bin, ...args) => run(process.execPath, 'node_modules/' + bin, ...args);
 
+const CORE_FUNCTIONS_TEST = 'tests/workspace/core-functions.contract.test.ts';
+
 export function explicitTests(paths) {
   const tests = new Set(paths.filter((p) => workspaceTest.test(p) && existsSync(p)));
   const add = (...names) =>
@@ -36,6 +38,14 @@ export function explicitTests(paths) {
       );
     if (/^migrations\/core\//.test(path))
       add('migration-input.contract', 'migration-runner.postgres');
+    // The inventory reads definitions from migrations/core and calls from
+    // packages/database/src and services; any of them can leave it stale.
+    if (
+      /^(migrations\/core\/|packages\/database\/src\/|services\/)|^scripts\/core-function-inventory\.mjs$|^docs\/db\/core-function-inventory\.txt$/.test(
+        path,
+      )
+    )
+      add('core-functions.contract');
     if (/^packages\/deployment\/src\/modules\/|\/local-test-admin\.ts$|^modules\//.test(path))
       add('approved-module.postgres');
     if (deploymentModule.test(path))
@@ -71,8 +81,10 @@ async function relatedTests(paths) {
 
 export function selection(paths, related) {
   const tests = new Set([...explicitTests(paths), ...related]);
+  // The inventory check runs for every database change; it is no focused regression.
+  const focused = [...tests].filter((p) => p !== CORE_FUNCTIONS_TEST);
   if (
-    !tests.size &&
+    !focused.length &&
     paths.some((p) => /^(packages|services)\/.+\/src\//.test(p) && executable.test(p))
   )
     throw new Error(
@@ -125,8 +137,20 @@ async function main() {
   if (
     process.env.GITHUB_ACTIONS === 'true' &&
     tests.some((p) => /\.(postgres|stack)\.test\.ts$/.test(p))
-  )
+  ) {
+    // As in ci.yml database-integration: keep client sockets' ephemeral source ports
+    // off the fixture block, or a connection can take a port a fixture is about to bind.
+    const reserved = execFileSync('sysctl', ['-n', 'net.ipv4.ip_local_reserved_ports'], {
+      encoding: 'utf8',
+    }).trim();
+    run(
+      'sudo',
+      'sysctl',
+      '-w',
+      `net.ipv4.ip_local_reserved_ports=${reserved ? reserved + ',' : ''}55432-55799`,
+    );
     run('docker', 'build', '-t', 'agentdb-postgres:17', 'infra/postgres');
+  }
   if (
     process.env.GITHUB_ACTIONS === 'true' &&
     tests.some((p) => p.endsWith('/artifact-store-filesystem.object-store.test.ts'))

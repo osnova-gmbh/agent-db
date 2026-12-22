@@ -28570,7 +28570,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "20261223001400__processing_item_hold_authority"
+            "const": "20261223003100__processing_item_hold_authority"
           },
           "queueSurface": {
             "type": "string",
@@ -40300,7 +40300,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "20261223001400__processing_item_hold_authority"
+            "const": "20261223003100__processing_item_hold_authority"
           },
           "api": {
             "type": "string",
