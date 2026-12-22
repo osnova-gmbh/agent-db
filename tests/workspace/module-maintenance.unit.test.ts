@@ -80,7 +80,7 @@ describe('artifact-pinned module maintenance', () => {
       verifyRetainedFunctions(client, 'tenant_test', prior, new Set(['11'])),
     ).rejects.toThrow();
   });
-  it('checks exact artifact identity and per-migration approval before database access', async () => {
+  it('checks exact artifact identity and approval scope before database access', async () => {
     const root = await mkdtemp(join(tmpdir(), 'module-maintenance-'));
     try {
       const sql = 'DROP TABLE {{tenantSchema}}.retired;';
@@ -124,22 +124,20 @@ describe('artifact-pinned module maintenance', () => {
       await expect(
         applyModule({}, request, [{ ...approval, artifactSha256: '0'.repeat(64) }]),
       ).rejects.toThrow('permission_denied');
-      await expect(applyModule({}, request, [approval])).rejects.toMatchObject({
-        detail: 'only additive module migrations are supported',
-      });
-      await expect(
-        applyModule({}, request, [
-          { ...approval, maintenance: { migrationIds: ['000002'], replaceFunctions: [] } },
-        ]),
-      ).rejects.toMatchObject({ detail: 'only additive module migrations are supported' });
-      await expect(
-        applyModule({}, request, [
-          {
-            ...approval,
-            maintenance: { migrationIds: ['000001'], replaceFunctions: ['invoice_eval_get'] },
-          },
-        ]),
-      ).rejects.toThrow('validated-before-database');
+      // The legacy format-1 installer and its per-migration maintenance approval are gone:
+      // the timestamp baseline installs only platform contract 2, so a format-1 artifact is
+      // refused before database access, with or without a maintenance approval.
+      for (const approved of [
+        approval,
+        { ...approval, maintenance: { migrationIds: ['000002'], replaceFunctions: [] } },
+        {
+          ...approval,
+          maintenance: { migrationIds: ['000001'], replaceFunctions: ['invoice_eval_get'] },
+        },
+      ])
+        await expect(applyModule({}, request, [approved])).rejects.toMatchObject({
+          detail: 'module platform contract 2 required',
+        });
       for (const maintenance of [
         null,
         {},

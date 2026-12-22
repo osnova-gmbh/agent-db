@@ -24,7 +24,7 @@ export async function continuationFixture() {
     user: 'agentdb_queue_coordinator',
   });
   const timer = createCoordinatorTimerQueue(pool, adapters.createTransactionalApiQueue());
-  const command = await waitFixtureCommands(stack, api, adapters.createTransactionalApiQueue());
+  const command = await waitFixtureCommands(stack, api);
   await stack.ownerQuery(
     `INSERT INTO core.capability_grants(tenant_id,grant_id,principal_id,capability)
     VALUES($1,$2,$3,'human.decide')`,

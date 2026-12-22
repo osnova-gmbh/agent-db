@@ -55,8 +55,9 @@ export function dispatchWave2Command(
     );
   }
   if (name === 'admin.installations.successor') {
+    // The successor command replays on its idempotency key, so the key goes through.
     return resolveInstallationTenant(client, payload).then((tenantId) =>
-      dispatchInstallationControlCommand(client, name, { ...payload, tenantId }),
+      dispatchInstallationControlCommand(client, name, { ...input, tenantId }),
     );
   }
   return (

@@ -1,8 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
-import { describe, expect, it, vi } from 'vitest';
-import type { ApiTransactionalQueuePort } from '@agentdb/application';
+import { describe, expect, it } from 'vitest';
 import {
   DEFAULT_PG_POOL_MAX,
   createRuntimePools,
@@ -42,27 +41,6 @@ async function waitUntil(
     await new Promise((resolve) => setTimeout(resolve, stepMs));
   }
   throw new Error(`condition not met within ${timeoutMs}ms`);
-}
-
-function createCountingQueue(): ApiTransactionalQueuePort & {
-  ensureQueue: ReturnType<typeof vi.fn>;
-  send: ReturnType<typeof vi.fn>;
-} {
-  return {
-    capability: 'api-transactional-queue',
-    start: vi.fn(async () => undefined),
-    ensureQueue: vi.fn(async () => undefined),
-    send: vi.fn(async () => randomUUID()),
-    fetch: vi.fn(async () => undefined),
-    sendMany: vi.fn(async () => undefined),
-    fetchMany: vi.fn(async () => []),
-    completeMany: vi.fn(async () => 0),
-    touch: vi.fn(async () => 1),
-    complete: vi.fn(async () => 1),
-    fail: vi.fn(async () => 1),
-    cancel: vi.fn(async () => 1),
-    schedule: vi.fn(async () => undefined),
-  };
 }
 
 describe('hot-path pool sizing, zero-WAL reads, GUC RLS, auth cache invalidation, and 3-RT worker steps on PostgreSQL 17', () => {
@@ -539,7 +517,6 @@ describe('hot-path pool sizing, zero-WAL reads, GUC RLS, auth cache invalidation
         },
       });
 
-      const queueSpy = createCountingQueue();
       const workerIdentity: TransactionContextIdentity = {
         scope: 'worker',
         principalId: principalWorker,
@@ -564,14 +541,12 @@ describe('hot-path pool sizing, zero-WAL reads, GUC RLS, auth cache invalidation
           expect(ctx.rows[0]).toEqual({ scope: 'worker', tenantId: tenantA, caseCount: 1 });
           return { result: { heartbeat: 'ok' }, dispatchesCreated: 0 };
         },
-        { queue: queueSpy, expectedGeneration: 1 },
+        { expectedGeneration: 1 },
       );
 
       expect(stepOutcome.result).toEqual({ heartbeat: 'ok' });
       expect(stepOutcome.dispatchesCreated).toBe(0);
       expect(roundTrips).toBeLessThanOrEqual(3);
-      expect(queueSpy.ensureQueue).not.toHaveBeenCalled();
-      expect(queueSpy.send).not.toHaveBeenCalled();
       expect(executedSql.some((s) => s.includes('to_regprocedure'))).toBe(false);
       expect(executedSql.some((s) => s.includes('bind_worker_attempt'))).toBe(false);
       expect(executedSql.some((s) => s.includes('begin_request'))).toBe(false);

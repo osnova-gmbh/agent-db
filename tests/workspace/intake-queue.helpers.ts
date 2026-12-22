@@ -351,7 +351,8 @@ export async function startIntakeDatabase(port: string, name: string): Promise<v
     });
     for (const [inst, def, version, lifecycle] of [
       [ids.instA, ids.defA, ids.versionA, 'active'],
-      [ids.instA2, ids.defA, ids.versionA, 'retained'],
+      // A superseded installation of the same definition; v2 has no 'retained' lifecycle.
+      [ids.instA2, ids.defA, ids.versionA, 'retired'],
       [ids.instB, ids.defB, ids.versionB, 'active'],
     ])
       await seed(client, 'agent_installations', {

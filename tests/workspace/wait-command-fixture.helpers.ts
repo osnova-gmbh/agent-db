@@ -1,15 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type pg from 'pg';
-import type { ApiTransactionalQueuePort } from '../../packages/application/src/index.ts';
-import { bindNewQueueDispatches } from '../../packages/database/src/queue-delivery/bind-new.ts';
 import type { QueryWaitStack } from './query-wait-stack.helpers.ts';
 
-/** Fixture-only trusted commands exercise the real API/queue transaction. */
-export async function waitFixtureCommands(
-  stack: QueryWaitStack,
-  api: pg.Pool,
-  queue: ApiTransactionalQueuePort,
-) {
+/** Fixture-only trusted commands exercise the real API transaction; rows they add to core.queue are claimable once it commits. */
+export async function waitFixtureCommands(stack: QueryWaitStack, api: pg.Pool) {
   await stack.ownerQuery(`CREATE FUNCTION core.fixture_policy_review(p_execution uuid,p_operation text,
       p_payload bytea,p_decider uuid,p_expires timestamptz) RETURNS uuid
     LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog AS $$
@@ -37,11 +31,7 @@ export async function waitFixtureCommands(
         randomUUID(),
         randomUUID(),
       ]);
-      await client.query("SELECT set_config('agentdb.queue_transaction_nonce',$1,true)", [
-        randomUUID(),
-      ]);
       const result = await client.query<T>(sql, values);
-      await bindNewQueueDispatches(client, queue, 'agentdb_queue_api');
       await client.query('COMMIT');
       return result;
     } catch (error) {

@@ -1,5 +1,3 @@
-import { hostname } from 'node:os';
-import { randomUUID } from 'node:crypto';
 import type {
   CoordinatorArtifactRetentionPort,
   CoordinatorActionQueuePort,
@@ -17,7 +15,6 @@ import {
 } from '@agentdb/platform-runtime';
 import { dispatchPendingActions, reconcilePendingActions } from './actions.js';
 import { createProviderRegistry, type ProviderRegistry } from './provider-registry.js';
-import { runProjectionRebuild, type ProjectionRebuildRequest } from './rebuild.js';
 import type { AsyncMerkleSealer } from './merkle-sealer.js';
 import type { SignalContinuationController } from './signal-continuation.js';
 import {
@@ -41,7 +38,6 @@ export interface CoordinatorFactoryOptions {
   artifacts: CoordinatorArtifactRetentionPort;
   telemetry: TelemetryPort;
   providers?: ProviderRegistry;
-  instanceId?: string;
   /** Sealed by the maintenance sweep and, when started, on its own 100 ms loop. */
   merkleSealer?: AsyncMerkleSealer;
   signalContinuation?: SignalContinuationController;
@@ -54,15 +50,12 @@ export interface Coordinator {
   cleanupOrphans(): Promise<number>;
   /** One pass of the maintenance sweep (what the loop runs every interval). */
   sweepOnce(): Promise<MaintenanceSweepResult>;
-  rebuildProjection(request: ProjectionRebuildRequest): Promise<Record<string, unknown>>;
   start(): Promise<void>;
   stop(): Promise<void>;
 }
 
 export function createCoordinator(options: CoordinatorFactoryOptions): Coordinator {
   const providers = options.providers ?? createProviderRegistry();
-  const instanceId =
-    options.instanceId ?? `${hostname()}-${process.pid}-${randomUUID().slice(0, 8)}`;
   const coordinator: Coordinator = {
     kind: 'agentdb-coordinator',
     running: false,
@@ -70,7 +63,6 @@ export function createCoordinator(options: CoordinatorFactoryOptions): Coordinat
       dispatchPendingActions(options.actionQueue, providers, options.telemetry),
     reconcilePending: () =>
       reconcilePendingActions(options.actionQueue, providers, options.telemetry),
-    rebuildProjection: (request) => runProjectionRebuild(options.commands, instanceId, request),
     sweepOnce: () => sweep.sweepOnce(),
     async cleanupOrphans() {
       const claimed = (await options.commands.execute({
@@ -131,7 +123,6 @@ export {
 } from './maintenance-sweep.js';
 export { createFakeProviderAdapter, type ActionProviderAdapter } from './provider.js';
 export { createProviderRegistry, type ProviderRegistry } from './provider-registry.js';
-export { runProjectionRebuild, type ProjectionRebuildRequest } from './rebuild.js';
 export {
   mapRecoverability,
   resolveRecoverabilityDisposition,

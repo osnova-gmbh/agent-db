@@ -9,7 +9,6 @@ export interface CommandIdentity {
 export async function acceptCaseIntake(
   client: SqlClient,
   input: CommandIdentity & {
-    inboxId?: string;
     source: string;
     externalEventId: string;
     artifactId: string;
@@ -25,12 +24,10 @@ export async function acceptCaseIntake(
   const row = await queryOne<{ cmd_accept_case_intake: Record<string, unknown> }>(
     client,
     `SELECT core.cmd_accept_case_intake(
-       $1::uuid, $2::uuid, $3, $4, $5::uuid, $6, $7, $8, $9, $10, $11::jsonb,
-       $12, $13, $14
+       $1::uuid, $2, $3, $4::uuid, $5, $6, $7, $8, $9, $10::jsonb, $11, $12, $13
      )`,
     [
       randomUUID(),
-      input.inboxId ?? null,
       input.source,
       input.externalEventId,
       input.artifactId,
@@ -46,49 +43,4 @@ export async function acceptCaseIntake(
     ],
   );
   return row?.cmd_accept_case_intake ?? {};
-}
-
-async function transitionIntake(
-  client: SqlClient,
-  command: 'cmd_reject_case_intake' | 'cmd_quarantine_case_intake',
-  input: CommandIdentity & {
-    intakeId: string;
-    expectedVersion: number;
-    reasonCode?: string;
-  },
-): Promise<Record<string, unknown>> {
-  const row = await queryOne<Record<string, Record<string, unknown>>>(
-    client,
-    `SELECT core.${command}($1::uuid, $2, $3, $4, $5)`,
-    [
-      input.intakeId,
-      input.expectedVersion,
-      input.reasonCode ?? null,
-      input.idempotencyKey,
-      input.requestHash,
-    ],
-  );
-  return row?.[command] ?? {};
-}
-
-export async function rejectCaseIntake(
-  client: SqlClient,
-  input: CommandIdentity & {
-    intakeId: string;
-    expectedVersion: number;
-    reasonCode?: string;
-  },
-): Promise<Record<string, unknown>> {
-  return transitionIntake(client, 'cmd_reject_case_intake', input);
-}
-
-export async function quarantineCaseIntake(
-  client: SqlClient,
-  input: CommandIdentity & {
-    intakeId: string;
-    expectedVersion: number;
-    reasonCode: string;
-  },
-): Promise<Record<string, unknown>> {
-  return transitionIntake(client, 'cmd_quarantine_case_intake', input);
 }

@@ -31,14 +31,10 @@ export {
   type ReadOnlyUnitOfWorkPort,
 } from './unit-of-work.js';
 export {
-  bindNewQueueDispatches,
-  bindNewQueueDispatchesIfNeeded,
-  countCreatedDispatches,
   createApiQueueDelivery,
   executeWorkerStep,
   withBatchTransaction,
   withQueueTransaction,
-  type QueueRuntimeRole,
   type QueueTransaction,
   type QueueTransactionOptions,
   type WorkerStepContext,
@@ -47,19 +43,8 @@ export {
   type WorkerStepOutput,
 } from './queue-delivery/index.js';
 export { beginRequest, switchRequestPrincipal } from './commands/begin-request.js';
-export {
-  createCommandPort,
-  createQueryPort,
-  lookupPrincipalIdentity,
-  requestHash,
-} from './commands/dispatch.js';
+export { createCommandPort, createQueryPort, requestHash } from './commands/dispatch.js';
 export { createCoordinatorCommandPort } from './commands/coordinator.js';
-export {
-  rebuildProjection,
-  recordProjectionRebuildFailure,
-  type ProjectionRebuildInput,
-} from './commands/projection-rebuild.js';
-export { claimQueueOutbox, finishQueueOutbox } from './commands/worker.js';
 export {
   AUTH_REVOCATION_CHANNEL,
   DEFAULT_AUTH_CACHE_MAX_ENTRIES,
@@ -83,21 +68,7 @@ export {
   type VerifiedAttemptRow,
   type VerifyAttemptTokenInput,
 } from './attempt-credential.js';
-export { appendEventAttributed } from './commands/events.js';
-export {
-  acceptCaseIntake,
-  quarantineCaseIntake,
-  rejectCaseIntake,
-  type CommandIdentity,
-} from './commands/intakes.js';
-export type {
-  AppendEventAttributedResult,
-  EventClassificationInput,
-  EventObjectLinkInput,
-  EventPayloadArtifactInput,
-  EventRetentionInput,
-  EventStreamMembershipInput,
-} from './commands/events.js';
+export { acceptCaseIntake, type CommandIdentity } from './commands/intakes.js';
 export {
   CommandError,
   SET_TRANSACTION_CONTEXT_SQL,

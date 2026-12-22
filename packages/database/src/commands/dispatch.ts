@@ -4,7 +4,6 @@ import { dispatchCapabilityGrantCommand, listCapabilityGrants } from './capabili
 import { dispatchModuleCommand, dispatchModuleQuery } from './modules.js';
 import { createHash } from 'node:crypto';
 import type { ApiCoreCommandPort, ApiCoreQueryPort } from '@agentdb/application';
-import { correctAttribution, createObject, relateObjects } from './objects.js';
 import { createMembership, resolvePrincipal } from './principals.js';
 import { getCase, getCaseGraph, getCaseTimeline, type CaseGraphQuery } from './cases.js';
 import { getRun, getRunEvents, getRunResult } from './query-run.js';
@@ -23,7 +22,7 @@ import {
   type Wave2CommandOptions,
 } from './wave2-http.js';
 import { getAuthorizedTimeline, type TimelineQuery } from './event-timelines.js';
-import { queryOne, type SqlClient } from '../sql.js';
+import type { SqlClient } from '../sql.js';
 
 export function requestHash(input: unknown): Buffer {
   return createHash('sha256').update(JSON.stringify(input), 'utf8').digest();
@@ -165,38 +164,6 @@ export function createCommandPort(
             membership.workspaceId = input['workspaceId'];
           return createMembership(client, membership);
         }
-        case 'objects.create': {
-          const objectInput: {
-            typeKey: string;
-            workspaceId: string;
-            idempotencyKey: string;
-            requestHash: Buffer;
-            objectId?: string;
-          } = {
-            typeKey: text(input, 'typeKey'),
-            workspaceId: text(input, 'workspaceId'),
-            idempotencyKey,
-            requestHash: hash,
-          };
-          if (typeof input['objectId'] === 'string') objectInput.objectId = input['objectId'];
-          return createObject(client, objectInput);
-        }
-        case 'objects.relate':
-          return relateObjects(client, {
-            fromObjectId: text(input, 'fromObjectId'),
-            toObjectId: text(input, 'toObjectId'),
-            relationshipType: text(input, 'relationshipType'),
-            idempotencyKey,
-            requestHash: hash,
-          });
-        case 'events.correct':
-          return correctAttribution(client, {
-            eventId: text(input, 'eventId'),
-            objectId: text(input, 'objectId'),
-            roleName: text(input, 'roleName'),
-            idempotencyKey,
-            requestHash: hash,
-          });
         default: {
           const handled =
             dispatchModuleCommand(client, command.name, input, idempotencyKey) ??
@@ -229,26 +196,6 @@ export function createQueryPort(client: SqlClient): ApiCoreQueryPort {
       if (wave2 !== undefined) return wave2;
       const module = dispatchModuleQuery(client, query.name, input);
       if (module !== undefined) return module;
-      if (query.name === 'objects.get') {
-        const row = await queryOne(
-          client,
-          `SELECT object_id, type_key, type_version, version
-             FROM core.objects
-            WHERE object_id = $1::uuid`,
-          [text(input, 'objectId')],
-        );
-        if (!row) throw new Error('not_found');
-        return row;
-      }
-      if (query.name === 'objects.list') {
-        const result = await client.query(
-          `SELECT object_id, type_key, type_version, version
-             FROM core.objects
-            ORDER BY created_at, object_id
-            LIMIT 50`,
-        );
-        return { items: result.rows };
-      }
       if (query.name === 'runs.get') return getRun(client, text(input, 'runId'));
       if (query.name === 'runs.events') {
         return getRunEvents(client, text(input, 'runId'), timelineQuery(input));
@@ -294,17 +241,4 @@ export function createQueryPort(client: SqlClient): ApiCoreQueryPort {
       throw new Error('route_not_found');
     },
   };
-}
-
-export async function lookupPrincipalIdentity(
-  client: SqlClient,
-  issuer: string,
-  subject: string,
-): Promise<{ principalId: string; kind: string; status: string } | undefined> {
-  return queryOne(
-    client,
-    `SELECT principal_id AS "principalId", kind, status
-       FROM core.lookup_identity($1, $2)`,
-    [issuer, subject],
-  );
 }

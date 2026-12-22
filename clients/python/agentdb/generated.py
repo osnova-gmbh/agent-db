@@ -50,7 +50,6 @@ class AcceptCaseIntakeRequest:
     artifactId: str
     artifact: dict[str, Any]
     sourceType: str
-    inboxId: str | None = None
     sourceMetadata: dict[str, Any] | None = None
     fingerprint: str | None = None
 
@@ -416,7 +415,7 @@ class ClaimInputCommitment:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['20261222180000__queue_role_schema_usage']
+    schemaSurface: Literal['20261222190000__message_host_commands_and_release_pins']
     queueSurface: Literal['12.27.0/37']
     sdkSurface: Literal['1/0.1.12']
     claimPayloadVersion: Literal[2]
@@ -1237,12 +1236,6 @@ class PublishModelPriceResponse:
 
 
 @dataclass(frozen=True)
-class QuarantineCaseIntakeRequest:
-    expectedVersion: int
-    reasonCode: str
-
-
-@dataclass(frozen=True)
 class QueryAccepted:
     runId: str
     status: Literal['queued']
@@ -1380,12 +1373,6 @@ class RegistrationWorker:
     poolId: str
     principalId: str
     status: Literal['active', 'disabled']
-
-
-@dataclass(frozen=True)
-class RejectCaseIntakeRequest:
-    expectedVersion: int
-    reasonCode: str | None = None
 
 
 @dataclass(frozen=True)
@@ -1559,7 +1546,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['20261222180000__queue_role_schema_usage']
+    schema: Literal['20261222190000__message_host_commands_and_release_pins']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str
@@ -1735,7 +1722,6 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'PublishModelPriceRequest': PublishModelPriceRequest,
     'PublishModelPriceResponse': PublishModelPriceResponse,
     'PublisherResource': PublisherResource,
-    'QuarantineCaseIntakeRequest': QuarantineCaseIntakeRequest,
     'QueryAccepted': QueryAccepted,
     'QueueDeliveryClaim': QueueDeliveryClaim,
     'ReadyResponse': ReadyResponse,
@@ -1751,7 +1737,6 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'RegistrationReadbackRequest': RegistrationReadbackRequest,
     'RegistrationVersion': RegistrationVersion,
     'RegistrationWorker': RegistrationWorker,
-    'RejectCaseIntakeRequest': RejectCaseIntakeRequest,
     'RequestAttentionRequest': RequestAttentionRequest,
     'RequeueProcessingItemRequest': RequeueProcessingItemRequest,
     'ResolvePrincipalRequest': ResolvePrincipalRequest,
@@ -2193,12 +2178,6 @@ class AgentDbClient:
 
     def acceptCaseIntake(self, body: AcceptCaseIntakeRequest, options: AgentDbRequestOptions | None = None) -> CaseIntakeResource:
         return _decode(self._request('POST', "/v1/case-intakes", body, 'client', options), 'CaseIntakeResource')
-
-    def rejectCaseIntake(self, body: RejectCaseIntakeRequest, intakeId: str, options: AgentDbRequestOptions | None = None) -> CaseIntakeResource:
-        return _decode(self._request('POST', self._path("/v1/case-intakes/{intakeId}/reject", intakeId=intakeId), body, 'client', options), 'CaseIntakeResource')
-
-    def quarantineCaseIntake(self, body: QuarantineCaseIntakeRequest, intakeId: str, options: AgentDbRequestOptions | None = None) -> CaseIntakeResource:
-        return _decode(self._request('POST', self._path("/v1/case-intakes/{intakeId}/quarantine", intakeId=intakeId), body, 'client', options), 'CaseIntakeResource')
 
     def getCaseGraph(self, caseId: str, limit: int | None = None, after: str | None = None, edgeLimit: int | None = None, edgeAfter: str | None = None, purpose: str | None = None, options: AgentDbRequestOptions | None = None) -> CaseGraphPage:
         params: dict[str, str] = {}

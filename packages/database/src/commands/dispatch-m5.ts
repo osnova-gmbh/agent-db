@@ -1,5 +1,5 @@
 import type { SqlClient } from '../sql.js';
-import { acceptCaseIntake, quarantineCaseIntake, rejectCaseIntake } from './intakes.js';
+import { acceptCaseIntake } from './intakes.js';
 
 function record(value: unknown): Record<string, unknown> {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
@@ -48,31 +48,10 @@ export function dispatchM5Command(
         idempotencyKey,
         requestHash: hash,
       };
-      const inboxId = optionalText(input, 'inboxId');
       const fingerprint = optionalText(input, 'fingerprint');
-      if (inboxId !== undefined) commandInput.inboxId = inboxId;
       if (fingerprint !== undefined) commandInput.fingerprint = fingerprint;
       return acceptCaseIntake(client, commandInput);
     }
-    case 'intakes.reject': {
-      const commandInput: Parameters<typeof rejectCaseIntake>[1] = {
-        intakeId: text(input, 'intakeId'),
-        expectedVersion: integer(input, 'expectedVersion'),
-        idempotencyKey,
-        requestHash: hash,
-      };
-      const reasonCode = optionalText(input, 'reasonCode');
-      if (reasonCode !== undefined) commandInput.reasonCode = reasonCode;
-      return rejectCaseIntake(client, commandInput);
-    }
-    case 'intakes.quarantine':
-      return quarantineCaseIntake(client, {
-        intakeId: text(input, 'intakeId'),
-        expectedVersion: integer(input, 'expectedVersion'),
-        reasonCode: text(input, 'reasonCode'),
-        idempotencyKey,
-        requestHash: hash,
-      });
     default:
       return undefined;
   }

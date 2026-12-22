@@ -8906,276 +8906,6 @@
         }
       }
     },
-    "/v1/case-intakes/{intakeId}/reject": {
-      "post": {
-        "operationId": "rejectCaseIntake",
-        "tags": [
-          "client"
-        ],
-        "security": [
-          {
-            "oidcBearer": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "CaseIntakeResource",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CaseIntakeResource"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "AgentDb error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AgentDbError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "AgentDb error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AgentDbError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "AgentDb error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AgentDbError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "AgentDb error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AgentDbError"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "AgentDb error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AgentDbError"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "AgentDb error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AgentDbError"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "AgentDb error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AgentDbError"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "intakeId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/AgentDbId"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 256
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/RejectCaseIntakeRequest"
-              }
-            }
-          }
-        }
-      },
-      "parameters": [
-        {
-          "name": "intakeId",
-          "in": "path",
-          "required": true,
-          "schema": {
-            "$ref": "#/components/schemas/AgentDbId"
-          }
-        }
-      ]
-    },
-    "/v1/case-intakes/{intakeId}/quarantine": {
-      "post": {
-        "operationId": "quarantineCaseIntake",
-        "tags": [
-          "client"
-        ],
-        "security": [
-          {
-            "oidcBearer": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "CaseIntakeResource",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/CaseIntakeResource"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "AgentDb error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AgentDbError"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "AgentDb error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AgentDbError"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "AgentDb error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AgentDbError"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "AgentDb error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AgentDbError"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "AgentDb error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AgentDbError"
-                }
-              }
-            }
-          },
-          "500": {
-            "description": "AgentDb error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AgentDbError"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "AgentDb error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AgentDbError"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "intakeId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/AgentDbId"
-            }
-          },
-          {
-            "name": "Idempotency-Key",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 256
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/QuarantineCaseIntakeRequest"
-              }
-            }
-          }
-        }
-      },
-      "parameters": [
-        {
-          "name": "intakeId",
-          "in": "path",
-          "required": true,
-          "schema": {
-            "$ref": "#/components/schemas/AgentDbId"
-          }
-        }
-      ]
-    },
     "/v1/cases/{caseId}/graph": {
       "get": {
         "operationId": "getCaseGraph",
@@ -16731,12 +16461,6 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "inboxId": {
-            "type": "string",
-            "format": "uuid",
-            "minLength": 36,
-            "maxLength": 36
-          },
           "source": {
             "type": "string",
             "minLength": 1,
@@ -19442,7 +19166,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "20261222180000__queue_role_schema_usage"
+            "const": "20261222190000__message_host_commands_and_release_pins"
           },
           "queueSurface": {
             "type": "string",
@@ -24899,26 +24623,6 @@
           "version"
         ]
       },
-      "QuarantineCaseIntakeRequest": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "expectedVersion": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 2147483647
-          },
-          "reasonCode": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 128
-          }
-        },
-        "required": [
-          "expectedVersion",
-          "reasonCode"
-        ]
-      },
       "QueryAccepted": {
         "type": "object",
         "additionalProperties": true,
@@ -25866,25 +25570,6 @@
           "status"
         ]
       },
-      "RejectCaseIntakeRequest": {
-        "type": "object",
-        "additionalProperties": false,
-        "properties": {
-          "expectedVersion": {
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 2147483647
-          },
-          "reasonCode": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 128
-          }
-        },
-        "required": [
-          "expectedVersion"
-        ]
-      },
       "RequestAttentionRequest": {
         "type": "object",
         "additionalProperties": false,
@@ -26678,7 +26363,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "20261222180000__queue_role_schema_usage"
+            "const": "20261222190000__message_host_commands_and_release_pins"
           },
           "api": {
             "type": "string",

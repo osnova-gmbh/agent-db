@@ -602,24 +602,6 @@
     "request": "AcceptCaseIntakeRequest"
   },
   {
-    "method": "POST",
-    "path": "/v1/case-intakes/{intakeId}/reject",
-    "operationId": "rejectCaseIntake",
-    "response": "CaseIntakeResource",
-    "status": 200,
-    "auth": "client",
-    "request": "RejectCaseIntakeRequest"
-  },
-  {
-    "method": "POST",
-    "path": "/v1/case-intakes/{intakeId}/quarantine",
-    "operationId": "quarantineCaseIntake",
-    "response": "CaseIntakeResource",
-    "status": 200,
-    "auth": "client",
-    "request": "QuarantineCaseIntakeRequest"
-  },
-  {
     "method": "GET",
     "path": "/v1/cases/{caseId}/graph",
     "operationId": "getCaseGraph",

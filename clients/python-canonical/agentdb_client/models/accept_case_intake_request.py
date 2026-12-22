@@ -29,7 +29,6 @@ class AcceptCaseIntakeRequest(BaseModel):
     """
     AcceptCaseIntakeRequest
     """ # noqa: E501
-    inbox_id: Optional[UUID] = Field(default=None, alias="inboxId")
     source: Annotated[str, Field(min_length=1, strict=True, max_length=128)]
     external_event_id: Annotated[str, Field(min_length=1, strict=True, max_length=256)] = Field(alias="externalEventId")
     artifact_id: UUID = Field(alias="artifactId")
@@ -37,7 +36,7 @@ class AcceptCaseIntakeRequest(BaseModel):
     source_type: Annotated[str, Field(min_length=2, strict=True, max_length=64)] = Field(alias="sourceType")
     source_metadata: Optional[Dict[str, Any]] = Field(default=None, alias="sourceMetadata")
     fingerprint: Optional[Annotated[str, Field(min_length=64, strict=True, max_length=64)]] = None
-    __properties: ClassVar[List[str]] = ["inboxId", "source", "externalEventId", "artifactId", "artifact", "sourceType", "sourceMetadata", "fingerprint"]
+    __properties: ClassVar[List[str]] = ["source", "externalEventId", "artifactId", "artifact", "sourceType", "sourceMetadata", "fingerprint"]
 
     @field_validator('source_type', mode='before')
     def source_type_validate_regular_expression(cls, value):
@@ -115,7 +114,6 @@ class AcceptCaseIntakeRequest(BaseModel):
             raise ValueError('Unexpected property in a closed object')
 
         _obj = cls.model_validate({
-            "inboxId": obj.get("inboxId"),
             "source": obj.get("source"),
             "externalEventId": obj.get("externalEventId"),
             "artifactId": obj.get("artifactId"),

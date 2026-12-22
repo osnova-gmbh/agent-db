@@ -4,7 +4,6 @@ export {
   type ComposeApiInput,
   type ConfiguredApiComposition,
 } from './api.js';
-export { initializeApplication, type ApplicationBinding } from './modules/initialize.js';
 export {
   planModule,
   applyModule,

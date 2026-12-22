@@ -497,32 +497,7 @@ const PINNED_SITES: ReadonlyArray<Site & { families?: readonly string[] }> = [
     payload: 'not-pgboss' as const,
   })),
   // Outbound messaging writes directly to core.message_outbound (bypassing pg-boss).
-  {
-    site: 'packages/database/src/queue-delivery/admission.ts#queue.send',
-    payload: ['businessKey', 'dispatchId'],
-    families: ['work.dispatch'],
-  },
-  {
-    site: 'packages/database/src/queue-delivery/bind-new.ts#queue.send',
-    payload: ['businessKey', 'dispatchId'],
-    families: ['work.dispatch'],
-  },
-  {
-    site: 'packages/database/src/queue-delivery/bind-new.ts#queue.send',
-    payload: ['actionId', 'businessKey', 'kind', 'tenantId', 'transitionVersion'],
-    families: ['action.dispatch', 'action.reconcile', 'action.review'],
-  },
-  {
-    site: 'packages/database/src/queue-delivery/bind-new.ts#queue.send',
-    payload: ['tenantId', 'timerId', 'waitId'],
-    families: ['timer'],
-  },
-  // A parked attempt's successor is published in the settlement transaction.
-  {
-    site: 'packages/database/src/queue-delivery/mutate.ts#queue.send',
-    payload: ['businessKey', 'dispatchId'],
-    families: ['work.dispatch'],
-  },
+  // Work, action and timer dispatch no longer go through pg-boss: they are core.queue rows.
   {
     site: 'packages/queue-pgboss/src/internal/adapter.ts#boss.schedule',
     payload: ['kind'],

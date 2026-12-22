@@ -71,15 +71,5 @@ export async function configureActionProviders(
         }),
       );
     seen.set(b.provider, route);
-    await commands.execute({
-      name: 'coordinator.providers.configure',
-      input: {
-        tenantId: b.tenantId,
-        provider: b.provider,
-        credentialAccount: b.credentialAccount,
-        resourceKey: b.resourceKey,
-      },
-      fence: 'host-configuration',
-    });
   }
 }
