@@ -105,8 +105,16 @@ function checkFiles(base, paths) {
   if (scripts.length) node('eslint/bin/eslint.js', '--no-warn-ignored', ...scripts);
 }
 
+// Light mode (--light, or STAGING_LIGHT=1) is the hosted staging gate: it keeps the
+// changed-file rules but runs only unit, contract and architecture style tests. Anything
+// that needs PostgreSQL, an object store, the stack or a packaged runtime runs on main.
+const heavyTest = /\.(postgres|object-store|stack|runtime|cross-repo)\.test\.ts$/;
+const light = process.argv.includes('--light') || process.env.STAGING_LIGHT === '1';
+
 async function main() {
-  const base = process.argv[2] ?? git('merge-base', 'origin/staging', 'HEAD');
+  const base =
+    process.argv.slice(2).find((a) => !a.startsWith('--')) ??
+    git('merge-base', 'origin/staging', 'HEAD');
   if (!/^[\da-f]{40}$/.test(base)) throw new Error('Expected the immutable staging base SHA.');
   const paths = git('diff', '--no-renames', '--name-only', '-z', base, 'HEAD')
     .split('\0')
@@ -127,8 +135,14 @@ async function main() {
     return;
   }
   node('typescript/bin/tsc', '-b');
-  const tests = await selectTests(paths);
+  const selected = await selectTests(paths);
+  const tests = light ? selected.filter((p) => !heavyTest.test(p)) : selected;
   console.log('[staging] Selected workspace tests', tests);
+  if (light && tests.length < selected.length)
+    console.log(
+      '[staging] Light mode: left to the main gate',
+      selected.filter((p) => heavyTest.test(p)),
+    );
   if (paths.some((p) => /\.(runtime|cross-repo)\.test\.ts$/.test(p)))
     console.log(
       '[staging] Packaged cross-repository qualification runs in the consumer repository.',

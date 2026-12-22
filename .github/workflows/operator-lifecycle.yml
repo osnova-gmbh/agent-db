@@ -1,12 +1,14 @@
 # Operator lifecycle proof on a clean GitHub-hosted virtual machine:
 # install the previous release, put data in, upgrade to the candidate, restart, back up,
 # restore into a fresh installation, and verify data and service health after every step.
+# Runs for pull requests into main, pushes to main, the merge queue and manual
+# dispatch; pull requests into staging use the light gate in staging.yml.
 # Uses the repository's own database image (infra/postgres, tagged agentdb-postgres:17).
 name: operator-lifecycle
 
 on:
   pull_request:
-    branches: [staging]
+    branches: [main]
     paths:
       - '.github/workflows/operator-lifecycle.yml'
       - 'scripts/operator-lifecycle.mjs'
@@ -20,6 +22,23 @@ on:
       - 'packages/db-core/**'
       - 'packages/queue-boundary/**'
       - 'services/**'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/operator-lifecycle.yml'
+      - 'scripts/operator-lifecycle.mjs'
+      - 'scripts/hndb.mjs'
+      - 'scripts/backup-restore.mjs'
+      - 'scripts/bootstrap-operator.mjs'
+      - 'scripts/compose.mjs'
+      - 'infra/**'
+      - 'migrations/**'
+      - 'packages/deployment/**'
+      - 'packages/db-core/**'
+      - 'packages/queue-boundary/**'
+      - 'services/**'
+  merge_group:
+    types: [checks_requested]
   workflow_dispatch:
     inputs:
       from_ref:
