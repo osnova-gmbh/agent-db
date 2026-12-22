@@ -2,11 +2,11 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { buildArgs } from '../../scripts/build-release-images.mjs';
-import { createManifest, ociLayoutDigest } from '../../scripts/image-manifest.mjs';
-import { EXPECTED_TLS, compareFingerprints } from '../../scripts/pq-tls-fingerprint.mjs';
+import { buildArgs } from '../../../scripts/build-release-images.mjs';
+import { createManifest, ociLayoutDigest } from '../../../scripts/image-manifest.mjs';
+import { EXPECTED_TLS, compareFingerprints } from '../../../scripts/pq-tls-fingerprint.mjs';
 
-const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
+const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
 const commit = 'a'.repeat(40);
 const digest = (char: string) => 'sha256:' + char.repeat(64);
 const fingerprint = {
