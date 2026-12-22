@@ -34,7 +34,7 @@ describe('isolated messaging migration preparation', () => {
       RELEASE_MANIFEST.core.migrations,
     );
     expect(proof.migrations.at(-1).identity).toBe(
-      '20261223001000__task_work_cohort_drain_park_replay',
+      '20261223001200__action_approval_governance_gate',
     );
     execFileSync(process.execPath, ['--check', join(snapshot, 'validate.cjs')]);
   });

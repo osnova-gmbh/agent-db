@@ -102,6 +102,7 @@ describe('production queue install and catalog audit', () => {
         '20261223000900__queue_and_dispatch_plumbing',
         '20261223000901__actions_context_and_provider_dispatch',
         '20261223001000__task_work_cohort_drain_park_replay',
+        '20261223001200__action_approval_governance_gate',
       ]);
       const second = await runCoreMigrations(
         repoRoot,
