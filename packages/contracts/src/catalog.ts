@@ -26,5 +26,5 @@ export const API_VERSION = '0.1.0';
 export const SDK_MAJOR = 1;
 export const SDK_PACKAGE_VERSION = '0.1.12';
 export const SDK_SURFACE = '1/0.1.12';
-export const SCHEMA_SURFACE = '20261223000700__mailbox_queue_delivery';
+export const SCHEMA_SURFACE = '20261223000900__queue_and_dispatch_plumbing';
 export const QUEUE_SURFACE = '12.27.0/37';

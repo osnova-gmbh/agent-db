@@ -59,6 +59,7 @@ const BASELINE_IDENTITIES = [
   '20261223000500__processing_intakes_and_human_decisions',
   '20261223000600__governance_policy_settings_and_specializations',
   '20261223000700__mailbox_queue_delivery',
+  '20261223000900__queue_and_dispatch_plumbing',
 ];
 
 afterEach(async () => {
@@ -151,10 +152,13 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       let processingLoc = 0;
       let governanceLoc = 0;
       let mailboxLoc = 0;
+      let queuePlumbingLoc = 0;
       for (const migration of discovered) {
         const sql = await readFile(migration.path, 'utf8');
         const lines = sql.split(/\r?\n/).length;
-        if (migration.identity === '20261223000300__case_task_wait_run_queue_commands') {
+        if (migration.identity === '20261223000900__queue_and_dispatch_plumbing') {
+          queuePlumbingLoc += lines;
+        } else if (migration.identity === '20261223000300__case_task_wait_run_queue_commands') {
           caseCommandLoc += lines;
         } else if (migration.identity === '20261220000500__approved_module_dispatch') {
           approvedModuleLoc += lines;
@@ -206,6 +210,9 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       // The restored mailbox queue delivery ledger and commands.
       expect(mailboxLoc).toBeLessThan(600);
 
+      // The queue and dispatch plumbing restoration has its own bound.
+      expect(queuePlumbingLoc).toBeLessThan(1_100);
+
       // Apply migrations 1..7 first, then upgrade through 8..9.
       const partialFiles: Record<string, string> = {};
       for (const migration of discovered) {
@@ -238,7 +245,7 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       });
       expect(ready).toMatchObject({
         compatible: true,
-        currentVersion: '20261223000700',
+        currentVersion: '20261223000900',
         minRequiredVersion: RELEASE_MANIFEST.core.minRequiredVersion,
       });
 
