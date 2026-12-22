@@ -178,10 +178,6 @@ GRANT SELECT, INSERT, UPDATE ON TABLE core.governance_audit_state TO agentdb_api
 SELECT core.apply_forced_rls('core.governance_audit_state');
 CREATE POLICY governance_audit_state_isolation ON core.governance_audit_state
   USING (core.tenant_visible(tenant_id)) WITH CHECK (core.tenant_visible(tenant_id));
-CREATE POLICY usage_budget_counters_system_hook_read ON core.usage_budget_counters FOR SELECT
-  USING (scope_type = 'system');
-CREATE POLICY usage_budget_counters_system_hook_update ON core.usage_budget_counters FOR UPDATE
-  USING (scope_type = 'system') WITH CHECK (scope_type = 'system');
 CREATE TABLE core.business_rule_sets (set_id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   tenant_id uuid REFERENCES core.tenants (tenant_id), set_key text NOT NULL, display_name text NOT NULL,
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
@@ -363,7 +359,7 @@ END; $$;
 CREATE FUNCTION core.governance_hook_budget(p_mode text, p_tenant_id uuid, p_agent_id uuid,
   p_group_ids uuid[], p_currency text, p_tokens bigint, p_cost_micros bigint, p_actual_tokens bigint,
   p_actual_cost_micros bigint, p_request_id text, p_fingerprint jsonb) RETURNS jsonb LANGUAGE plpgsql
-SET search_path = pg_catalog AS $$
+SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
   v_now timestamptz := clock_timestamp();
   v_counters core.usage_budget_counters[];
@@ -1298,7 +1294,6 @@ GRANT EXECUTE ON FUNCTION core.governance_enforcement_points_valid(text[]),
   core.emit_governance_signal(uuid, text, text, text, text, text[], text, text, text, text, jsonb, jsonb, jsonb),
   core.governance_audit_rate(uuid, text), core.governance_audit_hit(text, text, integer),
   core.scan_governance_ablation(uuid, text, text, jsonb),
-  core.governance_hook_budget(text, uuid, uuid, uuid[], text, bigint, bigint, bigint, bigint, text, jsonb),
   core.governance_may_publish(uuid), core.governance_facts_type_error(jsonb, jsonb, boolean),
   core.business_rule_compare(text, jsonb, jsonb), core.business_rule_fact(jsonb, text),
   core.business_rule_node_matches(jsonb, jsonb, integer), core.business_rule_outcome(jsonb, text, jsonb),

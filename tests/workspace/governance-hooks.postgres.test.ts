@@ -623,7 +623,7 @@ describe('PG lifecycle governance hooks', () => {
           start = winStart,
           end = `${winStart} + interval '1 day'`,
         ) =>
-          withTenantGucTransaction(pool, ctx, (c) =>
+          withTenantGucTransaction(seedPool, ctx, (c) =>
             c.query(
               `INSERT INTO core.usage_budget_counters
                  (scope_type, tenant_id, scope_id, window_kind, window_start, window_end, currency,
@@ -707,7 +707,7 @@ describe('PG lifecycle governance hooks', () => {
         expect(sysCut.outcome).toBe('deny');
         expect(sysCut.winningScope).toBe('system');
         // EUR cost cap on the agent counter (1 EUR = 1,000,000 micros).
-        await inA((c) =>
+        await withTenantGucTransaction(seedPool, ctxA, (c) =>
           c.query(
             `UPDATE core.usage_budget_counters SET token_limit = NULL WHERE scope_type = 'agent'`,
           ),
@@ -737,12 +737,12 @@ describe('PG lifecycle governance hooks', () => {
         expect(settled.rows[0]).toMatchObject({ u: 450, cu: 420_000, cr: 0 });
 
         // Reset-forecast overshoot and pre-reset slack (raise shared caps first).
-        await inA((c) =>
+        await withTenantGucTransaction(seedPool, ctxA, (c) =>
           c.query(
             `UPDATE core.usage_budget_counters SET token_limit = 1000000 WHERE scope_type IN ('tenant', 'agent_group')`,
           ),
         );
-        await withTenantGucTransaction(pool, platform, (c) =>
+        await withTenantGucTransaction(seedPool, platform, (c) =>
           c.query(
             `UPDATE core.usage_budget_counters SET token_limit = 1000000 WHERE scope_type = 'system'`,
           ),
