@@ -165,7 +165,6 @@ export function dispatchWave2Http(
       // The agent-facing read handle: tenant, installation and run all come from the attempt.
       if (
         identity.scope !== 'worker' ||
-        !identity.tenantId ||
         !identity.attemptToken ||
         (identity.attemptId !== undefined && identity.attemptId !== attemptRules[1])
       )

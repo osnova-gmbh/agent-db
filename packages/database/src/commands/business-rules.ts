@@ -646,7 +646,7 @@ export async function bindBusinessRule(
   );
   if (!target) throw new CommandError('not_found', 'business rule version not found');
   if (target.status !== 'published')
-    throw new CommandError('invalid_transition', 'version is retired');
+    throw new CommandError('invalid_transition', `version is ${target.status}`);
   await queryOne(client, 'SELECT pg_advisory_xact_lock(hashtextextended($1, 1))', [target.setId]);
 
   const sameScope = `b.scope_level = $1
