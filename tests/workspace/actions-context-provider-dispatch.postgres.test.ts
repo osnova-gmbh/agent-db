@@ -297,6 +297,53 @@ it('restores actions, context manifests and provider dispatch on the timestamp b
       'SELECT count(*)::int AS n FROM core.provider_dispatch_authorities',
     );
     expect(unused.rows[0].n).toBe(0);
+
+    // Approval gate: the action's own actor cannot approve it, even holding action.approve.
+    await stack.ownerQuery(
+      `INSERT INTO core.capability_grants (tenant_id, grant_id, principal_id, capability, scope)
+       VALUES ($1::uuid, gen_random_uuid(), $2::uuid, 'action.approve', '{}'::jsonb)`,
+      [tenantA, stack.ids.ada],
+    );
+    const own = await prepare('send');
+    expect(own.status, JSON.stringify(own.body)).toBe(201);
+    const ownApproval = await stack.post(
+      actionPath(own.body, 'approve'),
+      { expectedVersion: 1 },
+      stack.ada(randomUUID()),
+    );
+    expect(ownApproval.status, JSON.stringify(ownApproval.body)).toBe(403);
+    expect(ownApproval.body['code']).toBe('permission_denied');
+    const otherApproval = await stack.post(
+      actionPath(own.body, 'approve'),
+      { expectedVersion: 1 },
+      stack.approver(randomUUID()),
+    );
+    expect(otherApproval.status, JSON.stringify(otherApproval.body)).toBe(200);
+
+    // Approval gate: an action held by the universal policy path cannot be approved
+    // directly; only the policy review may release it.
+    const held = randomUUID();
+    await stack.ownerQuery(
+      `INSERT INTO core.actions (tenant_id, action_id, action_type, idempotency_key, intent,
+         intent_sha256, lifecycle, policy_decision)
+       VALUES ($1::uuid, $2::uuid, 'provider.approve', $3,
+         jsonb_build_object('provider', 'acme', 'credentialAccount', 'ledger', 'operation', 'send',
+           'actorPrincipalId', $4::text, 'inputSha256', $5::text),
+         sha256(convert_to($3, 'UTF8')), 'review_required',
+         '{"target":{"contractVersion":"universal-policy.v1","targetVersion":"1"}}'::jsonb)`,
+      [tenantA, held, 'held-' + held, stack.ids.cam, sha256('held')],
+    );
+    const heldApproval = await stack.post(
+      `/v1/actions/${held}/approve`,
+      { expectedVersion: 1 },
+      stack.approver(randomUUID()),
+    );
+    expect(heldApproval.body['code'], JSON.stringify(heldApproval.body)).toBe('policy_denied');
+    const heldRow = await stack.ownerQuery(
+      'SELECT lifecycle, version::int AS version FROM core.actions WHERE action_id = $1::uuid',
+      [held],
+    );
+    expect(heldRow.rows).toEqual([{ lifecycle: 'review_required', version: 1 }]);
   } finally {
     await stack.stop();
   }
