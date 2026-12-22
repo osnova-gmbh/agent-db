@@ -27,7 +27,6 @@ import type { InstalledMessageHost } from './message-host.js';
 import { parseBatchingSettings } from './message-batching.js';
 import { parseTracingSettings, startHostTracing, type TracingSettings } from './message-tracing.js';
 import {
-  spendLogRecord,
   attemptLogRecord,
   MessageHostMetrics,
   writeHostLog,
@@ -201,12 +200,6 @@ export async function createMessageHost(): Promise<InstalledMessageHost> {
           adapters.externalRecipients,
           retention,
           {
-            native: {
-              spendObserver: (event) => {
-                metrics.recordSpendEvent(event);
-                writeHostLog(spendLogRecord(event));
-              },
-            },
             external: {
               ...(receiptSigner ? { receiptSigner } : {}),
               tracer: tracing.tracer,
@@ -262,7 +255,6 @@ export async function createMessageHost(): Promise<InstalledMessageHost> {
       metrics,
       ...(settings.metricsPort !== undefined ? { metricsPort: settings.metricsPort } : {}),
       obligations: (identity) => external!.obligations(identity),
-      spend: (identity) => external!.spend(identity),
       setDeliveryWake: (wake) => {
         wakeDelivery = wake;
       },

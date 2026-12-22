@@ -539,15 +539,10 @@ const PINNED_SITES: ReadonlyArray<Site & { families?: readonly string[] }> = [
     payload: 'pass-through',
   },
   { site: 'packages/queue-pgboss/src/internal/adapter.ts#boss.send', payload: 'pass-through' },
-  // Legacy outbox payload; enforced by the adapter's publish (work.legacy-publication).
-  { site: 'services/coordinator/src/publish.ts#queue.publish', payload: 'pass-through' },
 ];
 
 /** Pass-through payloads are only allowed where the adapter enforces the contract. */
-const PASS_THROUGH_FILES = new Set([
-  'packages/queue-pgboss/src/internal/adapter.ts',
-  'services/coordinator/src/publish.ts',
-]);
+const PASS_THROUGH_FILES = new Set(['packages/queue-pgboss/src/internal/adapter.ts']);
 
 describe('pg-boss write sites', () => {
   const sites = scanSites();

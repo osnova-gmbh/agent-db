@@ -1,4 +1,5 @@
 import { readRegistration } from './registration-readback.js';
+import { dispatchQueueCleanupCommand, dispatchQueueCleanupQuery } from './queue-cleanup.js';
 import { dispatchCapabilityGrantCommand, listCapabilityGrants } from './capability-grants.js';
 import { dispatchModuleCommand, dispatchModuleQuery } from './modules.js';
 import { createHash } from 'node:crypto';
@@ -8,7 +9,6 @@ import { createMembership, resolvePrincipal } from './principals.js';
 import { getCase, getCaseGraph, getCaseTimeline, type CaseGraphQuery } from './cases.js';
 import { getRun, getRunEvents, getRunResult } from './query-run.js';
 import { createTenant, transitionTenant } from './tenants.js';
-import { dispatchQueueCleanupCommand, dispatchQueueCleanupQuery } from './queue-cleanup.js';
 import { dispatchM2Command } from './dispatch-m2.js';
 import { dispatchM3Command } from './dispatch-m3.js';
 import { dispatchM4Command, dispatchM4Query } from './dispatch-m4.js';

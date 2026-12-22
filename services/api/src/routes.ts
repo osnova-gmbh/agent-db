@@ -33,9 +33,9 @@ import { dispatchWave2Http, type Wave2Response } from './routes-wave2.js';
 import { dispatchProcessingHttp } from './routes-processing.js';
 import { dispatchProcessingEventsHttp } from './routes-processing-events.js';
 import { dispatchRuntimeAuditHttp } from './routes-runtime-audit.js';
+import { dispatchQueueCleanupHttp } from './queue-cleanup-routes.js';
+import { dispatchGovernanceCoverageHttp } from './governance-coverage-routes.js';
 import { dispatchModuleHttp } from './module-routes.js';
-import { dispatchQueueCleanupHttp } from './routes-queue-cleanup.js';
-import { dispatchGovernanceCoverageHttp } from './routes-governance-coverage.js';
 
 const UUID = '[0-9a-f-]{36}';
 
@@ -284,8 +284,10 @@ export async function dispatchHttp(
     listQuery as Record<string, unknown> | undefined,
   );
   if (module !== undefined) return module;
-  const coverage = await dispatchGovernanceCoverageHttp(method, path, identity, query, rawQuery);
-  if (coverage !== undefined) return coverage;
+  const cleanup =
+    dispatchQueueCleanupHttp(method, path, body, identity, command, query, rawQuery) ??
+    dispatchGovernanceCoverageHttp(method, path, identity, query, rawQuery);
+  if (cleanup !== undefined) return cleanup;
   const stageEvents = await dispatchProcessingEventsHttp(
     method,
     path,
@@ -312,16 +314,6 @@ export async function dispatchHttp(
   if (wave1) return wave1;
   const processing = await dispatchProcessingHttp(method, path, body, command, query);
   if (processing) return processing;
-  const queueCleanup = await dispatchQueueCleanupHttp(
-    method,
-    path,
-    body,
-    identity,
-    command,
-    query,
-    rawQuery,
-  );
-  if (queueCleanup) return queueCleanup;
   const m3 = await dispatchM3Http(method, path, idempotencyKey, body, command, query, listQuery);
   if (m3) return m3;
   const m4 = await dispatchM4Http(method, path, idempotencyKey, body, command, query);

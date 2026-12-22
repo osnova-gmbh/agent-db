@@ -1,4 +1,8 @@
-import { HTTP_OPERATIONS, type HttpOperation } from '@agentdb/contracts';
+import {
+  HTTP_OPERATIONS,
+  QUEUE_CLEANUP_HTTP_OPERATIONS,
+  type HttpOperation,
+} from '@agentdb/contracts';
 
 const UUID = '[0-9a-f-]{36}';
 const PROVIDER = '[a-z][a-z0-9_-]{0,63}';
@@ -69,92 +73,19 @@ const REMOVED_V1_PATHS: readonly RegExp[] = [
   /^\/v1\/admin\/installations\/\{installationId\}\/(?:retain|retire)$/,
 ];
 
-/** v2 operations TS1 adds ahead of the catalog regeneration (CONTEXT §3.2, §3.3). */
-export const V2_HTTP_OPERATIONS: readonly HttpOperation[] = [
-  {
-    method: 'GET',
-    path: '/v1/governance/coverage',
-    operationId: 'getGovernanceCoverage',
-    response: 'GovernanceCoverageResource',
-    status: 200,
-    auth: 'client',
-  },
-  {
-    method: 'GET',
-    path: '/v1/queue/dead',
-    operationId: 'listDeadQueueItems',
-    response: 'DeadQueueItemPage',
-    status: 200,
-    auth: 'client',
-  },
-  {
-    method: 'POST',
-    path: '/v1/queue/dead/{itemId}/redrive',
-    operationId: 'redriveDeadQueueItem',
-    request: 'QueueCleanupRequest',
-    response: 'QueueItemResource',
-    status: 200,
-    auth: 'client',
-  },
-  {
-    method: 'POST',
-    path: '/v1/queue/dead/{itemId}/discard',
-    operationId: 'discardDeadQueueItem',
-    request: 'QueueCleanupRequest',
-    response: 'QueueItemResource',
-    status: 200,
-    auth: 'client',
-  },
-  {
-    method: 'GET',
-    path: '/v1/queue/stats',
-    operationId: 'getQueueStats',
-    response: 'QueueStatsResource',
-    status: 200,
-    auth: 'client',
-  },
-  {
-    method: 'GET',
-    path: '/v1/outbox/dead',
-    operationId: 'listDeadOutboundMessages',
-    response: 'DeadOutboundMessagePage',
-    status: 200,
-    auth: 'client',
-  },
-  {
-    method: 'POST',
-    path: '/v1/outbox/dead/{deliveryId}/redrive',
-    operationId: 'redriveDeadOutboundDelivery',
-    request: 'QueueCleanupRequest',
-    response: 'OutboundDeliveryTransition',
-    status: 200,
-    auth: 'client',
-  },
-  {
-    method: 'POST',
-    path: '/v1/outbox/dead/{deliveryId}/discard',
-    operationId: 'discardDeadOutboundDelivery',
-    request: 'QueueCleanupRequest',
-    response: 'OutboundDeliveryTransition',
-    status: 200,
-    auth: 'client',
-  },
-];
-
 export function isRemovedV1Operation(operation: Pick<HttpOperation, 'path'>): boolean {
   return REMOVED_V1_PATHS.some((pattern) => pattern.test(operation.path));
 }
 
+/** The generated catalog minus the removed v1 families, plus the v2 cleanup routes. */
 export const ACTIVE_HTTP_OPERATIONS: readonly HttpOperation[] = [
   ...HTTP_OPERATIONS.filter((operation) => !isRemovedV1Operation(operation)),
-  ...V2_HTTP_OPERATIONS.filter(
-    (added) => !HTTP_OPERATIONS.some((op) => op.method === added.method && op.path === added.path),
-  ),
+  ...QUEUE_CLEANUP_HTTP_OPERATIONS,
 ];
 
 const CATALOG = ACTIVE_HTTP_OPERATIONS.map((operation) => ({
   operation,
-  pattern: patternFor(operation.path),
+  pattern: patternFor(operation.path.replace(/\{(?:itemId|deliveryId)\}/g, '{workItemId}')),
 }));
 
 export function resolveHttpAuthClass(
