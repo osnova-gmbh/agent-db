@@ -34,6 +34,31 @@ function requireTenantScope(identity: RequestIdentity): void {
   }
 }
 
+/**
+ * The governance hooks and decisions admit a tenant client or a worker inside a verified
+ * attempt (auth class `clientOrAttempt`). The attempt caller's tenant is the attempt's; its
+ * credentials travel to the command, which verifies the attempt again in the transaction and
+ * binds the call to the attempt's run.
+ */
+function governanceCaller(identity: RequestIdentity): Record<string, unknown> {
+  if (
+    identity.scope === 'worker' &&
+    identity.tenantId &&
+    identity.attemptId &&
+    identity.attemptToken
+  ) {
+    return {
+      attempt: {
+        attemptId: identity.attemptId,
+        attemptToken: identity.attemptToken,
+        workerPrincipalId: identity.principalId,
+      },
+    };
+  }
+  requireTenantScope(identity);
+  return {};
+}
+
 /** Query-string values are strings; `ifNoneMatch` is injected from the `If-None-Match` header. */
 function activeQueryRecord(
   raw: Readonly<Record<string, string>> | undefined,
@@ -87,21 +112,21 @@ export function dispatchWave2Http(
     }
     const hook = new RegExp(`^/v1/governance/hooks/(${HOOKS})$`).exec(path);
     if (hook) {
-      requireTenantScope(identity);
+      const caller = governanceCaller(identity);
       const parsed = parseGovernanceHookRequest(hook[1], body);
       return command(
         `governance.hook.${parsed.hook}`,
-        parsed.request,
+        { ...parsed.request, ...caller },
         200,
         parsed.request.requestId,
       );
     }
     if (path === '/v1/governance/decisions') {
-      requireTenantScope(identity);
+      const caller = governanceCaller(identity);
       const request = parseGovernanceDecisionRequest(body);
       return command(
         'governance.decision.record',
-        request,
+        { ...request, ...caller },
         200,
         request.decisionId ?? request.requestId,
       );

@@ -103,7 +103,9 @@ class AgentDbClient:
             headers['authorization'] = f'Bearer {options.bearer_token}'
         if auth == 'poolWorker' and options.service_token:
             headers['authorization'] = f'Bearer {options.service_token}'
-        if auth == 'attempt':
+        if auth == 'clientOrAttempt' and not options.attempt_token and options.bearer_token:
+            headers['authorization'] = f'Bearer {options.bearer_token}'
+        if auth == 'attempt' or (auth == 'clientOrAttempt' and options.attempt_token):
             if options.service_token:
                 headers['authorization'] = f'Bearer {options.service_token}'
             if options.attempt_token:

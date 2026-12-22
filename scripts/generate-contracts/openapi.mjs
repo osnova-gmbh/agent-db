@@ -6,6 +6,7 @@ import {
   operationParameters,
   pathParamSchema,
   securityForAuth,
+  tagForAuth,
 } from './operation-rules.mjs';
 
 function cloneJson(value) {
@@ -36,7 +37,7 @@ function buildOperation(operation) {
   const parameters = operationParameters(operation);
   const item = {
     operationId: operation.operationId,
-    tags: [operation.auth],
+    tags: [tagForAuth(operation.auth)],
     security: securityForAuth(operation.auth),
     responses: {
       [String(operation.status)]: {

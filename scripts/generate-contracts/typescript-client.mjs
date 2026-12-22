@@ -91,7 +91,7 @@ export function buildTypeScriptClient({ catalog, schemaRegistry, catalogSchemaNa
   const typeBlock = buildTypeAliases(schemaRegistry, catalogSchemaNames);
   const methods = catalog.operations.map((operation) => buildMethod(operation)).join('\n\n');
   const authClasses =
-    "'public' | 'platformAdmin' | 'tenantAdmin' | 'client' | 'poolWorker' | 'attempt' | 'providerCallback' | 'providerDispatch'";
+    "'public' | 'platformAdmin' | 'tenantAdmin' | 'client' | 'clientOrAttempt' | 'poolWorker' | 'attempt' | 'providerCallback' | 'providerDispatch'";
 
   return `import type { AgentDbError, ErrorCode } from '@agentdb/contracts';
 
@@ -144,7 +144,10 @@ function authHeaders(auth: AgentDbAuthClass, options?: AgentDbRequestOptions): R
   if (auth === 'poolWorker' && options.serviceToken) {
     headers.authorization = \`Bearer \${options.serviceToken}\`;
   }
-  if (auth === 'attempt') {
+  if (auth === 'clientOrAttempt' && !options.attemptToken && options.bearerToken) {
+    headers.authorization = \`Bearer \${options.bearerToken}\`;
+  }
+  if (auth === 'attempt' || (auth === 'clientOrAttempt' && options.attemptToken)) {
     if (options.serviceToken) headers.authorization = \`Bearer \${options.serviceToken}\`;
     if (options.attemptToken) headers['x-agentdb-attempt-token'] = options.attemptToken;
     if (options.workerRequestId) headers['x-agentdb-worker-request-id'] = options.workerRequestId;
