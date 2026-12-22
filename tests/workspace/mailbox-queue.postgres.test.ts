@@ -262,6 +262,27 @@ describe('mailbox queue delivery on the timestamp baseline', () => {
       'mailbox.attachment_settled',
     ]);
     expect(events.rows.slice(1).every((row) => row['actor'] === scanner)).toBe(true);
+
+    // Processing admission for a registered source needs its live attachment delivery,
+    // however the source is spelled (intake acceptance stores it trimmed).
+    const fence = (spelling: string) =>
+      stack.ownerQuery(
+        `SELECT core.require_mailbox_processing_admission(jsonb_build_object(
+           'namespace', $3::text, 'intake', jsonb_build_object('source', $2::text,
+           'externalEventId', 'not-delivered'), 'tenant', s.t)) AS r
+           FROM (SELECT set_config('agentdb.tenant_id', $1, true) AS t) s`,
+        [tenantA, spelling, namespace],
+      );
+    const outcomes: string[] = [];
+    for (const spelling of [source, ` ${source}`, `${source} `]) {
+      outcomes.push(
+        await fence(spelling).then(
+          () => 'admitted',
+          (error: Error) => error.message,
+        ),
+      );
+    }
+    expect(outcomes).toEqual(['stale_attempt', 'stale_attempt', 'stale_attempt']);
   });
 
   it('grants the mailbox commands to the queue API role only', async () => {
