@@ -183,6 +183,12 @@ defined core.module_catalog
 defined core.module_dispatch
 defined core.module_resource_dispatch
 defined core.now_utc
+defined core.outbox_admit_pending
+defined core.outbox_claim
+defined core.outbox_reconcile
+defined core.outbox_release_unpinned
+defined core.outbox_require_senders
+defined core.outbox_settle
 defined core.purge_tenant_message_retention
 defined core.put_module_settings
 missing core.queue_action_delivery_target

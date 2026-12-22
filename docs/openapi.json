@@ -28570,7 +28570,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "20261223001100__runtime_role_authority_writes"
+            "const": "20261223001500__shared_outbox_queue_commands"
           },
           "queueSurface": {
             "type": "string",
@@ -40300,7 +40300,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "20261223001100__runtime_role_authority_writes"
+            "const": "20261223001500__shared_outbox_queue_commands"
           },
           "api": {
             "type": "string",

@@ -11,7 +11,7 @@ import {
   type MessageRequestContext,
   type MessageTask,
 } from '@agentdb/application';
-import { CommandError, queryOne } from '../sql.js';
+import { CommandError, queryOne, type SqlClient } from '../sql.js';
 import {
   admitCrossCallerOutboxEntries,
   createMessageOutbox,
@@ -28,8 +28,9 @@ import {
 } from './outbound.js';
 import { createCoalescer } from './coalescer.js';
 import {
+  listOwnedOutboxDeliveries,
   outboxContextFromIdentity,
-  readOutboxDelivery,
+  readOwnedOutboxDelivery,
   withOutboxTransaction,
 } from '../commands/message-outbox.js';
 import {
@@ -228,27 +229,28 @@ export function createExternalMessageBackend(
     return found;
   }
 
-  async function project(
-    identity: RequestIdentity,
-    row: ExternalBinding,
-    context?: MessageRequestContext,
-  ): Promise<MessageTask> {
-    const delivery = await cachedOutbox(identity).inspect(row.delivery_id);
-    if (context && delivery.traceparent) context.messageTraceparent = delivery.traceparent;
-    return projectTask(row, delivery);
-  }
+  // Reads need messages.read (and cancellation messages.cancel) for exactly this recipient.
+  const authorize = async (client: SqlClient, recipientId: string, actions: readonly string[]) => {
+    for (const action of actions)
+      await queryOne(client, 'SELECT core.require_message_capability($1,$2)', [
+        recipientId,
+        action,
+      ]);
+  };
 
   async function readTask(
     identity: RequestIdentity,
     recipientId: string,
     taskId: string,
     context?: MessageRequestContext,
+    actions: readonly string[] = ['read'],
   ): Promise<MessageTask> {
     const row = await withOutboxTransaction(
       pool,
       outboxContextFromIdentity(identity),
       async (client) => {
-        const delivery = await readOutboxDelivery(client, taskId);
+        await authorize(client, recipientId, actions);
+        const delivery = await readOwnedOutboxDelivery(client, taskId);
         if (!delivery || delivery.recipient_id !== recipientId) {
           throw new CommandError('not_found', 'external message');
         }
@@ -350,27 +352,27 @@ export function createExternalMessageBackend(
       async list(identity, recipientId, limit, after) {
         if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100)
           throw new CommandError('validation_failed', 'page size');
+        // The caller's own deliveries are its external tasks (taskId = delivery id, as get
+        // reads them); the timestamp baseline keeps no per-task external binding.
         const rows = await withOutboxTransaction(
           pool,
           outboxContextFromIdentity(identity),
           async (client) => {
-            const total = await queryOne<{ count: string }>(
-              client,
-              'SELECT count(*)::text AS count FROM core.external_message_bindings WHERE recipient_id=$1',
-              [recipientId],
-            );
-            const page = await client.query<ExternalBinding>(
-              'SELECT * FROM core.external_message_bindings WHERE recipient_id=$1 AND ($2::uuid IS NULL OR task_id>$2::uuid) ORDER BY task_id LIMIT $3',
-              [recipientId, after ?? null, limit + 1],
-            );
-            return { rows: page.rows, totalSize: Number(total?.count ?? 0) };
+            await authorize(client, recipientId, ['read']);
+            return listOwnedOutboxDeliveries(client, recipientId, after ?? null, limit + 1);
           },
           { timeoutMs: limits.admissionTimeoutMs },
         );
-        // Project sequentially: each projection opens a pooled transaction, so a
-        // parallel fan-out would let one page of 100 hold the whole shared pool.
-        const tasks: MessageTask[] = [];
-        for (const r of rows.rows.slice(0, limit)) tasks.push(await project(identity, r));
+        const tasks: MessageTask[] = rows.rows.slice(0, limit).map((row) =>
+          projectTask(
+            {
+              task_id: row.delivery_id,
+              context_id: row.intent.contextId ?? row.delivery_id,
+              delivery_id: row.delivery_id,
+            },
+            { outcome: row.outcome, receipt: row.receipt },
+          ),
+        );
         return {
           totalSize: rows.totalSize,
           tasks,
@@ -378,7 +380,7 @@ export function createExternalMessageBackend(
         };
       },
       async cancel(identity, recipientId, taskId, _messageId, context) {
-        const task = await readTask(identity, recipientId, taskId, context);
+        const task = await readTask(identity, recipientId, taskId, context, ['cancel', 'read']);
         if (['completed', 'failed', 'cancelled'].includes(task.state)) return task;
         throw new CommandError('invalid_transition', 'external cancellation unavailable');
       },

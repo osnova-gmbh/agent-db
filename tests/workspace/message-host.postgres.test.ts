@@ -3,11 +3,14 @@ import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   createApiMessaging,
+  type createExternalMessageBackend,
+  type ExternalMessageRecipient,
   type MessageRecipient,
   type MessagingLimits,
 } from '../../packages/database/src/index.ts';
 import { withTenantGucTransaction } from '../../packages/database/src/signals.ts';
 import { withQueueTransaction } from '../../packages/database/src/queue-delivery/transaction.ts';
+import { composeHostMessaging } from '../../services/agentdb/src/configured-message-host.ts';
 import { platformHeaders } from './publication-stack.helpers.ts';
 import { startQueryWaitStack, type QueryWaitStack } from './query-wait-stack.helpers.ts';
 import { freeResourcePort } from './resource-abi-fixture.helpers.ts';
@@ -35,6 +38,8 @@ let stack: QueryWaitStack;
 let queuePool: pg.Pool;
 let apiPool: pg.Pool;
 let shortLived: ReturnType<typeof createApiMessaging>;
+let external: ReturnType<typeof createExternalMessageBackend>;
+const delivered: string[] = [];
 let installationId = '';
 
 beforeAll(async () => {
@@ -66,9 +71,34 @@ beforeAll(async () => {
         readPool,
         retentionPurgeIntervalMs: 0,
       });
-      return createApiMessaging(host, transactional, recipients(), limits(3600, 600), {
-        readPool,
+      // The message host's own composition (configured-message-host.ts): native recipients
+      // on the queue API role, the outbox recipient on the shared outbox.
+      const outbox: ExternalMessageRecipient = {
+        id: 'outbox',
+        destinationId: 'a'.repeat(64),
+        operations: ['notify.v1'],
+        validate: (input) => input,
+        async acceptOrInspect(_identity, intent) {
+          delivered.push(intent.messageId);
+          return { state: 'completed', nativeWorkId: intent.messageId };
+        },
+      };
+      const composed = composeHostMessaging(host, transactional, readPool, recipients(), [outbox], {
+        native: limits(3600, 600),
+        external: {
+          maxConcurrentAdmissions: 4,
+          admissionTimeoutMs: 10_000,
+          retryLimit: 2,
+          retryDelaySeconds: 1,
+          timeoutMs: 5_000,
+          maxTtlSeconds: 600,
+          retentionSeconds: 3600,
+          maxPayloadBytes: 65_536,
+          maxPending: 20,
+        },
       });
+      external = composed.external;
+      return composed.port;
     },
   });
   installationId = stack.ids['installationA']!;
@@ -371,4 +401,168 @@ describe('message host on the timestamp baseline', () => {
       ),
     ).rejects.toThrow();
   }, 60_000);
+
+  it('sends, lists, gets and cancels an outbox message through the host routes', async () => {
+    const tenantA = stack.ids['tenantA']!;
+    const ada = stack.ids['ada']!;
+    const scanner = stack.ids['a2-scanner']!;
+    const body = (messageId: string) => ({
+      recipientId: 'outbox',
+      messageId,
+      operation: 'notify.v1',
+      input: { text: messageId },
+      expiresAt: new Date(Date.now() + 120_000).toISOString(),
+    });
+    // No recipient grant: the send is refused and nothing is written.
+    expect(await stack.post('/v1/messages', body('o-denied'), stack.ada('o-d'))).toMatchObject({
+      status: 403,
+      body: { code: 'permission_denied' },
+    });
+    for (const capability of ['messages.send', 'messages.read', 'messages.cancel']) {
+      const granted = await stack.post(
+        `/v1/admin/tenants/${tenantA}/capability-grants`,
+        { principalId: ada, capability, scope: { recipientId: 'outbox' } },
+        platformHeaders(`outbox-grant-${capability}`),
+      );
+      expect(granted.status).toBe(201);
+    }
+    const first = body('o-1');
+    const sent = await stack.post('/v1/messages', first, stack.ada('o-send'));
+    expect(sent).toMatchObject({ status: 202, body: { state: 'queued', version: 1 } });
+    const taskId = String(sent.body['taskId']);
+    const replay = await stack.post('/v1/messages', first, stack.ada('o-send-2'));
+    expect(replay).toMatchObject({ status: 202, body: { taskId } });
+    expect(
+      (await stack.post('/v1/messages', { ...first, input: { text: 'other' } }, stack.ada('o-x')))
+        .status,
+    ).toBe(409);
+    expect(
+      await stack.get('/v1/messages?recipientId=outbox&limit=10', stack.ada('o-l')),
+    ).toMatchObject({ status: 200, body: { totalSize: 1, tasks: [{ taskId, state: 'queued' }] } });
+    expect(
+      await stack.get(`/v1/messages/${taskId}?recipientId=outbox`, stack.ada('o-g')),
+    ).toMatchObject({ status: 200, body: { taskId, state: 'queued' } });
+    // Another tenant and an ungranted member are refused; a granted member of the same
+    // tenant still cannot read another sender's delivery.
+    expect(
+      (await stack.get(`/v1/messages/${taskId}?recipientId=outbox`, stack.bev('o-b'))).status,
+    ).toBe(403);
+    expect((await stack.post('/v1/messages', body('o-scanner'), stack.scanner('o-s'))).status).toBe(
+      403,
+    );
+    const read = await stack.post(
+      `/v1/admin/tenants/${tenantA}/capability-grants`,
+      { principalId: scanner, capability: 'messages.read', scope: { recipientId: 'outbox' } },
+      platformHeaders('outbox-grant-scanner-read'),
+    );
+    expect(read.status).toBe(201);
+    expect(
+      (await stack.get(`/v1/messages/${taskId}?recipientId=outbox`, stack.scanner('o-sg'))).status,
+    ).toBe(404);
+    expect(
+      await stack.get('/v1/messages?recipientId=outbox&limit=10', stack.scanner('o-sl')),
+    ).toMatchObject({ status: 200, body: { totalSize: 0, tasks: [] } });
+    // A pending external delivery cannot be cancelled.
+    expect(
+      await stack.post(
+        `/v1/messages/${taskId}/cancel`,
+        { recipientId: 'outbox', messageId: 'o-cancel' },
+        stack.ada('o-c'),
+      ),
+    ).toMatchObject({ status: 409, body: { code: 'invalid_transition' } });
+    // The delivery host attempts it, then the task reads completed and cancel answers it.
+    expect(await external.runOne(tenantIdentity(ada))).toBe(true);
+    expect(delivered).toEqual(['o-1']);
+    expect(
+      await stack.get(`/v1/messages/${taskId}?recipientId=outbox`, stack.ada('o-g2')),
+    ).toMatchObject({ status: 200, body: { taskId, state: 'completed', nativeWorkId: 'o-1' } });
+    expect(
+      await stack.post(
+        `/v1/messages/${taskId}/cancel`,
+        { recipientId: 'outbox', messageId: 'o-cancel-2' },
+        stack.ada('o-c2'),
+      ),
+    ).toMatchObject({ status: 200, body: { taskId, state: 'completed' } });
+  });
+
+  it('keeps the message host role to the outbox commands', async () => {
+    const tenantA = stack.ids['tenantA']!;
+    const ada = stack.ids['ada']!;
+    const scanner = stack.ids['a2-scanner']!;
+    const refused = async (sql: string, values: unknown[] = []) => {
+      const error = await queuePool.query(sql, values).then(
+        () => undefined,
+        (e: { code?: string }) => e,
+      );
+      return error?.code;
+    };
+    const statements: Array<[string, unknown[]]> = [
+      [
+        `INSERT INTO core.message_outbound(tenant_id,principal_id,recipient_id,message_id,intent,
+          intent_sha256,expires_at,retain_until)
+         VALUES($1,$2,'outbox','direct','{}',$3,now()+interval '1 minute',now()+interval '1 hour')`,
+        [tenantA, ada, Buffer.alloc(32)],
+      ],
+      ["UPDATE core.message_outbound SET outcome='pending' WHERE tenant_id=$1", [tenantA]],
+      ['DELETE FROM core.message_outbound WHERE tenant_id=$1', [tenantA]],
+      ["INSERT INTO core.tenants(slug,display_name) VALUES('host-tenant','Host')", []],
+      ["UPDATE core.tenants SET lifecycle='active' WHERE tenant_id=$1", [tenantA]],
+      ['DELETE FROM core.tenants WHERE tenant_id=$1', [tenantA]],
+      ["INSERT INTO core.principals(kind,display_name) VALUES('platform_admin','Host')", []],
+      ["UPDATE core.principals SET status='active' WHERE principal_id=$1", [ada]],
+      ['DELETE FROM core.principals WHERE principal_id=$1', [ada]],
+      [
+        `INSERT INTO core.principal_identities(identity_id,principal_id,issuer,subject,key_id,key_algorithm)
+         VALUES(gen_random_uuid(),$1,'https://idp.example','host','host','ML-DSA-65')`,
+        [ada],
+      ],
+      ['UPDATE core.principal_identities SET revoked_at=NULL WHERE principal_id=$1', [ada]],
+      ['DELETE FROM core.principal_identities WHERE principal_id=$1', [ada]],
+      [
+        "INSERT INTO core.memberships(tenant_id,principal_id,role_name) VALUES($1,$2,'tenant_admin')",
+        [tenantA, scanner],
+      ],
+      ["UPDATE core.memberships SET role_name='tenant_admin' WHERE principal_id=$1", [scanner]],
+      ['DELETE FROM core.memberships WHERE principal_id=$1', [scanner]],
+      [
+        `INSERT INTO core.capability_grants(tenant_id,principal_id,capability,scope)
+         VALUES($1,$2,'messages.send','{"recipientId":"outbox"}')`,
+        [tenantA, scanner],
+      ],
+      ['UPDATE core.capability_grants SET revoked_at=NULL WHERE principal_id=$1', [scanner]],
+      ['DELETE FROM core.capability_grants WHERE principal_id=$1', [scanner]],
+    ];
+    for (const [sql, values] of statements) expect(await refused(sql, values)).toBe('42501');
+    // The admission command itself refuses a sender without the recipient grants.
+    const admit = (principalId: string) =>
+      withQueueTransaction(queuePool, tenantIdentity(principalId), ({ client }) =>
+        client.query(
+          `SELECT * FROM core.outbox_admit_pending(ARRAY[$1]::uuid[],ARRAY[$2]::uuid[],
+             ARRAY['outbox'],ARRAY[$3],ARRAY[$4],ARRAY['{}'::jsonb],ARRAY[$5::bytea],
+             ARRAY[NULL::text],ARRAY[now()+interval '1 minute'],ARRAY[now()+interval '1 hour'])`,
+          [
+            tenantA,
+            principalId,
+            'cmd-' + principalId.slice(0, 8),
+            'a'.repeat(64),
+            Buffer.alloc(32),
+          ],
+        ),
+      );
+    await expect(admit(scanner)).rejects.toMatchObject({ message: 'permission_denied' });
+    // Another tenant's request cannot admit for tenant A.
+    await expect(
+      withQueueTransaction(queuePool, tenantIdentity(ada, stack.ids['tenantB']!), ({ client }) =>
+        client.query(
+          'SELECT core.outbox_require_senders(ARRAY[$1]::uuid[],ARRAY[$2]::uuid[],ARRAY[$3])',
+          [tenantA, ada, 'outbox'],
+        ),
+      ),
+    ).rejects.toThrow();
+    // The granted sender's admission goes through on the same role.
+    const row = await admit(ada);
+    expect(row.rows).toEqual([
+      expect.objectContaining({ recipient_id: 'outbox', outcome: 'pending' }),
+    ]);
+  });
 });
