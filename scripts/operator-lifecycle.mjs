@@ -5,6 +5,14 @@
 // and psql inside the stack's own PostgreSQL container. Run it from a checkout that has been built
 // (`pnpm build`); `--stack` names the checkout whose infra/compose holds the stack environment file.
 //
+// Re-baseline rule: the upgrade step starts from the v2 12-file migration set
+// (20261218000100 .. 20261218020000, including 20261218000450). Upgrades from c85e4bd2 or any
+// older release are not supported. The previous release (workflow input `from_ref`) defaults to
+// the `reconcile/v2` tip at run time; while that ref does not carry exactly the 12 files, the
+// workflow installs the candidate tree as the previous release, so the run is a fresh-install
+// proof followed by a same-tree upgrade, restart, backup and restore. v2 removed the recovery-mode,
+// tenant-purge and queue-cutover steps, so none of them exist here.
+//
 // usage: node scripts/operator-lifecycle.mjs <command> [--stack DIR] [--state DIR] [options]
 import { createHash, randomUUID } from 'node:crypto';
 import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -143,20 +151,18 @@ function safeJson(text) {
   }
 }
 
-async function waitReady(label, purpose, port, { frozen } = {}) {
+async function waitReady(label, purpose, port) {
   let last = 'no response';
   for (let attempt = 0; attempt < 60; attempt += 1) {
     const res = probeInside(purpose, port);
     last = res.text;
-    if (res.status === 200 && (frozen === undefined || res.json?.dispatchFrozen === frozen)) {
+    if (res.status === 200) {
       log(`ready ${label}: ${last}`);
       return res.json;
     }
     await new Promise((r) => setTimeout(r, 2000));
   }
-  fail(
-    `${label} /ready did not become ready${frozen === undefined ? '' : ` frozen=${frozen}`}: ${last}`,
-  );
+  fail(`${label} /ready did not become ready: ${last}`);
 }
 
 // Tables whose rows are compared by count and by content checksum across every step.
@@ -200,7 +206,6 @@ async function snapshot(label) {
     )
       .split(',')
       .filter(Boolean),
-    recoveryMode: psql(`SELECT mode FROM core.recovery_state WHERE state_key = 'singleton'`),
     artifactBytes: null,
     capabilityGrantsViaApi: null,
   };
@@ -235,7 +240,7 @@ async function snapshot(label) {
   for (const [table, v] of Object.entries(snap.tables)) {
     log(`  core.${table}: ${v.present ? `${v.count} rows md5=${v.checksum}` : 'table absent'}`);
   }
-  log(`  migrations in ledger: ${snap.ledger.length}; recovery mode: ${snap.recoveryMode}`);
+  log(`  migrations in ledger: ${snap.ledger.length}`);
   if (snap.artifactBytes) {
     log(
       `  artifact bytes via API: status ${snap.artifactBytes.status} sha256=${snap.artifactBytes.sha256}`,
@@ -437,15 +442,6 @@ function probeFunction() {
   if (flag('require')) fail(message);
 }
 
-function freeze() {
-  psql(
-    `UPDATE core.recovery_state SET mode = 'freeze', reason = 'operator lifecycle backup', updated_at = clock_timestamp() WHERE state_key = 'singleton'`,
-  );
-  log(
-    `recovery mode: ${psql(`SELECT mode FROM core.recovery_state WHERE state_key = 'singleton'`)}`,
-  );
-}
-
 function backupPaths() {
   const composeDir = join(stackRepo, 'infra', 'compose');
   return {
@@ -561,42 +557,6 @@ async function restore() {
   );
 }
 
-function functionInstalled(name) {
-  const [schema, proc] = name.split('.');
-  return (
-    psql(
-      `SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = '${schema}' AND p.proname = '${proc}'`,
-    ) !== '0'
-  );
-}
-
-// The documented unfreeze is POST /v1/admin/recovery/unfreeze (core.cmd_recovery_unfreeze). When the
-// database lacks that function the operator-level fallback used by the repository's own restore
-// test is applied and reported; --require turns the missing function into a failure.
-async function unfreeze() {
-  if (!functionInstalled('core.cmd_recovery_unfreeze')) {
-    const message =
-      'core.cmd_recovery_unfreeze is NOT installed: the documented unfreeze route cannot work; applying the SQL fallback from the restore test';
-    process.stdout.write(`::warning title=recovery unfreeze function missing::${message}\n`);
-    log(`MISSING ${message}`);
-    if (flag('require')) fail(message);
-    psql(
-      `UPDATE core.recovery_state SET mode = 'active', reason = 'operator lifecycle restore verified', updated_at = clock_timestamp() WHERE state_key = 'singleton'`,
-    );
-    log(
-      `recovery mode: ${psql(`SELECT mode FROM core.recovery_state WHERE state_key = 'singleton'`)}`,
-    );
-    return;
-  }
-  const res = await http('POST', '/v1/admin/recovery/unfreeze', {
-    token: 'platform-admin',
-    key: `unfreeze-${randomUUID()}`,
-    body: {},
-  });
-  log(`unfreeze: ${res.status} ${res.buffer.toString('utf8')}`);
-  if (res.status !== 200) fail('recovery unfreeze was refused');
-}
-
 async function main() {
   switch (command) {
     case 'seed':
@@ -607,15 +567,8 @@ async function main() {
       return grant();
     case 'probe-function':
       return probeFunction();
-    case 'freeze':
-      return freeze();
     case 'ready':
-      await waitReady(
-        'api',
-        'standalone-api',
-        8081,
-        flag('frozen') ? { frozen: true } : flag('active') ? { frozen: false } : {},
-      );
+      await waitReady('api', 'standalone-api', 8081);
       await waitReady('coordinator', 'standalone-coordinator', 8083);
       {
         // The product port also serves /ready and is reachable from the host.
@@ -645,15 +598,13 @@ async function main() {
       return restorePrepare();
     case 'restore':
       return restore();
-    case 'unfreeze':
-      return unfreeze();
     case 'copy-env': {
       cpSync(envFile, resolve(option('to')));
       return undefined;
     }
     default:
       throw new Error(
-        'usage: node scripts/operator-lifecycle.mjs <seed|grant|freeze|ready|snapshot|compare|backup|restore-prepare|restore|unfreeze> [--stack DIR] [--state DIR]',
+        'usage: node scripts/operator-lifecycle.mjs <seed|seed-work|grant|probe-function|ready|snapshot|compare|backup|restore-prepare|restore|copy-env> [--stack DIR] [--state DIR]',
       );
   }
 }
