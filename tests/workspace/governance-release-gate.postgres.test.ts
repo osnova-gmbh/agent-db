@@ -339,3 +339,87 @@ describe('PG action release through the four-plane check (H1)', () => {
     });
   }, 180_000);
 });
+
+describe('PG governance decisions cannot be forged or self-resolved (H2)', () => {
+  it('ignores forged decisions, refuses pre-seeded receipts and actor resolutions', async () => {
+    await withGateDb('release-h2', async (db) => {
+      const { ids } = db;
+      const agentCtx = db.as(ids.agent);
+
+      // A forged free-standing decision does not release: the endpoint refuses a gate effect,
+      // and the require_decision row it may create (no policy_set_digest) never counts.
+      const held = await db.newAction({ gate: 'require_review' });
+      const forged = { requestId: 'forged-1', ruleId: 'acme.pay-review', enforcementPoint: PAY };
+      await expect(
+        db.decide(agentCtx, { ...forged, subjectId: held, gateEffect: 'require_review' }),
+      ).rejects.toThrow(/validation_failed/);
+      const free = await db.decide(agentCtx, { ...forged, subjectId: held });
+      expect(free).toMatchObject({ status: 'pending', policySetDigest: null });
+      await db.decide(db.as(ids.outsider), {
+        decisionId: free['decisionId'],
+        humanResolution: { answer: 'approve' },
+      });
+      const [stored] = await db.seed(
+        'SELECT gate_effect, policy_set_digest FROM core.governance_decisions WHERE decision_id = $1',
+        [free['decisionId']],
+      );
+      expect(stored).toEqual({ gate_effect: 'require_decision', policy_set_digest: null });
+      await expect(db.transition(ids.outsider, held, 'approved')).rejects.toThrow(/policy_denied/);
+      expect(await db.lifecycleOf(held)).toBe('review_required');
+
+      // A pre-seeded row on the hook's key with other obligations makes the hook fail closed.
+      const seeded = await db.newAction();
+      await db.decide(agentCtx, { ...forged, requestId: 'pre-1', subjectId: seeded });
+      await expect(
+        db.hook({ requestId: 'pre-1', enforcementPoint: PAY, subjectId: seeded }),
+      ).rejects.toThrow(/idempotency_conflict/);
+      const [{ n }] = (await db.seed(
+        `SELECT count(*)::int AS n FROM core.governance_decisions WHERE request_id = 'pre-1'`,
+      )) as Array<{ n: number }>;
+      expect(n).toBe(1);
+      // The actor cannot resolve its own decision without a review obligation.
+      const notify = await db.newAction();
+      const gate = await db.hook({
+        requestId: 'notify-1',
+        enforcementPoint: NOTIFY,
+        subjectId: notify,
+      });
+      expect(gate['outcome']).toBe('require_decision');
+      const decisionId = (gate['decisions'] as Row[])[0]!['decisionId'];
+      for (const actor of [ids.agent, ids.user])
+        await expect(
+          db.decide(db.as(actor), { decisionId, humanResolution: { answer: 'approve' } }),
+        ).rejects.toThrow(/permission_denied/);
+
+      // resolved_by equal to an actor does not count, even when written past the endpoint.
+      await db.seed(
+        `UPDATE core.governance_decisions SET status = 'resolved', human_resolution = '{"answer":"approve"}',
+           resolved_by = $2, resolved_at = now() WHERE decision_id = $1`,
+        [decisionId, ids.agent],
+      );
+      await expect(db.transition(ids.outsider, notify, 'approved')).rejects.toThrow(
+        /permission_denied/,
+      );
+      await db.seed(
+        `UPDATE core.governance_decisions SET resolved_by = $2 WHERE decision_id = $1`,
+        [decisionId, ids.reviewer],
+      );
+      expect(await db.transition(ids.outsider, notify, 'approved')).toMatchObject({
+        lifecycle: 'approved',
+      });
+
+      // Every write to governance_decisions goes through owner functions; the receipt writer
+      // is not callable by the runtime roles.
+      const [acl] = await db.seed(
+        `SELECT p.prosecdef AS definer, has_function_privilege('agentdb_api', p.oid, 'EXECUTE') AS api
+           FROM pg_proc p WHERE p.oid = 'core.governance_gate_receipt'::regproc`,
+      );
+      expect(acl).toEqual({ definer: true, api: false });
+      const definers = await db.seed(
+        `SELECT bool_and(prosecdef) AS all FROM pg_proc WHERE oid IN ('core.evaluate_governance_hook'::regproc,
+           'core.record_governance_decision'::regproc, 'core.governance_may_release_action'::regproc)`,
+      );
+      expect(definers[0]).toEqual({ all: true });
+    });
+  }, 180_000);
+});

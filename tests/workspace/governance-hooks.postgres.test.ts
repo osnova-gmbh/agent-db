@@ -168,6 +168,10 @@ describe('PG lifecycle governance hooks', () => {
         const platform = { scope: 'platform' as const };
         const inA = <T>(fn: (c: pg.PoolClient) => Promise<T>) =>
           withTenantGucTransaction(pool, ctxA, fn);
+        // Human resolutions come from a principal outside the decision's actors (H2).
+        const reviewer = randomUUID();
+        const inReviewer = <T>(fn: (c: pg.PoolClient) => Promise<T>) =>
+          withTenantGucTransaction(pool, { ...ctxA, principalId: reviewer }, fn);
         const hook = (
           h: string,
           input: GovernanceHookCommandInput,
@@ -198,8 +202,8 @@ describe('PG lifecycle governance hooks', () => {
           // Publishing in either plane needs governance.publish (CONTEXT 3.3).
           await c.query(
             `INSERT INTO core.principals (principal_id, kind, display_name)
-             VALUES ($1, 'agent', 'Publisher')`,
-            [agent],
+             VALUES ($1, 'agent', 'Publisher'), ($2, 'user', 'Reviewer')`,
+            [agent, reviewer],
           );
           await c.query(
             `INSERT INTO core.capability_grants (tenant_id, principal_id, capability)
@@ -444,7 +448,7 @@ describe('PG lifecycle governance hooks', () => {
         expect(sampledIds.length).toBeGreaterThanOrEqual(12);
         expect(skipped).toBeGreaterThan(0);
         // Audit miss: predicted approve, human reject -> rate doubles (capped at 100%).
-        const miss = await inA((c) =>
+        const miss = await inReviewer((c) =>
           recordGovernanceDecision(c, {
             requestId: sampledIds[0]!,
             ruleId: 'tenant.silent',
@@ -465,7 +469,7 @@ describe('PG lifecycle governance hooks', () => {
           const id = `clean-${i}`;
           const res = await hook('post-agent', { requestId: id, facts: { kind: 'silent' } });
           expect(res.decisions[0]?.auditSampled).toBe(true);
-          const done = await inA((c) =>
+          const done = await inReviewer((c) =>
             recordGovernanceDecision(c, {
               requestId: id,
               ruleId: 'tenant.silent',

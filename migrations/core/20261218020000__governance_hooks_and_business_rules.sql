@@ -742,12 +742,14 @@ RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog A
 CREATE FUNCTION core.governance_gate_receipt(
   p_tenant uuid, p_hook text, p_request text, p_point text, p_subject uuid, p_actor uuid,
   p_agent uuid, p_user uuid, p_rule_id text, p_effect text, p_obligations jsonb,
-  p_digest text, p_fingerprint jsonb) RETURNS jsonb LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+  p_digest text, p_fingerprint jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
   v_sampled boolean := false;
   v_rate integer;
   v_decision uuid;
   v_sig jsonb;
+  v_prior core.governance_decisions%ROWTYPE;
 BEGIN
   IF p_effect = 'decide_and_report' THEN
     v_rate := core.governance_audit_rate(p_tenant, p_rule_id);
@@ -759,10 +761,16 @@ BEGIN
     p_fingerprint, p_point, p_subject, p_actor, COALESCE(p_obligations, '{}'::jsonb), p_digest)
   ON CONFLICT ON CONSTRAINT governance_decisions_identity_key DO NOTHING
   RETURNING decision_id INTO v_decision;
-  IF v_decision IS NULL THEN
-    SELECT decision_id, audit_sampled INTO v_decision, v_sampled FROM core.governance_decisions
+  IF v_decision IS NULL THEN -- only a retry of the same receipt is adopted, never a pre-seeded row
+    SELECT * INTO v_prior FROM core.governance_decisions
      WHERE tenant_id = p_tenant AND request_id = p_request AND rule_id = p_rule_id
        AND enforcement_point IS NOT DISTINCT FROM p_point AND subject_id IS NOT DISTINCT FROM p_subject;
+    IF v_prior.gate_effect IS DISTINCT FROM p_effect OR v_prior.policy_set_digest IS DISTINCT FROM p_digest
+       OR v_prior.obligations IS DISTINCT FROM COALESCE(p_obligations, '{}'::jsonb)
+       OR v_prior.actor_id IS DISTINCT FROM p_actor OR v_prior.agent_id IS DISTINCT FROM p_agent
+       OR v_prior.user_id IS DISTINCT FROM p_user THEN
+      PERFORM core.fail_closed('idempotency_conflict', 'governance decision differs from its receipt'); END IF;
+    v_decision := v_prior.decision_id; v_sampled := v_prior.audit_sampled;
   END IF;
   IF v_sampled THEN
     v_sig := core.emit_governance_signal(p_tenant, 'decision.audit_sample',
@@ -775,7 +783,7 @@ BEGIN
     'obligations', NULLIF(COALESCE(p_obligations, '{}'::jsonb), '{}'::jsonb), 'signal', v_sig));
 END; $$;
 CREATE FUNCTION core.evaluate_governance_hook(p_hook text, p_input jsonb) RETURNS jsonb LANGUAGE plpgsql
-SET search_path = pg_catalog AS $$
+SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
   v_tenant uuid := core.current_tenant_id();
   v_request text := p_input ->> 'requestId';
@@ -985,7 +993,7 @@ BEGIN
   RETURN v_result;
 END; $$;
 CREATE FUNCTION core.record_governance_decision(p_input jsonb) RETURNS jsonb LANGUAGE plpgsql
-SET search_path = pg_catalog AS $$
+SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
   v_tenant uuid := core.current_tenant_id();
   v_principal uuid := core.current_principal_id();
@@ -1008,6 +1016,7 @@ DECLARE
   v_wait_satisfied boolean := false;
   v_sigbytes bytea := CASE WHEN p_input ? 'signatureHex' THEN decode(p_input ->> 'signatureHex', 'hex') END;
   v_error text;
+  v_actors uuid[];
 BEGIN
   IF v_tenant IS NULL THEN
     PERFORM core.fail_closed('permission_denied', 'tenant context required'); END IF;
@@ -1022,20 +1031,29 @@ BEGIN
   IF NOT FOUND THEN
     IF v_request IS NULL OR v_rule IS NULL OR v_decision IS NOT NULL THEN
       PERFORM core.fail_closed('not_found', 'governance decision'); END IF;
+    -- Free-standing (no hook receipt): require_decision, no obligations, no policy_set_digest;
+    -- governance_may_release_action never counts it. Only the hook records a gate effect.
+    IF COALESCE(p_input ->> 'gateEffect', 'require_decision') <> 'require_decision' THEN
+      PERFORM core.fail_closed('validation_failed', 'gateEffect is set by the governance hook'); END IF;
     INSERT INTO core.governance_decisions (
       tenant_id, request_id, rule_id, hook, gate_effect, config_fingerprint, enforcement_point,
       subject_id, actor_id) VALUES (v_tenant, v_request, v_rule, COALESCE(p_input ->> 'hook', 'post-agent'),
-      COALESCE(p_input ->> 'gateEffect', 'require_decision'),
-      COALESCE(p_input -> 'configFingerprint', '{}'::jsonb), v_point, v_subject, v_principal
+      'require_decision', COALESCE(p_input -> 'configFingerprint', '{}'::jsonb), v_point, v_subject, v_principal
     ) RETURNING * INTO v_row; END IF;
   IF v_row.status = 'resolved' AND v_resolution IS NOT NULL THEN
     PERFORM core.fail_closed('invalid_transition', 'decision already resolved'); END IF;
   IF v_resolution IS NOT NULL THEN
     IF jsonb_typeof(v_resolution) <> 'object' THEN
       PERFORM core.fail_closed('validation_failed', 'humanResolution must be an object'); END IF;
-    IF v_row.obligations ? 'review' AND NOT core.governance_principal_eligible(
-         v_tenant, v_row.obligations -> 'review', v_row.enforcement_point, v_principal,
-         array_remove(ARRAY[v_row.actor_id, v_row.agent_id, v_row.user_id], NULL)) THEN
+    -- A resolver is an active principal outside the actors (actor, agent, user, the gated
+    -- action's actor) and, under a review obligation, in the eligible set.
+    v_actors := array_remove(ARRAY[v_row.actor_id, v_row.agent_id, v_row.user_id,
+      (SELECT NULLIF(x.intent ->> 'actorPrincipalId', '')::uuid FROM core.actions x
+        WHERE x.tenant_id = v_tenant AND x.action_id = v_row.subject_id)], NULL);
+    IF v_principal IS NULL OR v_principal = ANY (v_actors)
+       OR NOT EXISTS (SELECT 1 FROM core.principals p WHERE p.principal_id = v_principal AND p.status = 'active')
+       OR (v_row.obligations ? 'review' AND NOT core.governance_principal_eligible(
+         v_tenant, v_row.obligations -> 'review', v_row.enforcement_point, v_principal, v_actors)) THEN
       PERFORM core.fail_closed('permission_denied', 'principal is not an eligible reviewer'); END IF;
     IF v_resolution ->> 'answer' = 'approve' AND v_row.obligations ? 'evidence' THEN
       v_error := core.governance_evidence_error(v_tenant, v_row.obligations, v_evidence);
@@ -1313,7 +1331,6 @@ GRANT EXECUTE ON FUNCTION core.governance_enforcement_points_valid(text[]),
   core.governance_policy_set_digest(uuid, text, uuid, uuid, uuid[]),
   core.governance_principal_eligible(uuid, jsonb, text, uuid, uuid[]),
   core.governance_evidence_error(uuid, jsonb, uuid[]),
-  core.governance_gate_receipt(uuid, text, text, text, uuid, uuid, uuid, uuid, text, text, jsonb, text, jsonb),
   core.evaluate_governance_hook(text, jsonb), core.record_governance_decision(jsonb),
   core.governance_may_release_action(uuid, uuid), core.get_active_business_rules(jsonb),
   core.get_governance_coverage(jsonb), core.get_effective_settings(jsonb) TO agentdb_api, agentdb_coordinator;
