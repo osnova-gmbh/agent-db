@@ -1,7 +1,7 @@
 # Clean CI checkout is the pnpm verify:pristine precondition. Do not run
 # verify during ordinary suite jobs; it must not dirty the worktree.
 #
-# Staging pull requests use staging.yml. Promotions run every required suite
+# Staging and reconcile/** pull requests use staging.yml. Promotions run every required suite
 # against the candidate merge tree before entering main.
 name: ci
 
@@ -9,7 +9,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches-ignore: [staging]
+    branches-ignore: [staging, 'reconcile/**']
     types: [opened, synchronize, reopened, edited]
   merge_group:
     types: [checks_requested]

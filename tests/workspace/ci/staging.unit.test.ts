@@ -122,13 +122,13 @@ describe('staging and batch promotion checks', () => {
   it('checks the merge result for staging and requires full pre-merge qualification for main', () => {
     const staging = read('.github/workflows/staging.yml');
     const main = read('.github/workflows/ci.yml');
-    expect(staging).toContain('branches: [staging]');
+    expect(staging).toContain("branches: [staging, 'reconcile/**']");
     expect(staging).toContain('github.event.pull_request.base.sha');
     expect(staging).toContain('github.event.merge_group.base_sha');
     expect(staging).toContain('github.event.before');
     expect(staging).toContain('pnpm check:staging "$BASE_SHA"');
     expect(staging).not.toMatch(/s3-test-server|pnpm pre-pr/);
-    expect(main).toContain('branches-ignore: [staging]');
+    expect(main).toContain("branches-ignore: [staging, 'reconcile/**']");
     expect(main).not.toContain("if: github.event_name != 'pull_request'");
     expect(main).toContain('test "$STACK_RESULT" = success');
     expect(main).toContain('test "$BACKUP_RESTORE_RESULT" = success');
