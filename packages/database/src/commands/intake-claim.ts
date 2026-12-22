@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { queryOne, type SqlClient } from '../sql.js';
+import { CommandError, queryOne, type SqlClient } from '../sql.js';
 
 type Body = Record<string, unknown>;
 
@@ -11,11 +11,12 @@ type Body = Record<string, unknown>;
  * row, on the first answer and on every replay alike:
  *
  * - input: the stored commitment with registry version 1 and an attempt-authorized fetch
- *   of the source artifact. The source is bound to the row's run and work item while it is
- *   unbound, as query admission binds an uploaded input, so core.cmd_get_claim_artifact
- *   serves it to the claiming attempt.
+ *   of the source artifact. Admission bound the source to the work item, and the claim that
+ *   created the run bound it to the run (both in SQL), so core.cmd_get_claim_artifact serves
+ *   it to the claiming attempt. This adapter writes no source binding.
  * - context: the empty context query admission compiles, inline, in a snapshot artifact of
  *   the row whose ids derive from the work item, so every claim of the row carries the same.
+ *   A row that already holds the snapshot id must be that snapshot, or the claim fails.
  * - release: core.claim_release_compatibility().
  * - processing: the processing identity and attempt budget of the row.
  * - parents: the case intake receipt the row was admitted with, if any.
@@ -47,17 +48,18 @@ const INTAKE_ROW_SQL = `SELECT q.item_id, q.run_id, q.attempt_count, q.max_attem
   JOIN core.agent_installations i ON i.tenant_id = q.tenant_id AND i.installation_id = q.installation_id
   WHERE q.tenant_id = core.current_tenant_id() AND q.item_id = $1::uuid AND q.kind = 'intake'`;
 
-const BIND_SOURCE_SQL = `UPDATE core.artifacts SET run_id = $2::uuid, work_item_id = $3::uuid
-  WHERE tenant_id = core.current_tenant_id() AND artifact_id = $1::uuid
-    AND run_id IS NULL AND work_item_id IS NULL`;
-
-const SNAPSHOT_SQL = `INSERT INTO core.artifacts (tenant_id, artifact_id, run_id, work_item_id,
-    content_sha256, byte_size, media_type, storage_backend, storage_handle, classification,
-    status, metadata, created_by_principal_id, finalized_at)
+// The insert answers whether it wrote the row; otherwise the existing row must match it.
+const SNAPSHOT_SQL = `WITH inserted AS (INSERT INTO core.artifacts (tenant_id, artifact_id, run_id,
+    work_item_id, content_sha256, byte_size, media_type, storage_backend, storage_handle,
+    classification, status, metadata, created_by_principal_id, finalized_at)
   VALUES (core.current_tenant_id(), $1::uuid, $2::uuid, $3::uuid, sha256(convert_to($4, 'UTF8')),
     octet_length(convert_to($4, 'UTF8')), 'application/json', 'inline', 'inline:' || $1,
     'internal', 'finalized', $5::jsonb, $6::uuid, clock_timestamp())
-  ON CONFLICT (tenant_id, artifact_id) DO NOTHING`;
+  ON CONFLICT (tenant_id, artifact_id) DO NOTHING RETURNING artifact_id)
+  SELECT EXISTS (SELECT FROM inserted) OR EXISTS (SELECT FROM core.artifacts a
+    WHERE a.tenant_id = core.current_tenant_id() AND a.artifact_id = $1::uuid
+      AND a.run_id = $2::uuid AND a.work_item_id = $3::uuid AND a.status = 'finalized'
+      AND a.content_sha256 = sha256(convert_to($4, 'UTF8'))) AS "matches"`;
 
 /** A name-based UUID (RFC 9562 version 8) for one part of one work item's claim. */
 function derivedId(part: string, itemId: string): string {
@@ -91,7 +93,7 @@ async function emptyContext(client: SqlClient, row: IntakeRow): Promise<Body> {
     snapshotId,
   };
   const admittedBy = row.payload['admittedBy'];
-  await queryOne(client, SNAPSHOT_SQL, [
+  const snapshotRow = await queryOne<{ matches: boolean }>(client, SNAPSHOT_SQL, [
     artifactId,
     row.run_id,
     row.item_id,
@@ -99,6 +101,8 @@ async function emptyContext(client: SqlClient, row: IntakeRow): Promise<Body> {
     JSON.stringify(metadata),
     typeof admittedBy === 'string' ? admittedBy : null,
   ]);
+  if (snapshotRow?.matches !== true)
+    throw new CommandError('idempotency_conflict', 'claim context snapshot artifact');
   const snapshot = Buffer.from(SNAPSHOT_TEXT, 'utf8');
   return {
     manifest: {
@@ -137,12 +141,7 @@ export async function completeIntakeClaim(client: SqlClient, claim: Body): Promi
   const { payload } = row;
   const completed: Body = { ...claim };
   const stored = isRecord(claim['input']) ? claim['input'] : payload['input'];
-  if (isRecord(stored)) {
-    completed['input'] = sourceInput(stored);
-    if (stored['delivery'] === undefined && typeof stored['artifactId'] === 'string') {
-      await queryOne(client, BIND_SOURCE_SQL, [stored['artifactId'], row.run_id, row.item_id]);
-    }
-  }
+  if (isRecord(stored)) completed['input'] = sourceInput(stored);
   if (!isRecord(claim['context'])) completed['context'] = await emptyContext(client, row);
   if (!isRecord(claim['release'])) completed['release'] = row.release;
   if (!isRecord(claim['processing'])) {

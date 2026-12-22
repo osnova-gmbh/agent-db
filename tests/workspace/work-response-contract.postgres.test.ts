@@ -655,4 +655,109 @@ describe('PG work and run responses on the HTTP contract', () => {
       code: 'not_found',
     });
   }, 120_000);
+
+  it('binds an intake source at admission only for its uploader, and serves it to the claim (#547 C-1)', async () => {
+    const workerIdentity: Identity = {
+      scope: 'worker',
+      principalId: worker,
+      tenantId,
+      workerId: intake.workerId,
+      workerPoolId: intake.poolId,
+      requestId: randomUUID(),
+      correlationId: randomUUID(),
+    };
+    const upload = async (content: string, createdBy: string) => {
+      const artifactId = randomUUID();
+      await insert('artifacts', {
+        tenant_id: tenantId,
+        artifact_id: artifactId,
+        content_sha256: Buffer.from(sha(content), 'hex'),
+        byte_size: Buffer.byteLength(content),
+        media_type: 'application/json',
+        storage_backend: 'inline',
+        storage_handle: `inline:${artifactId}`,
+        classification: 'internal',
+        status: 'finalized',
+        created_by_principal_id: createdBy,
+        finalized_at: new Date(),
+      });
+      return { artifactId, sha256: sha(content), byteLength: Buffer.byteLength(content) };
+    };
+    type Upload = Awaited<ReturnType<typeof upload>>;
+    // POST /v1/processing-items/admit, parsed as the route parses it.
+    const admitAs = async (principalId: string, source: Upload, namespace = 'contract.binding') => {
+      const artifact = {
+        sha256: source.sha256,
+        byteLength: source.byteLength,
+        mediaType: 'application/json',
+      };
+      return (await delivery().admit(
+        identity(principalId),
+        'processing.admit',
+        parseAdmitProcessingIntakeRequest({
+          namespace,
+          sourceArtifactId: source.artifactId,
+          contentSha256: source.sha256,
+          configurationSha256: sha('intake configuration'),
+          installationId: intake.installationId,
+          intake: {
+            source: 'mailbox',
+            externalEventId: `binding-${randomUUID()}`,
+            artifactId: source.artifactId,
+            artifact: { ...artifact, classification: 'internal' },
+            sourceType: 'email',
+          },
+          inputAttachments: [{ artifactId: source.artifactId, ...artifact }],
+        }),
+        randomUUID(),
+      )) as Body;
+    };
+    const binding = async (artifactId: string) =>
+      (
+        await superuser('SELECT run_id, work_item_id FROM core.artifacts WHERE artifact_id = $1', [
+          artifactId,
+        ])
+      ).rows[0];
+
+    // Cam's private upload. Ada names it by id and sha256: refused, and it stays unbound.
+    const private_ = await upload('cam private upload', cam);
+    await expect(admitAs(ada, private_)).rejects.toMatchObject({ code: 'not_found' });
+    expect(await binding(private_.artifactId)).toEqual({ run_id: null, work_item_id: null });
+    // Cam's own admission of it is unaffected and binds it to the new work item.
+    const item = await admitAs(cam, private_);
+    const processingId = String(item['processingId']);
+    expect(await binding(private_.artifactId)).toEqual({
+      run_id: null,
+      work_item_id: processingId,
+    });
+    // Once bound, no other intake can bind it, not even its uploader's (#547 C-2).
+    await expect(admitAs(cam, private_, 'contract.binding.other')).rejects.toMatchObject({
+      code: 'not_found',
+    });
+    // The claim binds the run, and the claiming attempt reads the source through its fetch.
+    const claim = (await delivery().claim(workerIdentity, intake.poolId, randomUUID())) as Body;
+    expect(claim['workItemId']).toBe(processingId);
+    expect(await binding(private_.artifactId)).toEqual({
+      run_id: claim['runId'],
+      work_item_id: processingId,
+    });
+    const fetched = (await unitOfWork().run(
+      {
+        ...workerIdentity,
+        requestId: randomUUID(),
+        attemptId: String(claim['attemptId']),
+        attemptToken: String(claim['token']),
+      },
+      (s) =>
+        s.queries.execute({
+          name: 'worker.artifacts.get',
+          input: {
+            attemptId: claim['attemptId'],
+            artifactId: private_.artifactId,
+            attemptToken: claim['token'],
+          },
+        }),
+    )) as Body;
+    expect(fetched).toMatchObject({ artifactId: private_.artifactId, sha256: private_.sha256 });
+  }, 120_000);
 });

@@ -312,9 +312,12 @@ it('lets a worker call governance hooks and decisions with its attempt credentia
         usage: { tokens: 110 },
         ...extra,
       });
-    const settle = (requestId: string) =>
+    // The Runtime's settle names its reservation: requestId model-spend:<callId>:settle,
+    // reservationRequestId model-spend:<callId>, the same point and subject.
+    const settle = (requestId: string, reservationRequestId = 'model-spend:call-1') =>
       asAttempt(c, hookPath('post-llm'), {
         requestId,
+        reservationRequestId,
         enforcementPoint: 'llm.call',
         subjectId: c.executionId,
         usage: { tokens: 110, actualTokens: 90 },
@@ -449,6 +452,74 @@ it('lets a worker call governance hooks and decisions with its attempt credentia
     expect(await counters()).toEqual({
       agent: { reserved: 225, used: 90 },
       agent_group: { reserved: 220, used: 90 },
+    });
+
+    // ---- A settle is bound to its own reservation (#549 finding 2). ----
+    await stack.ownerQuery(
+      `UPDATE core.governance_enforcement_points SET requires_coverage = false
+        WHERE tenant_id = $1::uuid AND enforcement_point = 'llm.call'`,
+      [tenantA],
+    );
+    const rival = await start(await admit('rival spend'));
+    const rivalReserve = await asAttempt(rival, hookPath('pre-llm'), {
+      requestId: 'model-spend:other-call',
+      enforcementPoint: 'llm.call',
+      subjectId: rival.executionId,
+      usage: { tokens: 50 },
+    });
+    expect(rivalReserve.status, JSON.stringify(rivalReserve.body)).toBe(200);
+    expect(rivalReserve.body).toMatchObject({ outcome: 'allow', replayed: false });
+    const heldCounters = await counters();
+    expect(heldCounters).toEqual({
+      agent: { reserved: 275, used: 90 },
+      agent_group: { reserved: 270, used: 90 },
+    });
+    // The reviewer's probe: an attempt that reserved nothing settles 1,000,000 tokens.
+    const drain = (body: Body) =>
+      asAttempt(c, hookPath('post-llm'), {
+        requestId: 'drain-' + randomUUID(),
+        enforcementPoint: 'llm.call',
+        subjectId: c.executionId,
+        usage: { tokens: 1_000_000, actualTokens: 0 },
+        ...body,
+      });
+    const unnamed = await drain({});
+    expect(unnamed.status, JSON.stringify(unnamed.body)).toBe(400);
+    expect(unnamed.body['code']).toBe('validation_failed');
+    // Another attempt's reservation is not this attempt's: not under its subject, and not
+    // under the rival attempt's execution either.
+    expect((await drain({ reservationRequestId: 'model-spend:other-call' })).status).toBe(404);
+    expect(
+      (
+        await drain({
+          reservationRequestId: 'model-spend:other-call',
+          subjectId: rival.executionId,
+        })
+      ).status,
+    ).toBe(403);
+    // A settled reservation settles once.
+    const again = await settle('model-spend:call-1:settle-again');
+    expect(again.status).toBe(409);
+    expect(again.body['code']).toBe('invalid_transition');
+    // An unbound settle is refused also without an enforcement point.
+    const pointless = await asAttempt(c, hookPath('post-llm'), {
+      requestId: 'drain-pointless',
+      usage: { tokens: 1_000_000 },
+    });
+    expect(pointless.status).toBe(400);
+    expect(await counters()).toEqual(heldCounters);
+    // The owner settles its reservation and releases at most what it reserved.
+    const own = await asAttempt(rival, hookPath('post-llm'), {
+      requestId: 'model-spend:other-call:settle',
+      reservationRequestId: 'model-spend:other-call',
+      enforcementPoint: 'llm.call',
+      subjectId: rival.executionId,
+      usage: { tokens: 1_000_000, actualTokens: 40 },
+    });
+    expect(own.status, JSON.stringify(own.body)).toBe(200);
+    expect(await counters()).toEqual({
+      agent: { reserved: 225, used: 130 },
+      agent_group: { reserved: 220, used: 130 },
     });
   } finally {
     await stack.stop();

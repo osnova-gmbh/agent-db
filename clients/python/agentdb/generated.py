@@ -415,7 +415,7 @@ class ClaimInputCommitment:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['20261223000000__budget_only_model_call_coverage']
+    schemaSurface: Literal['20261223000100__review_medium_fixes']
     queueSurface: Literal['12.27.0/37']
     sdkSurface: Literal['1/0.1.12']
     claimPayloadVersion: Literal[2]
@@ -787,6 +787,7 @@ class GovernanceHookRequest:
     groupIds: list[str] | None = None
     facts: dict[str, Any] | None = None
     fingerprint: dict[str, Any] | None = None
+    reservationRequestId: str | None = None
     usage: dict[str, Any] | None = None
 
 
@@ -1552,7 +1553,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['20261223000000__budget_only_model_call_coverage']
+    schema: Literal['20261223000100__review_medium_fixes']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str

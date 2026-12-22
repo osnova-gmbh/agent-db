@@ -28,19 +28,32 @@ function localRunner(config: AgentDbDeploymentConfig, env: NodeJS.ProcessEnv) {
   };
 }
 
-/** Standalone keeps the migrator login in a separate process. Only the API shares its socket. */
+type ModuleRunner = typeof localRunner;
+
+/**
+ * Standalone keeps the migrator login in a separate process. Only the API shares its socket.
+ * On Windows the API never applies modules: a configured socket refuses the API start, and
+ * without one every apply is refused before the migrator login is read.
+ */
 export function moduleControlRuntime(
   config: AgentDbDeploymentConfig,
   env: NodeJS.ProcessEnv,
+  platform: NodeJS.Platform = process.platform,
+  runner: ModuleRunner = localRunner,
 ): ModuleControlRuntime {
   const socketPath = env['AGENTDB_MODULE_SOCKET'];
-  // A configured socket on Windows refuses the API start, not the first module apply.
-  if (socketPath) assertModuleSocketPlatform();
+  if (socketPath) assertModuleSocketPlatform(platform);
+  if (platform === 'win32')
+    return {
+      async apply() {
+        throw new CommandError('module_control_unavailable', MODULE_SOCKET_WINDOWS_REFUSAL);
+      },
+    };
   return {
     async apply(input) {
       if (!socketPath) {
-        const runner = localRunner(config, env);
-        return applyTenantModule(runner.withMigrator, runner.config, input);
+        const local = runner(config, env);
+        return applyTenantModule(local.withMigrator, local.config, input);
       }
       await assertPrivateModuleSocket(socketPath);
       const body = JSON.stringify(input);
@@ -82,11 +95,11 @@ export const MODULE_SOCKET_MODE = 0o600;
  * API and module-control containers). On Windows a socket path is a named pipe, not a file:
  * Node cannot listen on a filesystem path there, and the file ownership and mode checks that
  * keep the socket private have no meaning, while Node cannot set a pipe's security descriptor.
- * So the socket is refused on win32, fail closed. Without AGENTDB_MODULE_SOCKET the API applies
- * modules in its own process with the migrator login, which works on every platform.
+ * Applying in the API process instead would put the owner-capable migrator login into the API.
+ * So module control is refused on win32, fail closed, with or without AGENTDB_MODULE_SOCKET.
  */
 export const MODULE_SOCKET_WINDOWS_REFUSAL =
-  'module-control socket is not supported on Windows: its privacy rests on POSIX file ownership and modes. Run module control in the Linux service image, or leave AGENTDB_MODULE_SOCKET unset to apply modules in the API process.';
+  'module control is not supported on Windows: the module-control socket rests on POSIX file ownership and modes, and the API never holds the migrator login. Run module control in the Linux service image.';
 
 export function assertModuleSocketPlatform(platform: NodeJS.Platform = process.platform): void {
   if (platform === 'win32') throw new Error(MODULE_SOCKET_WINDOWS_REFUSAL);
