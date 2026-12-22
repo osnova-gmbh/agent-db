@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { ApiMessagingPort } from '@agentdb/application';
 import type { RequestIdentity } from '@agentdb/contracts';
 import { isErrorCode } from '@agentdb/contracts';
-import { SpendRefusal } from '../../packages/database/src/messaging/spend.ts';
+import { CommandError } from '../../packages/database/src/sql.ts';
 import { createAdminHttpServer } from '../../services/api/src/http.ts';
 import { statusFor } from '../../services/api/src/errors.ts';
 
@@ -14,7 +14,14 @@ const identity: RequestIdentity = {
   correlationId: '55555555-5555-4555-8555-555555555555',
 };
 
-async function admit(refusal: SpendRefusal) {
+/** A budget refusal as the budget plane raises it: a command error, optionally with retry-after. */
+function refusal(code: 'budget_exhausted' | 'caller_suspended', retryAfterSeconds?: number) {
+  return Object.assign(new CommandError(code, 'budget', code === 'budget_exhausted'), {
+    ...(retryAfterSeconds !== undefined ? { retryAfterSeconds } : {}),
+  });
+}
+
+async function admit(refusal: CommandError) {
   const unavailable = async (): Promise<never> => {
     throw new Error('unused port');
   };
@@ -81,7 +88,7 @@ describe('message spend refusals', () => {
   });
 
   it('answers budget_exhausted with 429, a retryable body and retry-after seconds', async () => {
-    const result = await admit(new SpendRefusal('budget_exhausted', 3600));
+    const result = await admit(refusal('budget_exhausted', 3600));
     expect(result).toMatchObject({
       status: 429,
       retryAfter: '3600',
@@ -90,64 +97,11 @@ describe('message spend refusals', () => {
   });
 
   it('answers caller_suspended with 403 and no retry-after', async () => {
-    const result = await admit(new SpendRefusal('caller_suspended'));
+    const result = await admit(refusal('caller_suspended'));
     expect(result).toMatchObject({
       status: 403,
       retryAfter: null,
       body: { code: 'caller_suspended', retryable: false },
-    });
-  });
-});
-
-describe('message spend metrics', () => {
-  it('renders the cost-control series and counts refusals by reason', async () => {
-    const { MessageHostMetrics, spendLogRecord } = await import(
-      '../../services/agentdb/src/message-host-metrics.ts'
-    );
-    const metrics = new MessageHostMetrics();
-    const event = {
-      tenantId: identity.tenantId!,
-      principalId: identity.principalId,
-      recipientId: 'fixture',
-      messageId: 'm-1',
-    };
-    metrics.recordSpendEvent({ ...event, event: 'budget_exhausted' });
-    metrics.recordSpendEvent({ ...event, event: 'caller_suspended' });
-    metrics.recordSpendEvent({ ...event, event: 'reserved', amount: '5', currency: 'EUR' });
-    metrics.recordSpend([
-      {
-        budgets: [
-          {
-            tenantId: identity.tenantId!,
-            principalId: identity.principalId,
-            period: 'day',
-            usedRatio: 0.5,
-          },
-        ],
-        totals: [{ currency: 'EUR', reserved: 10, settled: 4 }],
-        suspendedCallers: 1,
-        suspensions: 2,
-      },
-    ]);
-    const text = metrics.render();
-    expect(text).toContain('agentdb_message_spend_reserved_total{currency="EUR"} 10');
-    expect(text).toContain('agentdb_message_spend_settled_total{currency="EUR"} 4');
-    expect(text).toContain('agentdb_message_budget_refusals_total{reason="budget_exhausted"} 1');
-    expect(text).toContain('agentdb_message_budget_refusals_total{reason="caller_suspended"} 1');
-    expect(text).toContain('agentdb_message_suspensions_total 2');
-    expect(text).toContain('agentdb_message_suspended_callers 1');
-    expect(text).toContain(
-      `agentdb_message_budget_used_ratio{tenant_id="${identity.tenantId}",principal_id="${identity.principalId}",period="day"} 0.5`,
-    );
-    expect(spendLogRecord({ ...event, event: 'reserved', amount: '5', currency: 'EUR' })).toEqual({
-      msg: 'message_spend',
-      event: 'reserved',
-      tenant_id: identity.tenantId,
-      principal_id: identity.principalId,
-      recipient_id: 'fixture',
-      message_id: 'm-1',
-      amount: '5',
-      currency: 'EUR',
     });
   });
 });

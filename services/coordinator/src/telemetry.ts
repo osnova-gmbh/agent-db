@@ -8,6 +8,7 @@ export const COORDINATOR_METRICS = {
   componentDrift: 'compatibility.component_drift',
   merkleBatchSealed: 'events.merkle_batch_sealed',
   waitContinued: 'waits.continued',
+  maintenanceSweep: 'maintenance.sweep',
 } as const;
 
 function record(

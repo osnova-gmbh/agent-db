@@ -107,23 +107,6 @@ export function parseDeploymentMode(
   return raw;
 }
 
-export function parseRecoveryMode(
-  raw: string | undefined,
-  path: string,
-  issues: ConfigValidationIssue[],
-): 'active' | 'freeze' | undefined {
-  const value = raw ?? 'active';
-  if (value !== 'active' && value !== 'freeze') {
-    issues.push({
-      path,
-      code: 'invalid-recovery-mode',
-      message: 'AGENTDB_RECOVERY_MODE must be active or freeze',
-    });
-    return undefined;
-  }
-  return value;
-}
-
 export function parseTelemetryExporter(
   raw: string | undefined,
   path: string,

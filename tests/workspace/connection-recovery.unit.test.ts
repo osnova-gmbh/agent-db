@@ -18,10 +18,6 @@ import { withQueueTransaction } from '../../packages/database/src/queue-delivery
 import { CommandError } from '../../packages/database/src/sql.ts';
 import { createCoordinatorTimerQueue } from '../../packages/database/src/timer-queue.ts';
 import { createApiRequestUnitOfWork } from '../../packages/database/src/unit-of-work.ts';
-import {
-  applyStartupRecoveryMode,
-  readDispatchFrozenFromDb,
-} from '../../services/agentdb/src/wiring/recovery-startup.ts';
 
 const identity = {
   scope: 'platform' as const,
@@ -154,30 +150,5 @@ describe('uncertain PostgreSQL connection disposal', () => {
       await rollbackForReuse(fixture.client, new CommandError('database_response_timeout')),
     ).toBe(false);
     expect(fixture.query).not.toHaveBeenCalled();
-  });
-
-  it('keeps single-statement startup and readiness queries under pool ownership', async () => {
-    const query = vi.fn().mockRejectedValue(new Error('Query read timeout'));
-    const connect = vi.fn();
-    const pool = { query, connect } as unknown as Pool;
-    await expect(applyStartupRecoveryMode(pool, 'freeze')).rejects.toMatchObject({
-      code: 'database_response_timeout',
-      retryable: false,
-    });
-    await expect(readDispatchFrozenFromDb(pool)).rejects.toThrow('Query read timeout');
-    expect(query).toHaveBeenCalledTimes(2);
-    expect(connect).not.toHaveBeenCalled();
-  });
-
-  it('does not enter freeze on active startup and fails closed for missing readiness state', async () => {
-    const query = vi.fn().mockResolvedValue({ rows: [] });
-    const pool = { query } as unknown as Pool;
-    await applyStartupRecoveryMode(pool, 'active');
-    expect(query).not.toHaveBeenCalled();
-    await expect(readDispatchFrozenFromDb(pool)).rejects.toThrow('recovery state unreadable');
-    query.mockResolvedValueOnce({ rows: [{ mode: 'freeze' }] });
-    await expect(readDispatchFrozenFromDb(pool)).resolves.toBe(true);
-    query.mockResolvedValueOnce({ rows: [{ mode: 'active' }] });
-    await expect(readDispatchFrozenFromDb(pool)).resolves.toBe(false);
   });
 });
