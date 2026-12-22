@@ -1,6 +1,7 @@
 import { execFile, spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
@@ -207,7 +208,34 @@ describe('module deployment script on the timestamp baseline', () => {
   });
 
   it('refuses a format-1 artifact before touching the removed legacy registry', async () => {
-    const bundlePath = join(repoRoot, 'modules', 'cogit-runtime-policy');
+    // A minimal valid format-1 bundle: the first-party format-1 modules left the repository.
+    const bundlePath = mkdtempSync(join(tmpdir(), 'agentdb-format1-'));
+    const sql = 'SELECT 1;\n';
+    mkdirSync(join(bundlePath, 'migrations'));
+    writeFileSync(join(bundlePath, 'migrations', '000001__legacy.sql'), sql);
+    writeFileSync(
+      join(bundlePath, 'manifest.json'),
+      JSON.stringify({
+        formatVersion: 1,
+        moduleKey: 'test.legacy-format',
+        version: '1.0.0',
+        platform: { minSchema: 202, maxSchema: 999999 },
+        upgradeFrom: [],
+        retention: 'preserve',
+        migrations: [
+          {
+            id: '000001__legacy',
+            path: 'migrations/000001__legacy.sql',
+            sha256: createHash('sha256').update(sql).digest('hex'),
+          },
+        ],
+        files: [],
+        exports: [],
+        resources: [],
+        policies: [],
+        evidence: [],
+      }),
+    );
     const manifest = JSON.parse(readFileSync(join(bundlePath, 'manifest.json'), 'utf8'));
     expect(manifest.formatVersion).toBe(1);
     const digest = manifestDigest(manifest);

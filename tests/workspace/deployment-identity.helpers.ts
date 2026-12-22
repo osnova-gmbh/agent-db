@@ -6,7 +6,7 @@ import pg from 'pg';
 import { expect } from 'vitest';
 import { provisionRoleStatements, runCoreMigrations } from '../../packages/db-core/src/index.ts';
 import { bootstrapLocalTestAdmin } from '../../packages/database/src/commands/local-test-admin.ts';
-import { initializeApplication } from '../../packages/deployment/src/modules/initialize.ts';
+import { inspectModules } from '../../packages/deployment/src/modules/install.ts';
 import { moduleSession, transaction } from '../../packages/deployment/src/modules/session.ts';
 
 const exec = promisify(execFile);
@@ -103,12 +103,8 @@ export async function verifyDeploymentIdentity(): Promise<void> {
       "INSERT INTO core.principals(principal_id,kind,display_name) VALUES($1,'platform_admin','Setup actor'),($2,'user','Tenant operator')",
       [actor, operator],
     );
-    const request = {
-      applicationKey: 'test.identity',
-      mode: 'create',
-      operatorPrincipalId: operator,
-    };
-    await expect(initializeApplication(migrator, request)).rejects.toThrow(
+    // A module deployment entry point without an explicit administrator is refused.
+    await expect(inspectModules(migrator, { tenantId: randomUUID() })).rejects.toThrow(
       'authentication_required',
     );
     const tenantId = randomUUID();

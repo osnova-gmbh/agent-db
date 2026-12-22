@@ -1,5 +1,5 @@
 import type pg from 'pg';
-import { canonicalJson, ModuleContractError, type ModuleManifest } from '@agentdb/module-kit';
+import { ModuleContractError, type ModuleManifest } from '@agentdb/module-kit';
 export async function retainedFunctionDefinitions(
   client: pg.Client,
   schema: string,
@@ -86,34 +86,4 @@ export async function verifyModuleCatalog(
       );
   }
   await client.query(`GRANT USAGE ON SCHEMA "${schema}" TO agentdb_api`);
-}
-export async function validateCollisions(
-  client: pg.Client,
-  tenantId: string,
-  m: ModuleManifest,
-): Promise<void> {
-  for (const r of m.resources) {
-    const rows = await client.query(
-      "SELECT 1 FROM core.module_resources r JOIN core.tenant_modules t ON t.module_key=r.module_key AND t.version=r.version WHERE t.tenant_id=$1 AND t.status='installed' AND r.resource_key=$2 AND r.module_key<>$3",
-      [tenantId, r.key, m.moduleKey],
-    );
-    if (rows.rowCount) throw new ModuleContractError('tenant resource collision');
-  }
-  for (const e of m.exports) {
-    const rows = await client.query(
-      "SELECT x.registration,x.module_key,x.version FROM core.module_exports x JOIN core.module_migrations l ON l.module_key=x.module_key WHERE l.tenant_id=$1 AND x.registration->>'functionName'=$2 GROUP BY x.module_key,x.version,x.registration",
-      [tenantId, e.functionName],
-    );
-    if (
-      rows.rows.some(
-        (r) =>
-          r.module_key !== m.moduleKey ||
-          r.registration.contractId !== e.contractId ||
-          r.registration.version !== e.version ||
-          canonicalJson(r.registration.inputSchema) !== canonicalJson(e.inputSchema) ||
-          canonicalJson(r.registration.outputSchema) !== canonicalJson(e.outputSchema),
-      )
-    )
-      throw new ModuleContractError('historical export function collision');
-  }
 }
