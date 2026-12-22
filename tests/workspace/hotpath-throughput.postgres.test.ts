@@ -161,6 +161,22 @@ describe('hot-path pool sizing, zero-WAL reads, GUC RLS, auth cache invalidation
       const attemptTokenSha256 = hashAttemptToken(rawAttemptToken);
       const workerTokenSha256 = hashAttemptToken('pool-worker-token-secret');
 
+      // The runtime roles cannot write capability grants directly; fixture changes to the
+      // authority tables run on the migrator connection.
+      const asAdmin = async (sql: string, params: unknown[]) => {
+        const c = await adminPool.connect();
+        try {
+          await c.query('BEGIN');
+          await c.query("SELECT set_config('agentdb.scope', 'platform', true)");
+          await c.query(sql, params);
+          await c.query('COMMIT');
+        } catch (error) {
+          await c.query('ROLLBACK').catch(() => undefined);
+          throw error;
+        } finally {
+          c.release();
+        }
+      };
       const seedClient = await adminPool.connect();
       try {
         await seedClient.query('BEGIN');
@@ -408,14 +424,12 @@ describe('hot-path pool sizing, zero-WAL reads, GUC RLS, auth cache invalidation
         expect(directoryDbReads).toBe(1);
 
         // Revoke grant in PostgreSQL -> triggers NOTIFY agentdb_revocation -> instant invalidation.
-        await withQueueTransaction(apiPool, tenantAIdentity, async ({ client }) => {
-          await client.query(
-            `UPDATE core.capability_grants
-                SET revoked_at = clock_timestamp()
-              WHERE tenant_id = $1 AND grant_id = $2`,
-            [tenantA, grantId],
-          );
-        });
+        await asAdmin(
+          `UPDATE core.capability_grants
+              SET revoked_at = clock_timestamp()
+            WHERE tenant_id = $1 AND grant_id = $2`,
+          [tenantA, grantId],
+        );
         await waitUntil(() => revocations.length >= 1, 3_000);
 
         const afterRevoke = await directory.resolvePrincipalWithGrants(issuer, subject);
@@ -440,13 +454,11 @@ describe('hot-path pool sizing, zero-WAL reads, GUC RLS, auth cache invalidation
         const postReconnect = await directory.resolvePrincipalWithGrants(issuer, subject);
         expect(postReconnect.grants).toHaveLength(0);
         const countBeforeInsert = revocations.length;
-        await withQueueTransaction(apiPool, tenantAIdentity, async ({ client }) => {
-          await client.query(
-            `INSERT INTO core.capability_grants (tenant_id, grant_id, principal_id, capability, scope)
-             VALUES ($1, $2, $3, 'cases.write', '{}'::jsonb)`,
-            [tenantA, secondGrantId, principalA],
-          );
-        });
+        await asAdmin(
+          `INSERT INTO core.capability_grants (tenant_id, grant_id, principal_id, capability, scope)
+           VALUES ($1, $2, $3, 'cases.write', '{}'::jsonb)`,
+          [tenantA, secondGrantId, principalA],
+        );
         await waitUntil(() => revocations.length > countBeforeInsert, 3_000);
         const afterGrant = await directory.resolvePrincipalWithGrants(issuer, subject);
         expect(afterGrant.grants.map((g) => g.capability)).toEqual(['cases.write']);
