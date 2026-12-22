@@ -169,8 +169,8 @@ RETURNS boolean LANGUAGE sql STABLE SET search_path = pg_catalog AS $$
       ELSE g.scope='{}' AND g.capability IN(required_cap,module||'.*','admin.*') END)
 $$;
 CREATE FUNCTION core.module_dispatch(p jsonb, p_key text, p_hash bytea)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-DECLARE t uuid; export_fn regprocedure; actor uuid := core.current_principal_id(); inst uuid; caller text;
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE t uuid; actor uuid := core.current_principal_id(); inst uuid; caller text;
   e core.executions; installed core.tenant_module_installations; manifest jsonb; ex jsonb;
   ctx jsonb; result jsonb; replay jsonb; prior text := current_setting('agentdb.module_context',true);
   operation text := 'module:' || (p->>'moduleKey') || ':' || (p->>'exportKey');
@@ -219,13 +219,6 @@ BEGIN
       PERFORM core.fail_closed('permission_denied','module capability'); END IF;
   ELSIF NOT core.tenant_export_allowed(t,actor,installed.module_key,ex->>'capability') THEN
     PERFORM core.fail_closed('permission_denied','module capability'); END IF;
-  -- This function runs as agentdb_owner: a SECURITY INVOKER export would run with core
-  -- authority. Only the install-verified shape is called: SECURITY DEFINER, owned by
-  -- agentdb_owner, exactly (jsonb, jsonb). Anything else fails closed.
-  export_fn := to_regprocedure(format('%I.%I(jsonb,jsonb)',installed.schema_name,ex->>'functionName'));
-  IF export_fn IS NULL OR NOT EXISTS (SELECT FROM pg_catalog.pg_proc f WHERE f.oid=export_fn AND f.prosecdef
-      AND f.proowner=(SELECT r.oid FROM pg_catalog.pg_roles r WHERE r.rolname='agentdb_owner')) THEN
-    PERFORM core.fail_closed('validation_failed','module export must be security definer'); END IF;
   PERFORM core.assert_module_value(ex->'inputSchema',p->'input');
   IF p->>'kind'='command' THEN
     IF p_key IS NULL OR p_hash IS NULL THEN PERFORM core.fail_closed('validation_failed','module idempotency'); END IF;
