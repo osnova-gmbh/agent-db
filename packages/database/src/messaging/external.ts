@@ -33,12 +33,7 @@ import {
   readOwnedOutboxDelivery,
   withOutboxTransaction,
 } from '../commands/message-outbox.js';
-import {
-  readMessageObligations,
-  readMessageSpend,
-  type MessageObligationSnapshot,
-  type MessageSpendSnapshot,
-} from './metrics.js';
+import { readMessageObligations, type MessageObligationSnapshot } from './metrics.js';
 import { deliveryReceiptAsync, type ReceiptSigner, type SignedReceipt } from './receipts.js';
 
 /** Default shared cross-caller admission batching window (ms). */
@@ -172,7 +167,6 @@ export function createExternalMessageBackend(
   reconcile(identity: RequestIdentity): Promise<number>;
   purgeRetention(identity: RequestIdentity): Promise<number>;
   obligations(identity: RequestIdentity): Promise<MessageObligationSnapshot>;
-  spend(identity: RequestIdentity): Promise<MessageSpendSnapshot>;
   /** Direct FOR UPDATE SKIP LOCKED claim from core.message_outbound (bypassing pg-boss). */
   claimBatch(
     identity: RequestIdentity,
@@ -400,13 +394,6 @@ export function createExternalMessageBackend(
           pool,
           outboxContextFromIdentity(identity),
           (client) => readMessageObligations(client, identity),
-          { timeoutMs: limits.admissionTimeoutMs },
-        ),
-      spend: (identity) =>
-        withOutboxTransaction(
-          pool,
-          outboxContextFromIdentity(identity),
-          (client) => readMessageSpend(client),
           { timeoutMs: limits.admissionTimeoutMs },
         ),
     },
