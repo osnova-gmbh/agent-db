@@ -53,6 +53,7 @@ const BASELINE_IDENTITIES = [
   '20261220000600__parented_model_spend',
   '20261220000700__worker_delivery',
   '20261220000800__crash_redelivery',
+  '20261223000300__case_task_wait_run_queue_commands',
 ];
 
 afterEach(async () => {
@@ -139,10 +140,13 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       let approvedModuleLoc = 0;
       let spendLoc = 0;
       let deliveryLoc = 0;
+      let restoredCommandLoc = 0;
       for (const migration of discovered) {
         const sql = await readFile(migration.path, 'utf8');
         const lines = sql.split(/\r?\n/).length;
-        if (migration.identity === '20261220000500__approved_module_dispatch') {
+        if (migration.identity === '20261223000300__case_task_wait_run_queue_commands') {
+          restoredCommandLoc += lines;
+        } else if (migration.identity === '20261220000500__approved_module_dispatch') {
           approvedModuleLoc += lines;
         } else if (migration.identity === '20261220000600__parented_model_spend') {
           spendLoc += lines;
@@ -163,6 +167,8 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       expect(approvedModuleLoc).toBeLessThan(300);
       expect(spendLoc).toBeLessThan(900);
       expect(predecessorLoc + approvedModuleLoc + spendLoc + deliveryLoc).toBeLessThanOrEqual(8000);
+      // The case, task, wait, run access and queue command restoration has its own bound.
+      expect(restoredCommandLoc).toBeLessThan(1_200);
 
       // Apply migrations 1..7 first, then upgrade through 8..9.
       const partialFiles: Record<string, string> = {};
@@ -196,7 +202,7 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       });
       expect(ready).toMatchObject({
         compatible: true,
-        currentVersion: '20261220000800',
+        currentVersion: '20261223000300',
         minRequiredVersion: RELEASE_MANIFEST.core.minRequiredVersion,
       });
 
