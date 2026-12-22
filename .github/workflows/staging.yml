@@ -41,6 +41,10 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         run: pnpm check:staging "$BASE_SHA"
       - run: pnpm build
+      - name: Check the canonical Python client against docs/openapi.json
+        run: |
+          node --test scripts/check-python-client-fresh.test.mjs
+          node scripts/check-python-client-fresh.mjs
       - name: Check append-only migrations against the base
         env:
           # PR: base commit. Merge queue: queue base. Push: the previous tip.
