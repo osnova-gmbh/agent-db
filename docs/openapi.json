@@ -19166,7 +19166,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "20261222190000__message_host_commands_and_release_pins"
+            "const": "20261222200000__worker_protected_action_commands"
           },
           "queueSurface": {
             "type": "string",
@@ -26363,7 +26363,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "20261222190000__message_host_commands_and_release_pins"
+            "const": "20261222200000__worker_protected_action_commands"
           },
           "api": {
             "type": "string",

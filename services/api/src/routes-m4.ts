@@ -108,6 +108,15 @@ export async function dispatchM4Http(
         caseId: parsed.caseId,
         executionId: workerAction[1],
         generation: parsed.generation,
+        // A governance snapshot is refused in SQL after the live execution check.
+        ...(parsed.governanceSnapshotId === undefined
+          ? {}
+          : {
+              governanceSnapshotId: parsed.governanceSnapshotId,
+              governanceFacts: parsed.governanceFacts,
+              evidenceArtifactId: parsed.evidenceArtifactId,
+              evidenceSha256: parsed.evidenceSha256,
+            }),
       },
       201,
     );
