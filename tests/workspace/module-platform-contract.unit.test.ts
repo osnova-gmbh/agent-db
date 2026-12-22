@@ -153,21 +153,12 @@ describe('module platform contract compatibility', () => {
       );
   });
 
-  it('lists every object the Invoice and policy modules use and keeps a valid history', () => {
+  // The v1 cogit.runtime-policy / cogit.universal-policy bundles were deleted (CONTEXT 3.3:
+  // their behaviour is the four-plane engine in 20261218020000), so there is no policy module
+  // SQL left to check against the legacy contract.
+  it('lists every object the Invoice modules use and keeps a valid history', () => {
     expect(() => assertPlatformContractHistory(MODULE_PLATFORM_CONTRACT_SNAPSHOTS)).not.toThrow();
     expect(platformContractObjectNames(latest).size).toBe(46);
-    const policySql = ['cogit-runtime-policy', 'cogit-universal-policy'].map((name) =>
-      readFileSync(
-        new URL(
-          `../../modules/${name}/migrations/000001__${name.slice(6).replace('-', '_')}.sql`,
-          import.meta.url,
-        ),
-        'utf8',
-      ),
-    );
-    expect(() =>
-      assertPlatformContractCompatible({ major: 1, minor: 0 }, published, policySql),
-    ).not.toThrow();
   });
 });
 
