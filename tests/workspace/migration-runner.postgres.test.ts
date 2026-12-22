@@ -186,7 +186,7 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
         expect(totalLoc).toBeLessThan(8_000);
       }
 
-      // Apply migrations 1..7 first, then upgrade through 8..9.
+      // Apply the files up to the budget migration first, then upgrade through the rest.
       const partialFiles: Record<string, string> = {};
       for (const migration of discovered) {
         if (migration.version <= '20261218000700') {
@@ -195,7 +195,12 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       }
       const partialRoot = await fixtureRoot(partialFiles);
       const first = await runCoreMigrations(partialRoot, migratorConfig(), { mode: 'up' });
-      expect(first.applied).toHaveLength(7);
+      const partialCount = Object.keys(partialFiles).length;
+      expect(partialCount).toBe(
+        SPEC_IDENTITIES.indexOf('20261218000700__hierarchical_token_and_spend_budgets') +
+          (identities.includes(SPLIT_IDENTITY) ? 1 : 0),
+      );
+      expect(first.applied).toHaveLength(partialCount);
 
       const beforeUpgradeCompat = await withMigratorClient(migratorConfig(), (client) =>
         loadSchemaCompatibility(client, RELEASE_MANIFEST.core.minRequiredVersion),
@@ -203,7 +208,9 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       expect(beforeUpgradeCompat.compatible).toBe(false);
 
       const upgrade = await runCoreMigrations(repoRoot, migratorConfig(), { mode: 'up' });
-      expect(upgrade.applied.map((row) => row.identity)).toEqual(BASELINE_IDENTITIES.slice(7));
+      expect(upgrade.applied.map((row) => row.identity)).toEqual(
+        BASELINE_IDENTITIES.slice(partialCount),
+      );
       expect(upgrade.pending).toEqual([]);
 
       const replay = await runCoreMigrations(repoRoot, migratorConfig(), { mode: 'up' });
@@ -293,6 +300,11 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
             ),
           ).rejects.toThrow(/principal_identities_pq_only_check/);
           await seedClient.query('ROLLBACK TO SAVEPOINT pq_check');
+          // Groups are authority rows as well.
+          await seedClient.query(
+            `INSERT INTO core.agent_groups (tenant_id, group_id, slug, display_name) VALUES ($1, $2, 'ops-group', 'Ops Group')`,
+            [tenantA, groupA],
+          );
           await seedClient.query('COMMIT');
         } finally {
           await seedClient.end();
@@ -302,17 +314,13 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
         await apiClient.query("SELECT set_config('agentdb.scope', 'platform', true)");
 
         await apiClient.query(
-          `INSERT INTO core.agent_groups (tenant_id, group_id, slug, display_name) VALUES ($1, $2, 'ops-group', 'Ops Group')`,
-          [tenantA, groupA],
-        );
-        await apiClient.query(
           `INSERT INTO core.publishers (tenant_id, publisher_id, slug, display_name) VALUES ($1, $2, 'osnova', 'Osnova')`,
           [tenantA, publisherA],
         );
         await apiClient.query(
-          `INSERT INTO core.agent_definitions (tenant_id, definition_id, publisher_id, slug, display_name, queue_name)
-           VALUES ($1, $2, $4, 'worker-v1', 'Worker V1', 'svc.worker.v1'),
-                  ($1, $3, $4, 'worker-v2', 'Worker V2', 'svc.worker.v2')`,
+          `INSERT INTO core.agent_definitions (tenant_id, definition_id, publisher_id, slug, display_name)
+           VALUES ($1, $2, $4, 'worker-v1', 'Worker V1'),
+                  ($1, $3, $4, 'worker-v2', 'Worker V2')`,
           [tenantA, defA, defA2, publisherA],
         );
         await apiClient.query(
@@ -336,16 +344,30 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
           [tenantA, poolA, principalA, workerTokenHash],
         );
         await apiClient.query(
-          `INSERT INTO core.agent_deployments (tenant_id, definition_id, installation_id, pool_id, queue_name)
-           VALUES ($1, $2, $4, $6, 'svc.worker.v1'), ($1, $3, $5, $6, 'svc.worker.v2')`,
+          `INSERT INTO core.agent_deployments (tenant_id, definition_id, installation_id, pool_id)
+           VALUES ($1, $2, $4, $6), ($1, $3, $5, $6)`,
           [tenantA, defA, defA2, instA, instA2, poolA],
         );
-        await apiClient.query(
-          `INSERT INTO core.processing_items (tenant_id, processing_id, definition_id, installation_id, queue_name, external_key)
-           VALUES ($1, $2, $3, $4, 'stale.queue', 'ext-1')`,
-          [tenantA, procA, defA, instA],
-        );
         await apiClient.query('COMMIT');
+
+        // One queue (CONTEXT 3.2): an intake is a core.queue row. The runtime roles have no
+        // direct grant on core.queue, so the migrator seeds the row.
+        const queueSeed = new pg.Client(roleConfig('agentdb_migrator'));
+        await queueSeed.connect();
+        try {
+          await queueSeed.query('BEGIN');
+          // Intake rows are managed rows: only the owner may write them outside the commands.
+          await queueSeed.query('SET LOCAL ROLE agentdb_owner');
+          await queueSeed.query("SELECT set_config('agentdb.scope', 'platform', true)");
+          await queueSeed.query(
+            `INSERT INTO core.queue (tenant_id, item_id, definition_id, installation_id, kind, external_key, payload)
+             VALUES ($1, $2, $3, $4, 'intake', 'ext-1', jsonb_build_object('admittedBy', $5::text))`,
+            [tenantA, procA, defA, instA, principalA],
+          );
+          await queueSeed.query('COMMIT');
+        } finally {
+          await queueSeed.end();
+        }
 
         // Verify GUC RLS tenant isolation as agentdb_api scoped strictly to tenantA.
         await apiClient.query('BEGIN');
@@ -379,12 +401,15 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
         ).rejects.toMatchObject({ code: '42501' });
         await apiClient.query('ROLLBACK TO SAVEPOINT rls_cross');
 
-        // Active-queue handoff resolves live queue 'svc.worker.v2', not stale 'stale.queue'.
-        const handed = await apiClient.query<{ res: { queueName: string; state: string } }>(
-          'SELECT core.cmd_handoff_processing_item($1, $2, $3) AS res',
-          [tenantA, procA, defA2],
-        );
-        expect(handed.rows[0]?.res).toMatchObject({ queueName: 'svc.worker.v2', state: 'queued' });
+        // Handoff resolves the live deployment of the target definition, not the stored route.
+        const handed = await apiClient.query<{
+          res: { definitionId: string; installationId: string; state: string };
+        }>('SELECT core.cmd_handoff_processing_item($1, $2, $3) AS res', [tenantA, procA, defA2]);
+        expect(handed.rows[0]?.res).toMatchObject({
+          definitionId: defA2,
+          installationId: instA2,
+          state: 'ready',
+        });
 
         // Per-item hold & release.
         const held = await apiClient.query<{ res: { state: string; holdReason: string } }>(
@@ -395,13 +420,13 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
           state: 'held',
           holdReason: 'manual verification',
         });
-        const released = await apiClient.query<{ res: { state: string; queueName: string } }>(
+        const released = await apiClient.query<{ res: { state: string; installationId: string } }>(
           'SELECT core.cmd_release_processing_item($1, $2) AS res',
           [tenantA, procA],
         );
         expect(released.rows[0]?.res).toMatchObject({
-          state: 'queued',
-          queueName: 'svc.worker.v2',
+          state: 'ready',
+          installationId: instA2,
         });
 
         // Hierarchical O(1) budget counter reserve, pacing watermark, and hard budget_exceeded cutoff.
