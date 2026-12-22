@@ -1,0 +1,206 @@
+# Operator lifecycle proof on a clean GitHub-hosted virtual machine:
+# install the previous release, put data in, upgrade to the candidate, restart, back up,
+# restore into a fresh installation, and verify data and service health after every step.
+# Uses the repository's own database image (infra/postgres, tagged agentdb-postgres:17).
+name: operator-lifecycle
+
+on:
+  pull_request:
+    branches: [staging]
+    paths:
+      - '.github/workflows/operator-lifecycle.yml'
+      - 'scripts/operator-lifecycle.mjs'
+      - 'scripts/hndb.mjs'
+      - 'scripts/backup-restore.mjs'
+      - 'scripts/bootstrap-operator.mjs'
+      - 'scripts/compose.mjs'
+      - 'infra/**'
+      - 'migrations/**'
+      - 'packages/deployment/**'
+      - 'packages/db-core/**'
+      - 'packages/queue-boundary/**'
+      - 'services/**'
+  workflow_dispatch:
+    inputs:
+      from_ref:
+        description: 'Previous released version to install first (branch, tag or commit)'
+        required: false
+        default: 'main'
+      require_capability_grants:
+        description: 'Fail when core.cmd_grant_capability is missing on the candidate'
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: operator-lifecycle-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lifecycle:
+    name: install-upgrade-restart-backup-restore
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      FROM_REF: ${{ inputs.from_ref || 'main' }}
+      REQUIRE_GRANTS: ${{ inputs.require_capability_grants && '--require' || '' }}
+      LIFECYCLE: ${{ github.workspace }}/lifecycle-state
+      PREV: ${{ github.workspace }}/previous
+      CAND: ${{ github.workspace }}/candidate
+    steps:
+      - name: Check out the candidate
+        uses: actions/checkout@v4
+        with:
+          path: candidate
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check out the previous release
+        uses: actions/checkout@v4
+        with:
+          path: previous
+          ref: ${{ inputs.from_ref || 'main' }}
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.23.0'
+      - name: Build the lifecycle driver and backup tooling from the candidate
+        working-directory: candidate
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
+      - name: Record the two versions
+        run: |
+          mkdir -p "$LIFECYCLE"
+          {
+            echo "previous: $(git -C "$PREV" rev-parse HEAD) (ref $FROM_REF)"
+            echo "candidate: $(git -C "$CAND" rev-parse HEAD)"
+            echo "previous migrations: $(ls "$PREV/migrations/core" | grep -c '\.sql$')"
+            echo "candidate migrations: $(ls "$CAND/migrations/core" | grep -c '\.sql$')"
+            echo "previous Dockerfile for infra/postgres equals candidate: $(cmp -s "$PREV/infra/postgres/Dockerfile" "$CAND/infra/postgres/Dockerfile" && echo yes || echo no)"
+          } | tee "$LIFECYCLE/versions.txt"
+
+      # 1. Install the previous release with the documented operator path.
+      - name: 1. Install the previous release (hndb init and start)
+        run: |
+          set -euo pipefail
+          export AGENTDB_SERVICE_IMAGE=agentdb-service:previous
+          docker build -t agentdb-postgres:17 "$PREV/infra/postgres"
+          docker image inspect agentdb-postgres:17 --format 'postgres image {{.Id}}' | tee "$LIFECYCLE/postgres-image-previous.txt"
+          node "$PREV/scripts/hndb.mjs" init --stable
+          node "$PREV/scripts/hndb.mjs" start --stable
+          node "$PREV/scripts/hndb.mjs" verify --stable
+          node "$CAND/scripts/operator-lifecycle.mjs" ready --stack "$PREV" --state "$LIFECYCLE"
+
+      # 2. Put data in.
+      - name: 2. Seed tenant, principal, membership, case, task and artifact
+        run: |
+          set -euo pipefail
+          node "$CAND/scripts/operator-lifecycle.mjs" seed --stack "$PREV" --state "$LIFECYCLE"
+          node "$CAND/scripts/operator-lifecycle.mjs" grant --stack "$PREV" --state "$LIFECYCLE"
+          node "$CAND/scripts/operator-lifecycle.mjs" snapshot --label 1-previous --stack "$PREV" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
+
+      # 3. Upgrade to the candidate: the runbook sequence in docs/runbooks/operations-lifecycle.md.
+      - name: 3. Upgrade to the candidate (stop, rebuild images, migrator, start, verify)
+        run: |
+          set -euo pipefail
+          export AGENTDB_SERVICE_IMAGE=agentdb-service:candidate
+          cp "$PREV/infra/compose/.env.standalone" "$CAND/infra/compose/.env.standalone"
+          node "$PREV/scripts/hndb.mjs" stop --stable
+          docker build -t agentdb-postgres:17 "$CAND/infra/postgres"
+          docker image inspect agentdb-postgres:17 --format 'postgres image {{.Id}}' | tee "$LIFECYCLE/postgres-image-candidate.txt"
+          docker compose -f "$CAND/infra/compose/standalone.yaml" -f "$CAND/infra/compose/standalone.stable.yaml" \
+            --env-file "$CAND/infra/compose/.env.standalone" build migrator
+          docker compose -f "$CAND/infra/compose/standalone.yaml" -f "$CAND/infra/compose/standalone.stable.yaml" \
+            --env-file "$CAND/infra/compose/.env.standalone" run --rm migrator
+          node "$CAND/scripts/hndb.mjs" start --stable
+          node "$CAND/scripts/hndb.mjs" verify --stable
+          node "$CAND/scripts/operator-lifecycle.mjs" ready --stack "$CAND" --state "$LIFECYCLE"
+          node "$CAND/scripts/operator-lifecycle.mjs" snapshot --label 2-upgraded --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
+          node "$CAND/scripts/operator-lifecycle.mjs" compare --a 1-previous --b 2-upgraded --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
+
+      - name: 3b. Capability grant through the admin route on the candidate
+        run: |
+          set -euo pipefail
+          export AGENTDB_SERVICE_IMAGE=agentdb-service:candidate
+          node "$CAND/scripts/operator-lifecycle.mjs" grant ${REQUIRE_GRANTS} --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
+          node "$CAND/scripts/operator-lifecycle.mjs" snapshot --label 3-granted --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
+
+      # 4. Restart the whole stack; data and health must be unchanged.
+      - name: 4. Restart (stop and start, no volume removal)
+        run: |
+          set -euo pipefail
+          export AGENTDB_SERVICE_IMAGE=agentdb-service:candidate
+          node "$CAND/scripts/hndb.mjs" stop --stable
+          node "$CAND/scripts/hndb.mjs" start --stable
+          node "$CAND/scripts/operator-lifecycle.mjs" ready --stack "$CAND" --state "$LIFECYCLE"
+          node "$CAND/scripts/operator-lifecycle.mjs" snapshot --label 4-restarted --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
+          node "$CAND/scripts/operator-lifecycle.mjs" compare --a 3-granted --b 4-restarted --same-ledger --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
+
+      # 5. Back up: freeze dispatch, dump PostgreSQL and copy artifact bytes with a manifest.
+      - name: 5. Backup (freeze, pg_dump, artifact directory manifest)
+        run: |
+          set -euo pipefail
+          export AGENTDB_SERVICE_IMAGE=agentdb-service:candidate
+          node "$CAND/scripts/operator-lifecycle.mjs" freeze --stack "$CAND" --state "$LIFECYCLE"
+          node "$CAND/scripts/operator-lifecycle.mjs" ready --frozen --stack "$CAND" --state "$LIFECYCLE"
+          node "$CAND/scripts/operator-lifecycle.mjs" snapshot --label 5-frozen --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
+          node "$CAND/scripts/operator-lifecycle.mjs" compare --a 4-restarted --b 5-frozen --same-ledger --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
+          node "$CAND/scripts/operator-lifecycle.mjs" backup --dir "$RUNNER_TEMP/backup" --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
+
+      # 6. Restore into a fresh installation: everything removed, new credentials, empty volumes.
+      - name: 6. Restore into a fresh installation
+        run: |
+          set -euo pipefail
+          export AGENTDB_SERVICE_IMAGE=agentdb-service:candidate
+          node "$CAND/scripts/hndb.mjs" reset --stable --confirm
+          test -z "$(docker volume ls -q --filter name=hndb_)"
+          rm "$CAND/infra/compose/.env.standalone"
+          node "$CAND/scripts/hndb.mjs" init --stable
+          docker compose -f "$CAND/infra/compose/standalone.yaml" -f "$CAND/infra/compose/standalone.stable.yaml" \
+            --env-file "$CAND/infra/compose/.env.standalone" up -d --wait postgres
+          docker compose -f "$CAND/infra/compose/standalone.yaml" -f "$CAND/infra/compose/standalone.stable.yaml" \
+            --env-file "$CAND/infra/compose/.env.standalone" up --no-start
+          node "$CAND/scripts/operator-lifecycle.mjs" restore-prepare --stack "$CAND" --state "$LIFECYCLE"
+          node "$CAND/scripts/operator-lifecycle.mjs" restore --dir "$RUNNER_TEMP/backup" --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
+          # Start frozen, as the backup runbook requires, then verify before unfreezing.
+          AGENTDB_RECOVERY_MODE=freeze node "$CAND/scripts/hndb.mjs" start --stable
+          node "$CAND/scripts/operator-lifecycle.mjs" ready --frozen --stack "$CAND" --state "$LIFECYCLE"
+          node "$CAND/scripts/operator-lifecycle.mjs" snapshot --label 6-restored --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
+          node "$CAND/scripts/operator-lifecycle.mjs" compare --a 5-frozen --b 6-restored --same-ledger --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
+
+      - name: 7. Unfreeze the restored installation and verify service health
+        run: |
+          set -euo pipefail
+          export AGENTDB_SERVICE_IMAGE=agentdb-service:candidate
+          node "$CAND/scripts/operator-lifecycle.mjs" unfreeze --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
+          node "$CAND/scripts/operator-lifecycle.mjs" ready --active --stack "$CAND" --state "$LIFECYCLE"
+          node "$CAND/scripts/hndb.mjs" verify --stable
+          node "$CAND/scripts/operator-lifecycle.mjs" snapshot --label 7-live --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
+          node "$CAND/scripts/operator-lifecycle.mjs" compare --a 6-restored --b 7-live --same-ledger --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo '## Operator lifecycle'
+            echo '```text'
+            cat "$LIFECYCLE/versions.txt" "$LIFECYCLE"/postgres-image-*.txt 2>/dev/null
+            cat "$LIFECYCLE/log.txt" 2>/dev/null
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Stack logs on failure
+        if: failure()
+        run: |
+          docker ps -a
+          for c in $(docker ps -aq); do echo "=== $(docker inspect -f '{{.Name}}' "$c")"; docker logs --tail 80 "$c" 2>&1; done
+      - name: Remove the stack
+        if: always()
+        env:
+          AGENTDB_SERVICE_IMAGE: agentdb-service:candidate
+        run: node "$CAND/scripts/hndb.mjs" reset --stable --confirm
