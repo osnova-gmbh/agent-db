@@ -6,6 +6,7 @@ export default tseslint.config(
       '**/dist/**',
       '**/node_modules/**',
       '.verification/**',
+      '.venv-canonical/**',
       '.factory/**',
       '.factory-spaces/**',
       '.factory-artifacts/**',

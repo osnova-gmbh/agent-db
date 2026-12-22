@@ -49,3 +49,4 @@ scripts/tmp-*.mjs
 
 # Ephemeral certificates from the native PQ transport integration check.
 /.pq-transport-*/
+.venv-canonical/
