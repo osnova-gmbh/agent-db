@@ -66,7 +66,8 @@ const BASELINE_IDENTITIES = [
   '20261223001100__runtime_role_authority_writes',
   '20261223001200__action_approval_governance_gate',
   '20261223001300__human_decision_redrive_guard',
-  '20261223001310__action_queue_delivery',
+  '20261223001500__shared_outbox_queue_commands',
+  '20261223001510__action_queue_delivery',
 ];
 
 // Fix migrations from the security review of the restored functions.
@@ -172,6 +173,7 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       let restoredWorkLoc = 0;
       let securityFixLoc = 0;
       let messagingLoc = 0;
+      let outboxLoc = 0;
       for (const migration of discovered) {
         const sql = await readFile(migration.path, 'utf8');
         const lines = sql.split(/\r?\n/).length;
@@ -213,7 +215,9 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
           actionContextLoc += lines;
         } else if (migration.identity === '20261223001001__messaging_host_commands') {
           messagingLoc += lines;
-        } else if (migration.identity === '20261223001310__action_queue_delivery') {
+        } else if (migration.identity === '20261223001500__shared_outbox_queue_commands') {
+          outboxLoc += lines;
+        } else if (migration.identity === '20261223001510__action_queue_delivery') {
           actionQueueLoc += lines;
         } else {
           predecessorLoc += lines;
@@ -251,6 +255,8 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       expect(securityFixLoc).toBeLessThan(400);
       // The restored message host admission, cancellation, retention and spend commands.
       expect(messagingLoc).toBeLessThan(600);
+      // The shared outbox commands of the message host.
+      expect(outboxLoc).toBeLessThan(300);
 
       // Apply migrations 1..7 first, then upgrade through 8..9.
       const partialFiles: Record<string, string> = {};
@@ -284,7 +290,7 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       });
       expect(ready).toMatchObject({
         compatible: true,
-        currentVersion: '20261223001310',
+        currentVersion: '20261223001510',
         minRequiredVersion: RELEASE_MANIFEST.core.minRequiredVersion,
       });
 

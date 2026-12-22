@@ -24,18 +24,18 @@ const limits = {
 function countingPool(rows: number) {
   let active = 0;
   const stats = { peak: 0, connects: 0 };
-  const bindings = Array.from({ length: rows }, (_, i) => ({
-    task_id: `00000000-0000-0000-0000-${String(i).padStart(12, '0')}`,
-    context_id: 'ctx',
+  const deliveries = Array.from({ length: rows }, (_, i) => ({
     delivery_id: `10000000-0000-0000-0000-${String(i).padStart(12, '0')}`,
+    recipient_id: 'peer',
+    intent: { contextId: 'ctx' },
+    outcome: 'pending',
+    receipt: null,
   }));
   const respond = async (sql: string) => {
     if (sql.includes('count(*)')) return [{ count: String(rows) }];
-    if (sql.includes('FROM core.external_message_bindings WHERE recipient_id=$1 AND ('))
-      return bindings;
-    if (sql.includes('FROM core.message_outbound WHERE delivery_id')) {
+    if (sql.includes('FROM core.message_outbound WHERE recipient_id=$1 AND')) {
       await new Promise((resolve) => setTimeout(resolve, 5));
-      return [{ delivery_id: 'd', recipient_id: 'peer', outcome: 'pending', receipt: null }];
+      return deliveries;
     }
     return [{}];
   };
@@ -75,7 +75,12 @@ describe('external message listing', () => {
     );
     const page = await backend.list(identity, 'peer', 50);
     expect(page.tasks).toHaveLength(50);
-    expect(stats.connects).toBeGreaterThan(1);
+    expect(page.tasks[0]).toMatchObject({
+      taskId: '10000000-0000-0000-0000-000000000000',
+      contextId: 'ctx',
+    });
+    // The page and its projections come from one pooled transaction.
+    expect(stats.connects).toBe(1);
     expect(stats.peak).toBe(1);
   });
 });

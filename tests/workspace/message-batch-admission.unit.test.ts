@@ -215,7 +215,7 @@ describe('cross-caller shared outbox coalescing defaults', () => {
                 })),
               };
             }
-            if (text.includes('INSERT INTO core.message_outbound')) {
+            if (text.includes('core.outbox_admit_pending(')) {
               const tenants = (values?.[0] as string[]) ?? [];
               const principals = (values?.[1] as string[]) ?? [];
               const recipients = (values?.[2] as string[]) ?? [];
