@@ -34,7 +34,7 @@ describe('isolated messaging migration preparation', () => {
       RELEASE_MANIFEST.core.migrations,
     );
     expect(proof.migrations.at(-1).identity).toBe(
-      '20261222000100__capability_grant_administration',
+      '20261223000100__cutover_gate_tenant_purge_and_recovery_freeze',
     );
     execFileSync(process.execPath, ['--check', join(snapshot, 'validate.cjs')]);
   });

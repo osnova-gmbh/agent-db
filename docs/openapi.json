@@ -28570,7 +28570,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "20261222000100__capability_grant_administration"
+            "const": "20261223000100__cutover_gate_tenant_purge_and_recovery_freeze"
           },
           "queueSurface": {
             "type": "string",
@@ -40300,7 +40300,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "20261222000100__capability_grant_administration"
+            "const": "20261223000100__cutover_gate_tenant_purge_and_recovery_freeze"
           },
           "api": {
             "type": "string",
