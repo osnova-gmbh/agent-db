@@ -167,6 +167,8 @@ async function start(name, subnet) {
   const project = 'agentdb-e2e-' + randomBytes(12).toString('hex');
   const adminToken = secret();
   const clientToken = secret();
+  // Four-eyes: a rule change of the trial client takes effect once a second identity approves it.
+  const checkerToken = secret();
   const imageTag = revision.slice(0, 16);
   ensureEnv(false, 'agentdb', {
     path: join(directory, '.env'),
@@ -175,7 +177,12 @@ async function start(name, subnet) {
       AGENTDB_COMPOSE_OWNER: project,
       AGENTDB_CLEANUP_PERMITTED: 'true',
       AGENTDB_TEST_IDENTITY_TOKENS:
-        adminToken + ':agentdb.local:platform-admin,' + clientToken + ':agentdb.local:trial-client',
+        adminToken +
+        ':agentdb.local:platform-admin,' +
+        clientToken +
+        ':agentdb.local:trial-client,' +
+        checkerToken +
+        ':agentdb.local:trial-checker',
       AGENTDB_PG_VOLUME: project + '-pg',
       AGENTDB_ARTIFACT_VOLUME: project + '-artifacts',
       AGENTDB_PG_NETWORK: project + '-network',
@@ -189,6 +196,7 @@ async function start(name, subnet) {
       AGENTDB_SERVICE_IMAGE: 'agentdb-e2e-service:' + imageTag,
       LOCAL_E2E_ADMIN_TOKEN: adminToken,
       LOCAL_E2E_CLIENT_TOKEN: clientToken,
+      LOCAL_E2E_CHECKER_TOKEN: checkerToken,
       LOCAL_E2E_LOOP_KEY: secret(),
     },
   });
@@ -366,13 +374,23 @@ async function publish(session, preparedFile, modelFile) {
       ),
       'principalId',
     );
+  if (!session.env.LOCAL_E2E_CHECKER_TOKEN)
+    throw new Error(
+      'This trial predates the rule approver identity. Reset it and start a new trial name.',
+    );
   const clientPrincipalId = await principal('trial-client', 'user');
+  const checkerPrincipalId = await principal('trial-checker', 'user');
   const agentPrincipalId = await principal('trial-agent', 'agent');
   const workerPrincipalId = await principal('trial-worker', 'service');
   await admin(
     '/memberships',
     { tenantId, principalId: clientPrincipalId, role: 'tenant_admin' },
     'membership',
+  );
+  await admin(
+    '/memberships',
+    { tenantId, principalId: checkerPrincipalId, role: 'member' },
+    'checker-membership',
   );
   const publisherId = id(
     await admin('/publishers', { slug: 'trial', displayName: 'Local trial' }, 'publisher'),
@@ -416,18 +434,24 @@ async function publish(session, preparedFile, modelFile) {
   // denies spend above the cap or off the seeded price version, published over HTTP and bound to
   // the trial agent. The HTTP publish operation validates gate rules (predicate or decision
   // table); `settings.` sets take {kind: settings} values that it does not accept yet. Only a
-  // principal with governance.publish may publish, and no HTTP operation grants that
-  // capability, so the fixture grants it to the trial client on the owned database.
-  await ownerSql(
-    session,
-    // Row security on capability_grants admits the owner only in platform scope.
-    "SELECT set_config('agentdb.scope', 'platform', false);\n" +
-      'INSERT INTO core.capability_grants (tenant_id, principal_id, capability) ' +
-      `SELECT '${tenantId}'::uuid, '${clientPrincipalId}'::uuid, 'governance.publish' ` +
-      'WHERE NOT EXISTS (SELECT 1 FROM core.capability_grants ' +
-      `WHERE tenant_id = '${tenantId}'::uuid AND principal_id = '${clientPrincipalId}'::uuid ` +
-      "AND capability = 'governance.publish' AND revoked_at IS NULL);",
-  );
+  // principal with governance.publish may publish, and the change takes effect only once another
+  // principal with governance.approve approves it (four-eyes). The fixture grants governance.publish
+  // to the trial client and governance.approve to the trial checker on the owned database.
+  const grant = (principalId, capability) =>
+    ownerSql(
+      session,
+      // Row security on capability_grants admits the owner only in platform scope.
+      "SELECT set_config('agentdb.scope', 'platform', false);\n" +
+        'INSERT INTO core.capability_grants (tenant_id, principal_id, capability) ' +
+        `SELECT '${tenantId}'::uuid, '${principalId}'::uuid, '${capability}' ` +
+        'WHERE NOT EXISTS (SELECT 1 FROM core.capability_grants ' +
+        `WHERE tenant_id = '${tenantId}'::uuid AND principal_id = '${principalId}'::uuid ` +
+        `AND capability = '${capability}' AND revoked_at IS NULL);`,
+    );
+  await grant(clientPrincipalId, 'governance.publish');
+  await grant(checkerPrincipalId, 'governance.approve');
+  const checker = (body, key) =>
+    post(apiUrl, '/v1/business-rules/approve', body, session.env.LOCAL_E2E_CHECKER_TOKEN, key, 200);
   const client = (path, body, key, status) =>
     post(apiUrl, path, body, session.env.LOCAL_E2E_CLIENT_TOKEN, key, status);
   const spendSet = await client(
@@ -455,7 +479,9 @@ async function publish(session, preparedFile, modelFile) {
     'spend-cap',
     201,
   );
-  await client(
+  if (spendSet.status === 'pending_approval')
+    await checker({ versionId: spendSet.versionId }, 'spend-cap-approve-' + spendSet.versionId);
+  const spendBinding = await client(
     '/v1/business-rules/bind',
     {
       setKey: 'model-spend.run-cap',
@@ -466,6 +492,11 @@ async function publish(session, preparedFile, modelFile) {
     'spend-cap-bind',
     200,
   );
+  if (spendBinding.approval === 'pending_approval')
+    await checker(
+      { bindingId: spendBinding.bindingId },
+      'spend-cap-bind-approve-' + spendBinding.bindingId,
+    );
   if (session.env.AGENTDB_WORKER_PRINCIPAL_ID !== workerPrincipalId) {
     const updated = readFileSync(session.path, 'utf8').replace(
       /^AGENTDB_WORKER_PRINCIPAL_ID=.*$/m,
