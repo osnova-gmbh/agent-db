@@ -554,10 +554,17 @@ async function main() {
     case 'ready':
       await waitReady(
         'api',
-        API_PROBE,
+        'standalone-api',
+        8081,
         flag('frozen') ? { frozen: true } : flag('active') ? { frozen: false } : {},
       );
-      await waitReady('coordinator', COORD_PROBE);
+      await waitReady('coordinator', 'standalone-coordinator', 8083);
+      {
+        // The product port also serves /ready and is reachable from the host.
+        const res = await http('GET', '/ready');
+        log(`ready api product port (host ${API}): ${res.status} ${res.buffer.toString('utf8')}`);
+        if (res.status !== 200) fail('api product-port /ready is not 200');
+      }
       return undefined;
     case 'snapshot':
       return snapshot(option('label'));
