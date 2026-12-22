@@ -2,6 +2,7 @@ import type {
   AgentDbId,
   ArtifactDescriptor,
   CompleteAttemptRequest,
+  ParkAttemptRequest,
   RequestIdentity,
 } from '@agentdb/contracts';
 
@@ -297,6 +298,13 @@ export interface ApiRequestUnitOfWorkPort {
     identity: RequestIdentity,
     attemptId: string,
     input: CompleteAttemptRequest,
+    idempotencyKey: string,
+  ): Promise<unknown>;
+  /** The committed receipt of a park whose response was lost; throws on a reused key. */
+  readParkReceipt?(
+    identity: RequestIdentity,
+    attemptId: string,
+    input: ParkAttemptRequest,
     idempotencyKey: string,
   ): Promise<unknown>;
   run<T>(identity: RequestIdentity, work: (scope: ApiRequestScope) => Promise<T>): Promise<T>;

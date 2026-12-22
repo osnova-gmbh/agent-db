@@ -8,6 +8,7 @@ import type {
   TelemetryPort,
 } from '@agentdb/application';
 import { readCompletionReceipt } from './queue-delivery/completion-receipt.js';
+import { readParkReceipt } from './queue-delivery/park-receipt.js';
 import { checkoutTimed } from './request-timing.js';
 import { createCommandPort, createQueryPort } from './commands/dispatch.js';
 import type { Wave2CommandOptions } from './commands/wave2-http.js';
@@ -142,6 +143,14 @@ export function createApiRequestUnitOfWork(
         pool,
         identity,
         ({ client }) => readCompletionReceipt(client, identity, attemptId, input, key),
+        options,
+      );
+    },
+    readParkReceipt(identity, attemptId, input, key) {
+      return readOnlyUnitOfWork(
+        pool,
+        identity,
+        ({ client }) => readParkReceipt(client, identity, attemptId, input, key),
         options,
       );
     },
