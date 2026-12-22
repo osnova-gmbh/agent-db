@@ -66,6 +66,28 @@ describe('staging and batch promotion checks', () => {
     );
   });
 
+  it('checks the core function inventory whenever its inputs change', () => {
+    const inventory = 'tests/workspace/core-functions.contract.test.ts';
+    const focused = 'tests/workspace/queue-delivery.unit.test.ts';
+    for (const path of [
+      'migrations/core/20261223001300__human_decision_redrive_guard.sql',
+      'scripts/core-function-inventory.mjs',
+      'docs/db/core-function-inventory.txt',
+    ])
+      expect(selection([path], [])).toContain(inventory);
+    for (const path of [
+      'packages/database/src/queue-delivery/mutate.ts',
+      'services/coordinator/src/main.ts',
+    ])
+      expect(selection([path], [focused])).toEqual([inventory, focused]);
+    // The inventory check is not a focused regression for product code.
+    expect(() => selection(['packages/database/src/queue-delivery/mutate.ts'], [])).toThrow(
+      /focused regression/,
+    );
+    expect(selection(['packages/contracts/src/catalog.ts'], [focused])).not.toContain(inventory);
+    expect(selection(['README.md'], [])).toEqual([]);
+  });
+
   it('limits deployment modules without losing mixed PR coverage', async () => {
     const deployment = ['install', 'initialize', 'registry', 'session'].map(
       (name) => `packages/deployment/src/modules/${name}.ts`,
