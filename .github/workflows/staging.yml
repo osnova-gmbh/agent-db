@@ -40,3 +40,18 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
         run: pnpm check:staging "$BASE_SHA"
+      - run: pnpm build
+      - name: Check append-only migrations against the base
+        env:
+          # PR: base commit. Merge queue: queue base. Push: the previous tip.
+          # A new branch or manual run has no usable "before" (empty or all
+          # zeros); fall back to the first parent of the checked-out commit.
+          # If none exists the script exits 2 (inconclusive) and the job fails
+          # rather than passing unchecked.
+          MIGRATION_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          if [ -z "$MIGRATION_BASE" ] || [[ "$MIGRATION_BASE" =~ ^0+$ ]]; then
+            MIGRATION_BASE="$(git rev-parse --verify HEAD^1)"
+          fi
+          node --test scripts/check-migration-history.test.mjs
+          node scripts/check-migration-history.mjs "$MIGRATION_BASE"

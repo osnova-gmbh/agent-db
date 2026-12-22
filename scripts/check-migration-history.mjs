@@ -17,6 +17,15 @@ const git = (...args) =>
 
 class InvalidHistory extends Error {}
 
+// Core migrations use UTC timestamps. Module streams keep their own zero-padded
+// sequence (NNNNNN__slug.sql); each stream is compared only against itself.
+function migrationVersion(stream, filename) {
+  if (stream === 'migrations/core') return parseMigrationFilename(filename).version;
+  const match = /^(\d{6})__[a-z][a-z0-9]*(?:_[a-z0-9]+)*\.sql$/.exec(filename);
+  if (!match) throw new InvalidHistory('migration_invalid_filename');
+  return match[1];
+}
+
 function inventory(commit) {
   const streams = new Map();
   const tree = git('ls-tree', '-rz', commit, '--', 'migrations/core', 'modules');
@@ -34,7 +43,7 @@ function inventory(commit) {
     }
     let version;
     try {
-      version = parseMigrationFilename(filename).version;
+      version = migrationVersion(stream, filename);
     } catch {
       throw new InvalidHistory('migration_invalid_filename');
     }
