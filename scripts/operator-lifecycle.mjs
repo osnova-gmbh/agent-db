@@ -561,7 +561,33 @@ async function restore() {
   );
 }
 
+function functionInstalled(name) {
+  const [schema, proc] = name.split('.');
+  return (
+    psql(
+      `SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = '${schema}' AND p.proname = '${proc}'`,
+    ) !== '0'
+  );
+}
+
+// The documented unfreeze is POST /v1/admin/recovery/unfreeze (core.cmd_recovery_unfreeze). When the
+// database lacks that function the operator-level fallback used by the repository's own restore
+// test is applied and reported; --require turns the missing function into a failure.
 async function unfreeze() {
+  if (!functionInstalled('core.cmd_recovery_unfreeze')) {
+    const message =
+      'core.cmd_recovery_unfreeze is NOT installed: the documented unfreeze route cannot work; applying the SQL fallback from the restore test';
+    process.stdout.write(`::warning title=recovery unfreeze function missing::${message}\n`);
+    log(`MISSING ${message}`);
+    if (flag('require')) fail(message);
+    psql(
+      `UPDATE core.recovery_state SET mode = 'active', reason = 'operator lifecycle restore verified', updated_at = clock_timestamp() WHERE state_key = 'singleton'`,
+    );
+    log(
+      `recovery mode: ${psql(`SELECT mode FROM core.recovery_state WHERE state_key = 'singleton'`)}`,
+    );
+    return;
+  }
   const res = await http('POST', '/v1/admin/recovery/unfreeze', {
     token: 'platform-admin',
     key: `unfreeze-${randomUUID()}`,

@@ -179,7 +179,7 @@ jobs:
         run: |
           set -euo pipefail
           export AGENTDB_SERVICE_IMAGE=agentdb-service:candidate
-          node "$CAND/scripts/operator-lifecycle.mjs" unfreeze --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
+          node "$CAND/scripts/operator-lifecycle.mjs" unfreeze ${REQUIRE_GRANTS} --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
           node "$CAND/scripts/operator-lifecycle.mjs" ready --active --stack "$CAND" --state "$LIFECYCLE"
           node "$CAND/scripts/hndb.mjs" verify --stable
           node "$CAND/scripts/operator-lifecycle.mjs" snapshot --label 7-live --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
@@ -188,7 +188,7 @@ jobs:
       - name: 8. Database functions that service code calls (reported, mandatory with the dispatch input)
         run: |
           set -euo pipefail
-          for fn in core.cmd_grant_capability core.enter_recovery_freeze; do
+          for fn in core.cmd_grant_capability core.enter_recovery_freeze core.cmd_recovery_unfreeze; do
             node "$CAND/scripts/operator-lifecycle.mjs" probe-function --name "$fn" ${REQUIRE_GRANTS} --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
           done
 
