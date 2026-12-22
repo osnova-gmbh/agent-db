@@ -234,6 +234,9 @@ export function createApiRequestUnitOfWork(
             execute: async (command) => {
               const commandResult = await commandPort.execute(command);
               dispatchesCreated += countCreatedDispatches(commandResult);
+              // An action transition records its pg-boss job (or retires a review job)
+              // in this transaction; bind it before commit.
+              if (command.name.startsWith('actions.')) dispatchesCreated += 1;
               return commandResult;
             },
           },

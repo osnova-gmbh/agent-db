@@ -487,7 +487,7 @@ describe('PG17 live trial path (T1444)', () => {
           inlineUtf8: '{"contextVersion":1,"items":[]}',
         });
         expect(claim.release.schemaSurface).toBe(
-          '20261223000901__actions_context_and_provider_dispatch',
+          '20261223001000__action_queue_delivery',
         );
         expect(claim.modelSpend).toMatchObject({
           settingsVersionId: null,

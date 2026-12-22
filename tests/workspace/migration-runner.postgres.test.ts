@@ -61,6 +61,7 @@ const BASELINE_IDENTITIES = [
   '20261223000700__mailbox_queue_delivery',
   '20261223000900__queue_and_dispatch_plumbing',
   '20261223000901__actions_context_and_provider_dispatch',
+  '20261223001000__action_queue_delivery',
 ];
 
 afterEach(async () => {
@@ -147,6 +148,7 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       let approvedModuleLoc = 0;
       let spendLoc = 0;
       let deliveryLoc = 0;
+      let actionQueueLoc = 0;
       let actionContextLoc = 0;
       let capabilityLoc = 0;
       let restoredCommandLoc = 0;
@@ -190,6 +192,8 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
           mailboxLoc += lines;
         } else if (migration.identity === '20261223000901__actions_context_and_provider_dispatch') {
           actionContextLoc += lines;
+        } else if (migration.identity === '20261223001000__action_queue_delivery') {
+          actionQueueLoc += lines;
         } else {
           predecessorLoc += lines;
         }
@@ -201,6 +205,8 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       expect(approvedModuleLoc).toBeLessThan(300);
       expect(spendLoc).toBeLessThan(900);
       expect(predecessorLoc + approvedModuleLoc + spendLoc + deliveryLoc).toBeLessThanOrEqual(8000);
+      // The action queue producer and delivery restoration has its own bound.
+      expect(actionQueueLoc).toBeLessThan(900);
       // The action, context manifest and provider dispatch restoration has its own bound.
       expect(actionContextLoc).toBeLessThan(1_100);
       // The restored capability administration is bounded on its own.
@@ -251,7 +257,7 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       });
       expect(ready).toMatchObject({
         compatible: true,
-        currentVersion: '20261223000901',
+        currentVersion: '20261223001000',
         minRequiredVersion: RELEASE_MANIFEST.core.minRequiredVersion,
       });
 

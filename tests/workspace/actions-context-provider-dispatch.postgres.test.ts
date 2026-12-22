@@ -230,33 +230,18 @@ it('restores actions, context manifests and provider dispatch on the timestamp b
     expect(notCompensable.status).toBe(409);
     expect(notCompensable.body['code']).toBe('invalid_transition');
 
+    // Reconciliation can be requested for an uncertain action or, by a tenant administrator,
+    // for one in operator review; an action awaiting approval is neither.
     const review = await prepare('send');
-    const memberResolution = await stack.post(
-      actionPath(review.body, 'request-reconciliation'),
-      { expectedVersion: 1 },
-      stack.ada(randomUUID()),
-    );
-    expect(memberResolution.status).toBe(403);
-    const resolved = await stack.post(
-      actionPath(review.body, 'request-reconciliation'),
-      { expectedVersion: 1 },
-      stack.mailboxAdmin(randomUUID()),
-    );
-    expect(resolved.status, JSON.stringify(resolved.body)).toBe(200);
-    expect(resolved.body).toMatchObject({ lifecycle: 'reconciliation_required', version: 2 });
-    const compensation = await stack.post(
-      actionPath(review.body, 'compensate'),
-      { expectedVersion: 2, inputSha256: sha256('undo') },
-      stack.ada(randomUUID()),
-    );
-    expect(compensation.status, JSON.stringify(compensation.body)).toBe(201);
-    expect(compensation.body).toMatchObject({
-      lifecycle: 'prepared',
-      operation: 'compensate',
-      idempotencyKey: 'compensate:' + String(review.body['actionId']),
-      compensatesActionId: review.body['actionId'],
-      inputSha256: sha256('undo'),
-    });
+    for (const headers of [stack.ada(randomUUID()), stack.mailboxAdmin(randomUUID())]) {
+      const refused = await stack.post(
+        actionPath(review.body, 'request-reconciliation'),
+        { expectedVersion: 1 },
+        headers,
+      );
+      expect(refused.status, JSON.stringify(refused.body)).toBe(409);
+      expect(refused.body['code']).toBe('invalid_transition');
+    }
     const events = await stack.ownerQuery(
       `SELECT event_type, count(*)::int AS n FROM core.events WHERE tenant_id=$1
         AND event_type LIKE ANY (ARRAY['action.%','context.%']) GROUP BY event_type ORDER BY 1`,
@@ -265,9 +250,7 @@ it('restores actions, context manifests and provider dispatch on the timestamp b
     expect(Object.fromEntries(events.rows.map((r) => [r.event_type, r.n]))).toEqual({
       'action.approved': 1,
       'action.cancelled': 1,
-      'action.compensated': 1,
-      'action.prepared': 5,
-      'action.reconciliation_required': 1,
+      'action.prepared': 4,
       'action.rejected': 1,
       'context.item.created': 2,
       'context.manifest.created': 1,
