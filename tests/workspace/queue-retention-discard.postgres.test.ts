@@ -351,6 +351,15 @@ describe('queue retention and the operator discard (M1)', () => {
           ).rows[0]?.['discarded_at'];
         expect(await discardedAt(forged)).toBeNull();
         expect(await discardedAt(discarded)).not.toBeNull();
+        // The sweep runs as the owner without a temporary relation the caller could shadow.
+        const fn = await owner(
+          `SELECT proconfig, prosrc ~* '\\mtemp\\M' AS uses_temp FROM pg_proc
+            WHERE oid = 'core.sweep_queue_retention(integer,interval)'::regprocedure`,
+        );
+        expect(fn.rows[0]).toEqual({
+          proconfig: ['search_path=pg_catalog, pg_temp'],
+          uses_temp: false,
+        });
         // Inside the window nothing goes.
         expect(await sweep('sweep_queue_retention', [1000, '7 days'])).toBe(0);
         // Past the window: only the operator-discarded row is deleted.
