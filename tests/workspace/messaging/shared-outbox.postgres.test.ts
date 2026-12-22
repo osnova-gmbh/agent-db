@@ -68,6 +68,7 @@ describe('shared cross-caller outbox messaging and 15-minute pg-boss retention (
   const env = isolatedEnv();
   let apiPool: pg.Pool;
   let queueApiPool: pg.Pool;
+  let outboxPool: pg.Pool;
   let tenantA: string;
   let tenantB: string;
   let callers: RequestIdentity[];
@@ -112,6 +113,8 @@ describe('shared cross-caller outbox messaging and 15-minute pg-boss retention (
 
     apiPool = makePool('agentdb_api', 24);
     queueApiPool = makePool('agentdb_queue_api', 8);
+    // The message host's role: the outbox writes only through its core.outbox_* commands.
+    outboxPool = makePool('agentdb_queue_api', 24);
 
     // Seed two tenants and 50 distinct caller principals + 1 delivery worker principal.
     // The runtime roles cannot write tenants or principals directly; the migrator seeds them.
@@ -147,6 +150,20 @@ describe('shared cross-caller outbox messaging and 15-minute pg-boss retention (
         requestId: randomUUID(),
         correlationId: randomUUID(),
       }));
+      // Every caller is an active member holding the recipient's send and read grants, which
+      // outbox admission requires of each caller in the batch.
+      await seed.query(
+        `INSERT INTO core.memberships (tenant_id, principal_id, role_name)
+         SELECT t, p, 'member' FROM unnest($1::uuid[], $2::uuid[]) AS c(t, p)`,
+        [callers.map((c) => c.tenantId), callers.map((c) => c.principalId)],
+      );
+      await seed.query(
+        `INSERT INTO core.capability_grants (tenant_id, principal_id, capability, scope)
+         SELECT t, p, a, '{"recipientId":"partner-peer"}'::jsonb
+         FROM unnest($1::uuid[], $2::uuid[]) AS c(t, p)
+         CROSS JOIN unnest(ARRAY['messages.send', 'messages.read']) AS a`,
+        [callers.map((c) => c.tenantId), callers.map((c) => c.principalId)],
+      );
       await seed.query('COMMIT');
     } catch (error) {
       await seed.query('ROLLBACK').catch(() => undefined);
@@ -160,6 +177,7 @@ describe('shared cross-caller outbox messaging and 15-minute pg-boss retention (
   afterAll(async () => {
     await apiPool?.end().catch(() => undefined);
     await queueApiPool?.end().catch(() => undefined);
+    await outboxPool?.end().catch(() => undefined);
     await composeReset({ paths, env }).catch(() => undefined);
   }, 120_000);
 
@@ -169,7 +187,7 @@ describe('shared cross-caller outbox messaging and 15-minute pg-boss retention (
 
     // Instrument pool queries without changing PostgreSQL execution (wrap each pooled client once).
     const instrumentedClients = new WeakSet<object>();
-    const instrumentedPool = new Proxy(apiPool, {
+    const instrumentedPool = new Proxy(outboxPool, {
       get(target, prop, receiver) {
         if (prop === 'connect') {
           return async () => {
@@ -192,7 +210,7 @@ describe('shared cross-caller outbox messaging and 15-minute pg-boss retention (
                       ? ((first as { values?: unknown[] }).values ?? undefined)
                       : undefined;
                 observedSql.push(text);
-                if (text.includes('INSERT INTO core.message_outbound')) {
+                if (text.includes('core.outbox_admit_pending(')) {
                   const tenants = Array.isArray(values?.[0]) ? values[0] : [];
                   insertBatchSizes.push(tenants.length);
                 }
