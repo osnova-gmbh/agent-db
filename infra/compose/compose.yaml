@@ -46,7 +46,7 @@ services:
     volumes:
       - agentdb_pg_data:/var/lib/postgresql/data
     networks:
-      - agentdb_local
+      - agentdb-local
     healthcheck:
       # The temporary init server is socket-only; wait for the final TCP server.
       test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB']
@@ -65,7 +65,7 @@ volumes:
       <<: *agentdb-labels
 
 networks:
-  agentdb_local:
+  agentdb-local:
     name: ${AGENTDB_PG_NETWORK:?start it with node scripts/compose.mjs}
     driver: bridge
     labels:

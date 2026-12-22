@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { ROLE_CANARY_ENV } from '../../packages/db-core/src/index.ts';
 import { beginRequest } from '../../packages/database/src/index.ts';
-import { composePaths } from '../../scripts/compose.mjs';
+import { composePaths, testFixtureNames } from '../../scripts/compose.mjs';
 import { fileURLToPath } from 'node:url';
 
 export const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -20,10 +20,8 @@ export const TENANT_AUDIT = 'ffffffff-ffff-4fff-8fff-ffffffffffff';
 export const env = {
   ...process.env,
   [ROLE_CANARY_ENV]: CANARY,
-  AGENTDB_COMPOSE_PROJECT: 'agentdb-ws1-case-task-producers',
+  ...testFixtureNames('ws1-case-task-producers', 'fixed'),
   POSTGRES_HOST_PORT: String(port),
-  AGENTDB_PG_VOLUME: 'agentdb_ws1_case_task_producers_pg',
-  AGENTDB_PG_NETWORK: 'agentdb_ws1_case_task_producers_net',
 };
 
 export const INTERNAL_ATTRIBUTION_HELPERS = [

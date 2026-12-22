@@ -44,10 +44,11 @@ import {
   composePaths,
   composeQuery,
   composeReset,
-  dockerBin,
-  readComposeEnv,
   composeStopService,
   composeUp,
+  dockerBin,
+  fixtureNames,
+  readComposeEnv,
   runCommand,
 } from '../../scripts/compose.mjs';
 import type { TelemetryPort } from '../../packages/application/src/index.ts';
@@ -188,10 +189,8 @@ export async function startQueryWaitStack(options: {
       ? { AGENTDB_TEST_COMPOSE_OVERRIDE_FILE: '' }
       : {}),
     [ROLE_CANARY_ENV]: canary,
-    AGENTDB_COMPOSE_PROJECT: options.project,
+    ...fixtureNames(options.project),
     POSTGRES_HOST_PORT: String(options.port),
-    AGENTDB_PG_VOLUME: `${options.project}_pg`,
-    AGENTDB_PG_NETWORK: `${options.project}_net`,
     AGENTDB_WORKER_CREDENTIAL: 'worker-secret',
     AGENTDB_PROVIDER_CALLBACK_SECRET: 'callback-secret',
   };

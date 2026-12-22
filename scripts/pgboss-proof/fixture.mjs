@@ -23,8 +23,8 @@ async function freePort() {
 async function writeProofFiles(basePaths, paths, port, postgresPassword) {
   const source = await readFile(basePaths.composeFile, 'utf8');
   const withoutOwnNetwork = source
-    .replace(/\n    networks:\s*\n      - agentdb_local/, '\n    network_mode: bridge')
-    .replace(/\nnetworks:\s*\n  agentdb_local:[\s\S]*$/, '\n');
+    .replace(/\n    networks:\s*\n      - agentdb-local/, '\n    network_mode: bridge')
+    .replace(/\nnetworks:\s*\n  agentdb-local:[\s\S]*$/, '\n');
   assert.notEqual(withoutOwnNetwork, source);
   assert.match(withoutOwnNetwork, /network_mode: bridge/);
   assert.doesNotMatch(withoutOwnNetwork, /\nnetworks:\s*\n/);

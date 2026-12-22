@@ -1,6 +1,12 @@
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { composePaths, composeQuery, composeReset, composeUp } from '../../scripts/compose.mjs';
+import {
+  composePaths,
+  composeQuery,
+  composeReset,
+  composeUp,
+  testFixtureNames,
+} from '../../scripts/compose.mjs';
 import {
   EXACT_ROLE_NAMES,
   FORBIDDEN_ROLE_ALIASES,
@@ -20,10 +26,8 @@ function isolatedEnv() {
   return {
     ...process.env,
     [ROLE_CANARY_ENV]: CANARY,
-    AGENTDB_COMPOSE_PROJECT: 'agentdb-s2-roles',
+    ...testFixtureNames('s2-roles', 'fixed'),
     POSTGRES_HOST_PORT: '55434',
-    AGENTDB_PG_VOLUME: 'agentdb_s2_roles_pg',
-    AGENTDB_PG_NETWORK: 'agentdb_s2_roles_net',
   };
 }
 

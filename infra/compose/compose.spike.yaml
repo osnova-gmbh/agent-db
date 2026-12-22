@@ -19,8 +19,8 @@ services:
   postgres:
     image: postgres@sha256:e38411452a464af89e5adadb8d223bf53b898d47d6ef918b2d58c08707350449
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-agentdb_local}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-replace-me-local-only}
+      POSTGRES_USER: ${POSTGRES_USER:?start it with node scripts/pgboss-spike.mjs}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?start it with node scripts/pgboss-spike.mjs}
       POSTGRES_DB: ${POSTGRES_DB:?start it with node scripts/pgboss-spike.mjs}
       POSTGRES_INITDB_ARGS: '--encoding=UTF8 --locale=C.UTF-8'
       LANG: C.UTF-8
@@ -40,11 +40,11 @@ services:
       - -c
       - max_connections=100
     ports:
-      - '127.0.0.1:${POSTGRES_HOST_PORT:-55433}:5432'
+      - '127.0.0.1:${POSTGRES_HOST_PORT:?start it with node scripts/pgboss-spike.mjs}:5432'
     volumes:
       - agentdb_pg_data:/var/lib/postgresql/data
     networks:
-      - agentdb_local
+      - agentdb-local
     healthcheck:
       # The temporary init server is socket-only; wait for the final TCP server.
       test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB']
@@ -63,7 +63,7 @@ volumes:
       <<: *agentdb-labels
 
 networks:
-  agentdb_local:
+  agentdb-local:
     name: ${AGENTDB_PG_NETWORK:?start it with node scripts/pgboss-spike.mjs}
     driver: bridge
     labels:

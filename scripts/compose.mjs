@@ -6,6 +6,7 @@ import {
   namedStackName,
   resolveStackNames,
   stackLabels,
+  testStackName,
 } from '../packages/deployment/src/docker/naming.ts';
 
 export const PREFLIGHT_ERROR = 'Docker is required for AgentDb Compose.';
@@ -134,6 +135,21 @@ export function fixtureEnvironment(env = process.env, paths = composePaths()) {
     AGENTDB_PG_NETWORK: network || derived.AGENTDB_NETWORK,
     POSTGRES_DB: env.POSTGRES_DB || values.POSTGRES_DB || 'agentdb',
   };
+}
+
+/** The fixture's project, volume and network for one stack name, from the naming module. */
+export function fixtureNames(project) {
+  const { derived } = resolveStackNames({ AGENTDB_STACK: project });
+  return {
+    AGENTDB_COMPOSE_PROJECT: project,
+    AGENTDB_PG_VOLUME: derived.AGENTDB_DB_VOLUME,
+    AGENTDB_PG_NETWORK: derived.AGENTDB_NETWORK,
+  };
+}
+
+/** Fixture names of a test suite: agentdb-test-<suite>-<id>, -db and -network. */
+export function testFixtureNames(suite, id) {
+  return fixtureNames(testStackName(suite, id));
 }
 
 /** Compose arguments for the fixture; `env` must come from fixtureEnvironment. */

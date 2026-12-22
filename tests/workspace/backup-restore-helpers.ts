@@ -27,7 +27,13 @@ import { createCoordinator } from '../../services/coordinator/src/main.ts';
 import { createPgBossAdapters } from '../../packages/queue-pgboss/src/index.ts';
 import { createAdminHttpServer } from '../../services/api/src/main.ts';
 import { createIntegrationTestAuthPorts } from './test-auth-helpers.ts';
-import { composePaths, composeQuery, composeUp, composeReset } from '../../scripts/compose.mjs';
+import {
+  composePaths,
+  composeQuery,
+  composeReset,
+  composeUp,
+  fixtureNames,
+} from '../../scripts/compose.mjs';
 import {
   reapplySecurityCatalog,
   restoreArtifactDirectory,
@@ -107,10 +113,8 @@ export async function startRestoredStack(options: {
   const env = {
     ...process.env,
     [ROLE_CANARY_ENV]: canary,
-    AGENTDB_COMPOSE_PROJECT: options.project,
+    ...fixtureNames(options.project),
     POSTGRES_HOST_PORT: String(options.port),
-    AGENTDB_PG_VOLUME: `${options.project}_pg`,
-    AGENTDB_PG_NETWORK: `${options.project}_net`,
     AGENTDB_WORKER_CREDENTIAL: 'worker-secret',
     AGENTDB_PROVIDER_CALLBACK_SECRET: 'callback-secret',
     AGENTDB_PASSWORD_agentdb_api: apiPassword,

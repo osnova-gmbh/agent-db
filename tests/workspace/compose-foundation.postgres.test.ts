@@ -4,15 +4,16 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-  PREFLIGHT_ERROR,
   composeConfig,
   composePaths,
   composeQuery,
   composeReset,
   composeUp,
   fixtureEnvironment,
+  PREFLIGHT_ERROR,
   preflightDocker,
   runCommand,
+  testFixtureNames,
 } from '../../scripts/compose.mjs';
 import { composeEnvironment, envExample } from '../../scripts/agentdb.mjs';
 import { checkToolchainVersions } from '../../scripts/check-toolchain-versions.mjs';
@@ -197,16 +198,12 @@ describe('compose lifecycle', () => {
     const suffix = `${process.pid}-${Date.now()}`;
     const firstEnv = {
       ...process.env,
-      AGENTDB_COMPOSE_PROJECT: `agentdb-pg17-first-${suffix}`,
-      AGENTDB_PG_VOLUME: `agentdb_pg17_first_${suffix}`,
-      AGENTDB_PG_NETWORK: `agentdb_pg17_first_${suffix}`,
+      ...testFixtureNames('pg17-first', suffix),
       POSTGRES_HOST_PORT: '55522',
     };
     const secondEnv = {
       ...firstEnv,
-      AGENTDB_COMPOSE_PROJECT: `agentdb-pg17-second-${suffix}`,
-      AGENTDB_PG_VOLUME: `agentdb_pg17_second_${suffix}`,
-      AGENTDB_PG_NETWORK: `agentdb_pg17_second_${suffix}`,
+      ...testFixtureNames('pg17-second', suffix),
       POSTGRES_HOST_PORT: '55523',
     };
     await composeReset({ paths, env: firstEnv }).catch(() => undefined);

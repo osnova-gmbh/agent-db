@@ -2,7 +2,13 @@ import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { describe, expect, it } from 'vitest';
 import { RELEASE_MANIFEST } from '../../packages/platform-runtime/src/release-manifest.ts';
-import { composePaths, composeQuery, composeReset, composeUp } from '../../scripts/compose.mjs';
+import {
+  composePaths,
+  composeQuery,
+  composeReset,
+  composeUp,
+  testFixtureNames,
+} from '../../scripts/compose.mjs';
 import {
   ROLE_CANARY_ENV,
   assertSecurityInvariants,
@@ -27,10 +33,8 @@ function isolatedEnv() {
   return {
     ...process.env,
     [ROLE_CANARY_ENV]: CANARY,
-    AGENTDB_COMPOSE_PROJECT: 'agentdb-s2-queue',
+    ...testFixtureNames('s2-queue', 'fixed'),
     POSTGRES_HOST_PORT: String(PORT),
-    AGENTDB_PG_VOLUME: 'agentdb_s2_queue_pg',
-    AGENTDB_PG_NETWORK: 'agentdb_s2_queue_net',
   };
 }
 

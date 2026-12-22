@@ -6,7 +6,14 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { afterEach, describe, expect, it } from 'vitest';
-import { composePaths, composeQuery, composeReset, composeUp } from '../../scripts/compose.mjs';
+import {
+  composePaths,
+  composeQuery,
+  composeReset,
+  composeUp,
+  fixtureNames,
+  testFixtureNames,
+} from '../../scripts/compose.mjs';
 import {
   ROLE_CANARY_ENV,
   provisionRoleStatements,
@@ -100,13 +107,18 @@ afterEach(async () => {
 });
 
 function isolatedEnv() {
+  const project = process.env['AGENTDB_MIGRATION_TEST_PROJECT'];
+  const names = project ? fixtureNames(project) : testFixtureNames('s2-runner', 'fixed');
+  const runnerNames = {
+    ...names,
+    AGENTDB_PG_VOLUME: process.env['AGENTDB_MIGRATION_TEST_VOLUME'] ?? names.AGENTDB_PG_VOLUME,
+    AGENTDB_PG_NETWORK: process.env['AGENTDB_MIGRATION_TEST_NETWORK'] ?? names.AGENTDB_PG_NETWORK,
+  };
   return {
     ...process.env,
     [ROLE_CANARY_ENV]: CANARY,
-    AGENTDB_COMPOSE_PROJECT: process.env['AGENTDB_MIGRATION_TEST_PROJECT'] ?? 'agentdb-s2-runner',
+    ...runnerNames,
     POSTGRES_HOST_PORT: testPort,
-    AGENTDB_PG_VOLUME: process.env['AGENTDB_MIGRATION_TEST_VOLUME'] ?? 'agentdb_s2_runner_pg',
-    AGENTDB_PG_NETWORK: process.env['AGENTDB_MIGRATION_TEST_NETWORK'] ?? 'agentdb_s2_runner_net',
   };
 }
 

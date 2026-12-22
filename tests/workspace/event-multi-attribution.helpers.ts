@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { ROLE_CANARY_ENV } from '../../packages/db-core/src/index.ts';
 import { beginRequest } from '../../packages/database/src/index.ts';
-import { composePaths } from '../../scripts/compose.mjs';
+import { composePaths, testFixtureNames } from '../../scripts/compose.mjs';
 import { fileURLToPath } from 'node:url';
 
 export const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -28,10 +28,8 @@ export const OTHER_STREAM_KEY = `case:${OTHER_OBJECT}`;
 export const env = {
   ...process.env,
   [ROLE_CANARY_ENV]: CANARY,
-  AGENTDB_COMPOSE_PROJECT: 'agentdb-event-multi-attr',
+  ...testFixtureNames('event-multi-attr', 'fixed'),
   POSTGRES_HOST_PORT: String(port),
-  AGENTDB_PG_VOLUME: 'agentdb_event_multi_pg',
-  AGENTDB_PG_NETWORK: 'agentdb_event_multi_net',
 };
 
 export function apiClient(): pg.Client {

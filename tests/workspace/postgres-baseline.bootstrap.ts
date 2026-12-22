@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:net';
 import { fileURLToPath } from 'node:url';
-import { composePaths, composeReset, composeUp } from '../../scripts/compose.mjs';
+import { composePaths, composeReset, composeUp, fixtureNames } from '../../scripts/compose.mjs';
 import {
   databaseHardenStatements,
   provisionRoleStatements,
@@ -43,9 +43,7 @@ export function pilotComposeEnv(baseline: PostgresBaseline): NodeJS.ProcessEnv {
   return {
     ...process.env,
     AGENTDB_TEST_COMPOSE_OVERRIDE_FILE: process.env['AGENTDB_TEST_COMPOSE_OVERRIDE_FILE'] ?? '',
-    AGENTDB_COMPOSE_PROJECT: baseline.project,
-    AGENTDB_PG_VOLUME: `${baseline.project}_pg`,
-    AGENTDB_PG_NETWORK: `${baseline.project}_net`,
+    ...fixtureNames(baseline.project),
     POSTGRES_HOST_PORT: String(baseline.port),
     POSTGRES_USER: 'agentdb_fixture',
     POSTGRES_PASSWORD: baseline.adminPassword,
