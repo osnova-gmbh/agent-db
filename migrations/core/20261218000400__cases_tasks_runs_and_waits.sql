@@ -1132,8 +1132,8 @@ END $$;
 -- Continue the task's single parked leaf once no mandatory wait of the case, the task or
 -- the run is pending. The continuation is a new ready row of the same lineage with the
 -- next generation that carries the parked checkpoint (payload.resume); the parked row
--- closes as done.
-CREATE FUNCTION core.cmd_resume_task(p_item uuid, p_task uuid, k text, h bytea)
+-- closes as done. p_dispatch keeps the caller's signature: a dispatch is its queue row.
+CREATE FUNCTION core.cmd_resume_task(p_item uuid, p_dispatch uuid, p_task uuid, k text, h bytea)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE t uuid := core.current_tenant_id(); actor uuid := core.current_principal_id(); task core.tasks;
   c core.cases; prior core.queue; run core.runs; n integer; result jsonb;
@@ -1206,6 +1206,7 @@ END $$;
 -- Admit a query: a run for the named (or only) active installation with an active
 -- deployment, and its root 'work' row on the queue carrying the input and context
 -- commitments. With a case, the caller must own it and the task must be ready.
+-- p_model_spend keeps the caller's signature; model spend is not admitted here (000700).
 CREATE FUNCTION core.cmd_accept_query(
   p_run_id uuid,
   p_item_id uuid,
@@ -1218,7 +1219,8 @@ CREATE FUNCTION core.cmd_accept_query(
   p_request_hash bytea,
   p_case_id uuid,
   p_task_id uuid,
-  p_input_attachments jsonb
+  p_input_attachments jsonb,
+  p_model_spend jsonb DEFAULT NULL
 )
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE
@@ -1682,8 +1684,8 @@ BEGIN
       'core.cmd_add_task_dependency(uuid,uuid,uuid,text,text,bytea)',
       'core.cmd_create_wait(uuid,uuid,uuid,text,timestamptz,boolean,text,bytea)',
       'core.cmd_finish_wait(uuid,text,text,bytea)', 'core.cmd_request_attention(uuid,uuid,text,text,bytea)',
-      'core.cmd_resolve_attention(uuid,text,bytea)', 'core.cmd_resume_task(uuid,uuid,text,bytea)',
-      'core.cmd_accept_query(uuid,uuid,uuid,uuid,text,text,uuid,text,bytea,uuid,uuid,jsonb)',
+      'core.cmd_resolve_attention(uuid,text,bytea)', 'core.cmd_resume_task(uuid,uuid,uuid,text,bytea)',
+      'core.cmd_accept_query(uuid,uuid,uuid,uuid,text,text,uuid,text,bytea,uuid,uuid,jsonb,jsonb)',
       'core.cmd_cancel_run(uuid,bigint,text,bytea)',
       'core.cmd_get_authorized_timeline(text,uuid,integer,text,text)',
       'core.cmd_get_case_graph(uuid,integer,text,integer,text,text)',
@@ -1705,8 +1707,8 @@ GRANT EXECUTE ON FUNCTION
   core.cmd_add_task_dependency(uuid,uuid,uuid,text,text,bytea),
   core.cmd_create_wait(uuid,uuid,uuid,text,timestamptz,boolean,text,bytea),
   core.cmd_finish_wait(uuid,text,text,bytea), core.cmd_request_attention(uuid,uuid,text,text,bytea),
-  core.cmd_resolve_attention(uuid,text,bytea), core.cmd_resume_task(uuid,uuid,text,bytea),
-  core.cmd_accept_query(uuid,uuid,uuid,uuid,text,text,uuid,text,bytea,uuid,uuid,jsonb),
+  core.cmd_resolve_attention(uuid,text,bytea), core.cmd_resume_task(uuid,uuid,uuid,text,bytea),
+  core.cmd_accept_query(uuid,uuid,uuid,uuid,text,text,uuid,text,bytea,uuid,uuid,jsonb,jsonb),
   core.cmd_cancel_run(uuid,bigint,text,bytea),
   core.cmd_get_authorized_timeline(text,uuid,integer,text,text),
   core.cmd_get_case_graph(uuid,integer,text,integer,text,text),

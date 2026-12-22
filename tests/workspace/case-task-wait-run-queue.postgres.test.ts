@@ -603,7 +603,7 @@ describe('PG cases, tasks, waits, runs and the core.queue table', () => {
       ) =>
         as<Record<string, unknown>>(
           actor,
-          'SELECT core.cmd_accept_query($1, $2, $3, $4, NULL, $5, $6, $7, $8, $9, $10, NULL)',
+          'SELECT core.cmd_accept_query($1, $2, $3, $4, NULL, $5, $6, $7, $8, $9, $10, NULL, NULL)',
           [
             run,
             item,
@@ -709,7 +709,7 @@ describe('PG cases, tasks, waits, runs and the core.queue table', () => {
       ).rejects.toThrow(/work_attempts_tenant_id_work_item_id_generation_key/);
       const gate = await wait(asAda, 'api', { task: resumeTask });
       const resume = (actor: Actor, item = randomUUID()) =>
-        as<Record<string, unknown>>(actor, 'SELECT core.cmd_resume_task($1, $2, $3, $4)', [
+        as<Record<string, unknown>>(actor, 'SELECT core.cmd_resume_task($1, NULL, $2, $3, $4)', [
           item,
           resumeTask,
           key(),
