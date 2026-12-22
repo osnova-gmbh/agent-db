@@ -22,8 +22,10 @@ import { freeResourcePort } from './resource-abi-fixture.helpers.ts';
  *    and the processing item read back;
  *  - the approval leg: a human wait on the claimed task, park, the wait's resolution, task
  *    resume and the continuation claim.
- * Each keyed command runs a second time with the same Idempotency-Key and each read runs
- * twice; both answers conform. Governance decision and hook routes are out of scope here.
+ * Each command runs a second time with the same Idempotency-Key and each read runs twice;
+ * both answers conform. Execution start and checkpoint creation answer once: the API keeps
+ * no replay for them (a second start is refused while the first execution runs, and a
+ * second checkpoint is a new one). Governance decision and hook routes are out of scope.
  */
 type Body = Record<string, unknown>;
 type Answer = { status: number; body: Body };
@@ -63,8 +65,12 @@ async function answered(operationId: string, status: number, answer: Promise<Ans
 const readTwice = (operationId: string, read: () => Promise<Answer>) =>
   answeredTwice(operationId, 200, () => read());
 
-const withoutToken = ({ token: _token, ...rest }: Body) => rest;
-const withoutReplayed = ({ replayed: _replayed, ...rest }: Body) => rest;
+// The parts of an answer a replay repeats: a claim replay issues a fresh token, and a
+// runtime audit or processing stage replay says it was replayed.
+const without = (key: string) => (body: Body) =>
+  Object.fromEntries(Object.entries(body).filter(([name]) => name !== key));
+const withoutToken = without('token');
+const withoutReplayed = without('replayed');
 
 describe('PG installed-trial and round-trip responses on the HTTP contract', () => {
   beforeAll(async () => {
