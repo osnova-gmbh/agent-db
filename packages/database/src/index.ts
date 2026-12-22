@@ -47,12 +47,7 @@ export {
   type WorkerStepOutput,
 } from './queue-delivery/index.js';
 export { beginRequest, switchRequestPrincipal } from './commands/begin-request.js';
-export {
-  createCommandPort,
-  createQueryPort,
-  lookupPrincipalIdentity,
-  requestHash,
-} from './commands/dispatch.js';
+export { createCommandPort, createQueryPort, requestHash } from './commands/dispatch.js';
 export { createCoordinatorCommandPort } from './commands/coordinator.js';
 export {
   rebuildProjection,
@@ -83,21 +78,12 @@ export {
   type VerifiedAttemptRow,
   type VerifyAttemptTokenInput,
 } from './attempt-credential.js';
-export { appendEventAttributed } from './commands/events.js';
 export {
   acceptCaseIntake,
   quarantineCaseIntake,
   rejectCaseIntake,
   type CommandIdentity,
 } from './commands/intakes.js';
-export type {
-  AppendEventAttributedResult,
-  EventClassificationInput,
-  EventObjectLinkInput,
-  EventPayloadArtifactInput,
-  EventRetentionInput,
-  EventStreamMembershipInput,
-} from './commands/events.js';
 export {
   CommandError,
   SET_TRANSACTION_CONTEXT_SQL,
