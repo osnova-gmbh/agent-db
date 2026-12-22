@@ -337,74 +337,109 @@ describe('PG17 live trial path (T1444)', () => {
             requestAuthentication: authenticator,
             poolWorkerCredential: { capability: 'pool-worker-credential', verify: unused },
             attemptCredential: { capability: 'attempt-credential', verify: unused },
-            providerCallbackVerification: { capability: 'provider-callback-verification', verify: unused },
+            providerCallbackVerification: {
+              capability: 'provider-callback-verification',
+              verify: unused,
+            },
             providerCallbackPrincipalId: LOCAL_ADMIN_PRINCIPAL_ID,
           },
         });
         await server.listen();
         try {
-        const grants = `/v1/admin/tenants/${tenantId}/capability-grants`;
-        const request = (path: string, body?: Row, key: string = randomUUID()) =>
-          httpJson(server.address()!, body ? 'POST' : 'GET', path, body, {
-            authorization: 'Bearer dev-admin-token',
-            'x-agentdb-correlation-id': randomUUID(),
-            'idempotency-key': key,
+          const grants = `/v1/admin/tenants/${tenantId}/capability-grants`;
+          const request = (path: string, body?: Row, key: string = randomUUID()) =>
+            httpJson(server.address()!, body ? 'POST' : 'GET', path, body, {
+              authorization: 'Bearer dev-admin-token',
+              'x-agentdb-correlation-id': randomUUID(),
+              'idempotency-key': key,
+            });
+          const grant = {
+            principalId: client,
+            capability: 'messages.read',
+            scope: { recipientId: 'inbox' },
+          };
+          const first = await request(grants, grant, 'read-inbox');
+          expect(first).toMatchObject({
+            status: 201,
+            body: { ...grant, tenantId, version: 1, revokedAt: null },
           });
-        const grant = { principalId: client, capability: 'messages.read', scope: { recipientId: 'inbox' } };
-        const first = await request(grants, grant, 'read-inbox');
-        expect(first).toMatchObject({ status: 201, body: { ...grant, tenantId, version: 1, revokedAt: null } });
-        expect(await request(grants, grant, 'read-inbox')).toEqual(first);
-        expect((await request(grants, { ...grant, scope: { recipientId: 'other' } }, 'read-inbox')).status).toBe(409);
-        expect((await request(grants, grant)).status).toBe(409);
-        expect((await request(grants, { ...grant, principalId: worker })).status).toBe(403);
-        expect((await request(grants, { ...grant, scope: {} })).status).toBe(400);
-        expect((await request(grants, { ...grant, principalId: agent })).status).toBe(201);
-        const page = await request(grants + '?limit=1');
-        expect(page).toMatchObject({ status: 200, body: { items: [expect.objectContaining({tenantId})], nextCursor: expect.any(String) } });
-        const next = await request(grants + '?limit=1&after=' + String(page.body['nextCursor']));
-        expect(next).toMatchObject({status: 200, body: {items: [expect.objectContaining({tenantId})], nextCursor: null}});
-        expect(next.body['items']).not.toEqual(page.body['items']);
-        await expect(createApiRequestUnitOfWork(pool).run(clientIdentity, (s) =>
-          s.queries.execute({name:'admin.capability-grants.list', input:{tenantId}})
-        )).rejects.toMatchObject(denied);
-        const task = {
-          taskId,
-          contextId: 'ctx',
-          nativeWorkId: accepted['runId'],
-          version: 1,
-          state: 'queued',
-        };
-        await expect(messages.list(clientIdentity, 'inbox', 2)).resolves.toEqual({
-          totalSize: 1,
-          tasks: [task],
-        });
-        await expect(messages.get(clientIdentity, 'inbox', taskId)).resolves.toEqual(task);
-        await expect(messages.list(peer, 'inbox', 2)).resolves.toEqual({ totalSize: 0, tasks: [] });
-        await expect(messages.get(peer, 'inbox', taskId)).rejects.toMatchObject({
-          code: 'not_found',
-        });
-        await expect(messages.list(clientIdentity, 'other', 2)).rejects.toMatchObject(denied);
-        await expect(
-          messages.list({ ...clientIdentity, tenantId: randomUUID() }, 'inbox', 2),
-        ).rejects.toMatchObject(denied);
-        const revoke = grants + '/' + String(first.body['grantId']) + '/revoke';
-        expect((await request(revoke, { expectedVersion: 2 })).status).toBe(409);
-        const revoked = await request(revoke, { expectedVersion: 1 }, 'revoke-inbox');
-        expect(revoked).toMatchObject({ status: 200, body: { ...grant, version: 2, revokedAt: expect.any(String) } });
-        expect(await request(revoke, { expectedVersion: 1 }, 'revoke-inbox')).toEqual(revoked);
-        expect((await request(revoke, { expectedVersion: 1 })).status).toBe(409);
-        await withTenantGucTransaction(pool, platform, async (c) => {
-          const events = await c.query(`SELECT event_type FROM core.events WHERE tenant_id=$1
+          expect(await request(grants, grant, 'read-inbox')).toEqual(first);
+          expect(
+            (await request(grants, { ...grant, scope: { recipientId: 'other' } }, 'read-inbox'))
+              .status,
+          ).toBe(409);
+          expect((await request(grants, grant)).status).toBe(409);
+          expect((await request(grants, { ...grant, principalId: worker })).status).toBe(403);
+          expect((await request(grants, { ...grant, scope: {} })).status).toBe(400);
+          expect((await request(grants, { ...grant, principalId: agent })).status).toBe(201);
+          const page = await request(grants + '?limit=1');
+          expect(page).toMatchObject({
+            status: 200,
+            body: {
+              items: [expect.objectContaining({ tenantId })],
+              nextCursor: expect.any(String),
+            },
+          });
+          const next = await request(grants + '?limit=1&after=' + String(page.body['nextCursor']));
+          expect(next).toMatchObject({
+            status: 200,
+            body: { items: [expect.objectContaining({ tenantId })], nextCursor: null },
+          });
+          expect(next.body['items']).not.toEqual(page.body['items']);
+          await expect(
+            createApiRequestUnitOfWork(pool).run(clientIdentity, (s) =>
+              s.queries.execute({ name: 'admin.capability-grants.list', input: { tenantId } }),
+            ),
+          ).rejects.toMatchObject(denied);
+          const task = {
+            taskId,
+            contextId: 'ctx',
+            nativeWorkId: accepted['runId'],
+            version: 1,
+            state: 'queued',
+          };
+          await expect(messages.list(clientIdentity, 'inbox', 2)).resolves.toEqual({
+            totalSize: 1,
+            tasks: [task],
+          });
+          await expect(messages.get(clientIdentity, 'inbox', taskId)).resolves.toEqual(task);
+          await expect(messages.list(peer, 'inbox', 2)).resolves.toEqual({
+            totalSize: 0,
+            tasks: [],
+          });
+          await expect(messages.get(peer, 'inbox', taskId)).rejects.toMatchObject({
+            code: 'not_found',
+          });
+          await expect(messages.list(clientIdentity, 'other', 2)).rejects.toMatchObject(denied);
+          await expect(
+            messages.list({ ...clientIdentity, tenantId: randomUUID() }, 'inbox', 2),
+          ).rejects.toMatchObject(denied);
+          const revoke = grants + '/' + String(first.body['grantId']) + '/revoke';
+          expect((await request(revoke, { expectedVersion: 2 })).status).toBe(409);
+          const revoked = await request(revoke, { expectedVersion: 1 }, 'revoke-inbox');
+          expect(revoked).toMatchObject({
+            status: 200,
+            body: { ...grant, version: 2, revokedAt: expect.any(String) },
+          });
+          expect(await request(revoke, { expectedVersion: 1 }, 'revoke-inbox')).toEqual(revoked);
+          expect((await request(revoke, { expectedVersion: 1 })).status).toBe(409);
+          await withTenantGucTransaction(pool, platform, async (c) => {
+            const events = await c.query(
+              `SELECT event_type FROM core.events WHERE tenant_id=$1
             AND actor_principal_id=$2 AND payload->>'grantId'=$3 ORDER BY seq`,
-            [tenantId, LOCAL_ADMIN_PRINCIPAL_ID, first.body['grantId']]);
-          expect(events.rows).toEqual([{event_type:'capability.granted'},{event_type:'capability.revoked'}]);
-          await c.query(
-            'UPDATE core.memberships SET revoked_at=now() WHERE tenant_id=$1 AND principal_id=$2',
-            [tenantId, agent],
-          );
-        });
-        await expect(messages.get(clientIdentity, 'inbox', taskId)).rejects.toMatchObject(denied);
-        await expect(messages.list(peer, 'inbox', 2)).rejects.toMatchObject(denied);
+              [tenantId, LOCAL_ADMIN_PRINCIPAL_ID, first.body['grantId']],
+            );
+            expect(events.rows).toEqual([
+              { event_type: 'capability.granted' },
+              { event_type: 'capability.revoked' },
+            ]);
+            await c.query(
+              'UPDATE core.memberships SET revoked_at=now() WHERE tenant_id=$1 AND principal_id=$2',
+              [tenantId, agent],
+            );
+          });
+          await expect(messages.get(clientIdentity, 'inbox', taskId)).rejects.toMatchObject(denied);
+          await expect(messages.list(peer, 'inbox', 2)).rejects.toMatchObject(denied);
         } finally {
           await server.close();
         }
