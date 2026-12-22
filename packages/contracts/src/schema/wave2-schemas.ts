@@ -34,6 +34,11 @@ const RULE_EFFECT: JsonSchema = {
   type: 'string',
   enum: ['deny', 'require_review', 'require_decision', 'decide_and_report', 'allow', 'signal'],
 };
+/** Four-eyes state of a rule change (versions publish, bindings are approved). */
+const CHANGE_STATE: JsonSchema = {
+  type: 'string',
+  enum: ['pending_approval', 'published', 'approved', 'rejected', 'retired'],
+};
 const SCOPE_LEVEL: JsonSchema = {
   type: 'string',
   enum: ['system', 'tenant', 'agent_group', 'agent', 'agent_user'],
@@ -308,9 +313,10 @@ export const WAVE2_SCHEMAS: ContractSchemaRegistry = {
       etag: NON_EMPTY_STRING(128),
       effect: RULE_EFFECT,
       isWall: { type: 'boolean' },
+      status: CHANGE_STATE,
       created: { type: 'boolean' },
     },
-    ['setKey', 'versionId', 'version', 'etag', 'effect', 'isWall', 'created'],
+    ['setKey', 'versionId', 'version', 'etag', 'effect', 'isWall', 'status', 'created'],
   ),
   BindBusinessRuleRequest: strictRequestOptional(
     {
@@ -331,10 +337,31 @@ export const WAVE2_SCHEMAS: ContractSchemaRegistry = {
       version: { type: 'integer', minimum: 1 },
       versionId: AGENTDB_ID,
       scopeLevel: SCOPE_LEVEL,
+      approval: { type: 'string', enum: ['pending_approval', 'approved'] },
       supersededBindingIds: { type: 'array', maxItems: 64, items: AGENTDB_ID },
       created: { type: 'boolean' },
     },
-    ['bindingId', 'setKey', 'version', 'versionId', 'scopeLevel', 'created'],
+    ['bindingId', 'setKey', 'version', 'versionId', 'scopeLevel', 'approval', 'created'],
+  ),
+  // Exactly one of versionId and bindingId (the parser refuses none or both).
+  DecideBusinessRuleChangeRequest: strictRequestOptional({
+    versionId: AGENTDB_ID,
+    bindingId: AGENTDB_ID,
+  }),
+  BusinessRuleDecisionResource: responseObject(
+    {
+      kind: { type: 'string', enum: ['version', 'binding'] },
+      versionId: AGENTDB_ID,
+      bindingId: AGENTDB_ID,
+      version: { type: 'integer', minimum: 1 },
+      state: CHANGE_STATE,
+      proposedBy: AGENTDB_ID,
+      proposedAt: ISO_TIMESTAMP,
+      decidedBy: AGENTDB_ID,
+      decidedAt: ISO_TIMESTAMP,
+      supersededBindingIds: { type: 'array', maxItems: 64, items: AGENTDB_ID },
+    },
+    ['kind', 'versionId', 'version', 'state', 'proposedBy', 'proposedAt', 'decidedBy', 'decidedAt'],
   ),
   EvaluateBusinessRulesRequest: strictRequestOptional(
     {
@@ -368,5 +395,15 @@ export const WAVE2_SCHEMAS: ContractSchemaRegistry = {
       ruleSets: { type: 'array', maxItems: 4096, items: OPEN_OBJECT },
     },
     ['etag', 'rules', 'ruleSets'],
+  ),
+  AttemptBusinessRules: responseObject(
+    {
+      attemptId: AGENTDB_ID,
+      runId: AGENTDB_ID,
+      etag: NON_EMPTY_STRING(128),
+      rules: { type: 'array', maxItems: 4096, items: OPEN_OBJECT },
+      ruleSets: { type: 'array', maxItems: 4096, items: OPEN_OBJECT },
+    },
+    ['attemptId', 'runId', 'etag', 'rules', 'ruleSets'],
   ),
 };

@@ -404,6 +404,7 @@ export function createAdminHttpServer(options: {
           (path === '/v1/signals' ||
             path.startsWith('/v1/evolution/') ||
             path === '/v1/business-rules/active' ||
+            /^\/v1\/worker\/attempts\/[^/]+\/business-rules$/.test(path) ||
             path === '/v1/queue/dead' ||
             path === '/v1/queue/stats' ||
             path === '/v1/outbox/dead' ||

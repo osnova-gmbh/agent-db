@@ -119,6 +119,11 @@ export interface BusinessRuleBindRequest {
   readonly scopeUserId?: string;
 }
 
+/** `POST /v1/business-rules/approve` and `/reject`: exactly one pending version or binding. */
+export type BusinessRuleDecisionRequest =
+  | { readonly versionId: string; readonly bindingId?: never }
+  | { readonly bindingId: string; readonly versionId?: never };
+
 export interface BusinessRuleEvaluateRequest {
   readonly requestId: string;
   readonly setKey?: string;
@@ -253,6 +258,22 @@ export function parseBusinessRuleBindRequest(value: unknown): BusinessRuleBindRe
   if (agent) out['scopeAgentId'] = agent;
   if (user) out['scopeUserId'] = user;
   return out as unknown as BusinessRuleBindRequest;
+}
+
+export function parseBusinessRuleDecisionRequest(value: unknown): BusinessRuleDecisionRequest {
+  const r = asRecord(value);
+  assertExactKeys(r, ['versionId', 'bindingId']);
+  if ((r['versionId'] === undefined) === (r['bindingId'] === undefined)) fail();
+  return r['versionId'] !== undefined
+    ? { versionId: uuid(r['versionId']) }
+    : { bindingId: uuid(r['bindingId']) };
+}
+
+/** `GET /v1/worker/attempts/{attemptId}/business-rules` query: an optional set key. */
+export function parseAttemptBusinessRulesQuery(value: unknown): { setKey?: string } {
+  const r = asRecord(value);
+  assertExactKeys(r, ['setKey']);
+  return r['setKey'] === undefined ? {} : { setKey: setKey(r['setKey']) };
 }
 
 function parseScopeInputs(r: Record<string, unknown>, out: Record<string, unknown>): void {

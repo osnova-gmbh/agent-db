@@ -190,6 +190,15 @@ class AssignTaskRequest:
 
 
 @dataclass(frozen=True)
+class AttemptBusinessRules:
+    attemptId: str
+    runId: str
+    etag: str
+    rules: list[dict[str, Any]]
+    ruleSets: list[dict[str, Any]]
+
+
+@dataclass(frozen=True)
 class AttemptResource:
     attemptId: str
     generation: int | None = None
@@ -229,7 +238,22 @@ class BusinessRuleBindingResource:
     version: int
     versionId: str
     scopeLevel: Literal['system', 'tenant', 'agent_group', 'agent', 'agent_user']
+    approval: Literal['pending_approval', 'approved']
     created: bool
+    supersededBindingIds: list[str] | None = None
+
+
+@dataclass(frozen=True)
+class BusinessRuleDecisionResource:
+    kind: Literal['version', 'binding']
+    versionId: str
+    version: int
+    state: Literal['pending_approval', 'published', 'approved', 'rejected', 'retired']
+    proposedBy: str
+    proposedAt: str
+    decidedBy: str
+    decidedAt: str
+    bindingId: str | None = None
     supersededBindingIds: list[str] | None = None
 
 
@@ -253,6 +277,7 @@ class BusinessRuleVersionResource:
     etag: str
     effect: Literal['deny', 'require_review', 'require_decision', 'decide_and_report', 'allow', 'signal']
     isWall: bool
+    status: Literal['pending_approval', 'published', 'approved', 'rejected', 'retired']
     created: bool
 
 
@@ -594,6 +619,12 @@ class CreateWaitRequest:
     dueAt: str | None = None
     mandatory: bool | None = None
     taskId: str | None = None
+
+
+@dataclass(frozen=True)
+class DecideBusinessRuleChangeRequest:
+    versionId: str | None = None
+    bindingId: str | None = None
 
 
 @dataclass(frozen=True)
@@ -1620,10 +1651,12 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'ArtifactResource': ArtifactResource,
     'ArtifactUploadContentResult': ArtifactUploadContentResult,
     'AssignTaskRequest': AssignTaskRequest,
+    'AttemptBusinessRules': AttemptBusinessRules,
     'AttemptResource': AttemptResource,
     'AttentionResource': AttentionResource,
     'BindBusinessRuleRequest': BindBusinessRuleRequest,
     'BusinessRuleBindingResource': BusinessRuleBindingResource,
+    'BusinessRuleDecisionResource': BusinessRuleDecisionResource,
     'BusinessRuleEvaluation': BusinessRuleEvaluation,
     'BusinessRuleVersionResource': BusinessRuleVersionResource,
     'CancelMessageRequest': CancelMessageRequest,
@@ -1662,6 +1695,7 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'CreateTenantRequest': CreateTenantRequest,
     'CreateVersionRequest': CreateVersionRequest,
     'CreateWaitRequest': CreateWaitRequest,
+    'DecideBusinessRuleChangeRequest': DecideBusinessRuleChangeRequest,
     'DefinitionResource': DefinitionResource,
     'DeploymentResource': DeploymentResource,
     'EvaluateBusinessRulesRequest': EvaluateBusinessRulesRequest,
@@ -2378,3 +2412,12 @@ class AgentDbClient:
 
     def getActiveBusinessRules(self, options: AgentDbRequestOptions | None = None) -> ActiveBusinessRules:
         return _decode(self._request('GET', "/v1/business-rules/active", None, 'client', options), 'ActiveBusinessRules')
+
+    def approveBusinessRuleChange(self, body: DecideBusinessRuleChangeRequest, options: AgentDbRequestOptions | None = None) -> BusinessRuleDecisionResource:
+        return _decode(self._request('POST', "/v1/business-rules/approve", body, 'client', options), 'BusinessRuleDecisionResource')
+
+    def rejectBusinessRuleChange(self, body: DecideBusinessRuleChangeRequest, options: AgentDbRequestOptions | None = None) -> BusinessRuleDecisionResource:
+        return _decode(self._request('POST', "/v1/business-rules/reject", body, 'client', options), 'BusinessRuleDecisionResource')
+
+    def getAttemptBusinessRules(self, attemptId: str, options: AgentDbRequestOptions | None = None) -> AttemptBusinessRules:
+        return _decode(self._request('GET', self._path("/v1/worker/attempts/{attemptId}/business-rules", attemptId=attemptId), None, 'attempt', options), 'AttemptBusinessRules')

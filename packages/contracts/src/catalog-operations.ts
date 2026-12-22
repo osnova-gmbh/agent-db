@@ -128,4 +128,7 @@ export const HTTP_OPERATIONS: readonly HttpOperation[] = [
   {"method":"POST","path":"/v1/business-rules/bind","operationId":"bindBusinessRule","response":"BusinessRuleBindingResource","status":200,"auth":"client","request":"BindBusinessRuleRequest"},
   {"method":"POST","path":"/v1/business-rules/evaluate","operationId":"evaluateBusinessRules","response":"BusinessRuleEvaluation","status":200,"auth":"client","request":"EvaluateBusinessRulesRequest"},
   {"method":"GET","path":"/v1/business-rules/active","operationId":"getActiveBusinessRules","response":"ActiveBusinessRules","status":200,"auth":"client"},
+  {"method":"POST","path":"/v1/business-rules/approve","operationId":"approveBusinessRuleChange","response":"BusinessRuleDecisionResource","status":200,"auth":"client","request":"DecideBusinessRuleChangeRequest"},
+  {"method":"POST","path":"/v1/business-rules/reject","operationId":"rejectBusinessRuleChange","response":"BusinessRuleDecisionResource","status":200,"auth":"client","request":"DecideBusinessRuleChangeRequest"},
+  {"method":"GET","path":"/v1/worker/attempts/{attemptId}/business-rules","operationId":"getAttemptBusinessRules","response":"AttemptBusinessRules","status":200,"auth":"attempt"},
 ];

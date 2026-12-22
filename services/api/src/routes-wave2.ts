@@ -1,8 +1,10 @@
 import {
   GOVERNANCE_HOOKS,
   parseApplyTenantModuleRequest,
+  parseAttemptBusinessRulesQuery,
   parseBusinessRuleActiveQuery,
   parseBusinessRuleBindRequest,
+  parseBusinessRuleDecisionRequest,
   parseBusinessRuleEvaluateRequest,
   parseBusinessRulePublishRequest,
   parseGovernanceDecisionRequest,
@@ -139,6 +141,16 @@ export function dispatchWave2Http(
       requireTenantScope(identity);
       return command('businessRules.bind', parseBusinessRuleBindRequest(body), 200);
     }
+    // Four-eyes: the checker approves or rejects a pending version or binding. The database
+    // checks governance.approve and that the checker is not the change's maker.
+    if (path === '/v1/business-rules/approve' || path === '/v1/business-rules/reject') {
+      requireTenantScope(identity);
+      return command(
+        path.endsWith('/approve') ? 'businessRules.approve' : 'businessRules.reject',
+        parseBusinessRuleDecisionRequest(body),
+        200,
+      );
+    }
     if (path === '/v1/business-rules/evaluate') {
       requireTenantScope(identity);
       const request = parseBusinessRuleEvaluateRequest(body);
@@ -148,6 +160,26 @@ export function dispatchWave2Http(
   if (method === 'GET') {
     const modules = new RegExp(`^/v1/admin/tenants/(${ID})/modules$`).exec(path);
     if (modules) return query('admin.modules.list', { tenantId: parseTenantIdParam(modules[1]) });
+    const attemptRules = new RegExp(`^/v1/worker/attempts/(${ID})/business-rules$`).exec(path);
+    if (attemptRules) {
+      // The agent-facing read handle: tenant, installation and run all come from the attempt.
+      if (
+        identity.scope !== 'worker' ||
+        !identity.tenantId ||
+        !identity.attemptToken ||
+        (identity.attemptId !== undefined && identity.attemptId !== attemptRules[1])
+      )
+        throw new HttpCommandError('authentication_required', 'attempt credential');
+      return attemptBusinessRules(query, {
+        ...parseAttemptBusinessRulesQuery(activeQueryRecord(rawQuery, undefined)),
+        ...(ifNoneMatch !== undefined ? { ifNoneMatch } : {}),
+        attempt: {
+          attemptId: attemptRules[1],
+          attemptToken: identity.attemptToken,
+          workerPrincipalId: identity.principalId,
+        },
+      });
+    }
     if (path === '/v1/business-rules/active') {
       requireTenantScope(identity);
       return activeRules(
@@ -174,6 +206,33 @@ async function activeRules(
   return {
     status: 200,
     body: { etag: result.etag, rules: result.rules, ruleSets: result.ruleSets },
+    headers,
+  };
+}
+
+async function attemptBusinessRules(
+  query: Query,
+  input: Record<string, unknown>,
+): Promise<Wave2Response> {
+  const result = (await query('businessRules.attempt', input)).body as {
+    notModified: boolean;
+    etag: string;
+    attemptId: string;
+    runId: string;
+    rules?: unknown;
+    ruleSets?: unknown;
+  };
+  const headers = { etag: result.etag, 'cache-control': 'private, no-cache' };
+  if (result.notModified) return { status: 304, body: undefined, headers };
+  return {
+    status: 200,
+    body: {
+      attemptId: result.attemptId,
+      runId: result.runId,
+      etag: result.etag,
+      rules: result.rules,
+      ruleSets: result.ruleSets,
+    },
     headers,
   };
 }

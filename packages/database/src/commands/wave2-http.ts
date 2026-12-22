@@ -63,7 +63,7 @@ export function dispatchWave2Command(
   return (
     dispatchInstallationControlCommand(client, name, payload) ??
     dispatchGovernanceHookCommand(client, name, payload) ??
-    (name === 'businessRules.active'
+    (name === 'businessRules.active' || name === 'businessRules.attempt'
       ? undefined
       : dispatchBusinessRuleCommand(client, name, payload))
   );
@@ -93,7 +93,7 @@ export function dispatchWave2Query(
   if (name === 'admin.modules.list') {
     return listTenantModules(client, input as { tenantId: string });
   }
-  if (name === 'businessRules.active') {
+  if (name === 'businessRules.active' || name === 'businessRules.attempt') {
     return dispatchBusinessRuleCommand(client, name, withoutIdempotency(input));
   }
   return undefined;

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { CommandError, queryOne, queryRows, type SqlClient } from '../sql.js';
+import { attemptCredential, governanceAttemptContext } from './governance-hooks.js';
 
 /**
  * Slice 3B commands: typed deterministic business rules. Rules are either a bounded JSON
@@ -462,15 +463,24 @@ export interface BusinessRulePublishResult {
   readonly etag: string;
   readonly effect: BusinessRuleEffectName;
   readonly isWall: boolean;
+  /** A new version starts `pending_approval`; it is effective only after a checker approves it. */
+  readonly status: BusinessRuleChangeState;
   readonly created: boolean;
 }
+
+/** Four-eyes state of a rule change: versions use `published`, bindings `approved`. */
+export type BusinessRuleChangeState = 'pending_approval' | 'published' | 'approved' | 'rejected' | 'retired';
 
 function assertSetKey(setKey: unknown): string {
   if (typeof setKey !== 'string' || !SET_KEY.test(setKey)) invalid('bad setKey');
   return setKey;
 }
 
-/** Publishes the next immutable version of a set; identical content republishes idempotently. */
+/**
+ * Proposes the next immutable version of a set (`pending_approval`, not effective until another
+ * principal with governance.approve approves it). Identical content replays the latest version
+ * idempotently unless that version was rejected.
+ */
 export async function publishBusinessRule(
   client: SqlClient,
   input: BusinessRulePublishInput,
@@ -519,13 +529,14 @@ export async function publishBusinessRule(
     version: number;
     etag: string;
     sha: string;
+    status: BusinessRuleChangeState;
   }>(
     client,
-    `SELECT version_id AS "versionId", version, etag, encode(content_sha256, 'hex') AS sha
+    `SELECT version_id AS "versionId", version, etag, encode(content_sha256, 'hex') AS sha, status
        FROM core.business_rule_versions WHERE set_id = $1 ORDER BY version DESC LIMIT 1`,
     [set.setId],
   );
-  if (latest && latest.sha === contentSha.toString('hex')) {
+  if (latest && latest.sha === contentSha.toString('hex') && latest.status !== 'rejected') {
     return {
       setKey,
       versionId: latest.versionId,
@@ -533,6 +544,7 @@ export async function publishBusinessRule(
       etag: latest.etag,
       effect: input.effect,
       isWall,
+      status: latest.status,
       created: false,
     };
   }
@@ -542,10 +554,11 @@ export async function publishBusinessRule(
     client,
     `INSERT INTO core.business_rule_versions (
        set_id, tenant_id, version, facts_schema, rule_ast, effect, is_wall, rationale,
-       etag, content_sha256, published_by
+       etag, content_sha256, published_by, status
      ) VALUES (
        $1, (SELECT tenant_id FROM core.business_rule_sets WHERE set_id = $1), $2, $3::jsonb,
-       $4::jsonb, $5, $6, $7, $8, $9, NULLIF(current_setting('agentdb.principal_id', true), '')::uuid
+       $4::jsonb, $5, $6, $7, $8, $9, NULLIF(current_setting('agentdb.principal_id', true), '')::uuid,
+       'pending_approval'
      ) RETURNING version_id AS "versionId"`,
     [
       set.setId,
@@ -568,6 +581,7 @@ export async function publishBusinessRule(
     etag,
     effect: input.effect,
     isWall,
+    status: 'pending_approval',
     created: true,
   };
 }
@@ -587,11 +601,18 @@ export interface BusinessRuleBindResult {
   readonly version: number;
   readonly versionId: string;
   readonly scopeLevel: BusinessRuleScope;
+  /** A new binding starts `pending_approval` and replaces the scope's binding when approved. */
+  readonly approval: 'pending_approval' | 'approved';
+  /** Empty for a proposal: the approval reports the bindings it replaced. */
   readonly supersededBindingIds: readonly string[];
   readonly created: boolean;
 }
 
-/** Binds a published version to a lattice scope; replaces the set's prior binding there. */
+/**
+ * Proposes binding a published version to a lattice scope. The binding starts
+ * `pending_approval` and inactive: the scope's current binding stays in force until a checker
+ * approves the proposal, which then replaces it. A repeated proposal replays the pending one.
+ */
 export async function bindBusinessRule(
   client: SqlClient,
   input: BusinessRuleBindInput,
@@ -634,13 +655,18 @@ export async function bindBusinessRule(
         AND b.scope_user_id IS NOT DISTINCT FROM $4::uuid
         AND b.tenant_id IS NOT DISTINCT FROM (CASE WHEN $1 = 'system' THEN NULL ELSE core.current_tenant_id() END)`;
   const scopeValues = [input.scopeLevel, group, agent, user];
-  const existing = await queryRows<{ bindingId: string; versionId: string; isWall: boolean }>(
+  const existing = await queryRows<{
+    bindingId: string;
+    versionId: string;
+    isWall: boolean;
+    active: boolean;
+  }>(
     client,
-    `SELECT b.binding_id AS "bindingId", b.version_id AS "versionId", v.is_wall AS "isWall"
+    `SELECT b.binding_id AS "bindingId", b.version_id AS "versionId", v.is_wall AS "isWall", b.active
        FROM core.business_rule_bindings b
        JOIN core.business_rule_versions v ON v.version_id = b.version_id
-      WHERE b.active AND v.set_id = $5 AND ${sameScope}
-      ORDER BY b.bound_at, b.binding_id`,
+      WHERE (b.active OR b.approval = 'pending_approval') AND v.set_id = $5 AND ${sameScope}
+      ORDER BY b.active DESC, b.bound_at, b.binding_id`,
     [...scopeValues, target.setId],
   );
   const current = existing.find((b) => b.versionId === target.versionId);
@@ -651,12 +677,13 @@ export async function bindBusinessRule(
       version: target.version,
       versionId: target.versionId,
       scopeLevel: input.scopeLevel,
+      approval: current.active ? 'approved' : 'pending_approval',
       supersededBindingIds: [],
       created: false,
     };
   }
   // A wall may only be replaced by another wall: walls are never silently weakened.
-  if (existing.some((b) => b.isWall) && !target.isWall)
+  if (existing.some((b) => b.active && b.isWall) && !target.isWall)
     throw new CommandError(
       'permission_denied',
       'a wall binding cannot be replaced by a non-wall version',
@@ -664,31 +691,67 @@ export async function bindBusinessRule(
   const inserted = await queryOne<{ bindingId: string }>(
     client,
     `INSERT INTO core.business_rule_bindings (
-       tenant_id, version_id, scope_level, scope_group_id, scope_agent_id, scope_user_id, bound_by
+       tenant_id, version_id, scope_level, scope_group_id, scope_agent_id, scope_user_id, bound_by,
+       active, approval
      ) VALUES (
        CASE WHEN $1 = 'system' THEN NULL ELSE core.current_tenant_id() END,
-       $5, $1, $2, $3, $4, NULLIF(current_setting('agentdb.principal_id', true), '')::uuid
+       $5, $1, $2, $3, $4, NULLIF(current_setting('agentdb.principal_id', true), '')::uuid,
+       false, 'pending_approval'
      ) RETURNING binding_id AS "bindingId"`,
     [...scopeValues, target.versionId],
   );
   if (!inserted) throw new CommandError('internal_error', 'binding insert returned no row');
-  const superseded = existing.map((b) => b.bindingId);
-  if (superseded.length > 0) {
-    await queryRows(
-      client,
-      `UPDATE core.business_rule_bindings SET active = false WHERE binding_id = ANY($1::uuid[])`,
-      [superseded],
-    );
-  }
   return {
     bindingId: inserted.bindingId,
     setKey,
     version: target.version,
     versionId: target.versionId,
     scopeLevel: input.scopeLevel,
-    supersededBindingIds: superseded,
+    approval: 'pending_approval',
+    supersededBindingIds: [],
     created: true,
   };
+}
+
+export interface BusinessRuleDecisionInput {
+  readonly versionId?: string;
+  readonly bindingId?: string;
+}
+export interface BusinessRuleDecisionResult {
+  readonly kind: 'version' | 'binding';
+  readonly versionId: string;
+  readonly bindingId?: string;
+  readonly version: number;
+  readonly state: BusinessRuleChangeState;
+  readonly proposedBy: string;
+  readonly proposedAt: string;
+  readonly decidedBy: string;
+  readonly decidedAt: string;
+  readonly supersededBindingIds: readonly string[];
+}
+
+/**
+ * The checker's decision on one pending version or binding (`core.decide_business_rule_change`):
+ * another principal than the maker, holding governance.approve in the tenant. Approving a version
+ * publishes it; approving a binding activates it and replaces the scope's binding; rejecting
+ * either cancels it. A decided change is never decided again (`invalid_transition`).
+ */
+export async function decideBusinessRuleChange(
+  client: SqlClient,
+  decision: 'approve' | 'reject',
+  input: BusinessRuleDecisionInput,
+): Promise<BusinessRuleDecisionResult> {
+  const ids = [input.versionId, input.bindingId].filter((id) => id !== undefined);
+  if (ids.length !== 1 || !UUID.test(String(ids[0])))
+    invalid('exactly one of versionId and bindingId (uuid)');
+  const key = input.versionId !== undefined ? 'versionId' : 'bindingId';
+  const row = await queryOne<{ result: BusinessRuleDecisionResult }>(
+    client,
+    'SELECT core.decide_business_rule_change($1::jsonb) AS result',
+    [JSON.stringify({ [key]: ids[0], decision })],
+  );
+  if (!row) throw new CommandError('internal_error', 'rule decision returned no row');
+  return row.result;
 }
 
 const SCOPE_RANK: Readonly<Record<BusinessRuleScope, number>> = {
@@ -831,6 +894,40 @@ export async function getActiveBusinessRules(
   return { notModified: false, etag, rules, ruleSets: rules.map(runtimeRuleSet) };
 }
 
+/**
+ * The agent-facing read handle: the effective rules of a worker's live attempt. The tenant,
+ * agent (the claimed item's installation), groups (the installation principal's active groups)
+ * and user (the owner of the run's case) all come from the attempt, which must be live and hold
+ * its queue item at the current generation. Only published versions with approved, active
+ * bindings are effective; pending and rejected changes never appear.
+ */
+export async function getAttemptBusinessRules(
+  client: SqlClient,
+  input: {
+    readonly attempt: unknown;
+    readonly setKey?: string;
+    readonly ifNoneMatch?: string;
+  },
+): Promise<BusinessRuleActiveResult & { readonly attemptId: string; readonly runId: string }> {
+  const context = await governanceAttemptContext(client, attemptCredential(input.attempt));
+  const owner = context.caseId
+    ? await queryOne<{ ownerId: string | null }>(
+        client,
+        `SELECT owner_principal_id::text AS "ownerId" FROM core.cases
+          WHERE tenant_id = core.current_tenant_id() AND case_id = $1::uuid`,
+        [context.caseId],
+      )
+    : undefined;
+  const result = await getActiveBusinessRules(client, {
+    ...(input.setKey !== undefined ? { setKey: input.setKey } : {}),
+    ...(input.ifNoneMatch !== undefined ? { ifNoneMatch: input.ifNoneMatch } : {}),
+    agentId: context.installationId,
+    groupIds: context.groupIds,
+    ...(owner?.ownerId ? { userId: owner.ownerId } : {}),
+  });
+  return { ...result, attemptId: context.attemptId, runId: context.runId };
+}
+
 export interface BusinessRuleEvaluateInput extends BusinessRuleScopeQuery {
   readonly requestId: string;
   readonly facts: Readonly<Record<string, unknown>>;
@@ -959,6 +1056,9 @@ export const BUSINESS_RULE_COMMANDS: readonly string[] = [
   'businessRules.bind',
   'businessRules.evaluate',
   'businessRules.active',
+  'businessRules.approve',
+  'businessRules.reject',
+  'businessRules.attempt',
 ];
 
 /** Dispatches `businessRules.*` commands (W2-INT wires the routes). */
@@ -981,6 +1081,15 @@ export function dispatchBusinessRuleCommand(
       return evaluateBusinessRules(client, input as unknown as BusinessRuleEvaluateInput);
     case 'businessRules.active':
       return getActiveBusinessRules(client, input as unknown as BusinessRuleScopeQuery);
+    case 'businessRules.approve':
+    case 'businessRules.reject':
+      return decideBusinessRuleChange(
+        client,
+        name === 'businessRules.approve' ? 'approve' : 'reject',
+        input as BusinessRuleDecisionInput,
+      );
+    case 'businessRules.attempt':
+      return getAttemptBusinessRules(client, input as { attempt: unknown });
     default:
       return undefined;
   }

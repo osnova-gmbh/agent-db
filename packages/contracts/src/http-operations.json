@@ -1104,5 +1104,31 @@
     "response": "ActiveBusinessRules",
     "status": 200,
     "auth": "client"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/business-rules/approve",
+    "operationId": "approveBusinessRuleChange",
+    "response": "BusinessRuleDecisionResource",
+    "status": 200,
+    "auth": "client",
+    "request": "DecideBusinessRuleChangeRequest"
+  },
+  {
+    "method": "POST",
+    "path": "/v1/business-rules/reject",
+    "operationId": "rejectBusinessRuleChange",
+    "response": "BusinessRuleDecisionResource",
+    "status": 200,
+    "auth": "client",
+    "request": "DecideBusinessRuleChangeRequest"
+  },
+  {
+    "method": "GET",
+    "path": "/v1/worker/attempts/{attemptId}/business-rules",
+    "operationId": "getAttemptBusinessRules",
+    "response": "AttemptBusinessRules",
+    "status": 200,
+    "auth": "attempt"
   }
 ]

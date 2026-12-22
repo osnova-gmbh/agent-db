@@ -19,12 +19,14 @@ export type ArtifactContent = { artifactId: string; sha256: string; byteLength?:
 export type ArtifactResource = { artifactId: string; sha256: string; byteLength: number; mediaType: string; classification: 'public' | 'internal' | 'confidential' | 'restricted'; handle?: string; classificationRegistryVersion?: number };
 export type ArtifactUploadContentResult = { uploadId: string; sha256: string; size: number };
 export type AssignTaskRequest = { principalId: string };
+export type AttemptBusinessRules = { attemptId: string; runId: string; etag: string; rules: ReadonlyArray<Record<string, unknown>>; ruleSets: ReadonlyArray<Record<string, unknown>> };
 export type AttemptResource = { attemptId: string; generation?: number; lifecycle?: 'active' | 'completed' | 'succeeded' | 'failed' | 'parked' | 'expired' | 'superseded'; alive?: boolean; settlementKind?: 'succeeded' | 'failed' | 'cancelled' | 'superseded' | 'continued'; rootWorkItemId?: string; runId?: string; resultArtifactId?: string; jobId?: string };
 export type AttentionResource = { attentionId: string; caseId: string; reason: string; lifecycle: 'open' | 'resolved'; version?: number };
 export type BindBusinessRuleRequest = { setKey: string; version?: number; system?: boolean; scopeLevel: 'system' | 'tenant' | 'agent_group' | 'agent' | 'agent_user'; scopeGroupId?: string; scopeAgentId?: string; scopeUserId?: string };
-export type BusinessRuleBindingResource = { bindingId: string; setKey: string; version: number; versionId: string; scopeLevel: 'system' | 'tenant' | 'agent_group' | 'agent' | 'agent_user'; supersededBindingIds?: ReadonlyArray<string>; created: boolean };
+export type BusinessRuleBindingResource = { bindingId: string; setKey: string; version: number; versionId: string; scopeLevel: 'system' | 'tenant' | 'agent_group' | 'agent' | 'agent_user'; approval: 'pending_approval' | 'approved'; supersededBindingIds?: ReadonlyArray<string>; created: boolean };
+export type BusinessRuleDecisionResource = { kind: 'version' | 'binding'; versionId: string; bindingId?: string; version: number; state: 'pending_approval' | 'published' | 'approved' | 'rejected' | 'retired'; proposedBy: string; proposedAt: string; decidedBy: string; decidedAt: string; supersededBindingIds?: ReadonlyArray<string> };
 export type BusinessRuleEvaluation = { requestId: string; outcome: 'deny' | 'require_review' | 'require_decision' | 'decide_and_report' | 'allow'; winningRuleId?: string | null; winningScope?: 'system' | 'tenant' | 'agent_group' | 'agent' | 'agent_user' | null; etag: string; matchedRules: ReadonlyArray<Record<string, unknown>>; signals: ReadonlyArray<{ signalId: string; typeKey: string; ruleId?: string | null; sourceIdentity: string; deduplicated: boolean }>; configFingerprint: Record<string, unknown> };
-export type BusinessRuleVersionResource = { setKey: string; versionId: string; version: number; etag: string; effect: 'deny' | 'require_review' | 'require_decision' | 'decide_and_report' | 'allow' | 'signal'; isWall: boolean; created: boolean };
+export type BusinessRuleVersionResource = { setKey: string; versionId: string; version: number; etag: string; effect: 'deny' | 'require_review' | 'require_decision' | 'decide_and_report' | 'allow' | 'signal'; isWall: boolean; status: 'pending_approval' | 'published' | 'approved' | 'rejected' | 'retired'; created: boolean };
 export type CancelMessageRequest = { recipientId: string; messageId: string };
 export type CancelRunRequest = { expectedVersion: number };
 export type CapabilityGrantPage = { items: ReadonlyArray<CapabilityGrantResource>; nextCursor: string | null };
@@ -63,6 +65,7 @@ export type CreateTaskRequest = { title: string; required?: boolean };
 export type CreateTenantRequest = { slug: string; displayName: string };
 export type CreateVersionRequest = { versionLabel: string; executableSha256: string; manifestSha256: string };
 export type CreateWaitRequest = { kind: 'time' | 'human' | 'api'; dueAt?: string; mandatory?: boolean; taskId?: string };
+export type DecideBusinessRuleChangeRequest = { versionId?: string; bindingId?: string };
 export type DefinitionResource = { definitionId: string; publisherId: string; stableKey: string; displayName: string; status: 'active' | 'inactive'; version: number };
 export type DeploymentResource = { deploymentId: string; installationId: string; poolId: string; status: 'active' | 'inactive'; version: number };
 export type EvaluateBusinessRulesRequest = { requestId: string; setKey?: string; agentId?: string; userId?: string; groupIds?: ReadonlyArray<string>; facts: Record<string, unknown>; fingerprint?: { agentVersionId?: string; modelId?: string; promptDigest?: string } };
@@ -924,5 +927,17 @@ export class AgentDbClient {
 
   async getActiveBusinessRules(options?: AgentDbRequestOptions): Promise<ActiveBusinessRules> {
     return this.request('GET', '/v1/business-rules/active', undefined, 'client', options);
+  }
+
+  async approveBusinessRuleChange(input: DecideBusinessRuleChangeRequest, options?: AgentDbRequestOptions): Promise<BusinessRuleDecisionResource> {
+    return this.request('POST', '/v1/business-rules/approve', input, 'client', options);
+  }
+
+  async rejectBusinessRuleChange(input: DecideBusinessRuleChangeRequest, options?: AgentDbRequestOptions): Promise<BusinessRuleDecisionResource> {
+    return this.request('POST', '/v1/business-rules/reject', input, 'client', options);
+  }
+
+  async getAttemptBusinessRules(path: { attemptId: string }, options?: AgentDbRequestOptions): Promise<AttemptBusinessRules> {
+    return this.request('GET', `/v1/worker/attempts/${encodeURIComponent(path.attemptId)}/business-rules`, undefined, 'attempt', options);
   }
 }

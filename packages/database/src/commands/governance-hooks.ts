@@ -259,7 +259,7 @@ export interface GovernanceAttemptCredential {
   readonly workerPrincipalId: string;
 }
 
-interface GovernanceAttemptContext extends Record<string, unknown> {
+export interface GovernanceAttemptContext extends Record<string, unknown> {
   readonly attemptId: string;
   readonly runId: string;
   readonly caseId: string | null;
@@ -297,7 +297,7 @@ const SUBJECT_OF_RUN_SQL = `SELECT ($1::uuid = $2::uuid OR EXISTS (
      WHERE e.tenant_id = core.current_tenant_id() AND e.execution_id = $1::uuid
        AND e.run_id = $2::uuid AND ($3::uuid IS NULL OR e.attempt_id = $3::uuid))) AS "owned"`;
 
-function attemptCredential(value: unknown): GovernanceAttemptCredential {
+export function attemptCredential(value: unknown): GovernanceAttemptCredential {
   const record = value as Partial<GovernanceAttemptCredential> | undefined;
   if (
     typeof record?.attemptId !== 'string' ||
@@ -309,7 +309,8 @@ function attemptCredential(value: unknown): GovernanceAttemptCredential {
   return record as GovernanceAttemptCredential;
 }
 
-async function attemptContext(
+/** The verified attempt context (also the business rules read handle's binding). */
+export async function governanceAttemptContext(
   client: SqlClient,
   credential: GovernanceAttemptCredential,
 ): Promise<GovernanceAttemptContext> {
@@ -359,7 +360,7 @@ async function evaluateAttemptHook(
   const { attempt, ...request } = input as unknown as GovernanceHookCommandInput & {
     attempt?: unknown;
   };
-  const context = await attemptContext(client, attemptCredential(attempt));
+  const context = await governanceAttemptContext(client, attemptCredential(attempt));
   if (request.agentId !== undefined && request.agentId.toLowerCase() !== context.installationId)
     throw new CommandError('permission_denied', 'agentId is not the attempt installation');
   if (request.groupIds !== undefined && !sameIds(request.groupIds, context.groupIds))
@@ -391,7 +392,7 @@ async function recordAttemptDecision(
   input: Record<string, unknown>,
 ): Promise<GovernanceDecisionCommandResult> {
   const { attempt, ...request } = input as GovernanceDecisionCommandInput & { attempt?: unknown };
-  const context = await attemptContext(client, attemptCredential(attempt));
+  const context = await governanceAttemptContext(client, attemptCredential(attempt));
   if (request.humanResolution !== undefined)
     throw new CommandError('permission_denied', 'a worker does not resolve a governance decision');
   let subjectId = request.subjectId?.toLowerCase();
