@@ -6205,6 +6205,9 @@
         "security": [
           {
             "oidcBearer": []
+          },
+          {
+            "attemptAuth": []
           }
         ],
         "responses": {
@@ -6306,6 +6309,17 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 256
+            }
+          },
+          {
+            "name": "X-AgentDb-Attempt-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "minLength": 64,
+              "maxLength": 64
             }
           }
         ],
@@ -19264,7 +19278,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "20261223000000__budget_only_model_call_coverage"
+            "const": "20261223000200__worker_wait_and_successor_evidence"
           },
           "queueSurface": {
             "type": "string",
@@ -26541,7 +26555,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "20261223000000__budget_only_model_call_coverage"
+            "const": "20261223000200__worker_wait_and_successor_evidence"
           },
           "api": {
             "type": "string",
