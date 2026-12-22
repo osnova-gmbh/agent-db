@@ -1,10 +1,7 @@
-missing core.append_event
-missing core.append_event_attributed
 defined core.begin_request
 defined core.bind_message
 defined core.bind_worker_attempt
 defined core.bootstrap_local_test_admin
-defined core.carry_installation_capability_grants
 defined core.cmd_accept_case_intake
 defined core.cmd_accept_query
 defined core.cmd_add_task_dependency
@@ -20,7 +17,6 @@ defined core.cmd_compensate_action
 defined core.cmd_complete_attempt
 defined core.cmd_complete_case
 defined core.cmd_configure_provider_operation
-missing core.cmd_correct_attribution
 defined core.cmd_create_agent_definition
 defined core.cmd_create_agent_version
 defined core.cmd_create_case
@@ -28,7 +24,6 @@ defined core.cmd_create_checkpoint
 defined core.cmd_create_deployment
 defined core.cmd_create_installation
 defined core.cmd_create_membership
-missing core.cmd_create_object
 defined core.cmd_create_pool
 defined core.cmd_create_pool_worker
 defined core.cmd_create_publisher
@@ -57,11 +52,9 @@ defined core.cmd_list_dead_queue_items
 defined core.cmd_park_attempt
 defined core.cmd_prepare_action
 defined core.cmd_provider_callback
-missing core.cmd_quarantine_case_intake
+defined core.cmd_publish_model_price
 defined core.cmd_record_evidence
 defined core.cmd_redrive_queue_item
-missing core.cmd_reject_case_intake
-missing core.cmd_relate_objects
 defined core.cmd_release_processing_item
 defined core.cmd_reopen_case
 defined core.cmd_request_attention
@@ -72,6 +65,7 @@ defined core.cmd_resume_task
 defined core.cmd_revoke_capability
 defined core.cmd_settle_processing_attempt
 defined core.cmd_start_execution
+defined core.cmd_succeed_installation
 defined core.cmd_transition_action
 defined core.cmd_transition_case
 defined core.cmd_transition_task
@@ -80,7 +74,6 @@ defined core.current_principal_id
 defined core.current_scope
 defined core.current_tenant_id
 defined core.emit_governance_signal
-missing core.ensure_module_legacy_policy_bindings
 defined core.evaluate_governance_hook
 defined core.get_artifact_upload
 defined core.get_governance_coverage
@@ -89,7 +82,6 @@ defined core.get_module_readiness
 defined core.get_processing_batch
 defined core.get_processing_item
 defined core.list_capability_grants
-missing core.lookup_identity
 defined core.lookup_intake_receipt
 defined core.lookup_processing_item
 defined core.message_admission_principal
@@ -122,6 +114,5 @@ defined core.sweep_expired_leases
 defined core.sweep_outbox_retention
 defined core.sweep_queue_retention
 defined core.switch_request_principal
-missing core.tenant_audit_stream_id
 defined core.tenant_visible
 defined core.verify_worker_attempt
