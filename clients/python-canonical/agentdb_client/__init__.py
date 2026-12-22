@@ -158,6 +158,8 @@ __all__ = [
     "GovernanceDecisionRequestPredictedAnswer",
     "GovernanceDecisionResource",
     "GovernanceDecisionResourceAuditMiss",
+    "GovernanceDecisionResourceHumanResolution",
+    "GovernanceDecisionResourceHumanResolutionOneOf",
     "GovernanceDecisionResourceSignalsInner",
     "GovernanceHookRequest",
     "GovernanceHookRequestUsage",
@@ -232,7 +234,6 @@ __all__ = [
     "PublishModelPriceRequestRatesValue",
     "PublishModelPriceResponse",
     "PublisherResource",
-    "QuarantineCaseIntakeRequest",
     "QueryAccepted",
     "QueryAcceptedLinks",
     "QueueDeliveryClaim",
@@ -254,7 +255,6 @@ __all__ = [
     "RegistrationReadbackResources",
     "RegistrationVersion",
     "RegistrationWorker",
-    "RejectCaseIntakeRequest",
     "RequestAttentionRequest",
     "RequeueProcessingItemRequest",
     "ResolvePrincipalRequest",
@@ -426,6 +426,8 @@ from agentdb_client.models.governance_decision_request_human_resolution_answer i
 from agentdb_client.models.governance_decision_request_predicted_answer import GovernanceDecisionRequestPredictedAnswer as GovernanceDecisionRequestPredictedAnswer
 from agentdb_client.models.governance_decision_resource import GovernanceDecisionResource as GovernanceDecisionResource
 from agentdb_client.models.governance_decision_resource_audit_miss import GovernanceDecisionResourceAuditMiss as GovernanceDecisionResourceAuditMiss
+from agentdb_client.models.governance_decision_resource_human_resolution import GovernanceDecisionResourceHumanResolution as GovernanceDecisionResourceHumanResolution
+from agentdb_client.models.governance_decision_resource_human_resolution_one_of import GovernanceDecisionResourceHumanResolutionOneOf as GovernanceDecisionResourceHumanResolutionOneOf
 from agentdb_client.models.governance_decision_resource_signals_inner import GovernanceDecisionResourceSignalsInner as GovernanceDecisionResourceSignalsInner
 from agentdb_client.models.governance_hook_request import GovernanceHookRequest as GovernanceHookRequest
 from agentdb_client.models.governance_hook_request_usage import GovernanceHookRequestUsage as GovernanceHookRequestUsage
@@ -500,7 +502,6 @@ from agentdb_client.models.publish_model_price_request import PublishModelPriceR
 from agentdb_client.models.publish_model_price_request_rates_value import PublishModelPriceRequestRatesValue as PublishModelPriceRequestRatesValue
 from agentdb_client.models.publish_model_price_response import PublishModelPriceResponse as PublishModelPriceResponse
 from agentdb_client.models.publisher_resource import PublisherResource as PublisherResource
-from agentdb_client.models.quarantine_case_intake_request import QuarantineCaseIntakeRequest as QuarantineCaseIntakeRequest
 from agentdb_client.models.query_accepted import QueryAccepted as QueryAccepted
 from agentdb_client.models.query_accepted_links import QueryAcceptedLinks as QueryAcceptedLinks
 from agentdb_client.models.queue_delivery_claim import QueueDeliveryClaim as QueueDeliveryClaim
@@ -522,7 +523,6 @@ from agentdb_client.models.registration_readback_request_resources import Regist
 from agentdb_client.models.registration_readback_resources import RegistrationReadbackResources as RegistrationReadbackResources
 from agentdb_client.models.registration_version import RegistrationVersion as RegistrationVersion
 from agentdb_client.models.registration_worker import RegistrationWorker as RegistrationWorker
-from agentdb_client.models.reject_case_intake_request import RejectCaseIntakeRequest as RejectCaseIntakeRequest
 from agentdb_client.models.request_attention_request import RequestAttentionRequest as RequestAttentionRequest
 from agentdb_client.models.requeue_processing_item_request import RequeueProcessingItemRequest as RequeueProcessingItemRequest
 from agentdb_client.models.resolve_principal_request import ResolvePrincipalRequest as ResolvePrincipalRequest

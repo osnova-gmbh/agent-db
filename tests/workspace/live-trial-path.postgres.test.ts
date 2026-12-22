@@ -16,12 +16,11 @@ import { withTenantGucTransaction } from '../../packages/database/src/signals.ts
 import {
   bootstrapLocalTestAdmin,
   createApiMessaging,
+  createApiQueueDelivery,
   createApiRequestUnitOfWork,
   createCommandPort,
   createPrincipalMembershipDirectory,
-  withQueueTransaction,
 } from '../../packages/database/src/index.ts';
-import { admitQueueWork } from '../../packages/database/src/queue-delivery/admission.ts';
 import { createTestRequestAuthenticator } from '../../packages/deployment/src/index.ts';
 import { planWorkerRotation } from '../../packages/deployment/src/installations/index.ts';
 import { createAdminHttpServer } from '../../services/api/src/http.ts';
@@ -34,6 +33,9 @@ import { httpJson } from './publication-stack.helpers.ts';
  *  - POST /v1/queries admits a run whose claim reaches the worker with the complete
  *    ClaimResource payload (input commitment, compiled context, release) after
  *    `cogit deploy`'s installation successor.
+ * Admission, claim and settlement go through the API's queue delivery on the core API pool:
+ * the admission command writes one core.queue row, and the worker claims it through
+ * core.queue_replay_claim and core.cmd_claim_work. No broker is involved.
  * Set AGENTDB_TEST_EXTERNAL_PG_PORT to reuse an already running server.
  */
 const execFileAsync = promisify(execFile);
@@ -92,28 +94,22 @@ async function startEphemeralPostgres(containerName: string): Promise<void> {
   throw new Error(`PostgreSQL 17 container ${containerName} did not become ready in time`);
 }
 
-/** Records pg-boss sends; admission only needs ensureQueue and send. */
-function recordingQueue(): ApiTransactionalQueuePort & { sent: Row[] } {
-  const sent: Row[] = [];
+/** The messaging port's broker slot: native messages live on core.queue, so every call fails. */
+function noBroker(): ApiTransactionalQueuePort {
   const unused = () => {
-    throw new Error('not used by admission');
+    throw new Error('native messaging uses no broker');
   };
   return {
     capability: 'api-transactional-queue',
-    sent,
-    start: async () => undefined,
-    ensureQueue: async () => undefined,
-    send: async (queue, data, policy) => {
-      const id = randomUUID();
-      sent.push({ id, queue, data, policy });
-      return id;
-    },
+    start: unused,
+    ensureQueue: unused,
+    send: unused,
     fetch: unused,
     sendMany: unused,
     fetchMany: unused,
     completeMany: unused,
     touch: unused,
-  } as unknown as ApiTransactionalQueuePort & { sent: Row[] };
+  } as unknown as ApiTransactionalQueuePort;
 }
 
 describe('PG17 live trial path (T1444)', () => {
@@ -260,43 +256,57 @@ describe('PG17 live trial path (T1444)', () => {
           requestId: randomUUID(),
           correlationId: randomUUID(),
         };
-        const queue = recordingQueue();
+        // The API's queue delivery, composed as the API runtime does: on the core API pool.
+        const delivery = createApiQueueDelivery(pool);
+        // The tenant's core.queue rows, read by the superuser.
+        const queueRows = async () =>
+          (
+            await seedPool.query(
+              `SELECT item_id, run_id, root_item_id, definition_id, installation_id, kind, state,
+                      generation, attempt_count
+                 FROM core.queue WHERE tenant_id=$1 ORDER BY created_at, item_id`,
+              [tenantId],
+            )
+          ).rows;
         const text = '{"instruction":"Summarise invoice 42"}';
-        const accepted = (await admitQueueWork(
-          queuePool,
-          queue,
+        const accepted = (await delivery.admit(
           clientIdentity,
           'queries.accept',
           { installationId: successor['installationId'], inputText: text, inputAttachments: [] },
           'query-1',
         )) as Row;
         expect(accepted).toMatchObject({ status: 'queued', parentShape: 'run', version: 1 });
-        expect(queue.sent).toHaveLength(1);
-        const job = queue.sent[0]!;
-        expect(job['queue']).toBe(successor['queueName']);
-        expect(job['data']).toEqual({
-          dispatchId: accepted['dispatchId'],
-          businessKey: `work:${accepted['dispatchId']}`,
-        });
-        expect((job['policy'] as Row)['priority']).toBeLessThan(0);
-        // An idempotent replay returns the receipt without a second job.
+        const itemId = accepted['itemId'];
+        expect(accepted['rootItemId']).toBe(itemId);
+        // One ready core.queue row for the successor installation, bound to the admitted run.
+        const admitted = {
+          item_id: itemId,
+          run_id: accepted['runId'],
+          root_item_id: itemId,
+          definition_id: definitionId,
+          installation_id: successor['installationId'],
+          kind: 'work',
+          state: 'ready',
+          generation: 1,
+          attempt_count: 0,
+        };
+        expect(await queueRows()).toEqual([admitted]);
+        // An idempotent replay returns the receipt without a second queue row.
         expect(
-          await admitQueueWork(
-            queuePool,
-            queue,
+          await delivery.admit(
             clientIdentity,
             'queries.accept',
             { installationId: successor['installationId'], inputText: text, inputAttachments: [] },
             'query-1',
           ),
         ).toEqual(accepted);
-        expect(queue.sent).toHaveLength(1);
+        expect(await queueRows()).toEqual([admitted]);
 
         // Native GETs use the core read pool. The queue role cannot read grant
         // or membership tables and does not receive additional privileges.
         const messages = createApiMessaging(
           queuePool,
-          queue,
+          noBroker(),
           [],
           {
             maxConcurrentAdmissions: 1,
@@ -451,30 +461,31 @@ describe('PG17 live trial path (T1444)', () => {
         } finally {
           await server.close();
         }
-        expect(queue.sent).toHaveLength(1);
+        // Messaging and grants added no queue work.
+        expect(await queueRows()).toEqual([admitted]);
 
+        // The worker credential derives tenant, worker and pool (POST /v1/worker/claims).
         const workerIdentity = {
           scope: 'worker' as const,
           principalId: worker,
           tenantId,
           workerId: String(workerId),
+          workerPoolId: String(poolId),
           requestId: randomUUID(),
           correlationId: randomUUID(),
         };
-        const raw = await withQueueTransaction(
-          queuePool,
-          workerIdentity,
-          async ({ client: c }) =>
-            (
-              await c.query('SELECT core.queue_claim_delivery($1,$2,0,$3,$4) AS result', [
-                accepted['dispatchId'],
-                job['id'],
-                'claim-1',
-                Buffer.alloc(32),
-              ])
-            ).rows[0].result as Row,
-        );
+        const raw = (await delivery.claim(workerIdentity, String(poolId), 'claim-1')) as Row;
         const claim = parseClaimResource(raw);
+        expect(claim).toMatchObject({
+          tenantId,
+          principalId: agent,
+          workItemId: itemId,
+          dispatchId: itemId,
+          generation: 1,
+          parentShape: 'run',
+          parents: { parentShape: 'run', runId: accepted['runId'] },
+          effectiveCapabilities: [],
+        });
         expect(claim.runId).toBe(accepted['runId']);
         expect(claim.route).toMatchObject({
           installationId: successor['installationId'],
@@ -494,21 +505,60 @@ describe('PG17 live trial path (T1444)', () => {
         expect(claim.context.snapshot.delivery).toEqual({
           inlineUtf8: '{"contextVersion":1,"items":[]}',
         });
-        expect(claim.release.schemaSurface).toBe(RELEASE_MANIFEST.components.schema);
-        expect(claim.modelSpend).toMatchObject({
-          settingsVersionId: null,
-          priceVersion: null,
-          cap: '0.000000000000',
-          available: '0.000000000000',
+        // The release pins the claim carries are the ones this build ships.
+        expect(claim.release).toMatchObject({
+          productVersion: RELEASE_MANIFEST.components.product,
+          apiVersion: RELEASE_MANIFEST.components.api,
+          schemaSurface: RELEASE_MANIFEST.components.schema,
+          queueSurface: RELEASE_MANIFEST.components.queue,
+          sdkSurface: RELEASE_MANIFEST.components.sdk,
         });
-        expect(claim.delivery).toMatchObject({ jobId: job['id'], deliveryGeneration: 0 });
+        // The claim leases the row: claimed at its generation, one attempt, one live lease.
+        const claimed = { ...admitted, state: 'claimed', attempt_count: 1 };
+        expect(await queueRows()).toEqual([claimed]);
+        const lease = async () =>
+          (
+            await seedPool.query(
+              `SELECT work_item_id, run_id, worker_id, generation, lifecycle
+                 FROM core.work_attempts WHERE tenant_id=$1 AND attempt_id=$2`,
+              [tenantId, claim.attemptId],
+            )
+          ).rows;
+        const live = {
+          work_item_id: itemId,
+          run_id: accepted['runId'],
+          worker_id: workerId,
+          generation: claim.generation,
+          lifecycle: 'active',
+        };
+        expect(await lease()).toEqual([live]);
+        // A retried claim with the same key replays the same attempt with a fresh token.
+        const replayed = parseClaimResource(
+          await delivery.claim(workerIdentity, String(poolId), 'claim-1'),
+        );
+        expect(replayed).toMatchObject({
+          attemptId: claim.attemptId,
+          workItemId: itemId,
+          generation: claim.generation,
+        });
+        expect(replayed.token).not.toBe(claim.token);
+        expect(await queueRows()).toEqual([claimed]);
 
         // The worker can drive the claimed attempt to completion.
         const attempt = {
           ...workerIdentity,
           attemptId: claim.attemptId,
-          attemptToken: claim.token,
+          attemptToken: replayed.token,
         };
+        // Heartbeat and completion take the API's queue delivery mutation path.
+        const settle = (action: 'heartbeat' | 'complete', extra: Row = {}) =>
+          delivery.mutate(
+            attempt,
+            action,
+            claim.attemptId,
+            { generation: claim.generation, ...extra },
+            randomUUID(),
+          ) as Promise<Row>;
         const step = (name: string, extra: Row = {}) =>
           createApiRequestUnitOfWork(pool).run(
             attempt,
@@ -523,7 +573,7 @@ describe('PG17 live trial path (T1444)', () => {
                 },
               }) as Promise<Row>,
           );
-        expect(await step('heartbeat')).toMatchObject({ alive: true });
+        expect(await settle('heartbeat')).toMatchObject({ alive: true });
         const { executionId } = await step('executions.start');
         const record = (name: string, body: Row) =>
           createApiRequestUnitOfWork(pool).run(attempt, (s) =>
@@ -531,7 +581,7 @@ describe('PG17 live trial path (T1444)', () => {
               name,
               input: {
                 executionId,
-                attemptToken: claim.token,
+                attemptToken: attempt.attemptToken,
                 generation: claim.generation,
                 idempotencyKey: randomUUID(),
                 ...body,
@@ -561,21 +611,39 @@ describe('PG17 live trial path (T1444)', () => {
           executionId,
           replayed: false,
         });
-        expect(await step('complete', { resultSha256: 'e'.repeat(64) })).toMatchObject({
+        expect(await settle('complete', { resultSha256: 'e'.repeat(64) })).toMatchObject({
           lifecycle: 'completed',
         });
+        // Settlement closes the row and the lease; nothing is left to redeliver.
+        expect(await queueRows()).toEqual([{ ...claimed, state: 'done' }]);
+        expect(await lease()).toEqual([{ ...live, lifecycle: 'completed' }]);
+        expect(await delivery.claim(workerIdentity, String(poolId), 'claim-2')).toBeUndefined();
 
-        // A caller cannot grant spend authority without an installation policy.
-        await expect(
-          admitQueueWork(
-            queuePool,
-            queue,
-            clientIdentity,
-            'queries.accept',
-            { inputText: 'x', modelSpend: { currency: 'EUR', maxCost: '1' } },
-            'query-2',
-          ),
-        ).rejects.toMatchObject({ code: 'validation_failed' });
+        // A caller cannot grant spend authority: a v2 claim carries no model spend, so a
+        // caller-supplied cap reaches neither the queue row nor the worker's claim.
+        const capped = (await delivery.admit(
+          clientIdentity,
+          'queries.accept',
+          { inputText: 'x', modelSpend: { currency: 'EUR', maxCost: '1' } },
+          'query-2',
+        )) as Row;
+        const cappedRow = await seedPool.query(
+          'SELECT payload FROM core.queue WHERE tenant_id=$1 AND item_id=$2',
+          [tenantId, capped['itemId']],
+        );
+        expect(Object.keys(cappedRow.rows[0].payload).sort()).toEqual([
+          'context',
+          'input',
+          'release',
+        ]);
+        const cappedClaim = (await delivery.claim(
+          workerIdentity,
+          String(poolId),
+          'claim-3',
+        )) as Row;
+        expect(cappedClaim['runId']).toBe(capped['runId']);
+        expect(cappedClaim).not.toHaveProperty('modelSpend');
+        expect(parseClaimResource(cappedClaim).modelSpend).toBeUndefined();
       } finally {
         await directory.close();
         await seedPool.end();

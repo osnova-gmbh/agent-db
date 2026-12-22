@@ -83,9 +83,7 @@ export function buildCoordinatorRuntime(config: AgentDbDeploymentConfig): Coordi
         port: config.coordinator.probePort,
       });
       await probes.listen();
-      const commands = createCoordinatorCommandPort(pools.core as Pool, {
-        instanceId: `coordinator-${process.pid}`,
-      });
+      const commands = createCoordinatorCommandPort(pools.core as Pool);
       await configureActionProviders(
         commands,
         providers,

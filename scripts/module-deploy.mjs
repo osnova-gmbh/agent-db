@@ -1,9 +1,4 @@
-import {
-  initializeApplication,
-  planModule,
-  applyModule,
-  inspectModules,
-} from '../packages/deployment/dist/index.js';
+import { planModule, applyModule, inspectModules } from '../packages/deployment/dist/index.js';
 
 const safeCodes = new Set([
   'validation_failed',
@@ -68,14 +63,15 @@ try {
     timeoutMs: lockTimeoutMs,
     principalId: process.env.AGENTDB_DEPLOYMENT_PRINCIPAL_ID,
   };
+  // Application bindings left with the legacy module registry: the timestamp baseline has
+  // no core.application_bindings, so the operation is refused before it touches anything.
+  if (operation === 'initializeApplication') throw new Error('application_binding_removed');
   const result =
-    operation === 'initializeApplication'
-      ? await initializeApplication(config, input, lockOptions)
-      : operation === 'plan'
-        ? await planModule(config, input, approvals, lockOptions)
-        : operation === 'apply'
-          ? await applyModule(config, input, approvals, lockOptions)
-          : await inspectModules(config, input, lockOptions);
+    operation === 'plan'
+      ? await planModule(config, input, approvals, lockOptions)
+      : operation === 'apply'
+        ? await applyModule(config, input, approvals, lockOptions)
+        : await inspectModules(config, input, lockOptions);
   process.stdout.write(`${JSON.stringify(result)}\n`);
 } catch (error) {
   const code = safeCodes.has(error?.message)

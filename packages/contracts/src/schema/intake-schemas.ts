@@ -47,7 +47,6 @@ const CASE_START_TASK_RESPONSE: JsonSchema = responseObject(
 export const INTAKE_SCHEMAS: ContractSchemaRegistry = {
   AcceptCaseIntakeRequest: strictRequestOptional(
     {
-      inboxId: AGENTDB_ID,
       source: NON_EMPTY_STRING(128),
       externalEventId: NON_EMPTY_STRING(256),
       artifactId: AGENTDB_ID,
@@ -66,20 +65,6 @@ export const INTAKE_SCHEMAS: ContractSchemaRegistry = {
       fingerprint: SHA256_SCHEMA,
     },
     ['source', 'externalEventId', 'artifactId', 'artifact', 'sourceType'],
-  ),
-  RejectCaseIntakeRequest: strictRequestOptional(
-    {
-      expectedVersion: VERSION_INT,
-      reasonCode: NON_EMPTY_STRING(128),
-    },
-    ['expectedVersion'],
-  ),
-  QuarantineCaseIntakeRequest: strictRequest(
-    {
-      expectedVersion: VERSION_INT,
-      reasonCode: NON_EMPTY_STRING(128),
-    },
-    ['expectedVersion', 'reasonCode'],
   ),
   AdmitCaseIntakeTriageRequest: strictRequestOptional({
     installationId: AGENTDB_ID,

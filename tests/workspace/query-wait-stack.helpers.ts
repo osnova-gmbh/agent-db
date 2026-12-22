@@ -6,7 +6,6 @@ import { join } from 'node:path';
 import { setImmediate as nextIoTurn } from 'node:timers/promises';
 import pg from 'pg';
 import { waitForTestPostgresTcp } from './postgres-readiness.helpers.ts';
-import { PgBoss } from '../../packages/queue-pgboss/node_modules/pg-boss/dist/index.js';
 import { fileURLToPath } from 'node:url';
 import {
   createApiTransfer,
@@ -27,13 +26,13 @@ import {
 } from '../../packages/database/src/index.ts';
 import { withTenantGucTransaction } from '../../packages/database/src/signals.ts';
 import { createPgBossAdapters } from '../../packages/queue-pgboss/src/index.ts';
-import { withQueueTransaction } from '../../packages/database/src/queue-delivery/transaction.ts';
 import {
   installQueueSchema,
   queueInstallPreludeStatements,
   queueOwnershipAndGrantStatements,
 } from '../../packages/queue-boundary/src/install.ts';
 import { createCoordinator } from '../../services/coordinator/src/main.ts';
+import { createPgMaintenanceSweepBackend } from '../../services/agentdb/src/wiring/maintenance-sweep-backend.ts';
 import type {
   ApiArtifactTransferPort,
   ApiMessagingPort,
@@ -134,8 +133,6 @@ export async function startQueryWaitStack(options: {
   admitFixtureDispatch: (dispatchId: string) => Promise<void>;
   withOnlyFixtureDispatch: <T>(dispatchId: string, claim: () => Promise<T>) => Promise<T>;
   expireFixtureAttempt: (attemptId: string) => Promise<void>;
-  projectFailedFixtureJobs: () => Promise<void>;
-  reconcileQueue: () => Promise<number>;
   tenantCommand: (
     principalId: string,
     tenantId: string,
@@ -145,11 +142,8 @@ export async function startQueryWaitStack(options: {
   restartApi: () => Promise<void>;
   restartCoordinator: () => Promise<void>;
   restartPostgres: () => Promise<void>;
-  applyRecoveryStartup: () => Promise<void>;
 }> {
-  // The worker claim endpoint fetches a pg-boss delivery. Test stacks that
-  // exercise worker flows must admit their jobs through the queue-backed unit
-  // of work, including suites written before queue ownership was introduced.
+  // Worker flows claim from core.queue through the queue delivery routes.
   const queueBacked = options.queueBacked ?? true;
   const pilot = await acquirePilotDatabase();
   if (pilot && options.historicalMigrationCeiling !== undefined) {
@@ -338,18 +332,10 @@ export async function startQueryWaitStack(options: {
     // every request so replacement and revocation also apply after an API restart.
     const fixtureWorker = auth.poolWorkerCredential;
     const server = createAdminHttpServer({
-      unitOfWork: createApiRequestUnitOfWork(
-        pool,
-        queueBacked ? { queue: transactionalQueue, fenceQueueAttempts: true } : {},
-      ),
+      unitOfWork: createApiRequestUnitOfWork(pool, queueBacked ? { fenceQueueAttempts: true } : {}),
+      // Admission, claims and settlement of core.queue rows are agentdb_api commands.
       ...(queueBacked
-        ? {
-            queueDelivery: createApiQueueDelivery(
-              queuePool,
-              transactionalQueue,
-              options.legacyDefaultPoolId,
-            ),
-          }
+        ? { queueDelivery: createApiQueueDelivery(pool, options.legacyDefaultPoolId) }
         : {}),
       ...(messagePool && messageCorePool && options.messaging
         ? { messaging: options.messaging(messagePool, transactionalQueue, messageCorePool) }
@@ -405,10 +391,11 @@ export async function startQueryWaitStack(options: {
       if (!address) throw new Error('Fixture API did not bind a loopback endpoint');
       base = address;
     };
+    const sweep = createPgMaintenanceSweepBackend(coordinatorPool);
     const coordinator = createCoordinator({
-      commands: createCoordinatorCommandPort(coordinatorPool, { instanceId: options.project }),
+      commands: createCoordinatorCommandPort(coordinatorPool),
       ...(actionQueue ? { actionQueue } : {}),
-      queue: adapters.createCoordinatorQueue(),
+      sweep,
       artifacts: {
         capability: 'coordinator-artifact-retention',
         deleteClaimed: async () => undefined,
@@ -527,12 +514,6 @@ export async function startQueryWaitStack(options: {
       });
       for (const sql of queueOwnershipAndGrantStatements()) await bootstrap(sql);
     }
-    if (process.env['AGENTDB_RECOVERY_MODE'] === 'freeze') {
-      const { applyStartupRecoveryMode } = await import(
-        '../../services/agentdb/src/wiring/recovery-startup.ts'
-      );
-      await applyStartupRecoveryMode(pool, 'freeze');
-    }
     if (options.historicalMigrationCeiling === undefined) {
       // Match the packaged test-mode API before the first authenticated seed request.
       await bootstrapLocalTestAdmin(pool);
@@ -643,223 +624,61 @@ export async function startQueryWaitStack(options: {
       worker: (subject, key) => workerHeaders('agentdb.local', subject, key),
       workerAttempt: (attemptToken, key, subject) =>
         attemptWorkerHeaders(String(attemptToken), key, subject),
-      publishPending: () => coordinator.publishPending(),
+      // Admission and continuations insert ready core.queue rows in their own transaction:
+      // nothing waits to be published.
+      publishPending: async () => 0,
       async admitFixtureDispatch(dispatchId) {
-        // Several lineage tests create work directly with owner SQL. Give those
-        // fixtures the same queue binding that an API admission commits.
+        // Several lineage tests create work directly with owner SQL. A ready core.queue row
+        // is claimable as soon as it commits; only its presence is checked here.
         const selected = await ownerQuery(
-          options.historicalMigrationCeiling === undefined
-            ? 'SELECT tenant_id FROM core.work_items WHERE work_item_id=$1::uuid'
-            : 'SELECT tenant_id FROM core.queue_dispatches WHERE dispatch_id=$1::uuid',
+          'SELECT tenant_id FROM core.queue WHERE item_id=$1::uuid',
           [dispatchId],
         );
-        const tenantId = String(selected.rows[0]?.['tenant_id'] ?? '');
-        if (!tenantId) throw new Error(`fixture dispatch ${dispatchId} is absent`);
-        const principalId = tenantId === tenantA ? ada : bev;
-        await withQueueTransaction(
-          queuePool,
-          {
-            scope: 'tenant',
-            tenantId,
-            principalId,
-            requestId: randomUUID(),
-            correlationId: randomUUID(),
-          },
-          async ({ client, db }) => {
-            const row = await client.query<{
-              target: {
-                queueName: string;
-                businessKey: string;
-                jobId: string | null;
-                retryLimit: number;
-                retryDelay: number;
-              };
-            }>('SELECT core.queue_admission_target($1::uuid) AS target', [dispatchId]);
-            const target = row.rows[0]?.target;
-            if (!target) throw new Error(`fixture dispatch ${dispatchId} is unavailable`);
-            if (target.jobId) return;
-            await transactionalQueue.ensureQueue(target.queueName);
-            const jobId = await transactionalQueue.send(
-              target.queueName,
-              {
-                dispatchId,
-                // As admission.ts: a bare dispatch id is the work business key.
-                businessKey:
-                  target.businessKey === dispatchId ? `work:${dispatchId}` : target.businessKey,
-              },
-              { retryLimit: target.retryLimit, retryDelay: target.retryDelay },
-              db,
-            );
-            await client.query('SELECT core.queue_bind_job($1::uuid,$2::uuid)', [
-              dispatchId,
-              jobId,
-            ]);
-          },
-        );
+        if (!selected.rows[0]?.['tenant_id'])
+          throw new Error(`fixture dispatch ${dispatchId} is absent`);
       },
       async withOnlyFixtureDispatch(dispatchId, claim) {
         // Worker claims are deliberately untargeted. Older integration cases
-        // often leave other ready jobs in this same test pool; temporarily
+        // often leave other ready rows of this tenant in the queue; temporarily
         // defer them so the case exercises its own admitted dispatch.
-        const selected = await ownerQuery(
-          options.historicalMigrationCeiling === undefined
-            ? 'SELECT queue_name,job_id FROM core.work_items WHERE work_item_id=$1::uuid'
-            : 'SELECT queue_name,pgboss_job_id AS job_id FROM core.queue_dispatches WHERE dispatch_id=$1::uuid',
+        const deferred = await ownerQuery(
+          `WITH target AS (
+             SELECT tenant_id FROM core.queue WHERE item_id=$1::uuid
+           ), other AS (
+             SELECT q.tenant_id,q.item_id,q.available_at FROM core.queue q JOIN target USING(tenant_id)
+              WHERE q.item_id<>$1::uuid AND q.state='ready' FOR UPDATE OF q
+           )
+           UPDATE core.queue q SET available_at=clock_timestamp()+interval '1 day'
+             FROM other o WHERE q.tenant_id=o.tenant_id AND q.item_id=o.item_id
+           RETURNING o.tenant_id,o.item_id,o.available_at`,
           [dispatchId],
         );
-        const queueName = String(selected.rows[0]?.['queue_name'] ?? '');
-        const jobId = String(selected.rows[0]?.['job_id'] ?? '');
-        if (!queueName || !jobId) throw new Error(`fixture dispatch ${dispatchId} is not bound`);
-        const queueClient = await queuePool.connect();
-        let deferred: Array<{ id: string; start_after: Date }> = [];
-        try {
-          await queueClient.query('BEGIN');
-          const updated = await queueClient.query<{ id: string; start_after: Date }>(
-            `WITH other_jobs AS (
-             SELECT id,start_after FROM pgboss.job
-              WHERE name=$1 AND id<>$2::uuid AND state IN ('created','retry')
-              FOR UPDATE
-           )
-           UPDATE pgboss.job j
-              SET start_after=clock_timestamp()+interval '1 day'
-             FROM other_jobs o WHERE j.id=o.id
-           RETURNING o.id,o.start_after`,
-            [queueName, jobId],
-          );
-          deferred = updated.rows;
-          await queueClient.query('COMMIT');
-        } catch (error) {
-          await queueClient.query('ROLLBACK').catch(() => undefined);
-          throw error;
-        } finally {
-          queueClient.release();
-        }
         try {
           return await claim();
         } finally {
-          for (const job of deferred) {
-            await queuePool.query(
-              `UPDATE pgboss.job SET start_after=$3::timestamptz
-             WHERE name=$1 AND id=$2::uuid AND state IN ('created','retry')`,
-              [queueName, job.id, job.start_after],
+          for (const row of deferred.rows) {
+            await ownerQuery(
+              `UPDATE core.queue SET available_at=$3::timestamptz
+                WHERE tenant_id=$1::uuid AND item_id=$2::uuid AND state='ready'`,
+              [row['tenant_id'], row['item_id'], row['available_at']],
             );
           }
         }
       },
       async expireFixtureAttempt(attemptId) {
-        const job = await ownerQuery(
-          options.historicalMigrationCeiling === undefined
-            ? `SELECT j.id,j.name,j.expire_seconds FROM pgboss.job j
-               JOIN core.work_items wi ON wi.job_id=j.id AND wi.queue_name=j.name
-               JOIN core.work_attempts a USING(tenant_id,work_item_id)
-              WHERE a.attempt_id=$1::uuid AND j.state='active'`
-            : `SELECT j.id,j.name,j.expire_seconds FROM pgboss.job j
-               JOIN core.work_attempts a ON a.pgboss_job_id=j.id
-              WHERE a.attempt_id=$1::uuid AND j.state='active'`,
+        // Lets the attempt's lease lapse and runs the coordinator's expired-lease sweep step:
+        // the row returns to ready at once (with its verified crash resume) or is dead-lettered.
+        const expired = await ownerQuery(
+          `UPDATE core.work_attempts SET lease_expires_at=clock_timestamp()-interval '1 second'
+            WHERE attempt_id=$1::uuid AND lifecycle='active' RETURNING attempt_id`,
           [attemptId],
         );
-        const queueName = String(job.rows[0]?.['name'] ?? '');
-        const jobId = String(job.rows[0]?.['id'] ?? '');
-        const originalExpireSeconds = Number(job.rows[0]?.['expire_seconds'] ?? 0);
-        if (!queueName || !jobId || !originalExpireSeconds) {
-          throw new Error(`fixture attempt ${attemptId} has no active queue job`);
-        }
-        await ownerQuery(
-          `UPDATE pgboss.job SET started_on=clock_timestamp()-interval '3 seconds',
-             expire_seconds=1,retry_delay=0 WHERE id=$1::uuid AND name=$2 AND state='active'`,
-          [jobId, queueName],
-        );
-        await queuePool.query(
-          "UPDATE pgboss.queue SET monitor_on=clock_timestamp()-interval '2 minutes' WHERE name=$1",
-          [queueName],
-        );
-        const supervisor = new PgBoss({
-          host: '127.0.0.1',
-          port: options.port,
-          user: 'agentdb_queue_coordinator',
-          password: canary,
-          database,
-          schema: 'pgboss',
-          migrate: false,
-          createSchema: false,
-          supervise: false,
-          schedule: false,
-        });
-        supervisor.on('error', () => undefined);
-        try {
-          await supervisor.start();
-          await supervisor.supervise(queueName);
-        } finally {
-          await supervisor.stop({ graceful: false, timeout: 1000 }).catch(() => undefined);
-          // A one-second deadline is only a test trigger. The next fetched
-          // delivery must use the queue's original worker timeout.
-          await queuePool.query(
-            `UPDATE pgboss.job SET expire_seconds=$2
-            WHERE id=$1::uuid AND state IN ('retry','failed')`,
-            [jobId, originalExpireSeconds],
-          );
-        }
+        if (expired.rowCount !== 1)
+          throw new Error(`fixture attempt ${attemptId} has no active lease`);
+        await sweep.runStep('sweep_expired_leases', 1000);
       },
-      async projectFailedFixtureJobs() {
-        const maintenance = adapters.createCoordinatorMaintenanceQueue();
-        const sender = new PgBoss({
-          host: '127.0.0.1',
-          port: options.port,
-          user: 'agentdb_queue_coordinator',
-          password: canary,
-          database,
-          schema: 'pgboss',
-          migrate: false,
-          createSchema: false,
-          supervise: false,
-          schedule: false,
-        });
-        sender.on('error', () => undefined);
-        try {
-          await maintenance.startFailedWorkProjection(async () => {
-            // Same handler as the production coordinator (services/coordinator/src/main.ts).
-            const commands = createCoordinatorCommandPort(coordinatorPool);
-            await commands.execute({
-              name: 'coordinator.queue.project_failed',
-              input: { limit: 20 },
-              fence: 'queue',
-            });
-            await commands.execute({
-              name: 'coordinator.actions.release_dead',
-              input: { limit: 20 },
-              fence: 'queue',
-            });
-          });
-          await sender.start();
-          const jobId = await sender.send(
-            'agentdb.maintenance.failed_work',
-            { kind: 'failed_work' },
-            { retryLimit: 0 },
-          );
-          if (!jobId) throw new Error('failed-work fixture maintenance job was not sent');
-          const deadline = Date.now() + 20_000;
-          while (Date.now() < deadline) {
-            const result = await inspect.query<{ state: string }>(
-              'SELECT state FROM pgboss.job WHERE id=$1::uuid',
-              [jobId],
-            );
-            const state = result.rows[0]?.state;
-            if (state === 'completed') return;
-            if (state === 'failed') throw new Error('failed-work fixture maintenance failed');
-            await new Promise((resolve) => setTimeout(resolve, 100));
-          }
-          throw new Error('failed-work fixture maintenance timed out');
-        } finally {
-          await maintenance.stop().catch(() => undefined);
-          await sender.stop({ graceful: false, timeout: 1000 }).catch(() => undefined);
-        }
-      },
-      reconcileQueue: () => coordinator.reconcileQueue(),
       tenantCommand: (principalId, tenantId, name, input) =>
-        createApiRequestUnitOfWork(
-          pool,
-          queueBacked ? { queue: transactionalQueue, fenceQueueAttempts: true } : {},
-        ).run(
+        createApiRequestUnitOfWork(pool, queueBacked ? { fenceQueueAttempts: true } : {}).run(
           {
             scope: 'tenant',
             tenantId,
@@ -882,18 +701,6 @@ export async function startQueryWaitStack(options: {
       },
       async restartCoordinator() {
         await coordinator.stop();
-        await coordinator.start();
-      },
-      async applyRecoveryStartup() {
-        await coordinator.stop();
-        await server.close();
-        if (process.env['AGENTDB_RECOVERY_MODE'] === 'freeze') {
-          const { applyStartupRecoveryMode } = await import(
-            '../../services/agentdb/src/wiring/recovery-startup.ts'
-          );
-          await applyStartupRecoveryMode(pool, 'freeze');
-        }
-        await listenApi();
         await coordinator.start();
       },
       async restartPostgres() {

@@ -1,10 +1,8 @@
 import type { Pool, PoolClient } from 'pg';
-import { randomUUID } from 'node:crypto';
 import type {
   ApiCoreQueryPort,
   ApiRequestScope,
   ApiRequestUnitOfWorkPort,
-  ApiTransactionalQueuePort,
   TelemetryPort,
 } from '@agentdb/application';
 import { readCompletionReceipt } from './queue-delivery/completion-receipt.js';
@@ -25,10 +23,6 @@ import {
   buildVerifyAttemptTokenQuery,
   type VerifiedAttemptRow,
 } from './attempt-credential.js';
-import {
-  bindNewQueueDispatchesIfNeeded,
-  countCreatedDispatches,
-} from './queue-delivery/bind-new.js';
 import { rollbackForReuse } from './connection-recovery.js';
 
 export interface ReadOnlyRequestScope {
@@ -130,7 +124,6 @@ export function createApiRequestUnitOfWork(
   pool: Pool,
   options: {
     fenceQueueAttempts?: boolean;
-    queue?: ApiTransactionalQueuePort;
     telemetry?: TelemetryPort;
     statementTimeoutMs?: number;
     moduleControl?: Wave2CommandOptions['moduleControl'];
@@ -182,9 +175,6 @@ export function createApiRequestUnitOfWork(
       let discard = false;
       try {
         const extraGucs: Array<readonly [string, string]> = [];
-        if (options.queue) {
-          extraGucs.push(['agentdb.queue_transaction_nonce', randomUUID()]);
-        }
         const failpoint = process.env['AGENTDB_FAILPOINT'];
         if (failpoint) {
           extraGucs.push(['agentdb.failpoint', failpoint]);
@@ -232,41 +222,16 @@ export function createApiRequestUnitOfWork(
           });
         }
 
-        let dispatchesCreated = 0;
         const commandPort = createCommandPort(client, {
           ...(options.moduleControl ? { moduleControl: options.moduleControl } : {}),
         });
         const queryPort = createQueryPort(client);
         const scope: ApiRequestScope = {
-          commands: {
-            capability: commandPort.capability,
-            execute: async (command) => {
-              const commandResult = await commandPort.execute(command);
-              dispatchesCreated += countCreatedDispatches(commandResult);
-              return commandResult;
-            },
-          },
-          queries: {
-            capability: queryPort.capability,
-            execute: async (query) => {
-              const queryResult = await queryPort.execute(query);
-              if (query.name === 'provider.dispatch.consume') {
-                dispatchesCreated += Math.max(1, countCreatedDispatches(queryResult));
-              }
-              return queryResult;
-            },
-          },
+          commands: commandPort,
+          queries: queryPort,
           authorize: async () => undefined,
         };
         const result = await work(scope);
-        if (options.queue && dispatchesCreated > 0) {
-          await bindNewQueueDispatchesIfNeeded(
-            client,
-            options.queue,
-            'agentdb_queue_api',
-            dispatchesCreated,
-          );
-        }
         await client.query('COMMIT');
         return result;
       } catch (error) {

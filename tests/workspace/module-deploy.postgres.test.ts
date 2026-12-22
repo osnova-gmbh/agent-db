@@ -1,6 +1,8 @@
 import { execFile, spawn } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
@@ -11,7 +13,7 @@ import {
   provisionRoleStatements,
 } from '../../packages/db-core/src/roles/index.ts';
 import { runCoreMigrations } from '../../packages/db-core/src/migration/index.ts';
-import { manifestDigest } from '../../packages/module-kit/src/index.ts';
+import { loadModuleBundle, manifestDigest } from '../../packages/module-kit/src/index.ts';
 import { moduleSession, transaction } from '../../packages/deployment/src/modules/session.ts';
 
 /**
@@ -100,6 +102,39 @@ async function deploy(
   child.stdin.end(JSON.stringify(input));
   const code = await new Promise<number>((resolve) => child.on('close', (c) => resolve(c ?? -1)));
   return { code, result: JSON.parse(stdout.trim()) as Record<string, unknown> };
+}
+
+/**
+ * Writes a well-formed format-1 artifact: a platform schema range instead of a platform
+ * contract, and one hashed migration that must never run.
+ */
+async function writeFormatOneBundle(): Promise<string> {
+  const bundlePath = await mkdtemp(join(tmpdir(), 'agentdb-format-1-module-'));
+  const sql = 'CREATE TABLE format_one_marker (marker_id integer PRIMARY KEY);\n';
+  await mkdir(join(bundlePath, 'migrations'));
+  await writeFile(join(bundlePath, 'migrations', '000001__format_one.sql'), sql);
+  const manifest = {
+    formatVersion: 1,
+    moduleKey: 'example.format-one',
+    version: '1.0.0',
+    platform: { minSchema: 202, maxSchema: 999999 },
+    upgradeFrom: [],
+    retention: 'preserve',
+    migrations: [
+      {
+        id: '000001__format_one',
+        path: 'migrations/000001__format_one.sql',
+        sha256: createHash('sha256').update(sql).digest('hex'),
+      },
+    ],
+    files: [],
+    exports: [],
+    resources: [],
+    policies: [],
+    evidence: [],
+  };
+  await writeFile(join(bundlePath, 'manifest.json'), JSON.stringify(manifest, null, 2));
+  return bundlePath;
 }
 
 const migrator = roleConfig('agentdb_migrator');
@@ -207,22 +242,34 @@ describe('module deployment script on the timestamp baseline', () => {
   });
 
   it('refuses a format-1 artifact before touching the removed legacy registry', async () => {
-    const bundlePath = join(repoRoot, 'modules', 'cogit-runtime-policy');
-    const manifest = JSON.parse(readFileSync(join(bundlePath, 'manifest.json'), 'utf8'));
-    expect(manifest.formatVersion).toBe(1);
-    const digest = manifestDigest(manifest);
-    const input = { tenantId, bundlePath, approvedArtifactSha256: digest };
-    const approvals = [{ moduleKey: manifest.moduleKey, artifactSha256: digest }];
-    for (const operation of ['plan', 'apply'])
-      expect(await deploy(operation, input, approvals)).toMatchObject({
-        code: 1,
-        result: { error: { code: 'validation_failed' } },
-      });
-    const installed = await observer.query(
-      'SELECT count(*)::int AS n FROM core.tenant_module_installations WHERE tenant_id=$1 AND module_key=$2',
-      [tenantId, manifest.moduleKey],
-    );
-    expect(installed.rows[0].n).toBe(0);
+    const bundlePath = await writeFormatOneBundle();
+    try {
+      const manifest = JSON.parse(readFileSync(join(bundlePath, 'manifest.json'), 'utf8'));
+      expect(manifest.formatVersion).toBe(1);
+      const digest = manifestDigest(manifest);
+      // The artifact itself is well formed: the refusal is the format-1 platform check.
+      const bundle = await loadModuleBundle(bundlePath, digest);
+      expect(bundle.manifest.formatVersion).toBe(1);
+      expect(bundle.artifactSha256).toBe(digest);
+      const input = { tenantId, bundlePath, approvedArtifactSha256: digest };
+      const approvals = [{ moduleKey: manifest.moduleKey, artifactSha256: digest }];
+      for (const operation of ['plan', 'apply'])
+        expect(await deploy(operation, input, approvals)).toMatchObject({
+          code: 1,
+          result: { error: { code: 'validation_failed' } },
+        });
+      const installed = await observer.query(
+        'SELECT count(*)::int AS n FROM core.tenant_module_installations WHERE tenant_id=$1 AND module_key=$2',
+        [tenantId, manifest.moduleKey],
+      );
+      expect(installed.rows[0].n).toBe(0);
+      const migrated = await observer.query(
+        "SELECT count(*)::int AS n FROM pg_class WHERE relname='format_one_marker'",
+      );
+      expect(migrated.rows[0].n).toBe(0);
+    } finally {
+      await rm(bundlePath, { recursive: true, force: true });
+    }
   });
 
   it('refuses initializeApplication without creating a tenant, member or schema', async () => {

@@ -243,7 +243,7 @@ export function createApiMessaging(
           if (!delegated?.principal)
             throw new CommandError('permission_denied', 'recipient admission principal');
           const native = (await asPrincipal(db, identity, delegated.principal, () =>
-            admitQueueWorkInTransaction(queue, tx, prepared.command, nativeInput, key),
+            admitQueueWorkInTransaction(tx, prepared.command, nativeInput, key),
           )) as Record<string, unknown>;
           const runId = String(native['runId'] ?? '');
           if (!runId) throw new CommandError('invalid_transition', 'native run missing');
@@ -339,7 +339,6 @@ export function createApiMessaging(
         const effectIdentity = { ...identity, principalId: current.row.admission_principal_id };
         await cancelQueueRun(
           pool,
-          queue,
           effectIdentity,
           current.row.run_id,
           current.nativeVersion,

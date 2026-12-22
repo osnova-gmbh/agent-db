@@ -1,8 +1,4 @@
-import {
-  parseAcceptCaseIntakeRequest,
-  parseQuarantineCaseIntakeRequest,
-  parseRejectCaseIntakeRequest,
-} from '@agentdb/contracts';
+import { parseAcceptCaseIntakeRequest } from '@agentdb/contracts';
 
 const UUID = '[0-9a-f-]{36}';
 
@@ -48,21 +44,6 @@ export async function dispatchM5Http(
 ): Promise<{ status: number; body: unknown } | undefined> {
   if (method === 'POST' && path === '/v1/case-intakes') {
     return command('intakes.accept', parseAcceptCaseIntakeRequest(body), 201);
-  }
-  const transition = new RegExp(`^/v1/case-intakes/(${UUID})/(reject|quarantine)$`).exec(path);
-  if (method === 'POST' && transition) {
-    if (transition[2] === 'reject') {
-      return command(
-        'intakes.reject',
-        { intakeId: transition[1], ...parseRejectCaseIntakeRequest(body) },
-        200,
-      );
-    }
-    return command(
-      'intakes.quarantine',
-      { intakeId: transition[1], ...parseQuarantineCaseIntakeRequest(body) },
-      200,
-    );
   }
   const graph = new RegExp(`^/v1/cases/(${UUID})/graph$`).exec(path);
   if (method === 'GET' && graph) {
