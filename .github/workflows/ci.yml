@@ -171,6 +171,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       - uses: pnpm/action-setup@v4
         with:
           version: 10.28.0
@@ -187,6 +190,20 @@ jobs:
           .venv-canonical/bin/python -m pip install ./clients/python-canonical
           .venv-canonical/bin/python -m unittest discover -s clients/python-canonical-tests
       - run: pnpm test:contract
+      - name: Check append-only migrations against the base
+        env:
+          # PR: base commit. Merge queue: queue base. Push: the previous tip.
+          # A new branch or manual run has no usable "before" (empty or all
+          # zeros); fall back to the first parent of the checked-out commit.
+          # If none exists the script exits 2 (inconclusive) and the job fails
+          # rather than passing unchecked.
+          MIGRATION_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          if [ -z "$MIGRATION_BASE" ] || [[ "$MIGRATION_BASE" =~ ^0+$ ]]; then
+            MIGRATION_BASE="$(git rev-parse --verify HEAD^1)"
+          fi
+          node --test scripts/check-migration-history.test.mjs
+          node scripts/check-migration-history.mjs "$MIGRATION_BASE"
 
   architecture:
     needs: promotion
