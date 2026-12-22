@@ -61,6 +61,11 @@ export async function authorizeRead(db: SqlClient, recipient: string): Promise<v
   );
   if (!grant) throw new CommandError('permission_denied', 'message recipient');
 }
+// Message identities belong to their sending principal. The timestamp baseline's row
+// security on core.message_bindings is tenant-wide, so the queue API role (which may not
+// call core.current_tenant_id()) matches the transaction's own tenant and principal here.
+const OWNED = `tenant_id=NULLIF(current_setting('agentdb.tenant_id',true),'')::uuid
+  AND principal_id=NULLIF(current_setting('agentdb.principal_id',true),'')::uuid`;
 export async function find(
   db: SqlClient,
   recipient: string,
@@ -68,7 +73,7 @@ export async function find(
 ): Promise<Binding | undefined> {
   return queryOne<Binding>(
     db,
-    'SELECT * FROM core.message_bindings WHERE recipient_id=$1 AND message_id=$2',
+    `SELECT * FROM core.message_bindings WHERE ${OWNED} AND recipient_id=$1 AND message_id=$2`,
     [recipient, messageId],
   );
 }
@@ -79,7 +84,7 @@ export async function taskBinding(
 ): Promise<Binding> {
   const row = await queryOne<Binding>(
     db,
-    'SELECT * FROM core.message_bindings WHERE recipient_id=$1 AND task_id=$2::uuid ORDER BY created_at DESC,message_id DESC LIMIT 1',
+    `SELECT * FROM core.message_bindings WHERE ${OWNED} AND recipient_id=$1 AND task_id=$2::uuid ORDER BY created_at DESC,message_id DESC LIMIT 1`,
     [recipient, taskId],
   );
   if (!row) throw new CommandError('not_found', 'message task');
@@ -107,6 +112,19 @@ export async function readTaskBinding(
   if (!row?.task_version) throw new CommandError('not_found', 'message task');
   return row;
 }
+/**
+ * The admitted run as its admission principal reads it. The message host runs on the queue
+ * API role, which cannot read core.runs directly, so it uses the run read command.
+ */
+export async function nativeRun(db: SqlClient, runId: string): Promise<Record<string, unknown>> {
+  const row = await queryOne<{ run: Record<string, unknown> }>(
+    db,
+    'SELECT core.cmd_get_run($1::uuid) AS run',
+    [runId],
+  );
+  if (!row?.run) throw new CommandError('not_found', 'run');
+  return row.run;
+}
 export async function project(
   db: SqlClient,
   row: Binding,
@@ -123,11 +141,12 @@ export async function project(
       )
     )?.count;
   return asPrincipal(db, identity, row.admission_principal_id, async () => {
-    const port = createQueryPort(db);
-    const native = (await port.execute({
-      name: row.processing_id ? 'processing.get' : 'runs.get',
-      input: row.processing_id ? { processingId: row.processing_id } : { runId: row.run_id },
-    })) as Record<string, unknown>;
+    const native = row.processing_id
+      ? ((await createQueryPort(db).execute({
+          name: 'processing.get',
+          input: { processingId: row.processing_id },
+        })) as Record<string, unknown>)
+      : await nativeRun(db, row.run_id);
     const state = String(native['state'] ?? native['status'] ?? native['lifecycle']);
     const states: Record<string, MessageTask['state']> = {
       accepted: 'queued',
