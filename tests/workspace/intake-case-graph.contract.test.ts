@@ -126,6 +126,8 @@ describe('WS2 intake and graph contracts', () => {
       expect(operationIds.has(operationId)).toBe(true);
     }
     expect(resolveHttpAuthClass('POST', '/v1/case-intakes')).toBe('client');
+    // Case start templates are v1 surface the spec removes.
+    expect(resolveHttpAuthClass('POST', '/v1/case-start-templates')).toBeUndefined();
     expect(resolveHttpAuthClass('GET', `/v1/cases/${randomUUID()}/graph`)).toBe('client');
   });
 
