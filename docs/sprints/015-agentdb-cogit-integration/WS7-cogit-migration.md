@@ -25,7 +25,7 @@ Read in order:
 **Out of scope:** Sprint 014 production packaging/auth/S3/restore (WS8-T01
 verifies; does not reimplement). Archived Sprint 001 is not active.
 
-**Write boundary:** Implementation commits land in `C:\cogit\cogit-core`
+**Write boundary:** Implementation commits land in `cogit-core`
 (`cogit-agent-sdk`, `cogit-runtime`, provisional client packages). This
 repository documents sequencing, gate evidence expectations, and cross-repo
 boundaries only. Do not edit AgentDb product code, Cogit code, or any other

@@ -89,7 +89,7 @@ and did not merge it. The branch also contains scratch file `tmp-args.mjs`.
 
 Retained worktree:
 
-`C:\ai\_experiments\agent-db\.factory-spaces\run-mt25q92i-114906\sprint-mt2nfq9n-yysa\s2-t5-queue-audit-mt2nh0vq`
+`agent-db\.factory-spaces\run-mt25q92i-114906\sprint-mt2nfq9n-yysa\s2-t5-queue-audit-mt2nh0vq`
 
 Branch:
 `factory-task/sprint-mt2nfq9n-yysa/s2-t5-queue-audit-mt2nh0vq`
@@ -149,8 +149,8 @@ fresh, authoritative gate after the complete implementation:
 - The loaded task executor respawned the coding agent for inconclusive judge
   warnings. This caused repeated recoding when the judge returned no critique or
   failed to submit its result.
-- Azure Sol authentication failed, so factory-head and judge traffic fell back
-  to OpenRouter `anthropic/claude-opus-5`.
+- Authentication with the primary model provider failed, so factory-head and judge
+  traffic fell back to the fallback provider.
 - Full sequential Docker test suites approached or exceeded the fixed
   120-second per-task timeout.
 - Runtime evaluators could report PASS while also reporting absent
