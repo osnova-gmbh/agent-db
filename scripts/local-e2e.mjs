@@ -408,18 +408,44 @@ async function publish(session, preparedFile, modelFile) {
     'deploymentId',
   );
   const priceVersion = await seedPrice(session, model);
-  await post(
-    apiUrl,
-    '/v1/agent-settings',
+  // v2 has no settings tables: the run spend cap is a typed business-rule set in the
+  // `settings.` namespace, published and bound to the trial agent (CONTEXT 3.3).
+  const client = (path, body, key, status) =>
+    post(apiUrl, path, body, session.env.LOCAL_E2E_CLIENT_TOKEN, key, status);
+  const spendSet = await client(
+    '/v1/business-rules/publish',
     {
-      installationId,
-      settingsKey: 'model-spend',
-      schemaKey: 'model.spend.v1',
-      expectedVersion: 0,
-      values: { currency: 'USD', priceVersion, maxRunCost: model.maxRunCost },
+      setKey: 'settings.model-spend',
+      displayName: 'Trial model spend cap',
+      factsSchema: {
+        'run.cost': { type: 'decimal', scale: 12 },
+        'run.currency': { type: 'enum', values: ['USD'] },
+        'run.price_version': { type: 'string' },
+      },
+      ruleAst: {
+        kind: 'predicate',
+        when: {
+          any: [
+            { op: 'gt', field: 'run.cost', value: model.maxRunCost },
+            { op: 'neq', field: 'run.price_version', value: priceVersion },
+          ],
+        },
+      },
+      effect: 'deny',
+      rationale: 'local trial: deny model spend above the run cap or off the seeded price version',
     },
-    session.env.LOCAL_E2E_CLIENT_TOKEN,
     'spend-cap',
+    201,
+  );
+  await client(
+    '/v1/business-rules/bind',
+    {
+      setKey: 'settings.model-spend',
+      ...(Number.isSafeInteger(spendSet.version) ? { version: spendSet.version } : {}),
+      scopeLevel: 'agent',
+      scopeAgentId: agentPrincipalId,
+    },
+    'spend-cap-bind',
     200,
   );
   if (session.env.AGENTDB_WORKER_PRINCIPAL_ID !== workerPrincipalId) {

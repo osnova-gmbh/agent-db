@@ -98,7 +98,6 @@ it('keeps every PostgreSQL file runnable and migration/lifecycle proofs cold', a
     'case-task-wait-run-queue',
     'compose-foundation',
     'governance-hooks',
-    'governance-policy-settings',
     'installation-control',
     'intake-processing-decisions',
     'hotpath-throughput',
@@ -119,6 +118,7 @@ it('keeps every PostgreSQL file runnable and migration/lifecycle proofs cold', a
     'routes-wave1',
     'runtime-pools',
     'task-work-cohort-drain-park-replay',
+    'universal-policy-four-plane',
   ]) {
     expect(cold).toContain(`tests/workspace/${proof}.postgres.test.ts`);
   }
