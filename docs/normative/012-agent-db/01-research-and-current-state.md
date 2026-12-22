@@ -55,10 +55,10 @@ make AgentDb the single durable authority.
 
 ### External research repositories
 
-- `C:\AI\_experiments\interview-analyzer\docs\proposals\001-agent-db`
-- `C:\AI\_experiments\osnova-attractor\foundation`
-- `C:\AI\_experiments\osnova-attractor\factory`
-- `C:\AI\_experiments\osnova-attractor\docs\factory-v2`
+- `interview-analyzer\docs\proposals\001-agent-db`
+- `osnova-attractor\foundation`
+- `osnova-attractor\factory`
+- `osnova-attractor\docs\factory-v2`
 
 The external sources remain historical evidence. This specification set is the
 canonical Cogit proposal after the decisions in Proposal 012.

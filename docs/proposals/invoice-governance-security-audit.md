@@ -3,7 +3,7 @@
 Audited 2026-10-05 by the events workstream against the independent settings,
 policies, invoice-domain schema, Runtime governance transport, and invoice
 composition workstreams. The audit followed
-`C:/Users/denys/.agents/skills/audit-security/SKILL.md`.
+the security-audit skill of the audit tooling.
 
 ## Scope and result
 

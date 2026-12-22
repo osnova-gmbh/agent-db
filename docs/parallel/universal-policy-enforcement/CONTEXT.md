@@ -102,7 +102,7 @@ generated clients/OpenAPI, compatibility manifests and cross-repository pins.
 ### Sources, ownership and validation
 
 Fresh isolated workspace:
-`C:/cogit/cogit-core/.worktrees/universal-policy-enforcement-20261026/`.
+`cogit-core/.worktrees/universal-policy-enforcement-20261026/`.
 All primary clones use branch `codex/universal-policy-enforcement-20261026`.
 Fetched main baselines: AgentDB `ceb46e52`, SDK `759ae49`, Runtime `ff62cbe`,
 library `612a79f`, template `df86049`. Do not edit assessment or live processor

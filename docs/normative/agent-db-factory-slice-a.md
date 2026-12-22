@@ -32,7 +32,7 @@ onto updated `main`.
 Before changing anything, run:
 
 ```powershell
-Set-Location C:\cogit\cogit-core
+Set-Location cogit-core
 git status --short --branch
 git branch -vv
 ```
@@ -80,13 +80,13 @@ Inspect existing Cursor terminals before starting. Look for:
 
 - a running `factory build`, `factory init`, or `factory continue`;
 - an existing AgentDb monitoring loop;
-- a partially created `C:\cogit\cogit-core\agent-db`.
+- a partially created `cogit-core\agent-db`.
 
 If AgentDb already exists, inspect its Git and Factory state rather than
 reinitializing it:
 
 ```powershell
-Set-Location C:\cogit\cogit-core\agent-db
+Set-Location cogit-core\agent-db
 git status --short --branch
 factory status --json
 ```
@@ -98,7 +98,7 @@ Never run `factory reset --force` without fresh explicit user approval.
 The executable implementation is the current Factory CLI in:
 
 ```text
-C:\AI\_experiments\osnova-attractor\factory
+osnova-attractor\factory
 ```
 
 `docs/factory-v2` is research, not the executable CLI.
@@ -115,19 +115,20 @@ factory build --help
 Node must be 22.x. If `factory` is unavailable:
 
 ```powershell
-Set-Location C:\AI\_experiments\osnova-attractor
+Set-Location osnova-attractor
 pnpm install
 pnpm -r build
 Set-Location .\factory
 pnpm link --global
 ```
 
-Verify required environment variables without printing values:
+Verify required environment variables without printing values (the variable names
+depend on the factory configuration; the names below are placeholders):
 
 ```powershell
-[bool]$env:AZURE_OPENAI_API_KEY
-[bool]$env:AZURE_OPENAI_BASE_URL
-[bool]$env:OPENROUTER_API_KEY
+[bool]$env:PRIMARY_MODEL_API_KEY
+[bool]$env:PRIMARY_MODEL_BASE_URL
+[bool]$env:FALLBACK_MODEL_API_KEY
 ```
 
 If a required key is absent, report the exact missing variable and stop. Do not
@@ -144,7 +145,7 @@ Create it inside `cogit-core` as a temporarily ignored standalone Git
 repository:
 
 ```powershell
-Set-Location C:\cogit\cogit-core
+Set-Location cogit-core
 New-Item -ItemType Directory -Path .\agent-db
 Set-Location .\agent-db
 git init -b main
@@ -206,7 +207,7 @@ Create this file in the AgentDb repository:
 ## Normative authority
 
 Read every file listed in:
-C:\cogit\cogit-core\docs\runbooks\agent-db-factory-slice-a.md
+cogit-core\docs\runbooks\agent-db-factory-slice-a.md
 section "Normative specification".
 
 Do not replace the specification with a summary.
@@ -284,7 +285,7 @@ Commit `init-slice-a.md`.
 Run from the AgentDb repository:
 
 ```powershell
-Set-Location C:\cogit\cogit-core\agent-db
+Set-Location cogit-core\agent-db
 factory plan .\init-slice-a.md --hierarchical
 ```
 
@@ -310,7 +311,7 @@ Run Factory as a background/long-running command so Cursor can continue
 monitoring:
 
 ```powershell
-Set-Location C:\cogit\cogit-core\agent-db
+Set-Location cogit-core\agent-db
 factory build .\init-slice-a.md `
   --hierarchical `
   --max-cycles 3 `

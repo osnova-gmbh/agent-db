@@ -281,7 +281,7 @@ Current case retry fields become derived, read-only projections after cutover.
 | cron configuration | coordinator configuration, not tenant business row |
 
 `Tenant.configuration` is split deliberately: platform-safe feature flags and
-retention defaults move to `tenants.settings`; Azure Service Bus or connector
+retention defaults move to `tenants.settings`; a cloud message bus or connector
 configuration moves to the relevant integration module/secret references.
 `Tenant.emailProcessingEnabled` becomes a communications-module entitlement or
 feature setting.

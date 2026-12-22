@@ -35,7 +35,7 @@ executed; 001P owns the replacement contract.
 
 ## Implementation guidance
 
-- Copy from `C:\cogit\cogit-core\docs\proposals\012-agent-db\` (or wherever the
+- Copy from `cogit-core\docs\proposals\012-agent-db\` (or wherever the
   normative originals live after T03 lands).
 - Verify with file hash comparison.
 - This ticket cannot start until upstream cogit-core T05 records amendment

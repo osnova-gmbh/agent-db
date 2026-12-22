@@ -1,7 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { CommandError, queryOne, type SqlClient } from '../sql.js';
 import { type TimelineQuery } from './event-timelines.js';
+import { withContractWorkItemIds } from './work-item-ids.js';
 
+/**
+ * Admits a query run (core.cmd_accept_query). The command names the admitted queue row
+ * `itemId` and `rootItemId`; QueryAccepted requires `rootWorkItemId`.
+ */
 export async function acceptQuery(
   client: SqlClient,
   input: {
@@ -35,7 +40,7 @@ export async function acceptQuery(
       input.modelSpend ? JSON.stringify(input.modelSpend) : null,
     ],
   );
-  return row?.cmd_accept_query ?? {};
+  return withContractWorkItemIds(row?.cmd_accept_query ?? {});
 }
 
 // The query input artifact identifies its submitter. Do not expose another

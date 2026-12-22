@@ -11,7 +11,7 @@ App is not installed and the protection preflight therefore cannot mint a Schedu
 | Field                       | Captured value                                                                             |
 | --------------------------- | ------------------------------------------------------------------------------------------ |
 | Completed (UTC)             | `2026-08-27T00:16:06Z`                                                                     |
-| Operator                    | `dhosno (Cursor agent session)`                                                            |
+| Operator                    | `the owner (agent session)`                                                                |
 | Tested commit               | `5ed8421b7bc76fb154acf988ee4a0aec849e6d20`                                                 |
 | Scheduler run               | `33026252165` attempt 1 — https://github.com/osnova-gmbh/agent-db/actions/runs/33026252165 |
 | Authority                   | version `1.1`, checksum `48eee477c49868c4d80a251c228d6e5fed737474b9ffae61daef7afe675f69c5` |

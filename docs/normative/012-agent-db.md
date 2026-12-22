@@ -796,7 +796,7 @@ The following require dedicated follow-up decisions:
 3. Module package signing, publisher identity, and hosted approval workflow.
 4. Safe SQL validation/execution strategy for tenant-module migrations.
 5. Allowlisted cross-schema foreign keys versus API-validated references.
-6. Artifact storage abstraction for local filesystem, Azure Blob, and other
+6. Artifact storage abstraction for local filesystem, a cloud blob store, and other
    S3-compatible providers.
 7. Migration strategy for existing credentials and plaintext secret rows.
 8. AgentDb service implementation language and generated-client ownership.

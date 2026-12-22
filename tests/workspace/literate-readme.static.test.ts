@@ -100,7 +100,7 @@ describe('literate first-run README', () => {
     expect(readme).toMatch(/background and adjudicates product meaning only/);
     expect(readme).toMatch(/It does not add release scope/);
     expect(readme).not.toMatch(/sole semantic authority|This repository is assembling Slice A/);
-    expect(readme).not.toMatch(/C:\\ai\\_experiments\\agent-db/);
+    expect(readme).not.toMatch(/\b[A-Za-z]:\\/);
 
     const authorityIndex = await readFile(join(repoRoot, 'docs', 'normative-index.md'), 'utf8');
     expect(authorityIndex).toMatch(/agentdb-build-spec\.md.*active implementation/s);

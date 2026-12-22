@@ -30,7 +30,7 @@
       "completionEvidence": {
         "type": "manual-verified-existing-implementation",
         "taskId": "A-001",
-        "verifiedBy": "dhosno",
+        "verifiedBy": "the owner",
         "reason": "PR #109 landed A-001; focused architecture tests and workspace build reverified on 2026-08-27",
         "pullRequest": {
           "number": 109,
@@ -59,7 +59,7 @@
       "completionEvidence": {
         "type": "manual-verified-existing-implementation",
         "taskId": "A-002",
-        "verifiedBy": "dhosno",
+        "verifiedBy": "the owner",
         "reason": "PR #113 implements Node 22/PostgreSQL 17 checks; 9 focused tests, version gate, and lockfile gate reverified on 2026-08-28",
         "pullRequest": {
           "number": 113,
@@ -90,7 +90,7 @@
       "completionEvidence": {
         "type": "manual-verified-existing-implementation",
         "taskId": "A-003",
-        "verifiedBy": "dhosno",
+        "verifiedBy": "the owner",
         "reason": "PR #114 implements pnpm lockfile/offline drift enforcement; focused tests and lockfile gate reverified on 2026-08-28",
         "pullRequest": {
           "number": 114,
@@ -119,7 +119,7 @@
       "completionEvidence": {
         "type": "manual-verified-existing-implementation",
         "taskId": "A-004",
-        "verifiedBy": "dhosno",
+        "verifiedBy": "the owner",
         "reason": "PR #115 implements repository quality checks; focused tests and quality gates reverified on 2026-08-28",
         "pullRequest": {
           "number": 115,
@@ -150,7 +150,7 @@
       "completionEvidence": {
         "type": "manual-verified-existing-implementation",
         "taskId": "A-005",
-        "verifiedBy": "dhosno",
+        "verifiedBy": "the owner",
         "reason": "Verified trusted control-plane recovery: split CI implementation is reachable from main and all protected checks passed.",
         "pullRequest": {
           "number": 158,
