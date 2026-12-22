@@ -44,7 +44,7 @@ function patternFor(path: string): RegExp {
 
 const CATALOG = [...HTTP_OPERATIONS, ...QUEUE_CLEANUP_HTTP_OPERATIONS].map((operation) => ({
   operation,
-  pattern: patternFor(operation.path.replace(/\{(?:itemId|messageId)\}/g, '{workItemId}')),
+  pattern: patternFor(operation.path.replace(/\{(?:itemId|deliveryId)\}/g, '{workItemId}')),
 }));
 
 export function resolveHttpAuthClass(

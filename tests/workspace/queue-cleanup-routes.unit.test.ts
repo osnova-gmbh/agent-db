@@ -144,16 +144,22 @@ describe('queue dead letter and stats routes', () => {
   it.each([
     ['redrive', 'queue.dead.redrive', `/v1/queue/dead/${item}/redrive`, { itemId: item }],
     ['discard', 'queue.dead.discard', `/v1/queue/dead/${item}/discard`, { itemId: item }],
-    [
-      'outbox redrive',
-      'outbox.dead.redrive',
-      `/v1/outbox/dead/${item}/redrive`,
-      { messageId: item },
-    ],
   ] as const)('a platform operator may %s (CONTEXT 3.2)', async (_label, name, path, ids) => {
     const { p, run } = call('POST', path, { reason: 'operator fix' }, undefined, platform);
     await run();
     expect(p.command).toHaveBeenCalledWith(name, { ...ids, reason: 'operator fix' }, 200);
+  });
+
+  it('the outbox redrive stays tenant scoped: core.outbox_redrive takes the caller tenant', () => {
+    const { p, run } = call(
+      'POST',
+      `/v1/outbox/dead/${item}/redrive`,
+      { reason: 'r' },
+      undefined,
+      platform,
+    );
+    expect(run).toThrow(expect.objectContaining({ code: 'permission_denied' }));
+    expect(p.command).not.toHaveBeenCalled();
   });
 
   it('platform scope does not read a tenant dead list or stats', () => {
@@ -167,14 +173,15 @@ describe('queue dead letter and stats routes', () => {
     const list = call('GET', '/v1/outbox/dead', undefined, { limit: '5' });
     await list.run();
     expect(list.p.query).toHaveBeenCalledWith('outbox.dead.list', { limit: 5 });
-    expect(call('GET', '/v1/outbox/dead', undefined, { definition_id: definition }).run).toThrow(
-      expect.objectContaining({ code: 'validation_failed' }),
-    );
+    for (const raw of [{ definition_id: definition }, { after: item }, { limit: '501' }])
+      expect(call('GET', '/v1/outbox/dead', undefined, raw).run).toThrow(
+        expect.objectContaining({ code: 'validation_failed' }),
+      );
     const redrive = call('POST', `/v1/outbox/dead/${item}/redrive`, { reason: 'smtp back' });
     await redrive.run();
     expect(redrive.p.command).toHaveBeenCalledWith(
       'outbox.dead.redrive',
-      { messageId: item, reason: 'smtp back' },
+      { deliveryId: item, reason: 'smtp back' },
       200,
     );
   });
@@ -225,7 +232,6 @@ describe('database dispatch binds tenant-free SQL parameters', () => {
   it.each([
     ['queue.dead.redrive', 'core.cmd_redrive_queue_item', { itemId: item }],
     ['queue.dead.discard', 'core.cmd_discard_queue_item', { itemId: item }],
-    ['outbox.dead.redrive', 'core.cmd_redrive_outbound_message', { messageId: item }],
   ])('%s calls %s with id, reason, key and hash', async (name, fn, ids) => {
     const c = client();
     await expect(
@@ -234,6 +240,56 @@ describe('database dispatch binds tenant-free SQL parameters', () => {
     const [sql, params] = c.query.mock.calls[0] as unknown as [string, unknown[]];
     expect(sql).toContain(`${fn}(`);
     expect(params).toEqual([item, 'r', 'k1', hash]);
+  });
+
+  it('outbox redrive binds S8 core.outbox_redrive with the context tenant', async () => {
+    const c = client();
+    await expect(
+      dispatchQueueCleanupCommand(
+        c as never,
+        'outbox.dead.redrive',
+        { deliveryId: item, reason: 'r' },
+        'k',
+        hash,
+      ),
+    ).resolves.toEqual({ deliveryId: item, outcome: 'pending' });
+    const [sql, params] = c.query.mock.calls[0] as unknown as [string, unknown[]];
+    expect(sql).toContain('core.outbox_redrive(core.current_tenant_id(), $1::uuid, $2::text)');
+    expect(params).toEqual([item, 'r']);
+  });
+
+  it('outbox dead list binds core.outbox_list_dead and maps rows to camelCase', async () => {
+    const c = {
+      query: vi.fn(async () => ({
+        rows: [
+          {
+            delivery_id: item,
+            recipient_id: 'r1',
+            message_id: 'm1',
+            attempt_count: 5,
+            dead_reason: 'max_attempts',
+            dead_at: '2026-12-22T14:00:00.000Z',
+          },
+        ],
+      })),
+    };
+    await expect(dispatchQueueCleanupQuery(c as never, 'outbox.dead.list', {})).resolves.toEqual({
+      items: [
+        {
+          deliveryId: item,
+          recipientId: 'r1',
+          messageId: 'm1',
+          attemptCount: 5,
+          deadReason: 'max_attempts',
+          deadAt: '2026-12-22T14:00:00.000Z',
+        },
+      ],
+    });
+    const [sql, params] = c.query.mock.calls[0] as unknown as [string, unknown[]];
+    expect(sql).toContain(
+      'core.outbox_list_dead(core.current_tenant_id(), coalesce($1::integer, 100))',
+    );
+    expect(params).toEqual([null]);
   });
 
   it('rejects a missing reason or a malformed id before SQL', () => {
@@ -257,7 +313,6 @@ describe('database dispatch binds tenant-free SQL parameters', () => {
   it('queries pass nulls for omitted filters and never a tenant id', async () => {
     const c = client();
     await dispatchQueueCleanupQuery(c as never, 'queue.dead.list', {});
-    await dispatchQueueCleanupQuery(c as never, 'outbox.dead.list', { limit: 3 });
     await dispatchQueueCleanupQuery(c as never, 'governance.coverage.report', {});
     await dispatchQueueCleanupQuery(c as never, 'governance.coverage.report', {
       enforcementPoint: 'tool.search',
@@ -265,13 +320,11 @@ describe('database dispatch binds tenant-free SQL parameters', () => {
     const calls = c.query.mock.calls as unknown as [string, unknown[]][];
     expect(calls.map(([sql]) => /core\.([a-z_]+)\(/.exec(sql)?.[1])).toEqual([
       'cmd_list_dead_queue_items',
-      'cmd_list_dead_outbound_messages',
       'get_governance_coverage',
       'get_governance_coverage',
     ]);
     expect(calls.map(([, params]) => params)).toEqual([
       [null, null, null],
-      [3, null],
       [{}],
       [{ enforcementPoint: 'tool.search' }],
     ]);

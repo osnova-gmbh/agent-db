@@ -13,7 +13,7 @@ type Query = (name: string, input: Record<string, unknown>) => Result;
 
 const ID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const QUEUE_ITEM = new RegExp(`^/v1/queue/dead/(${ID})/(redrive|discard)$`);
-const OUTBOX_MESSAGE = new RegExp(`^/v1/outbox/dead/(${ID})/redrive$`);
+const OUTBOX_DELIVERY = new RegExp(`^/v1/outbox/dead/(${ID})/redrive$`);
 
 /** Reads are scoped to the caller's own tenant. */
 function requireTenant(identity: RequestIdentity): void {
@@ -23,7 +23,7 @@ function requireTenant(identity: RequestIdentity): void {
 }
 
 /**
- * Redrive and discard: a tenant admin or a platform operator (CONTEXT §3.2). The route
+ * Queue redrive and discard: a tenant admin or a platform operator (CONTEXT §3.2). The route
  * admits both scopes; SQL checks the tenant_admin membership and resolves the row's
  * tenant for a platform operator. Workers are refused here.
  */
@@ -78,11 +78,13 @@ export function dispatchQueueCleanupHttp(
     const name = item[2] === 'redrive' ? 'queue.dead.redrive' : 'queue.dead.discard';
     return command(name, { itemId: item[1], reason }, 200);
   }
-  const message = OUTBOX_MESSAGE.exec(path);
-  if (message) {
-    requireOperator(identity);
+  const delivery = OUTBOX_DELIVERY.exec(path);
+  if (delivery) {
+    // core.outbox_redrive takes the tenant explicitly; it comes from the caller's tenant
+    // context, so the outbox redrive is a tenant-admin route.
+    requireTenant(identity);
     const { reason } = parsed(() => parseQueueCleanupRequest(body));
-    return command('outbox.dead.redrive', { messageId: message[1], reason }, 200);
+    return command('outbox.dead.redrive', { deliveryId: delivery[1], reason }, 200);
   }
   return undefined;
 }

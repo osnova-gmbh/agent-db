@@ -51,7 +51,7 @@ export const QUEUE_CLEANUP_HTTP_OPERATIONS: readonly HttpOperation[] = [
   },
   {
     method: 'POST',
-    path: '/v1/outbox/dead/{messageId}/redrive',
+    path: '/v1/outbox/dead/{deliveryId}/redrive',
     operationId: 'redriveDeadOutboundMessage',
     request: 'QueueCleanupRequest',
     response: 'OutboundMessageResource',
@@ -131,11 +131,11 @@ export function parseQueueStatsQuery(query: Query): QueueStatsRequest {
 
 export interface DeadOutboundListRequest {
   limit?: number;
-  after?: string;
 }
 
+/** `core.outbox_list_dead` returns the oldest dead deliveries first and has no cursor. */
 export function parseDeadOutboundListQuery(query: Query): DeadOutboundListRequest {
-  only(query, ['limit', 'after']);
+  only(query, ['limit']);
   const out: Record<string, unknown> = {};
   page(query, out);
   return out as DeadOutboundListRequest;
