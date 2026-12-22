@@ -370,6 +370,31 @@ describe('PG17 coordinator start gate, tenant purge and recovery freeze', () => 
       'purge-query-1',
     )) as Row;
     expect(accepted).toMatchObject({ status: 'queued' });
+    // Case, participant, task assignment, dependency and start template rows of the tenant.
+    const tenantCommand = (name: string, input: Row) =>
+      withTenantGucTransaction(
+        apiPool,
+        { scope: 'tenant', principalId: String(ada.body['principalId']), tenantId },
+        (c) =>
+          createCommandPort(c).execute({
+            name,
+            input: { ...input, idempotencyKey: randomUUID() },
+          }) as Promise<Row>,
+      );
+    const { caseId } = await tenantCommand('cases.create', { title: 'Purge case' });
+    await tenantCommand('cases.participants', { caseId, principalId: client, role: 'member' });
+    const first = await tenantCommand('tasks.create', { caseId, title: 'first' });
+    const second = await tenantCommand('tasks.create', { caseId, title: 'second' });
+    await tenantCommand('tasks.assign', { taskId: first['taskId'], principalId: client });
+    await tenantCommand('tasks.depend', {
+      taskId: second['taskId'],
+      predecessorTaskId: first['taskId'],
+    });
+    await tenantCommand('case_start_templates.create', {
+      templateKey: 'purge.start',
+      templateVersion: 1,
+      tasks: [{ title: 'Intake' }],
+    });
     const job = await admin.query(
       `SELECT j.id::text, j.name FROM pgboss.job j
          JOIN core.work_items w ON w.job_id = j.id WHERE w.tenant_id = $1`,
@@ -545,6 +570,10 @@ describe('PG17 coordinator start gate, tenant purge and recovery freeze', () => 
       'core.workspaces',
       'core.idempotency_records',
       'core.agent_installations',
+      'core.case_participants',
+      'core.task_assignments',
+      'core.task_dependencies',
+      'core.case_start_templates',
     ])
       expect(rowCounts[table]).toBeGreaterThan(0);
     const receipt = purge['receipt'] as Row;

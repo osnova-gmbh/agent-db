@@ -28570,7 +28570,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "20261223000100__cutover_gate_tenant_purge_and_recovery_freeze"
+            "const": "20261223000300__case_task_wait_run_queue_commands"
           },
           "queueSurface": {
             "type": "string",
@@ -40300,7 +40300,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "20261223000100__cutover_gate_tenant_purge_and_recovery_freeze"
+            "const": "20261223000300__case_task_wait_run_queue_commands"
           },
           "api": {
             "type": "string",

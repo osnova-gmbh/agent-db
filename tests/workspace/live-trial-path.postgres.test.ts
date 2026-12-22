@@ -487,7 +487,7 @@ describe('PG17 live trial path (T1444)', () => {
           inlineUtf8: '{"contextVersion":1,"items":[]}',
         });
         expect(claim.release.schemaSurface).toBe(
-          '20261223000100__cutover_gate_tenant_purge_and_recovery_freeze',
+          '20261223000300__case_task_wait_run_queue_commands',
         );
         expect(claim.modelSpend).toMatchObject({
           settingsVersionId: null,
