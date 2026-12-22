@@ -27,6 +27,16 @@ beforeAll(async () => {
     [tenantId, installationId],
   );
   definitionId = String(installation.rows[0]?.definition_id);
+  // The dead letter is a tenant-admin surface (core.require_queue_admin): the shared seed
+  // makes bev a plain member of tenant B, so the cross-tenant checks below get an admin
+  // of B, the strongest caller that still must not see or redrive tenant A's rows.
+  const otherAdmin = await stack.post(
+    '/v1/admin/memberships',
+    { tenantId: stack.ids.tenantB, principalId: stack.ids.bev, role: 'tenant_admin' },
+    platformHeaders(`queue-cleanup-bev-admin-${randomUUID()}`),
+  );
+  if (otherAdmin.status !== 201)
+    throw new Error(`tenant B admin setup failed: ${JSON.stringify(otherAdmin.body)}`);
 }, 300_000);
 
 afterAll(async () => {
@@ -184,12 +194,28 @@ describe('queue stats', () => {
 describe('governance coverage', () => {
   it('reports coverage for an enforcement point and rejects malformed input', async () => {
     const point = 'action.fixture.send';
+    // The report covers the points a tenant declared, ruled or evaluated
+    // (core.get_governance_coverage). Tenant A declares this one and no rule covers it.
+    await stack.ownerQuery(
+      `INSERT INTO core.governance_enforcement_points
+         (tenant_id, enforcement_point, requires_coverage, description)
+       VALUES ($1, $2, true, 'Queue cleanup coverage fixture')`,
+      [tenantId, point],
+    );
     const report = await stack.get(
       `/v1/governance/coverage?enforcement_point=${point}`,
       stack.mailboxAdmin(randomUUID()),
     );
     expect(report.status, JSON.stringify(report.body)).toBe(200);
     expect(JSON.stringify(report.body)).toContain(point);
+    expect(report.body['points']).toEqual([
+      expect.objectContaining({
+        enforcementPoint: point,
+        requiresCoverage: true,
+        covered: false,
+        gap: true,
+      }),
+    ]);
     expect(
       (
         await stack.get(
