@@ -1,64 +1,21 @@
 SET LOCAL check_function_bodies = off;
-
--- Baseline 4.5: the worker hot path on the single queue (core.queue, 000400).
---
--- One table holds every claimable row of the database: `kind = 'work'` rows admitted by
--- POST /v1/queries and continuations, and `kind = 'intake'` rows admitted by processing and
--- mailbox sources. There are no queue names: a worker claims the ready rows of the
--- (definition, installation) pairs its pool actively deploys, in its own tenant, with
--- `FOR UPDATE SKIP LOCKED` on the partial ready index, ordered priority DESC, available_at ASC.
---
--- Row states: ready -> claimed -> done | parked | ready (retry, lease expiry) | dead.
--- A failed attempt never blocks the rows behind it: it returns the row to `ready` with a
--- backoff, or at max_attempts moves it to `dead` with dead_reason and a queue.dead_lettered
--- signal. Attempts are generation fenced: every redelivery raises the row generation, so a
--- stale attempt token can never settle the row again.
---
--- The coordinator replaces broker timers with three batched, SKIP LOCKED sweeps that are safe
--- to run from several coordinators at once:
---   core.sweep_due_timer_waits   due timer waits -> exactly one continuation row
---   core.sweep_expired_leases    expired attempt leases -> ready (crash redelivery) or dead
---   core.sweep_queue_retention   old done rows and discarded dead rows are deleted
---
--- Tables live in their domain files (core.queue, work_attempts, executions, checkpoints and
--- waits in 000400). This file holds functions and their grants only.
-
-------------------------------------------------------------------------------
--- 0. Helpers
-------------------------------------------------------------------------------
-
--- The lease a claim or heartbeat grants.
-CREATE FUNCTION core.queue_lease_interval()
-RETURNS interval LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS $$
-  SELECT interval '60 seconds'
-$$;
-ALTER FUNCTION core.queue_lease_interval() OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.queue_lease_interval() FROM PUBLIC;
-
--- Retry backoff after the n-th failed attempt: 2^(n-1) seconds, at most five minutes.
+CREATE FUNCTION core.queue_lease_interval() RETURNS interval LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS $$
+  SELECT interval '60 seconds' $$;
 CREATE FUNCTION core.queue_retry_backoff(p_attempt_count integer)
 RETURNS interval LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS $$
-  SELECT make_interval(secs => LEAST(power(2, GREATEST(p_attempt_count, 1) - 1), 300))
-$$;
-ALTER FUNCTION core.queue_retry_backoff(integer) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.queue_retry_backoff(integer) FROM PUBLIC;
-
--- A queue signal. The signal type is registered by 000900; until it is, only the event is
--- written, so a missing registration never aborts the worker transaction.
+  SELECT make_interval(secs => LEAST(power(2, GREATEST(p_attempt_count, 1) - 1), 300)) $$;
 CREATE FUNCTION core.emit_queue_signal(p_tenant uuid, p_type text, p_code text,
   p_source text, p_details jsonb, p_related jsonb)
-RETURNS uuid
-LANGUAGE plpgsql SET search_path = pg_catalog AS $$
-DECLARE
-  v_id uuid;
+RETURNS uuid LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+DECLARE v_id uuid;
 BEGIN
   PERFORM core.record_tenant_event(p_tenant, p_type, p_details);
   IF NOT EXISTS (SELECT FROM core.signal_type_versions WHERE type_key = p_type AND type_version = 1) THEN
     RETURN NULL;
   END IF;
   INSERT INTO core.signals (tenant_id, source_identity, signal_type_key, severity, recoverability,
-    consumer_planes, visibility_tier, related_objects, normalized_code, details, provenance,
-    output_hash)
+      consumer_planes, visibility_tier, related_objects, normalized_code, details, provenance,
+      output_hash)
   VALUES (p_tenant, p_source, p_type, 'high', 'requires_operator',
     ARRAY['controller', 'performance']::text[], 'orchestrator', coalesce(p_related, '[]'::jsonb),
     p_code, p_details, jsonb_build_object('producer', 'agentdb.queue'),
@@ -66,18 +23,10 @@ BEGIN
   ON CONFLICT DO NOTHING
   RETURNING signal_id INTO v_id;
   RETURN v_id;
-END;
-$$;
-ALTER FUNCTION core.emit_queue_signal(uuid, text, text, text, jsonb, jsonb) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.emit_queue_signal(uuid, text, text, text, jsonb, jsonb) FROM PUBLIC;
-
--- Move one locked row to `dead`. The caller holds the row lock. The run fails, the dead
--- letter is announced, and the rows behind it stay claimable.
+END $$;
 CREATE FUNCTION core.queue_dead_letter(p_tenant uuid, p_item uuid, p_reason text, p_attempt uuid)
-RETURNS void
-LANGUAGE plpgsql SET search_path = pg_catalog AS $$
-DECLARE
-  q core.queue;
+RETURNS void LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+DECLARE q core.queue;
 BEGIN
   UPDATE core.queue SET state = 'dead', dead_reason = left(coalesce(p_reason, 'attempts_exhausted'), 256),
       dead_at = clock_timestamp(), updated_at = clock_timestamp()
@@ -96,36 +45,14 @@ BEGIN
       'runId', q.run_id, 'attemptId', p_attempt, 'generation', q.generation,
       'attemptCount', q.attempt_count, 'maxAttempts', q.max_attempts, 'deadReason', q.dead_reason),
     jsonb_build_array(jsonb_build_object('kind', 'queue_item', 'id', p_item)));
-END;
-$$;
-ALTER FUNCTION core.queue_dead_letter(uuid, uuid, text, uuid) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.queue_dead_letter(uuid, uuid, text, uuid) FROM PUBLIC;
-
--- The release a claim was admitted under; schemaSurface is the newest applied migration.
+END $$;
 CREATE FUNCTION core.claim_release_compatibility()
-RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER
-SET search_path = pg_catalog
-AS $$
-  SELECT jsonb_build_object(
-    'productVersion', '0.3.0',
-    'apiVersion', '0.3.0',
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
+  SELECT jsonb_build_object('productVersion', '0.3.0', 'apiVersion', '0.3.0',
     'schemaSurface', (SELECT version || '__' || slug FROM core.schema_migrations
-                       ORDER BY version DESC LIMIT 1),
-    'queueSurface', 'core.queue/1',
-    'sdkSurface', '1/0.3.0',
-    'claimPayloadVersion', 2
-  );
-$$;
-ALTER FUNCTION core.claim_release_compatibility() OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.claim_release_compatibility() FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION core.claim_release_compatibility() TO agentdb_api, agentdb_coordinator;
-
-------------------------------------------------------------------------------
--- 1. Worker credential and pool membership
-------------------------------------------------------------------------------
-
--- A pool accepts workers while it actively deploys at least one active installation.
+                       ORDER BY version DESC LIMIT 1), 'queueSurface', 'core.queue/1',
+    'sdkSurface', '1/0.3.0', 'claimPayloadVersion', 2
+  ); $$;
 CREATE FUNCTION core.pool_accepts_worker(p_tenant uuid, p_pool uuid)
 RETURNS boolean LANGUAGE sql STABLE SET search_path = pg_catalog AS $$
   SELECT EXISTS (
@@ -134,13 +61,7 @@ RETURNS boolean LANGUAGE sql STABLE SET search_path = pg_catalog AS $$
      AND i.definition_id = d.definition_id
      WHERE d.tenant_id = p_tenant AND d.pool_id = p_pool
        AND d.lifecycle = 'active' AND i.lifecycle = 'active'
-  );
-$$;
-ALTER FUNCTION core.pool_accepts_worker(uuid, uuid) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.pool_accepts_worker(uuid, uuid) FROM PUBLIC;
-
--- Resolves a bearer digest to its worker. The worker must be active, in an active pool of an
--- active tenant, and the pool must actively deploy an active installation.
+  ); $$;
 CREATE FUNCTION core.resolve_worker_credential(p_digest bytea)
 RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER
@@ -165,97 +86,15 @@ $$;
 ALTER FUNCTION core.resolve_worker_credential(bytea) OWNER TO agentdb_owner;
 REVOKE ALL ON FUNCTION core.resolve_worker_credential(bytea) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION core.resolve_worker_credential(bytea) TO agentdb_api;
-
--- Whether the bound worker may claim this row: its pool actively deploys the row's
--- definition and installation in the worker's tenant.
-CREATE FUNCTION core.worker_may_claim(p_tenant uuid, p_item uuid)
-RETURNS boolean LANGUAGE sql STABLE SET search_path = pg_catalog AS $$
-  SELECT EXISTS (
-    SELECT FROM core.queue q
-      JOIN core.agent_deployments d ON d.tenant_id = q.tenant_id
-       AND d.definition_id = q.definition_id AND d.installation_id = q.installation_id
-      JOIN core.agent_installations i ON i.tenant_id = d.tenant_id
-       AND i.installation_id = d.installation_id
-      JOIN core.pool_workers w ON w.tenant_id = d.tenant_id AND w.pool_id = d.pool_id
-     WHERE q.tenant_id = p_tenant AND q.item_id = p_item
-       AND d.lifecycle = 'active' AND i.lifecycle = 'active'
-       AND w.worker_id = nullif(current_setting('agentdb.worker_id', true), '')::uuid
-       AND w.principal_id = core.current_principal_id() AND w.status = 'active'
-       AND w.revoked_at IS NULL
-  );
-$$;
-ALTER FUNCTION core.worker_may_claim(uuid, uuid) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.worker_may_claim(uuid, uuid) FROM PUBLIC;
-
--- Whether the installation's bound modules are all active and every bound worker export
--- has its exact grant. core.worker_module_grants is defined by 010000.
 CREATE FUNCTION core.worker_installation_ready(t uuid, inst uuid)
 RETURNS boolean LANGUAGE sql STABLE SET search_path = pg_catalog AS $$
-  SELECT NOT EXISTS (
-      SELECT FROM core.agent_installation_modules b
+  SELECT NOT EXISTS (SELECT FROM core.agent_installation_modules b
         JOIN core.tenant_module_installations m USING (tenant_id, module_key)
        WHERE b.tenant_id = t AND b.installation_id = inst AND m.status <> 'active')
-    AND NOT EXISTS (SELECT FROM core.worker_module_grants(t, inst) WHERE NOT allowed)
-$$;
-ALTER FUNCTION core.worker_installation_ready(uuid, uuid) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.worker_installation_ready(uuid, uuid) FROM PUBLIC;
-
-------------------------------------------------------------------------------
--- 2. Live attempt and execution fences
-------------------------------------------------------------------------------
-
--- Binds a worker request that carries an attempt to that attempt's tenant: the attempt token
--- must match an active, unexpired attempt leased to this request's worker principal. Any
--- other credential fails closed as authentication_required (HTTP 401).
-CREATE FUNCTION core.bind_worker_attempt(p_attempt_id uuid, p_attempt_token text)
-RETURNS void
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = pg_catalog
-AS $$
-DECLARE
-  v_principal uuid := core.current_principal_id();
-  v_tenant uuid;
-BEGIN
-  IF core.current_scope() IS DISTINCT FROM 'worker' OR v_principal IS NULL THEN
-    PERFORM core.fail_closed('permission_denied', 'worker context required');
-  END IF;
-  IF p_attempt_id IS NULL OR p_attempt_token IS NULL OR btrim(p_attempt_token) = '' THEN
-    PERFORM core.fail_closed('authentication_required', 'attempt credential');
-  END IF;
-  -- Attempts are tenant rows: read them with platform visibility, then narrow to the tenant.
-  PERFORM set_config('agentdb.scope', 'platform', true);
-  SELECT wa.tenant_id INTO v_tenant
-    FROM core.work_attempts wa
-    LEFT JOIN core.pool_workers pw
-      ON pw.tenant_id = wa.tenant_id AND pw.worker_id = wa.worker_id
-   WHERE wa.attempt_id = p_attempt_id
-     AND wa.attempt_token_sha256 = sha256(convert_to(btrim(p_attempt_token), 'UTF8'))
-     AND wa.lifecycle = 'active'
-     AND wa.lease_expires_at > clock_timestamp()
-     AND (
-       wa.worker_id IS NULL
-       OR (pw.principal_id = v_principal AND pw.revoked_at IS NULL AND pw.status <> 'revoked')
-     );
-  PERFORM set_config('agentdb.scope', 'worker', true);
-  IF v_tenant IS NULL THEN
-    PERFORM core.fail_closed('authentication_required', 'attempt credential');
-  END IF;
-  PERFORM set_config('agentdb.tenant_id', v_tenant::text, true);
-  PERFORM set_config('agentdb.attempt_id', p_attempt_id::text, true);
-END;
-$$;
-ALTER FUNCTION core.bind_worker_attempt(uuid, text) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.bind_worker_attempt(uuid, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION core.bind_worker_attempt(uuid, text) TO agentdb_api, agentdb_coordinator;
-
+    AND NOT EXISTS (SELECT FROM core.worker_module_grants(t, inst) WHERE NOT allowed) $$;
 CREATE FUNCTION core.live_worker_attempt(p_attempt uuid, p_generation integer)
-RETURNS core.work_attempts
-LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = pg_catalog
-AS $$
-DECLARE
-  a core.work_attempts;
+RETURNS core.work_attempts LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE a core.work_attempts;
 BEGIN
   PERFORM core.require_scope('worker');
   SELECT wa.* INTO a FROM core.work_attempts wa JOIN core.pool_workers w USING (tenant_id, worker_id)
@@ -268,36 +107,20 @@ BEGIN
    FOR UPDATE OF wa;
   IF NOT FOUND THEN PERFORM core.fail_closed('stale_attempt', 'worker lease'); END IF;
   RETURN a;
-END;
-$$;
-ALTER FUNCTION core.live_worker_attempt(uuid, integer) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.live_worker_attempt(uuid, integer) FROM PUBLIC;
-
+END $$;
 CREATE FUNCTION core.live_worker_execution(p_execution uuid, p_generation integer)
-RETURNS core.executions
-LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = pg_catalog
-AS $$
-DECLARE
-  e core.executions;
+RETURNS core.executions LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE e core.executions;
 BEGIN
   SELECT * INTO e FROM core.executions WHERE tenant_id = core.current_tenant_id()
     AND execution_id = p_execution AND generation = p_generation AND status = 'running';
   IF NOT FOUND THEN PERFORM core.fail_closed('stale_attempt', 'execution'); END IF;
   PERFORM core.live_worker_attempt(e.attempt_id, p_generation);
   RETURN e;
-END;
-$$;
-ALTER FUNCTION core.live_worker_execution(uuid, integer) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.live_worker_execution(uuid, integer) FROM PUBLIC;
-
--- The stored receipt of a settled attempt for the same key and request, so a worker whose
--- response was lost gets the original answer instead of a second effect.
+END $$;
 CREATE FUNCTION core.attempt_receipt(p_attempt uuid, p_operation text, p_key text, p_hash bytea)
-RETURNS jsonb
-LANGUAGE plpgsql STABLE SET search_path = pg_catalog AS $$
-DECLARE
-  r core.idempotency_records;
+RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path = pg_catalog AS $$
+DECLARE r core.idempotency_records;
 BEGIN
   IF p_key IS NULL THEN RETURN NULL; END IF;
   SELECT * INTO r FROM core.idempotency_records
@@ -308,33 +131,12 @@ BEGIN
     PERFORM core.fail_closed('idempotency_conflict', 'key reused with different input');
   END IF;
   RETURN r.response;
-END;
-$$;
-ALTER FUNCTION core.attempt_receipt(uuid, text, text, bytea) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.attempt_receipt(uuid, text, text, bytea) FROM PUBLIC;
-
-------------------------------------------------------------------------------
--- 4. Claim (POST /v1/worker/claims)
-------------------------------------------------------------------------------
-
--- Claim the next ready row of the worker's pool: FOR UPDATE SKIP LOCKED on the partial
--- ready index, priority DESC, available_at ASC. p_dispatch narrows the claim to one row.
--- Claiming an `intake` row creates its run. Returns NULL when nothing is claimable.
+END $$;
 CREATE FUNCTION core.cmd_claim_work(p_attempt uuid, p_dispatch uuid, p_key text, p_hash bytea)
-RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = pg_catalog
-AS $$
-DECLARE
-  t uuid := core.current_tenant_id();
-  actor uuid := core.current_principal_id();
-  worker uuid := nullif(current_setting('agentdb.worker_id', true), '')::uuid;
-  w core.pool_workers;
-  item core.queue;
-  inst core.agent_installations;
-  route jsonb;
-  grants jsonb;
-  result jsonb;
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE t uuid := core.current_tenant_id(); actor uuid := core.current_principal_id();
+  worker uuid := nullif(current_setting('agentdb.worker_id', true), '')::uuid; w core.pool_workers;
+  item core.queue; inst core.agent_installations; route jsonb; grants jsonb; result jsonb;
   task_only boolean;
   token text := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
   deadline timestamptz := clock_timestamp() + core.queue_lease_interval();
@@ -346,7 +148,6 @@ BEGIN
   IF NOT FOUND THEN PERFORM core.fail_closed('permission_denied', 'pool membership'); END IF;
   result := core.claim_idempotency(t, actor, 'queue_claim', p_key, p_hash);
   IF result IS NOT NULL THEN RETURN result; END IF;
-
   SELECT q.* INTO item FROM core.queue q
    WHERE q.tenant_id = t AND q.state = 'ready' AND q.available_at <= clock_timestamp()
      AND (p_dispatch IS NULL OR q.item_id = p_dispatch)
@@ -360,12 +161,10 @@ BEGIN
    LIMIT 1
    FOR UPDATE OF q SKIP LOCKED;
   IF NOT FOUND THEN
-    -- Nothing claimed: no receipt, so the same key may claim again later.
     DELETE FROM core.idempotency_records WHERE tenant_id = t AND principal_id = actor
       AND operation = 'queue_claim' AND idempotency_key = p_key AND status <> 'completed';
     RETURN NULL;
   END IF;
-
   task_only := item.payload->>'parentShape' = 'task';
   IF item.task_id IS NOT NULL THEN
     IF NOT EXISTS (SELECT FROM core.tasks task JOIN core.cases c USING (tenant_id, case_id)
@@ -378,22 +177,18 @@ BEGIN
   IF task_only AND (item.task_id IS NULL OR item.case_id IS NULL) THEN
     PERFORM core.fail_closed('invalid_transition', 'task-only parents');
   END IF;
-
   SELECT * INTO inst FROM core.agent_installations
    WHERE tenant_id = t AND installation_id = item.installation_id AND lifecycle = 'active';
   IF NOT FOUND THEN PERFORM core.fail_closed('invalid_transition', 'cohort'); END IF;
-
-  -- An intake row gets its run when it is first claimed.
   IF item.run_id IS NULL THEN
     item.run_id := gen_random_uuid();
     INSERT INTO core.runs (tenant_id, run_id, case_id, task_id, installation_id, definition_id,
-                           version_id, request_id, config_fingerprint, lifecycle, input)
+        version_id, request_id, config_fingerprint, lifecycle, input)
     VALUES (t, item.run_id, item.case_id, item.task_id, inst.installation_id, inst.definition_id,
             inst.version_id, left(item.external_key, 128), inst.config_fingerprint, 'queued',
             coalesce(item.payload->'input', '{}'::jsonb) - 'delivery');
     UPDATE core.queue SET run_id = item.run_id WHERE tenant_id = t AND item_id = item.item_id;
   END IF;
-
   SELECT jsonb_build_object('installationId', i.installation_id, 'definitionId', i.definition_id,
       'versionId', i.version_id, 'deploymentId', d.deployment_id, 'poolId', d.pool_id,
       'agentPrincipalId', i.principal_id, 'executableSha256', encode(v.artifact_digest, 'hex'),
@@ -413,9 +208,8 @@ BEGIN
   IF grants IS NULL OR NOT core.worker_installation_ready(t, item.installation_id) THEN
     PERFORM core.fail_closed('permission_denied', 'worker installation not ready');
   END IF;
-
-  INSERT INTO core.work_attempts (tenant_id, attempt_id, work_item_id, run_id, worker_id, generation,
-                                  attempt_token_sha256, lease_expires_at)
+  INSERT INTO core.work_attempts (tenant_id, attempt_id, work_item_id, run_id, worker_id,
+      generation, attempt_token_sha256, lease_expires_at)
   VALUES (t, p_attempt, item.item_id, item.run_id, worker, item.generation,
           sha256(convert_to(token, 'UTF8')), deadline);
   UPDATE core.queue SET state = 'claimed', attempt_count = attempt_count + 1, updated_at = clock_timestamp()
@@ -431,11 +225,8 @@ BEGIN
     'runId', item.run_id, 'parentShape', 'run',
     'parents', jsonb_build_object('parentShape', 'run', 'runId', item.run_id),
     'input', item.payload->'input', 'context', item.payload->'context', 'release', item.payload->'release');
-  IF item.payload ? 'resume' THEN
-    result := result || jsonb_build_object('resume', item.payload->'resume');
-  END IF;
+  IF item.payload ? 'resume' THEN result := result || jsonb_build_object('resume', item.payload->'resume'); END IF;
   IF task_only THEN
-    -- Task-only work exposes no run parent and no run spend (claim contract).
     result := (result - 'runId') || jsonb_build_object('parentShape', 'task', 'parents',
       jsonb_build_object('parentShape', 'task', 'caseId', item.case_id, 'taskId', item.task_id));
   ELSIF item.task_id IS NOT NULL THEN
@@ -445,21 +236,10 @@ BEGIN
   END IF;
   PERFORM core.finish_idempotency(t, actor, 'queue_claim', p_key, 201, result - 'token', 'attempt', p_attempt);
   RETURN result;
-END;
-$$;
-ALTER FUNCTION core.cmd_claim_work(uuid, uuid, text, bytea) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.cmd_claim_work(uuid, uuid, text, bytea) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION core.cmd_claim_work(uuid, uuid, text, bytea) TO agentdb_api;
-
--- A claim whose response was lost: reissue the bearer only for the same live lease and worker,
--- invalidating the previous token. Bearer material never enters the idempotency record.
+END $$;
 CREATE FUNCTION core.queue_replay_claim(p_key text, p_hash bytea)
-RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = pg_catalog
-AS $$
-DECLARE
-  replay core.idempotency_records%ROWTYPE;
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE replay core.idempotency_records%ROWTYPE;
   token text := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
 BEGIN
   PERFORM core.require_scope('worker');
@@ -482,23 +262,10 @@ BEGIN
     PERFORM core.fail_closed('permission_denied', 'claim authority changed');
   END IF;
   RETURN jsonb_set(replay.response, '{token}', to_jsonb(token));
-END;
-$$;
-ALTER FUNCTION core.queue_replay_claim(text, bytea) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.queue_replay_claim(text, bytea) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION core.queue_replay_claim(text, bytea) TO agentdb_api;
-
-------------------------------------------------------------------------------
--- 5. Heartbeat, executions and checkpoints
-------------------------------------------------------------------------------
-
+END $$;
 CREATE FUNCTION core.cmd_heartbeat_attempt(p_attempt uuid, p_generation integer)
-RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = pg_catalog
-AS $$
-DECLARE
-  a core.work_attempts := core.live_worker_attempt(p_attempt, p_generation);
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE a core.work_attempts := core.live_worker_attempt(p_attempt, p_generation);
   deadline timestamptz := clock_timestamp() + core.queue_lease_interval();
 BEGIN
   UPDATE core.work_attempts SET heartbeat_at = clock_timestamp(), lease_expires_at = deadline
@@ -506,42 +273,24 @@ BEGIN
   RETURN jsonb_build_object('attemptId', p_attempt, 'generation', p_generation, 'lifecycle', 'active',
     'alive', true,
     'leaseExpiresAt', to_char(deadline AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"'));
-END;
-$$;
-ALTER FUNCTION core.cmd_heartbeat_attempt(uuid, integer) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.cmd_heartbeat_attempt(uuid, integer) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION core.cmd_heartbeat_attempt(uuid, integer) TO agentdb_api;
-
+END $$;
 CREATE FUNCTION core.cmd_start_execution(p_execution uuid, p_attempt uuid, p_generation integer)
-RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = pg_catalog
-AS $$
-DECLARE
-  a core.work_attempts := core.live_worker_attempt(p_attempt, p_generation);
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE a core.work_attempts := core.live_worker_attempt(p_attempt, p_generation);
 BEGIN
   IF EXISTS (SELECT FROM core.executions WHERE tenant_id = a.tenant_id AND attempt_id = p_attempt
       AND status = 'running') THEN
     PERFORM core.fail_closed('invalid_transition', 'execution already running');
   END IF;
-  INSERT INTO core.executions (tenant_id, execution_id, run_id, work_item_id, attempt_id, generation,
-                               config_fingerprint)
+  INSERT INTO core.executions (tenant_id, execution_id, run_id, work_item_id, attempt_id,
+      generation, config_fingerprint)
     SELECT a.tenant_id, p_execution, a.run_id, a.work_item_id, p_attempt, p_generation, config_fingerprint
       FROM core.runs WHERE tenant_id = a.tenant_id AND run_id = a.run_id;
   RETURN jsonb_build_object('executionId', p_execution, 'attemptId', p_attempt, 'lifecycle', 'running');
-END;
-$$;
-ALTER FUNCTION core.cmd_start_execution(uuid, uuid, integer) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.cmd_start_execution(uuid, uuid, integer) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION core.cmd_start_execution(uuid, uuid, integer) TO agentdb_api;
-
+END $$;
 CREATE FUNCTION core.cmd_finish_execution(p_execution uuid, p_generation integer, p_state text)
-RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = pg_catalog
-AS $$
-DECLARE
-  e core.executions := core.live_worker_execution(p_execution, p_generation);
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE e core.executions := core.live_worker_execution(p_execution, p_generation);
 BEGIN
   IF p_state IS NULL OR p_state NOT IN ('succeeded', 'failed', 'interrupted') THEN
     PERFORM core.fail_closed('validation_failed', 'lifecycle');
@@ -551,20 +300,10 @@ BEGIN
     WHERE tenant_id = e.tenant_id AND execution_id = p_execution AND status = 'running';
   IF NOT FOUND THEN PERFORM core.fail_closed('invalid_transition', 'execution'); END IF;
   RETURN jsonb_build_object('executionId', p_execution, 'attemptId', e.attempt_id, 'lifecycle', p_state);
-END;
-$$;
-ALTER FUNCTION core.cmd_finish_execution(uuid, integer, text) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.cmd_finish_execution(uuid, integer, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION core.cmd_finish_execution(uuid, integer, text) TO agentdb_api;
-
+END $$;
 CREATE FUNCTION core.cmd_record_evidence(p_execution uuid, p_generation integer, p_sha text)
-RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = pg_catalog
-AS $$
-DECLARE
-  e core.executions := core.live_worker_execution(p_execution, p_generation);
-  result jsonb;
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE e core.executions := core.live_worker_execution(p_execution, p_generation); result jsonb;
 BEGIN
   SELECT jsonb_build_object('executionId', p_execution, 'artifactId', artifact_id, 'sha256', p_sha) INTO result
     FROM core.artifacts WHERE tenant_id = e.tenant_id AND work_item_id = e.work_item_id
@@ -574,18 +313,10 @@ BEGIN
   IF NOT FOUND THEN PERFORM core.fail_closed('not_found', 'evidence artifact'); END IF;
   PERFORM core.record_tenant_event(e.tenant_id, 'execution.evidence', result);
   RETURN result;
-END;
-$$;
-ALTER FUNCTION core.cmd_record_evidence(uuid, integer, text) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.cmd_record_evidence(uuid, integer, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION core.cmd_record_evidence(uuid, integer, text) TO agentdb_api;
-
--- A checkpoint above the 65536-byte claim limit is rejected when it is written: claim delivery
--- inlines it as jsonb::text. Every checkpoint names the execution that wrote it.
+END $$;
 CREATE FUNCTION core.cmd_create_checkpoint(p_id uuid, p_execution uuid, p_generation integer, p_state jsonb)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
-DECLARE
-  e core.executions := core.live_worker_execution(p_execution, p_generation);
+DECLARE e core.executions := core.live_worker_execution(p_execution, p_generation);
 BEGIN
   IF p_state IS NULL OR jsonb_typeof(p_state) <> 'object' THEN
     PERFORM core.fail_closed('validation_failed', 'checkpoint payload');
@@ -593,18 +324,12 @@ BEGIN
   IF octet_length(convert_to(p_state::text, 'UTF8')) > 65536 THEN
     PERFORM core.fail_closed('validation_failed', 'checkpoint bytes');
   END IF;
-  INSERT INTO core.checkpoints (tenant_id, checkpoint_id, run_id, work_item_id, attempt_id, generation,
-                                execution_id, state, state_sha256)
+  INSERT INTO core.checkpoints (tenant_id, checkpoint_id, run_id, work_item_id, attempt_id,
+      generation, execution_id, state, state_sha256)
     VALUES (e.tenant_id, p_id, e.run_id, e.work_item_id, e.attempt_id, p_generation, p_execution, p_state,
       sha256(convert_to(p_state::text, 'UTF8')));
   RETURN jsonb_build_object('checkpointId', p_id, 'executionId', p_execution, 'format', p_state->>'format');
-END;
-$$;
-ALTER FUNCTION core.cmd_create_checkpoint(uuid, uuid, integer, jsonb) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.cmd_create_checkpoint(uuid, uuid, integer, jsonb) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION core.cmd_create_checkpoint(uuid, uuid, integer, jsonb) TO agentdb_api;
-
--- The resume descriptor delivered with the next claim of a row.
+END $$;
 CREATE FUNCTION core.checkpoint_resume(cp core.checkpoints)
 RETURNS jsonb LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS $$
   SELECT jsonb_build_object('checkpointId', cp.checkpoint_id, 'artifactId', cp.checkpoint_id,
@@ -612,23 +337,10 @@ RETURNS jsonb LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS $$
     'sha256', encode(cp.state_sha256, 'hex'),
     'byteLength', octet_length(convert_to(cp.state::text, 'UTF8')),
     'mediaType', 'application/json', 'classification', 'internal', 'classificationRegistryVersion', 1,
-    'delivery', jsonb_build_object('inlineUtf8', cp.state::text))
-$$;
-ALTER FUNCTION core.checkpoint_resume(core.checkpoints) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.checkpoint_resume(core.checkpoints) FROM PUBLIC;
-
--- Crash redelivery: the newest checkpoint of an expired attempt, verified against its
--- execution, digest, format, lineage and journal. Never falls back to an older checkpoint.
--- Returns the resume descriptor, NULL when the attempt wrote no checkpoint, or raises
--- invalid_transition / not_found for an unverifiable one.
+    'delivery', jsonb_build_object('inlineUtf8', cp.state::text)) $$;
 CREATE FUNCTION core.verified_crash_resume(p_attempt core.work_attempts, p_tenant uuid, p_item_id uuid)
-RETURNS jsonb
-LANGUAGE plpgsql SET search_path = pg_catalog AS $$
-DECLARE
-  p_item core.queue;
-  cp core.checkpoints;
-  body bytea;
-  rt jsonb;
+RETURNS jsonb LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+DECLARE p_item core.queue; cp core.checkpoints; body bytea; rt jsonb;
 BEGIN
   SELECT * INTO p_item FROM core.queue WHERE tenant_id = p_tenant AND item_id = p_item_id;
   SELECT * INTO cp FROM core.checkpoints WHERE tenant_id = p_attempt.tenant_id
@@ -664,22 +376,10 @@ BEGIN
     PERFORM core.fail_closed('not_found', 'checkpoint journal');
   END IF;
   RETURN core.checkpoint_resume(cp);
-END;
-$$;
-ALTER FUNCTION core.verified_crash_resume(core.work_attempts, uuid, uuid) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.verified_crash_resume(core.work_attempts, uuid, uuid) FROM PUBLIC;
-
-------------------------------------------------------------------------------
--- 6. Complete, fail and park
-------------------------------------------------------------------------------
-
+END $$;
 CREATE FUNCTION core.cmd_complete_attempt(p_attempt uuid, p_generation integer, p_sha text, p_key text, p_hash bytea)
-RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = pg_catalog
-AS $$
-DECLARE
-  a core.work_attempts;
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE a core.work_attempts;
   result jsonb := core.attempt_receipt(p_attempt, 'attempt.completed', p_key, p_hash);
 BEGIN
   IF result IS NOT NULL THEN RETURN result; END IF;
@@ -704,25 +404,12 @@ BEGIN
   PERFORM core.finish_idempotency(a.tenant_id, core.current_principal_id(), 'attempt.completed', p_key, 200,
     result, 'attempt', p_attempt);
   RETURN result;
-END;
-$$;
-ALTER FUNCTION core.cmd_complete_attempt(uuid, integer, text, text, bytea) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.cmd_complete_attempt(uuid, integer, text, text, bytea) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION core.cmd_complete_attempt(uuid, integer, text, text, bytea) TO agentdb_api;
-
--- A failed attempt returns its row to `ready` after a backoff with a new generation, or, when
--- the attempts are exhausted or the failure is not retryable, moves it to `dead`.
+END $$;
 CREATE FUNCTION core.cmd_fail_attempt(p_attempt uuid, p_generation integer, p_key text, p_hash bytea,
   p_reason text DEFAULT NULL, p_retryable boolean DEFAULT true)
-RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = pg_catalog
-AS $$
-DECLARE
-  a core.work_attempts;
-  q core.queue;
-  result jsonb := core.attempt_receipt(p_attempt, 'attempt.failed', p_key, p_hash);
-  outcome text;
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE a core.work_attempts; q core.queue;
+  result jsonb := core.attempt_receipt(p_attempt, 'attempt.failed', p_key, p_hash); outcome text;
 BEGIN
   IF result IS NOT NULL THEN RETURN result; END IF;
   a := core.live_worker_attempt(p_attempt, p_generation);
@@ -756,25 +443,14 @@ BEGIN
   PERFORM core.finish_idempotency(a.tenant_id, core.current_principal_id(), 'attempt.failed', p_key, 200,
     result, 'attempt', p_attempt);
   RETURN result;
-END;
-$$;
-ALTER FUNCTION core.cmd_fail_attempt(uuid, integer, text, bytea, text, boolean) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.cmd_fail_attempt(uuid, integer, text, bytea, text, boolean) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION core.cmd_fail_attempt(uuid, integer, text, bytea, text, boolean) TO agentdb_api;
-
--- The next generation of a row: a new `ready` row in the same lineage carrying the resume
--- descriptor. The predecessor is `done`. Callers hold the predecessor lock.
+END $$;
 CREATE FUNCTION core.queue_continue(p_tenant uuid, p_item_id uuid, p_resume jsonb)
-RETURNS uuid
-LANGUAGE plpgsql SET search_path = pg_catalog AS $$
-DECLARE
-  p_item core.queue;
-  successor uuid := gen_random_uuid();
+RETURNS uuid LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+DECLARE p_item core.queue; successor uuid := gen_random_uuid();
 BEGIN
   SELECT * INTO p_item FROM core.queue WHERE tenant_id = p_tenant AND item_id = p_item_id FOR UPDATE;
-  INSERT INTO core.queue (tenant_id, item_id, definition_id, installation_id, kind, case_id, task_id,
-                          run_id, parent_item_id, root_item_id, generation, state, priority,
-                          max_attempts, payload)
+  INSERT INTO core.queue (tenant_id, item_id, definition_id, installation_id, kind, case_id,
+      task_id, run_id, parent_item_id, root_item_id, generation, state, priority, max_attempts, payload)
   VALUES (p_item.tenant_id, successor, p_item.definition_id, p_item.installation_id, 'work',
           p_item.case_id, p_item.task_id, p_item.run_id, p_item.item_id,
           coalesce(p_item.root_item_id, p_item.item_id), p_item.generation + 1, 'ready',
@@ -786,25 +462,12 @@ BEGIN
   UPDATE core.runs SET lifecycle = 'queued', version = version + 1, updated_at = clock_timestamp()
    WHERE tenant_id = p_item.tenant_id AND run_id = p_item.run_id AND lifecycle IN ('running', 'waiting');
   RETURN successor;
-END;
-$$;
-ALTER FUNCTION core.queue_continue(uuid, uuid, jsonb) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.queue_continue(uuid, uuid, jsonb) FROM PUBLIC;
-
--- Park on the current v2 checkpoint. With a pending wait the row is `parked` until the wait
--- settles (signal trigger or timer sweep); without one it continues at once as the next
--- generation. A repeated park with the same key returns the original receipt.
+END $$;
 CREATE FUNCTION core.cmd_park_attempt(p_attempt uuid, p_generation integer, p_checkpoint uuid,
   p_key text DEFAULT NULL, p_hash bytea DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
-DECLARE
-  a core.work_attempts;
-  item core.queue;
-  cp core.checkpoints;
-  waiting boolean;
-  successor uuid;
-  resume jsonb;
-  result jsonb := core.attempt_receipt(p_attempt, 'attempt.parked', p_key, p_hash);
+DECLARE a core.work_attempts; item core.queue; cp core.checkpoints; waiting boolean; successor uuid;
+  resume jsonb; result jsonb := core.attempt_receipt(p_attempt, 'attempt.parked', p_key, p_hash);
 BEGIN
   IF result IS NOT NULL THEN RETURN result; END IF;
   a := core.live_worker_attempt(p_attempt, p_generation);
@@ -852,22 +515,10 @@ BEGIN
       result, 'attempt', p_attempt);
   END IF;
   RETURN result;
-END;
-$$;
-ALTER FUNCTION core.cmd_park_attempt(uuid, integer, uuid, text, bytea) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.cmd_park_attempt(uuid, integer, uuid, text, bytea) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION core.cmd_park_attempt(uuid, integer, uuid, text, bytea) TO agentdb_api;
-
--- A parked row whose waits have all settled continues as exactly one next-generation row.
--- Signal-satisfied waits (000900 trigger) and the timer sweep both end here; the wait row
--- records the continuation once (waits_continuation_once_uidx).
+END $$;
 CREATE FUNCTION core.queue_release_parked(p_tenant uuid, p_wait uuid, p_key text)
-RETURNS uuid
-LANGUAGE plpgsql SET search_path = pg_catalog AS $$
-DECLARE
-  w core.waits;
-  item core.queue;
-  successor uuid;
+RETURNS uuid LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+DECLARE w core.waits; item core.queue; successor uuid;
 BEGIN
   SELECT * INTO w FROM core.waits WHERE tenant_id = p_tenant AND wait_id = p_wait;
   IF w.work_item_id IS NULL OR w.continuation_work_item_id IS NOT NULL THEN RETURN NULL; END IF;
@@ -882,18 +533,7 @@ BEGIN
   UPDATE core.waits SET continuation_work_item_id = successor, continuation_key = p_key
    WHERE tenant_id = p_tenant AND wait_id = p_wait;
   RETURN successor;
-END;
-$$;
-ALTER FUNCTION core.queue_release_parked(uuid, uuid, text) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.queue_release_parked(uuid, uuid, text) FROM PUBLIC;
-
-------------------------------------------------------------------------------
--- 7. Claim artifacts and execution artifacts
-------------------------------------------------------------------------------
-
--- A claim may read its own row's input and context, artifacts its own executions wrote, the
--- completed-step evidence its exact resume checkpoint commits from the parent row, and the
--- journal evidence of a failed earlier generation that the checkpoint names.
+END $$;
 CREATE FUNCTION core.cmd_get_claim_artifact(p_attempt uuid, p_artifact uuid, p_token text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE result jsonb;
@@ -934,19 +574,10 @@ BEGIN
   IF NOT FOUND OR result IS NULL THEN PERFORM core.fail_closed('not_found', 'claim artifact'); END IF;
   RETURN result;
 END $$;
-ALTER FUNCTION core.cmd_get_claim_artifact(uuid, uuid, text) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.cmd_get_claim_artifact(uuid, uuid, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION core.cmd_get_claim_artifact(uuid, uuid, text) TO agentdb_api;
-
 CREATE FUNCTION core.cmd_allocate_execution_artifact(p_execution uuid, p_generation integer, p_media text,
   p_sha text, p_size bigint, p_key text, p_hash bytea, p_token text)
-RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = pg_catalog
-AS $$
-DECLARE
-  e core.executions;
-  result jsonb;
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE e core.executions; result jsonb;
 BEGIN
   SELECT * INTO e FROM core.executions WHERE tenant_id = core.current_tenant_id() AND execution_id = p_execution;
   IF NOT FOUND THEN PERFORM core.fail_closed('not_found', 'execution'); END IF;
@@ -961,21 +592,11 @@ BEGIN
       AND coalesce(metadata->>'executionId', p_execution::text) = p_execution::text;
   IF NOT FOUND THEN PERFORM core.fail_closed('idempotency_conflict', 'execution'); END IF;
   RETURN result;
-END;
-$$;
-ALTER FUNCTION core.cmd_allocate_execution_artifact(uuid, integer, text, text, bigint, text, bytea, text) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.cmd_allocate_execution_artifact(uuid, integer, text, text, bigint, text, bytea, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION core.cmd_allocate_execution_artifact(uuid, integer, text, text, bigint, text, bytea, text) TO agentdb_api;
-
+END $$;
 CREATE FUNCTION core.cmd_finalize_execution_artifact(p_execution uuid, p_generation integer, p_upload uuid,
   p_sha text, p_size bigint, p_key text, p_hash bytea, p_token text)
-RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = pg_catalog
-AS $$
-DECLARE
-  e core.executions;
-  result jsonb;
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE e core.executions; result jsonb;
 BEGIN
   SELECT * INTO e FROM core.executions WHERE tenant_id = core.current_tenant_id() AND execution_id = p_execution;
   IF NOT FOUND THEN PERFORM core.fail_closed('not_found', 'execution'); END IF;
@@ -989,20 +610,10 @@ BEGIN
   result := core.cmd_finalize_artifact_upload(p_upload, p_upload, p_sha, p_size, p_key, p_hash);
   PERFORM set_config('agentdb.scope', 'worker', true);
   RETURN result;
-END;
-$$;
-ALTER FUNCTION core.cmd_finalize_execution_artifact(uuid, integer, uuid, text, bigint, text, bytea, text) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.cmd_finalize_execution_artifact(uuid, integer, uuid, text, bigint, text, bytea, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION core.cmd_finalize_execution_artifact(uuid, integer, uuid, text, bigint, text, bytea, text) TO agentdb_api;
-
+END $$;
 CREATE FUNCTION core.cmd_get_execution_artifact_upload(p_execution uuid, p_upload uuid, p_token text)
-RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = pg_catalog
-AS $$
-DECLARE
-  e core.executions;
-  result jsonb;
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE e core.executions; result jsonb;
 BEGIN
   SELECT * INTO e FROM core.executions WHERE tenant_id = core.current_tenant_id() AND execution_id = p_execution;
   IF NOT FOUND THEN PERFORM core.fail_closed('not_found', 'execution'); END IF;
@@ -1016,27 +627,10 @@ BEGIN
   result := core.get_artifact_upload(p_upload);
   PERFORM set_config('agentdb.scope', 'worker', true);
   RETURN result;
-END;
-$$;
-ALTER FUNCTION core.cmd_get_execution_artifact_upload(uuid, uuid, text) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.cmd_get_execution_artifact_upload(uuid, uuid, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION core.cmd_get_execution_artifact_upload(uuid, uuid, text) TO agentdb_api;
-
-------------------------------------------------------------------------------
--- 8. Coordinator maintenance sweeps (CONTEXT 3.4)
-------------------------------------------------------------------------------
-
--- Due timer waits settle and release their parked row as exactly one continuation. Each wait
--- is locked with SKIP LOCKED, so concurrent coordinators never fire the same timer twice.
+END $$;
 CREATE FUNCTION core.sweep_due_timer_waits(p_limit integer DEFAULT 100)
-RETURNS integer
-LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = pg_catalog
-AS $$
-DECLARE
-  prior text := current_setting('agentdb.scope', true);
-  w core.waits;
-  successor uuid;
+RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE prior text := current_setting('agentdb.scope', true); w core.waits; successor uuid;
   fired integer := 0;
 BEGIN
   PERFORM set_config('agentdb.scope', 'platform', true);
@@ -1061,27 +655,11 @@ BEGIN
   END LOOP;
   PERFORM set_config('agentdb.scope', coalesce(prior, ''), true);
   RETURN fired;
-END;
-$$;
-ALTER FUNCTION core.sweep_due_timer_waits(integer) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.sweep_due_timer_waits(integer) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION core.sweep_due_timer_waits(integer) TO agentdb_coordinator;
-
--- Expired attempt leases: the attempt expires and its row is redelivered exactly once as the
--- next generation with the verified crash checkpoint, or goes to `dead` when the attempts are
--- exhausted or the checkpoint cannot be verified (poison).
+END $$;
 CREATE FUNCTION core.sweep_expired_leases(p_limit integer DEFAULT 100)
-RETURNS integer
-LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = pg_catalog
-AS $$
-DECLARE
-  prior text := current_setting('agentdb.scope', true);
-  a core.work_attempts;
-  q core.queue;
-  resume jsonb;
-  poison text;
-  swept integer := 0;
+RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE prior text := current_setting('agentdb.scope', true); a core.work_attempts; q core.queue;
+  resume jsonb; poison text; swept integer := 0;
 BEGIN
   PERFORM set_config('agentdb.scope', 'platform', true);
   FOR a IN SELECT * FROM core.work_attempts
@@ -1127,26 +705,12 @@ BEGIN
   END LOOP;
   PERFORM set_config('agentdb.scope', coalesce(prior, ''), true);
   RETURN swept;
-END;
-$$;
-ALTER FUNCTION core.sweep_expired_leases(integer) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.sweep_expired_leases(integer) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION core.sweep_expired_leases(integer) TO agentdb_coordinator;
-
--- Retention: `done` rows and discarded `dead` rows (discarded_at set) older than the
--- window are deleted in small SKIP LOCKED batches with their attempts and executions.
--- Undiscarded dead rows are never deleted. Rows still referenced by checkpoints, artifacts,
--- actions, waits or a surviving lineage row stay until those go.
+END $$;
 CREATE FUNCTION core.sweep_queue_retention(p_limit integer DEFAULT 500,
   p_window interval DEFAULT interval '7 days')
-RETURNS integer
-LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = pg_catalog
-AS $$
-DECLARE
-  prior text := current_setting('agentdb.scope', true);
-  cutoff timestamptz := clock_timestamp() - coalesce(p_window, interval '7 days');
-  deleted integer;
+RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE prior text := current_setting('agentdb.scope', true);
+  cutoff timestamptz := clock_timestamp() - coalesce(p_window, interval '7 days'); deleted integer;
 BEGIN
   IF p_window IS NOT NULL AND p_window < interval '0' THEN
     PERFORM core.fail_closed('validation_failed', 'retention window');
@@ -1167,7 +731,6 @@ BEGIN
      ORDER BY q.updated_at
      LIMIT LEAST(GREATEST(coalesce(p_limit, 500), 1), 5000)
      FOR UPDATE OF q SKIP LOCKED;
-  -- Lineage: keep a row while a row outside the batch still points at it.
   DELETE FROM queue_retention_batch b WHERE EXISTS (SELECT FROM core.queue c
     WHERE c.tenant_id = b.tenant_id AND (c.parent_item_id = b.item_id OR c.root_item_id = b.item_id)
       AND c.item_id <> b.item_id
@@ -1177,17 +740,96 @@ BEGIN
   DELETE FROM core.work_attempts a USING queue_retention_batch b
    WHERE a.tenant_id = b.tenant_id AND a.work_item_id = b.item_id;
   DELETE FROM core.queue q USING queue_retention_batch b
-   WHERE q.tenant_id = b.tenant_id AND q.item_id = b.item_id;
-  GET DIAGNOSTICS deleted = ROW_COUNT;
+   WHERE q.tenant_id = b.tenant_id AND q.item_id = b.item_id; GET DIAGNOSTICS deleted = ROW_COUNT;
   PERFORM set_config('agentdb.scope', coalesce(prior, ''), true);
   RETURN deleted;
+END $$;
+DO $$
+DECLARE f regprocedure;
+BEGIN
+  FOREACH f IN ARRAY ARRAY[
+    'core.queue_lease_interval()', 'core.queue_retry_backoff(integer)',
+    'core.emit_queue_signal(uuid,text,text,text,jsonb,jsonb)',
+    'core.queue_dead_letter(uuid,uuid,text,uuid)', 'core.claim_release_compatibility()',
+    'core.pool_accepts_worker(uuid,uuid)', 'core.worker_installation_ready(uuid,uuid)',
+    'core.live_worker_attempt(uuid,integer)', 'core.live_worker_execution(uuid,integer)',
+    'core.attempt_receipt(uuid,text,text,bytea)',
+    'core.cmd_claim_work(uuid,uuid,text,bytea)', 'core.queue_replay_claim(text,bytea)',
+    'core.cmd_heartbeat_attempt(uuid,integer)', 'core.cmd_start_execution(uuid,uuid,integer)',
+    'core.cmd_finish_execution(uuid,integer,text)', 'core.cmd_record_evidence(uuid,integer,text)',
+    'core.cmd_create_checkpoint(uuid,uuid,integer,jsonb)', 'core.checkpoint_resume(core.checkpoints)',
+    'core.verified_crash_resume(core.work_attempts,uuid,uuid)',
+    'core.cmd_complete_attempt(uuid,integer,text,text,bytea)',
+    'core.cmd_fail_attempt(uuid,integer,text,bytea,text,boolean)',
+    'core.queue_continue(uuid,uuid,jsonb)', 'core.cmd_park_attempt(uuid,integer,uuid,text,bytea)',
+    'core.queue_release_parked(uuid,uuid,text)', 'core.cmd_get_claim_artifact(uuid,uuid,text)',
+    'core.cmd_allocate_execution_artifact(uuid,integer,text,text,bigint,text,bytea,text)',
+    'core.cmd_finalize_execution_artifact(uuid,integer,uuid,text,bigint,text,bytea,text)',
+    'core.cmd_get_execution_artifact_upload(uuid,uuid,text)',
+    'core.sweep_due_timer_waits(integer)', 'core.sweep_expired_leases(integer)',
+    'core.sweep_queue_retention(integer,interval)'
+  ]::regprocedure[] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO agentdb_owner', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+  END LOOP;
+END $$;
+GRANT EXECUTE ON FUNCTION
+  core.claim_release_compatibility()
+  TO agentdb_api, agentdb_coordinator;
+GRANT EXECUTE ON FUNCTION
+  core.cmd_claim_work(uuid,uuid,text,bytea), core.queue_replay_claim(text,bytea),
+  core.cmd_heartbeat_attempt(uuid,integer), core.cmd_start_execution(uuid,uuid,integer),
+  core.cmd_finish_execution(uuid,integer,text), core.cmd_record_evidence(uuid,integer,text),
+  core.cmd_create_checkpoint(uuid,uuid,integer,jsonb),
+  core.cmd_complete_attempt(uuid,integer,text,text,bytea),
+  core.cmd_fail_attempt(uuid,integer,text,bytea,text,boolean),
+  core.cmd_park_attempt(uuid,integer,uuid,text,bytea), core.cmd_get_claim_artifact(uuid,uuid,text),
+  core.cmd_allocate_execution_artifact(uuid,integer,text,text,bigint,text,bytea,text),
+  core.cmd_finalize_execution_artifact(uuid,integer,uuid,text,bigint,text,bytea,text),
+  core.cmd_get_execution_artifact_upload(uuid,uuid,text)
+  TO agentdb_api;
+GRANT EXECUTE ON FUNCTION
+  core.sweep_due_timer_waits(integer), core.sweep_expired_leases(integer),
+  core.sweep_queue_retention(integer,interval)
+  TO agentdb_coordinator;
+CREATE FUNCTION core.bind_worker_attempt(p_attempt_id uuid, p_attempt_token text)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $$
+DECLARE
+  v_principal uuid := core.current_principal_id();
+  v_tenant uuid;
+BEGIN
+  IF core.current_scope() IS DISTINCT FROM 'worker' OR v_principal IS NULL THEN
+    PERFORM core.fail_closed('permission_denied', 'worker context required');
+  END IF;
+  IF p_attempt_id IS NULL OR p_attempt_token IS NULL OR btrim(p_attempt_token) = '' THEN
+    PERFORM core.fail_closed('authentication_required', 'attempt credential');
+  END IF;
+  -- Attempts are tenant rows: read them with platform visibility, then narrow to the tenant.
+  PERFORM set_config('agentdb.scope', 'platform', true);
+  SELECT wa.tenant_id INTO v_tenant
+    FROM core.work_attempts wa
+    LEFT JOIN core.pool_workers pw
+      ON pw.tenant_id = wa.tenant_id AND pw.worker_id = wa.worker_id
+   WHERE wa.attempt_id = p_attempt_id
+     AND wa.attempt_token_sha256 = sha256(convert_to(btrim(p_attempt_token), 'UTF8'))
+     AND wa.lifecycle = 'active'
+     AND wa.lease_expires_at > clock_timestamp()
+     AND (
+       wa.worker_id IS NULL
+       OR (pw.principal_id = v_principal AND pw.revoked_at IS NULL AND pw.status <> 'revoked')
+     );
+  PERFORM set_config('agentdb.scope', 'worker', true);
+  IF v_tenant IS NULL THEN
+    PERFORM core.fail_closed('authentication_required', 'attempt credential');
+  END IF;
+  PERFORM set_config('agentdb.tenant_id', v_tenant::text, true);
+  PERFORM set_config('agentdb.attempt_id', p_attempt_id::text, true);
 END;
 $$;
-ALTER FUNCTION core.sweep_queue_retention(integer, interval) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.sweep_queue_retention(integer, interval) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION core.sweep_queue_retention(integer, interval) TO agentdb_coordinator;
-
--- Attempt credential check for the worker request path (attempt-credential.ts).
 CREATE FUNCTION core.verify_worker_attempt(
   p_attempt_id uuid,
   p_attempt_token_sha256 bytea,
@@ -1247,6 +889,9 @@ BEGIN
   RETURN NEXT;
 END;
 $$;
+ALTER FUNCTION core.bind_worker_attempt(uuid, text) OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.bind_worker_attempt(uuid, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION core.bind_worker_attempt(uuid, text) TO agentdb_api, agentdb_coordinator;
 ALTER FUNCTION core.verify_worker_attempt(uuid, bytea, uuid, boolean) OWNER TO agentdb_owner;
 REVOKE ALL ON FUNCTION core.verify_worker_attempt(uuid, bytea, uuid, boolean) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION core.verify_worker_attempt(uuid, bytea, uuid, boolean)
