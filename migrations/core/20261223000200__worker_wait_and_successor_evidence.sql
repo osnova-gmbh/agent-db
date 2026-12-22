@@ -4,9 +4,13 @@
 --    queue item at the current generation, the case and task are that item's, only human and
 --    time waits, and the row carries run, work item and attempt for the park and the release.
 -- 2. A continuation reads a finalized artifact of its run, written by any item or execution,
---    that its resume checkpoint's runtime state references (the failed-predecessor rule).
+--    that its current resume checkpoint's runtime state references (the failed-predecessor
+--    rule), whether that checkpoint is its parent's or, after its own crash, its own.
 -- 3. A claim adds the installation principal's live grants of scope {} (sorted, distinct, at most
 --    128 entries and 32,768 bytes, else it fails); a replay fails when they changed, as for modules.
+-- 4. A decision recorded without a hook receipt takes the obligations of the active, unexpired
+--    require_review or require_decision rule its ruleId names (the tenant's, else the system's);
+--    with no such rule it fails closed, so the resolver checks of that rule always apply.
 SET LOCAL check_function_bodies = off;
 CREATE FUNCTION core.cmd_create_attempt_wait(p_attempt uuid, p_id uuid, p_case uuid, p_task uuid,
   p_kind text, p_due timestamptz, p_mandatory boolean, k text, h bytea)
@@ -61,13 +65,26 @@ BEGIN
     PERFORM core.fail_closed('permission_denied', 'effective capabilities over the claim limit'); END IF;
   RETURN r;
 END $$;
+CREATE FUNCTION core.governance_gating_obligations(t uuid, p_rule text) RETURNS jsonb
+LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+DECLARE r jsonb;
+BEGIN
+  SELECT g.obligations INTO r FROM core.governance_rules g WHERE g.rule_id = p_rule
+    AND (g.tenant_id = t OR g.tenant_id IS NULL) AND g.status = 'active'
+    AND g.effect IN ('require_review', 'require_decision')
+    AND (g.expires_at IS NULL OR g.expires_at > clock_timestamp())
+    ORDER BY g.tenant_id NULLS LAST LIMIT 1;
+  IF NOT FOUND THEN PERFORM core.fail_closed('not_found', 'active gating rule'); END IF;
+  RETURN r;
+END $$;
 ALTER FUNCTION core.cmd_create_attempt_wait(uuid, uuid, uuid, uuid, text, timestamptz, boolean, text, bytea)
   OWNER TO agentdb_owner;
 ALTER FUNCTION core.claim_state_refs(jsonb, core.artifacts, jsonb) OWNER TO agentdb_owner;
 ALTER FUNCTION core.claim_capabilities(uuid, uuid, jsonb) OWNER TO agentdb_owner;
+ALTER FUNCTION core.governance_gating_obligations(uuid, text) OWNER TO agentdb_owner;
 REVOKE ALL ON FUNCTION core.cmd_create_attempt_wait(uuid, uuid, uuid, uuid, text, timestamptz, boolean,
-  text, bytea), core.claim_state_refs(jsonb, core.artifacts, jsonb), core.claim_capabilities(uuid, uuid, jsonb)
-  FROM PUBLIC;
+  text, bytea), core.claim_state_refs(jsonb, core.artifacts, jsonb), core.claim_capabilities(uuid, uuid, jsonb),
+  core.governance_gating_obligations(uuid, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION core.cmd_create_attempt_wait(uuid, uuid, uuid, uuid, text, timestamptz, boolean,
   text, bytea) TO agentdb_api;
 -- Each anchor must occur exactly once in the released function.
@@ -76,7 +93,8 @@ DO $$ DECLARE p text[]; d text; BEGIN
     ['core.cmd_get_claim_artifact(uuid,uuid,text)', 'WHERE obj @> evidence.ref)))));',
      $b$WHERE obj @> evidence.ref))))
         OR (i.parent_item_id IS NOT NULL AND EXISTS (SELECT FROM core.checkpoints rc
-          WHERE rc.tenant_id = i.tenant_id AND rc.run_id = i.run_id AND rc.work_item_id = i.parent_item_id
+          WHERE rc.tenant_id = i.tenant_id AND rc.run_id = i.run_id
+            AND rc.work_item_id IN (i.item_id, i.parent_item_id)
             AND rc.checkpoint_id::text = i.payload#>>'{resume,checkpointId}'
             AND rc.execution_id::text = i.payload#>>'{resume,priorExecutionId}'
             AND core.claim_state_refs(rc.state, ar, evidence.ref))));$b$],
@@ -85,7 +103,11 @@ DO $$ DECLARE p text[]; d text; BEGIN
     ['core.queue_replay_claim(text,bytea)', $a$'effectiveCapabilities' IS DISTINCT FROM ($a$,
      $b$'effectiveCapabilities' IS DISTINCT FROM core.claim_capabilities(replay.tenant_id,
       (replay.response->>'principalId')::uuid, ($b$],
-    ['core.queue_replay_claim(text,bytea)', 'WHERE allowed) THEN', 'WHERE allowed)) THEN']] LOOP
+    ['core.queue_replay_claim(text,bytea)', 'WHERE allowed) THEN', 'WHERE allowed)) THEN'],
+    ['core.record_governance_decision_body(jsonb)', 'subject_id, actor_id) VALUES (',
+     'subject_id, actor_id, obligations) VALUES ('],
+    ['core.record_governance_decision_body(jsonb)', 'v_subject, v_principal',
+     'v_subject, v_principal, core.governance_gating_obligations(v_tenant, v_rule)']] LOOP
     d := pg_get_functiondef(p[1]::regprocedure);
     IF array_length(string_to_array(d, p[2]), 1) <> 2 THEN RAISE EXCEPTION 'anchor % in %', p[2], p[1]; END IF;
     EXECUTE replace(d, p[2], p[3]);

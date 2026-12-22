@@ -198,11 +198,13 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
           );
       }
       // The reconciled corpus is the twelve spec files plus the append-only follow-ups,
-      // in under 8,500 lines.
+      // in under 8,522 lines.
       if (legacyFree) {
         expect(identities).toEqual([...SPEC_IDENTITIES, ...FOLLOW_UP_IDENTITIES]);
         // Raised from 8,000: the tenant offboarding and module export security fixes add a follow-up.
-        expect(totalLoc).toBeLessThan(8_500);
+        // Raised from 8,500: the approval-rule and continuation-evidence security fixes bring the
+        // corpus to 8,501 lines, plus 20 for the query admission follow-up.
+        expect(totalLoc).toBeLessThan(8_522);
       }
 
       // Apply the files up to the budget migration first, then upgrade through the rest.

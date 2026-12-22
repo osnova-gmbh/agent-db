@@ -10,12 +10,18 @@ import { freeResourcePort } from './resource-abi-fixture.helpers.ts';
  *  - a worker opens a human wait on its own claimed case and task with its attempt credential,
  *    records the decision on it and parks; the client resolves, the task resumes, and the
  *    continuation reads the decision and the run's evidence its resume checkpoint references
- *    (a step result of an earlier, crashed execution and loop evidence);
+ *    (a step result of an earlier, crashed execution and loop evidence), also after the
+ *    continuation itself crashes and resumes from its own checkpoint;
  *  - another case, task or tenant, a stale generation, an expired lease, another run's artifact,
  *    another tenant's artifact and an unreferenced artifact all fail closed;
+ *  - a decision without a hook receipt takes the obligations of the active, unexpired gating rule
+ *    its ruleId names (the tenant's, else the system's), and fails closed without one; a decision
+ *    on a hook receipt keeps the receipt's obligations;
  *  - a claim carries the agent's live core grants (scope {}), and nothing else.
  */
 type Body = Record<string, unknown>;
+
+const DECISIONS = '/v1/governance/decisions';
 
 const sha = (value: string) => createHash('sha256').update(value).digest('hex');
 
@@ -257,9 +263,55 @@ it('lets a worker open its own human wait and a continuation read its run eviden
       200,
     );
 
-    // ---- The worker records the decision on its wait. ----
+    // ---- The decision on the wait takes the review obligation of its gating rule. ----
+    const reviewer = String(
+      (
+        await created(
+          stack.post(
+            '/v1/admin/principals/resolve',
+            {
+              issuer: 'https://idp.example',
+              subject: 'a2-approver',
+              kind: 'user',
+              displayName: 'Approver',
+            },
+            platformHeaders(randomUUID()),
+          ),
+          200,
+        )
+      )['principalId'],
+    );
+    await created(
+      stack.post(
+        '/v1/admin/memberships',
+        { tenantId: tenantA, principalId: reviewer, role: 'member' },
+        platformHeaders(randomUUID()),
+      ),
+    );
+    // A rule of the tenant, or of the system when the tenant is null; no pre-agent hook runs here.
+    const rule = (tenant: string | null, ruleId: string, effect: string, extra: Body = {}) =>
+      stack.ownerQuery(
+        `INSERT INTO core.governance_rules (tenant_id, rule_id, scope_level, hook_points, match,
+           effect, rationale, obligations, status, expires_at)
+         VALUES ($1::uuid, $2, CASE WHEN $1::uuid IS NULL THEN 'system' ELSE 'tenant' END,
+           ARRAY[$3::text], $4::jsonb, $5, 'A named approver decides.', $6::jsonb, $7, $8)`,
+        [
+          tenant,
+          ruleId,
+          extra['hook'] ?? 'pre-agent',
+          JSON.stringify(extra['match'] ?? {}),
+          effect,
+          JSON.stringify(extra['obligations'] ?? {}),
+          extra['status'] ?? 'active',
+          extra['expiresAt'] ?? null,
+        ],
+      );
+    const obligations = { review: { eligible: { principals: [reviewer] } } };
+    const adaReviews = { review: { eligible: { principals: [stack.ids.ada] } } };
+    await rule(tenantA, 'worker.approval', 'require_decision', { obligations });
+    await rule(null, 'worker.approval', 'require_review', { obligations: adaReviews });
     const decided = await created(
-      as(second, '/v1/governance/decisions', {
+      as(second, DECISIONS, {
         requestId: 'approval-1',
         ruleId: 'worker.approval',
         predictedAnswer: 'approve',
@@ -269,10 +321,92 @@ it('lets a worker open its own human wait and a continuation read its run eviden
     );
     const decisionId = String(decided['decisionId']);
     const stored = await stack.ownerQuery(
-      'SELECT wait_id::text AS wait FROM core.governance_decisions WHERE decision_id = $1',
+      'SELECT obligations, wait_id::text AS wait FROM core.governance_decisions WHERE decision_id = $1',
       [decisionId],
     );
-    expect(stored.rows).toEqual([{ wait: waitId }]);
+    expect(stored.rows).toEqual([{ obligations, wait: waitId }]);
+    const obligationsOf = async (decision: Body) =>
+      (
+        await stack.ownerQuery(
+          'SELECT obligations FROM core.governance_decisions WHERE decision_id = $1',
+          [decision['decisionId']],
+        )
+      ).rows[0]?.['obligations'];
+    // Without a tenant rule of that id, the system's rule applies.
+    await rule(null, 'system.approval', 'require_review', { obligations: adaReviews });
+    const bySystem = await created(
+      as(second, DECISIONS, { requestId: 'approval-system', ruleId: 'system.approval' }),
+      200,
+    );
+    expect(await obligationsOf(bySystem)).toEqual(adaReviews);
+
+    // ---- A ruleId naming no active, unexpired require_review or require_decision rule fails
+    // closed: unknown, expired, retired, trial, not gating, or another tenant's. ----
+    const expiredAt = new Date(Date.now() - 60_000).toISOString();
+    await rule(tenantA, 'worker.lapsed', 'require_decision', { expiresAt: expiredAt });
+    await rule(tenantA, 'worker.retired', 'require_review', { status: 'retired' });
+    await rule(tenantA, 'worker.trial', 'require_decision', { status: 'trial' });
+    await rule(tenantA, 'worker.allowed', 'allow');
+    await rule(tenantB, 'worker.elsewhere', 'require_decision');
+    for (const ruleId of [
+      'worker.unknown',
+      'worker.lapsed',
+      'worker.retired',
+      'worker.trial',
+      'worker.allowed',
+      'worker.elsewhere',
+    ]) {
+      for (const refused of [
+        await as(second, DECISIONS, { requestId: 'approval-refused', ruleId, waitId }),
+        await ada(DECISIONS, { requestId: 'approval-refused', ruleId }),
+      ]) {
+        expect(refused.status, `${ruleId} ${JSON.stringify(refused.body)}`).toBe(404);
+        expect(refused.body).toMatchObject({ code: 'not_found' });
+      }
+    }
+    const noneRefused = await stack.ownerQuery(
+      `SELECT count(*)::int AS n FROM core.governance_decisions WHERE request_id = 'approval-refused'`,
+    );
+    expect(noneRefused.rows).toEqual([{ n: 0 }]);
+
+    // ---- A decision on a hook receipt is that receipt, with the receipt's obligations. ----
+    await rule(tenantA, 'worker.gate', 'require_review', {
+      hook: 'post-agent',
+      match: { kind: 'gated' },
+      obligations,
+    });
+    const gated = await created(
+      as(second, '/v1/governance/hooks/post-agent', {
+        requestId: 'gate-1',
+        facts: { kind: 'gated' },
+      }),
+      200,
+    );
+    const receipt = (gated['decisions'] as Body[]).find((d) => d['ruleId'] === 'worker.gate');
+    expect(receipt, JSON.stringify(gated)).toBeDefined();
+    const onReceipt = await created(
+      as(second, DECISIONS, {
+        requestId: 'gate-1',
+        ruleId: 'worker.gate',
+        predictedAnswer: 'approve',
+      }),
+      200,
+    );
+    expect(onReceipt['decisionId']).toBe(receipt!['decisionId']);
+    expect(await obligationsOf(onReceipt)).toEqual(obligations);
+    const receiptByAda = await ada(DECISIONS, {
+      decisionId: onReceipt['decisionId'],
+      humanResolution: { answer: 'approve' },
+    });
+    expect(receiptByAda.status, JSON.stringify(receiptByAda.body)).toBe(403);
+    await created(
+      stack.post(
+        DECISIONS,
+        { decisionId: onReceipt['decisionId'], humanResolution: { answer: 'approve' } },
+        stack.approver(randomUUID()),
+      ),
+      200,
+    );
 
     // ---- The worker checkpoints its evidence and parks waiting. ----
     const checkpoint = await created(
@@ -310,10 +444,19 @@ it('lets a worker open its own human wait and a continuation read its run eviden
     );
     expect(parked).toMatchObject({ checkpointId, waiting: true });
 
-    // ---- The client resolves the decision, which satisfies the wait; the task resumes. ----
+    // ---- Only the rule's approver resolves; then the task resumes. ----
     const resolution = { answer: 'approve', note: 'checked' };
+    const byAda = await ada(DECISIONS, {
+      decisionId,
+      humanResolution: resolution,
+    });
+    expect(byAda.status, JSON.stringify(byAda.body)).toBe(403);
     const resolved = await created(
-      ada('/v1/governance/decisions', { decisionId, humanResolution: resolution }),
+      stack.post(
+        DECISIONS,
+        { decisionId, humanResolution: resolution },
+        stack.approver(randomUUID()),
+      ),
       200,
     );
     expect(resolved).toMatchObject({ status: 'resolved', waitSatisfied: true });
@@ -324,7 +467,7 @@ it('lets a worker open its own human wait and a continuation read its run eviden
     const next = await start(String(resumed['workItemId']));
     expect(next.runId).toBe(second.runId);
     expect(next.resume).toMatchObject({ checkpointId, priorExecutionId: second.executionId });
-    const readDecision = await created(as(next, '/v1/governance/decisions', { decisionId }), 200);
+    const readDecision = await created(as(next, DECISIONS, { decisionId }), 200);
     expect(readDecision).toMatchObject({ decisionId, humanResolution: resolution });
     for (const evidence of [step, loopInitial]) {
       const answer = await read(next, evidence.id);
@@ -339,17 +482,62 @@ it('lets a worker open its own human wait and a continuation read its run eviden
     // The crashed execution's attempt and the parked one read nothing any more.
     expect((await read(first, step.id)).body).toMatchObject({ code: 'stale_attempt' });
     expect((await read(second, loopInitial.id)).body).toMatchObject({ code: 'stale_attempt' });
+
+    // ---- The continuation crashes after its own checkpoint. Re-delivered, it resumes from that
+    // checkpoint and reads the parent's evidence it references, and nothing else. ----
+    const snapshot = await store(next, JSON.stringify({ loop: 'snapshot' }));
+    const stray = await store(next, JSON.stringify({ step: 'stray' }));
+    const crash = await created(
+      as(next, `/v1/worker/executions/${next.executionId}/checkpoints`, {
+        generation: next.generation,
+        payload: {
+          format: 'agentdb.checkpoint.v2',
+          resumeFormat: 'agentdb.checkpoint.v2',
+          cursor: { kind: 'approval', value: 'approved' },
+          completedActions: [],
+          pendingWaits: [],
+          pendingActions: [],
+          runtime: {
+            original_work_id: itemId,
+            execution_id: next.executionId,
+            identity: { tenant_id: tenantA, run_id: next.runId },
+            pipelines: { main: { steps: { extract: { phase: 'completed', result: step.ref } } } },
+            loops: { review: { initial: loopInitial.ref, snapshot: snapshot.ref } },
+          },
+        },
+      }),
+    );
+    await stack.expireFixtureAttempt(next.attemptId);
+    const again = await start(next.workItemId, 'worker-2');
+    expect(again.runId).toBe(next.runId);
+    expect(again.resume).toMatchObject({
+      checkpointId: crash['checkpointId'],
+      priorExecutionId: next.executionId,
+    });
+    for (const evidence of [step, loopInitial, snapshot]) {
+      const answer = await read(again, evidence.id);
+      expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+      expect(answer.body).toMatchObject({ artifactId: evidence.id });
+    }
+    for (const id of [unreferenced.id, stray.id, foreignArtifact.id, bId, randomUUID()]) {
+      const answer = await read(again, id);
+      expect(answer.status, `${id} ${JSON.stringify(answer.body)}`).toBe(404);
+    }
+    expect((await read(next, step.id)).body).toMatchObject({ code: 'stale_attempt' });
+
     // A time wait on the continuation's own task carries its due time and the attempt.
     const dueAt = new Date(Date.now() + 3_600_000).toISOString();
-    const timer = await created(as(next, waitPath(caseId), { kind: 'time', dueAt, taskId }));
+    const timer = await created(as(again, waitPath(caseId), { kind: 'time', dueAt, taskId }));
     expect(timer).toMatchObject({ kind: 'time', taskId, lifecycle: 'pending' });
     const timerRow = await stack.ownerQuery(
       `SELECT work_item_id::text AS item, attempt_id::text AS attempt, wake_at IS NOT NULL AS due
          FROM core.waits WHERE wait_id = $1`,
       [timer['waitId']],
     );
-    expect(timerRow.rows).toEqual([{ item: next.workItemId, attempt: next.attemptId, due: true }]);
-    await refused(caseId, { kind: 'time', taskId }, 400, next);
+    expect(timerRow.rows).toEqual([
+      { item: again.workItemId, attempt: again.attemptId, due: true },
+    ]);
+    await refused(caseId, { kind: 'time', taskId }, 400, again);
 
     // ---- Claims carry the agent's live core grants of scope {}, and nothing else. ----
     const grant = await created(

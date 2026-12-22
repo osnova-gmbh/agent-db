@@ -520,10 +520,27 @@ describe('PG lifecycle governance hooks', () => {
             ),
           ),
         ).rejects.toThrow();
+        // A decision without a hook receipt names an active gating rule; a signal rule is none.
+        await expect(
+          inA((c) =>
+            recordGovernanceDecision(c, {
+              requestId: 'req-sig-decision',
+              ruleId: 'tenant.signal-only',
+            }),
+          ),
+        ).rejects.toMatchObject({ code: 'not_found' });
+        await rule({
+          ruleId: 'tenant.signed-decision',
+          scopeLevel: 'tenant',
+          hookPoints: ['post-agent'],
+          match: { kind: 'signed' },
+          effect: 'require_decision',
+          rationale: 'signed decision',
+        });
         const receipt = await inA((c) =>
           recordGovernanceDecision(c, {
             requestId: 'req-sig-decision',
-            ruleId: 'tenant.signal-only',
+            ruleId: 'tenant.signed-decision',
             predictedAnswer: 'ok',
             predictedConfidence: 0.5,
             signatureAlg: 'ML-DSA-65',

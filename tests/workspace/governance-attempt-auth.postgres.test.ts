@@ -79,6 +79,16 @@ it('lets a worker call governance hooks and decisions with its attempt credentia
       ...extra,
     });
 
+    // A decision without a hook receipt names an active gating rule of the tenant; no hook
+    // call here carries the fact that would match it.
+    await stack.ownerQuery(
+      `INSERT INTO core.governance_rules (tenant_id, rule_id, scope_level, hook_points, match,
+         effect, rationale)
+       VALUES ($1::uuid, 'worker.decision', 'tenant', ARRAY['post-agent'], '{"kind":"decision"}',
+         'require_decision', 'A reviewer decides.')`,
+      [tenantA],
+    );
+
     // ---- All seven routes accept the attempt credential; the tenant is the attempt's. ----
     const a1 = await start(await admit('governed run'));
     for (const hook of HOOKS) {
