@@ -51,8 +51,8 @@ class ClaimReleaseCompatibility(BaseModel):
     @field_validator('schema_surface')
     def schema_surface_validate_enum(cls, value):
         """Validates the enum"""
-        if value not in set(['20261223000100__cutover_gate_tenant_purge_and_recovery_freeze']):
-            raise ValueError("must be one of enum values ('20261223000100__cutover_gate_tenant_purge_and_recovery_freeze')")
+        if value not in set(['20261223000500__processing_intakes_and_human_decisions']):
+            raise ValueError("must be one of enum values ('20261223000500__processing_intakes_and_human_decisions')")
         return value
 
     @field_validator('queue_surface')
