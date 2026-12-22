@@ -53,6 +53,7 @@ const FOLLOW_UP_IDENTITIES = [
   '20261222180000__queue_role_schema_usage',
   '20261222190000__message_host_commands_and_release_pins',
   '20261222200000__processing_outcome_work_item_id',
+  '20261222210000__worker_protected_action_commands',
 ];
 // The hot-path split file lands with the worker claim slice; until then it may be absent.
 // CONTEXT 3.1 forbidden list, enforced on the reconciled corpus.

@@ -76,7 +76,7 @@ class CanonicalTransportTests(unittest.TestCase):
         self.assertEqual(version.to_dict()["schema"], version_payload()["schema"])
         self.assertEqual(
             version.to_dict()["schema"],
-            "20261222200000__processing_outcome_work_item_id",
+            "20261222210000__worker_protected_action_commands",
         )
         self.assertEqual(version.sdk, "1/0.1.12")
         self.assertEqual(Handler.requests[0][2]["X-AgentDb-Api-Version"], "0.1.0")

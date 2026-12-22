@@ -51,6 +51,7 @@ defined core.cmd_import_processing_item
 defined core.cmd_list_dead_queue_items
 defined core.cmd_park_attempt
 defined core.cmd_prepare_action
+defined core.cmd_prepare_worker_action
 defined core.cmd_provider_callback
 defined core.cmd_publish_model_price
 defined core.cmd_record_evidence
