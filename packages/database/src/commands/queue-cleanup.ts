@@ -78,6 +78,17 @@ export function dispatchQueueCleanupCommand(
   idempotencyKey: string,
   hash: Buffer,
 ): Promise<unknown> | undefined {
+  if (!QUEUE_CLEANUP_COMMANDS.has(name)) return undefined;
+  return Promise.resolve().then(() => runCommand(client, name, input, idempotencyKey, hash));
+}
+
+function runCommand(
+  client: SqlClient,
+  name: string,
+  input: Record<string, unknown>,
+  idempotencyKey: string,
+  hash: Buffer,
+): Promise<unknown> {
   switch (name) {
     case 'queue.dead.redrive':
       return single(client, 'SELECT core.cmd_redrive_queue_item($1::uuid, $2, $3, $4) AS result', [
@@ -93,14 +104,12 @@ export function dispatchQueueCleanupCommand(
         idempotencyKey,
         hash,
       ]);
-    case 'outbox.dead.redrive':
+    default:
       return single(
         client,
         'SELECT core.cmd_redrive_outbound_message($1::uuid, $2, $3, $4) AS result',
         [uuid(input, 'messageId'), reason(input), idempotencyKey, hash],
       );
-    default:
-      return undefined;
   }
 }
 
@@ -109,6 +118,22 @@ export function dispatchQueueCleanupQuery(
   name: string,
   input: Record<string, unknown>,
 ): Promise<unknown> | undefined {
+  if (!QUEUE_CLEANUP_QUERIES.has(name)) return undefined;
+  return Promise.resolve().then(() => runQuery(client, name, input));
+}
+
+const QUEUE_CLEANUP_QUERIES: ReadonlySet<string> = new Set([
+  'queue.dead.list',
+  'queue.stats',
+  'outbox.dead.list',
+  'governance.coverage',
+]);
+
+function runQuery(
+  client: SqlClient,
+  name: string,
+  input: Record<string, unknown>,
+): Promise<unknown> {
   switch (name) {
     case 'queue.dead.list':
       return single(
@@ -126,11 +151,9 @@ export function dispatchQueueCleanupQuery(
         'SELECT core.cmd_list_dead_outbound_messages($1::integer, $2) AS result',
         [optionalLimit(input), optionalAfter(input)],
       );
-    case 'governance.coverage':
+    default:
       return single(client, 'SELECT core.get_governance_coverage($1) AS result', [
         optionalEnforcementPoint(input),
       ]);
-    default:
-      return undefined;
   }
 }

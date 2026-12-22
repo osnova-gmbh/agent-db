@@ -128,6 +128,7 @@ export interface ModuleManifest {
   semanticContract?: SemanticContractReference;
   exports: ModuleExport[];
   resources: ModuleResource[];
+  settings?: { schema: AssertionSchema; defaults: Record<string, unknown>; validator?: string };
   policies: ModulePolicy[];
   evidence: ModuleEvidence[];
   eventTypes?: {
@@ -137,6 +138,7 @@ export interface ModuleManifest {
     payloadSchema: AssertionSchema;
   }[];
   hooks?: {
+    settings?: { schemaKey: string; key: string; validate: string; mailbox?: string };
     legacyPolicies?: {
       evaluatorKey: string;
       evaluatorVersion: number;
@@ -153,6 +155,7 @@ export interface ModuleManifest {
         prerequisitePoints: string[];
       };
     };
+    specialization?: { legacyKey: string };
   };
 }
 export interface ModuleBundle {

@@ -560,6 +560,37 @@
     "hooks": {
       "type": "object",
       "properties": {
+        "settings": {
+          "type": "object",
+          "properties": {
+            "schemaKey": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+              "minLength": 2,
+              "maxLength": 96
+            },
+            "key": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+              "minLength": 2,
+              "maxLength": 96
+            },
+            "validate": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+              "minLength": 2,
+              "maxLength": 96
+            },
+            "mailbox": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+              "minLength": 2,
+              "maxLength": 96
+            }
+          },
+          "required": ["schemaKey", "key", "validate"],
+          "additionalProperties": false
+        },
         "legacyPolicies": {
           "type": "array",
           "items": {
@@ -653,6 +684,19 @@
             }
           },
           "required": ["validate", "factsSchemaKey"],
+          "additionalProperties": false
+        },
+        "specialization": {
+          "type": "object",
+          "properties": {
+            "legacyKey": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+              "minLength": 2,
+              "maxLength": 96
+            }
+          },
+          "required": ["legacyKey"],
           "additionalProperties": false
         }
       },
@@ -759,6 +803,25 @@
             "$ref": "#/$defs/resource"
           },
           "maxItems": 64
+        },
+        "settings": {
+          "type": "object",
+          "properties": {
+            "schema": {
+              "$ref": "#/$defs/assertion"
+            },
+            "defaults": {
+              "type": "object"
+            },
+            "validator": {
+              "type": "string",
+              "pattern": "^[a-z][a-z0-9._-]{1,95}$",
+              "minLength": 2,
+              "maxLength": 96
+            }
+          },
+          "required": ["schema", "defaults"],
+          "additionalProperties": false
         },
         "policies": {
           "type": "array",

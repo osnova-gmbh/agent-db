@@ -11,13 +11,13 @@ const ENFORCEMENT_POINT = /^[a-z][a-z0-9_.:-]{0,255}$/;
  * derived from the four-plane rules and decisions. It replaces the v1 worker
  * governance coverage route.
  */
-export function dispatchGovernanceCoverageHttp(
+export async function dispatchGovernanceCoverageHttp(
   method: string,
   path: string,
   identity: RequestIdentity,
   query: Query,
   rawQuery?: Readonly<Record<string, string>>,
-): Result | undefined {
+): Promise<{ status: number; body: unknown } | undefined> {
   if (method !== 'GET' || path !== '/v1/governance/coverage') return undefined;
   if (identity.scope !== 'tenant' || !identity.tenantId) {
     throw new HttpCommandError('permission_denied', 'tenant scope required');

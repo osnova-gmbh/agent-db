@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { CommandError, queryOne, type SqlClient } from '../sql.js';
+import { queryOne, type SqlClient } from '../sql.js';
 
 export async function createTenant(
   client: SqlClient,

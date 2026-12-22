@@ -55,7 +55,7 @@ function reasonBody(body: unknown): { reason: string } {
  * dead-letter list, redrive and discard, and the read-only queue stats. Authorization
  * (tenant admin or operator for redrive and discard) and auditing live in SQL.
  */
-export function dispatchQueueCleanupHttp(
+export async function dispatchQueueCleanupHttp(
   method: string,
   path: string,
   body: unknown,
@@ -63,7 +63,7 @@ export function dispatchQueueCleanupHttp(
   command: Command,
   query: Query,
   rawQuery?: Readonly<Record<string, string>>,
-): Result | undefined {
+): Promise<{ status: number; body: unknown } | undefined> {
   if (method === 'GET') {
     if (path === '/v1/queue/dead') {
       requireTenantScope(identity);
