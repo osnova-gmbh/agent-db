@@ -588,6 +588,23 @@ REVOKE ALL ON FUNCTION core.capture_action_review_cancellation() FROM PUBLIC;
 CREATE TRIGGER capture_action_review_cancellation AFTER UPDATE OF lifecycle ON core.actions
   FOR EACH ROW EXECUTE FUNCTION core.capture_action_review_cancellation();
 
+-- The tenant purge (20261223000100) reads and deletes every tenant table through its own
+-- owner policies and refuses to run while a tenant table lacks them. Its job sweep also
+-- finds the pg-boss jobs these tables bind (job_id, pgboss_job_id).
+DO $$
+DECLARE r regclass;
+BEGIN
+  FOREACH r IN ARRAY ARRAY['core.action_queue_jobs','core.action_review_claims',
+      'core.action_review_decisions','core.action_review_cancellations']::regclass[] LOOP
+    EXECUTE format('CREATE POLICY %I ON %s AS PERMISSIVE FOR SELECT TO agentdb_owner '
+      'USING (tenant_id = (SELECT core.tenant_purge_target()))',
+      core.tenant_purge_policy_name(split_part(r::text,'.',2),'read'), r);
+    EXECUTE format('CREATE POLICY %I ON %s AS PERMISSIVE FOR DELETE TO agentdb_owner '
+      'USING (tenant_id = (SELECT core.tenant_purge_target()))',
+      core.tenant_purge_policy_name(split_part(r::text,'.',2),'delete'), r);
+  END LOOP;
+END $$;
+
 -- 000133
 CREATE FUNCTION core.queue_action_review_cancellations()
 RETURNS jsonb
