@@ -69,6 +69,15 @@ merged. Nobody publishes from a feature branch or pull request.
 - `version`: the release version
 - `publish`: `true`
 
+```sh
+gh workflow run images.yml --repo osnova-gmbh/agent-db --ref main \
+  -f ref=<full release commit on main> -f version=<X.Y.Z> -f publish=true
+# The same through the REST API:
+gh api -X POST repos/osnova-gmbh/agent-db/actions/workflows/images.yml/dispatches \
+  -f ref=main -f 'inputs[ref]=<full release commit on main>' \
+  -f 'inputs[version]=<X.Y.Z>' -f 'inputs[publish]=true'
+```
+
 The `publish` job runs only for that combination. It runs in the `agentdb-release`
 environment. Protect that environment with required reviewers and restrict it to `main`.
 
@@ -102,9 +111,11 @@ After a publish:
 
 1. Download `agentdb-images.json` from release `v<version>`.
 2. In a cogit-cli pull request, replace the CLI's bundled `agentdb-images.json` with it.
-   Set `AGENTDB_REVISION` to its `commit`. A cogit-cli test fails if the two differ.
-   Until the first publish, the CLI ships a pin without images, and `cogit up --dev`
-   asks for `--build-images`.
+   Set `AGENTDB_REVISION` (integration.yml) and `AGENTDB_PROOF_REVISION` (dev-images.yml)
+   to its `commit`. A cogit-cli test fails if the pin and `AGENTDB_REVISION` differ.
+   Until the first publish, the CLI ships a pin without images. `cogit up --dev` then
+   builds locally, and prints one line saying that no published images exist yet. It
+   never does that silently.
 3. `cogit up --dev` then requires an `--agentdb-root` checkout at that commit. It pulls
    each image by digest and never builds. `cogit up --dev --build-images` builds locally
    as before.
