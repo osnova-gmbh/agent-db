@@ -146,7 +146,7 @@ describe('verification and CI wiring contract', () => {
   it('does not suppress tests with skip, todo, or only', async () => {
     const workspace = join(repoRoot, 'tests', 'workspace');
     const sources = (await readdir(workspace)).filter((name) => name.endsWith('.test.ts')).sort();
-    expect(sources).toHaveLength(172);
+    expect(sources).toHaveLength(162);
     for (const foundation of [
       'business-rules.postgres.test.ts',
       'compose-foundation.postgres.test.ts',
@@ -193,14 +193,6 @@ describe('verification and CI wiring contract', () => {
       'messaging-sql-errors.unit.test.ts',
     ])
       expect(sources).toContain(messaging);
-    expect(sources).toContain('invoice-current-release.cross-repo.test.ts');
-    expect(await readFile(join(repoRoot, 'vitest.invoice-release.config.ts'), 'utf8')).toContain(
-      'tests/workspace/invoice-current-release.cross-repo.test.ts',
-    );
-    expect(sources).toContain('invoice-queue-page.cross-repo.test.ts');
-    expect(await readFile(join(repoRoot, 'vitest.queue-profile.config.ts'), 'utf8')).toContain(
-      'tests/workspace/invoice-queue-page.cross-repo.test.ts',
-    );
     expect(
       sources.every((name) =>
         /\.(unit|static|meta|contract|arch|postgres|object-store|stack|cross-repo)\.test\.ts$/.test(

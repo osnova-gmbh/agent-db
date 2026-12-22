@@ -36,15 +36,19 @@ describe('redacted database driver timing', () => {
     await createApiRequestUnitOfWork(f.pool, { telemetry: telemetry.port }).run(identity, (scope) =>
       scope.queries.execute({ name: 'processing.get', input: { processingId: 'secret-id' } }),
     );
-    expect(f.queries).toHaveLength(6);
+    expect(f.queries).toHaveLength(9);
     expect(f.release).toHaveBeenCalledTimes(3);
     const statements = telemetry.events.filter(
       (event) => event.name === 'database.driver_statements',
     );
-    expect(statements).toHaveLength(6);
+    expect(statements).toHaveLength(9);
+    // listActiveMemberships reads in a READ ONLY transaction, whose BEGIN is timed as sql.
     expect(statements.map((event) => event.attributes.phase)).toEqual([
       'sql',
       'sql',
+      'context',
+      'sql',
+      'commit',
       'begin',
       'context',
       'sql',
@@ -118,43 +122,42 @@ describe('principal directory resolution', () => {
   }
 
   it('reads principal and memberships in one statement on one checkout', async () => {
-    const f = directoryFixture(() => [
-      { principalId: PRINCIPAL, kind: 'user', status: 'active', tenantId: TENANT },
-    ]);
+    const f = directoryFixture((sql) =>
+      sql.includes('core.principal_identities')
+        ? [
+            {
+              principalId: PRINCIPAL,
+              kind: 'user',
+              status: 'active',
+              memberships: [{ tenantId: TENANT }],
+              grants: [],
+              groupIds: [],
+            },
+          ]
+        : [],
+    );
     expect(await f.directory.resolvePrincipal('issuer', 'subject')).toEqual({
       identity: { principalId: PRINCIPAL, kind: 'user', status: 'active' },
       memberships: [{ tenantId: TENANT }],
     });
-    expect(f.queries).toHaveLength(1);
-    expect(f.queries[0]).toContain('core.resolve_request_principal');
+    // One read-only transaction: BEGIN, the scope context, one data statement, COMMIT.
+    expect(f.queries).toHaveLength(4);
+    const data = f.queries.filter((sql) => sql.includes('core.principal_identities'));
+    expect(data).toHaveLength(1);
+    expect(data[0]).toContain('core.memberships');
+    expect(f.queries[0]).toBe('BEGIN TRANSACTION READ ONLY');
+    expect(f.queries[3]).toBe('COMMIT');
     expect(f.pool.connect).toHaveBeenCalledTimes(1);
     expect(f.release).toHaveBeenCalledTimes(1);
   });
 
-  it('falls back to the two lookups on a schema from before the function', async () => {
-    const f = directoryFixture((sql) => {
-      if (sql.includes('resolve_request_principal'))
-        throw Object.assign(new Error('function does not exist'), { code: '42883' });
-      if (sql.includes('lookup_identity'))
-        return [{ principalId: PRINCIPAL, kind: 'user', status: 'active' }];
-      return [{ tenantId: TENANT }];
-    });
-    expect(await f.directory.resolvePrincipal('issuer', 'subject')).toEqual({
-      identity: { principalId: PRINCIPAL, kind: 'user', status: 'active' },
-      memberships: [{ tenantId: TENANT }],
-    });
-    expect(f.queries).toHaveLength(3);
-    expect(f.pool.connect).toHaveBeenCalledTimes(1);
-    expect(f.release).toHaveBeenCalledWith(false);
-  });
-
-  it('does not fall back on any other database error', async () => {
+  it('surfaces any database error without a second lookup', async () => {
     const f = directoryFixture(() => {
       throw Object.assign(new Error('permission denied'), { code: '42501' });
     });
     await expect(f.directory.resolvePrincipal('issuer', 'subject')).rejects.toMatchObject({
       code: 'internal_error',
     });
-    expect(f.queries).toHaveLength(1);
+    expect(f.queries.filter((sql) => sql.includes('core.principal_identities'))).toHaveLength(1);
   });
 });

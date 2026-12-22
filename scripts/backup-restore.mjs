@@ -573,7 +573,7 @@ export async function captureCommitmentSnapshot(ownerQuery) {
        (SELECT count(*)::int FROM core.events) AS events,
        (SELECT count(*)::int FROM core.artifacts) AS artifacts,
        (SELECT count(*)::int FROM core.message_outbound) AS outbox,
-       (SELECT count(*)::int FROM core.work_items) AS dispatches,
+       (SELECT count(*)::int FROM core.queue) AS dispatches,
        (SELECT count(*)::int FROM core.actions) AS actions,
        (SELECT coalesce(max(recorded_at)::text, '') FROM core.events) AS event_head,
        (SELECT md5(string_agg(version || ':' || sha256, ',' ORDER BY version))

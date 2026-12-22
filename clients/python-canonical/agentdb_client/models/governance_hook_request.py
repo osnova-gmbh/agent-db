@@ -21,7 +21,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from typing import Any, ClassVar, Dict, List, Optional
 from typing_extensions import Annotated
 from uuid import UUID
-from agentdb_client.models.governance_hook_request_fingerprint import GovernanceHookRequestFingerprint
+from agentdb_client.models.evaluate_business_rules_request_fingerprint import EvaluateBusinessRulesRequestFingerprint
 from agentdb_client.models.governance_hook_request_usage import GovernanceHookRequestUsage
 from typing import Optional, Set
 from typing_extensions import Self
@@ -35,7 +35,7 @@ class GovernanceHookRequest(BaseModel):
     user_id: Optional[UUID] = Field(default=None, alias="userId")
     group_ids: Optional[Annotated[List[UUID], Field(max_length=64)]] = Field(default=None, alias="groupIds")
     facts: Optional[Dict[str, Any]] = None
-    fingerprint: Optional[GovernanceHookRequestFingerprint] = None
+    fingerprint: Optional[EvaluateBusinessRulesRequestFingerprint] = None
     usage: Optional[GovernanceHookRequestUsage] = None
     __properties: ClassVar[List[str]] = ["requestId", "agentId", "userId", "groupIds", "facts", "fingerprint", "usage"]
 
@@ -104,7 +104,7 @@ class GovernanceHookRequest(BaseModel):
             "userId": obj.get("userId"),
             "groupIds": obj.get("groupIds"),
             "facts": obj.get("facts"),
-            "fingerprint": GovernanceHookRequestFingerprint.from_dict(obj["fingerprint"]) if obj.get("fingerprint") is not None else None,
+            "fingerprint": EvaluateBusinessRulesRequestFingerprint.from_dict(obj["fingerprint"]) if obj.get("fingerprint") is not None else None,
             "usage": GovernanceHookRequestUsage.from_dict(obj["usage"]) if obj.get("usage") is not None else None
         })
         return _obj

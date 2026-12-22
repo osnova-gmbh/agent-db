@@ -103,14 +103,33 @@ function calls() {
 }
 
 /** Defined functions that no TypeScript caller and no other SQL statement references. */
+function productReferences() {
+  const files = [...sourceFiles()];
+  for (const name of readdirSync('scripts', { recursive: true }).sort())
+    if (/\.(?:mjs|js|ts)$/.test(name)) files.push(join('scripts', name));
+  return files
+    .filter((file) => !file.endsWith('core-function-inventory.mjs'))
+    .map((file) => readFileSync(file, 'utf8'))
+    .join('\n');
+}
+
 function unusedFunctions(defined, bodies, callers) {
   const sql = bodies.join('\n');
+  const product = productReferences();
   const unused = [];
   for (const name of [...defined].sort()) {
     if (callers.has(name)) continue;
+    // Scripts, non-call references and the module platform contract's quoted names.
+    if (new RegExp(`\\bcore\\.${name}\\b|['"]${name}['"]`).test(product)) continue;
     const refs = sql
-      // Drop the function's own definition header and its ownership/grant statements.
-      .replace(new RegExp(`\\bfunction\\s+(?:if\\s+exists\\s+)?core\\.${name}\\s*\\(`, 'gi'), '')
+      // Its own definition, ownership, grant and comment statements are no use.
+      .replace(
+        new RegExp(
+          `\\b(?:(?:create(?:\\s+or\\s+replace)?|drop|alter)\\s+function(?:\\s+if\\s+exists)?|on\\s+function)\\s+core\\.${name}\\b`,
+          'gi',
+        ),
+        '',
+      )
       .match(new RegExp(`\\bcore\\.${name}\\b`, 'gi'));
     if (!refs) unused.push(name);
   }

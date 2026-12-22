@@ -65,10 +65,12 @@ const reads: Boundary[] = [
     name: 'principal memberships',
     run: (pool) =>
       createPrincipalMembershipDirectory(pool).listActiveMemberships(identity.principalId),
+    pipelinedQueries: 3,
   },
   {
     name: 'combined principal lookup',
     run: (pool) => lookupPrincipalMemberships(pool, 'test', 'test'),
+    pipelinedQueries: 3,
   },
 ];
 

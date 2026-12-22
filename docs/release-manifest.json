@@ -1,39 +1,28 @@
 {
   "core": {
     "schema": "core",
-    "minRequiredVersion": "20261223001300",
+    "minRequiredVersion": "20261218020000",
     "migrations": [
       "20261218000100__extensions_roles_and_guc_context",
       "20261218000200__identity_tenants_groups_and_pq_principals",
       "20261218000300__single_queue_definitions_and_pool_tokens",
       "20261218000400__cases_tasks_runs_and_waits",
+      "20261218000450__worker_claim_park_and_delivery",
       "20261218000500__processing_active_handoff_and_holds",
       "20261218000600__actions_artifacts_and_idempotency",
       "20261218000700__hierarchical_token_and_spend_budgets",
       "20261218000800__shared_outbox_messaging",
       "20261218000900__event_envelopes_signals_and_evolution",
       "20261218010000__module_control_plane",
-      "20261218020000__governance_hooks_and_business_rules",
-      "20261220000100__publication_commands",
-      "20261220000200__worker_and_module_control",
-      "20261220000300__query_admission_and_claim_payload",
-      "20261220000400__recover_expired_delivery",
-      "20261220000700__worker_delivery",
-      "20261220000800__crash_redelivery",
-      "20261223000300__case_task_wait_run_queue_commands",
-      "20261223000900__queue_and_dispatch_plumbing",
-      "20261223000901__actions_context_and_provider_dispatch",
-      "20261223001000__task_work_cohort_drain_park_replay",
-      "20261223001200__action_approval_governance_gate",
-      "20261223001300__human_decision_redrive_guard"
+      "20261218020000__governance_hooks_and_business_rules"
     ]
   },
   "components": {
     "product": "0.1.0",
-    "schema": "20261223001300__human_decision_redrive_guard",
+    "schema": "20261218020000__governance_hooks_and_business_rules",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "a764f407e3fd6dd11045eb3e8ec1afa0e78e7409651224bfb7fde73c8a3a6ff2",
+    "openapi": "1ec4e148f69b1441ba2a57cb10ac72a80b9efbeb0c2fff48ee90cd83b97dac12",
     "sdk": "1/0.1.12"
   },
   "api": {
@@ -92,7 +81,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "2c1bb1e8c529f243aca45486a3d7ee42338a2e4dd8b02e9d1883159553e5a89a",
-    "python": "eadd826527a368e35a9fddd05c178245c797e82a3f3c104293c0e086c27c0507"
+    "typescript": "3098cac9e742cd76bd762c0cffa6e9a2d3c1ad37a8391fe3beee8753cc37e8cb",
+    "python": "249e954d19245b66ffabfa845f2b28aee13f9496ad8587c9489b3ee1ad877a53"
   }
 }
