@@ -1,11 +1,4 @@
-import {
-  cancelCase,
-  completeCase,
-  createCase,
-  mutateParticipant,
-  reopenCase,
-  transitionCase,
-} from './cases.js';
+import { cancelCase, completeCase, createCase, reopenCase, transitionCase } from './cases.js';
 import { addTaskDependency, assignTask, createTask, resumeTask, transitionTask } from './tasks.js';
 import {
   createCheckpoint,
@@ -66,25 +59,6 @@ export function dispatchM3Command(
         idempotencyKey,
         requestHash: hash,
       });
-    case 'cases.participants': {
-      const participant: {
-        caseId: string;
-        principalId: string;
-        idempotencyKey: string;
-        requestHash: Buffer;
-        role?: string;
-        remove?: boolean;
-      } = {
-        caseId: text(input, 'caseId'),
-        principalId: text(input, 'principalId'),
-        idempotencyKey,
-        requestHash: hash,
-      };
-      const role = optionalText(input, 'role');
-      if (role) participant.role = role;
-      if (input['remove'] === true) participant.remove = true;
-      return mutateParticipant(client, participant);
-    }
     case 'tasks.create':
       return createTask(client, {
         caseId: text(input, 'caseId'),
