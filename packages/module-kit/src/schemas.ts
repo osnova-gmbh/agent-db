@@ -193,11 +193,6 @@ const policy = closed({
 });
 const hooks = closed(
   {
-    settings: closed({ schemaKey: key, key, validate: key, mailbox: key }, [
-      'schemaKey',
-      'key',
-      'validate',
-    ]),
     legacyPolicies: array(
       closed({
         evaluatorKey: key,
@@ -220,7 +215,6 @@ const hooks = closed(
       },
       ['validate', 'factsSchemaKey'],
     ),
-    specialization: closed({ legacyKey: key }),
   },
   [],
 );
@@ -254,10 +248,6 @@ const manifestFor = (formatVersion: 1 | 2) =>
       semanticContract: reference('semanticReference'),
       exports: array(reference('export'), 128),
       resources: array(reference('resource'), 64),
-      settings: closed(
-        { schema: reference('assertion'), defaults: { type: 'object' }, validator: key },
-        ['schema', 'defaults'],
-      ),
       policies: array(reference('policy'), 64),
       evidence: array(reference('evidence'), 32),
       eventTypes: array(

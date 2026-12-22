@@ -206,12 +206,11 @@ interface RawWorkItemDbRow extends Record<string, unknown> {
   task_id: string | null;
   case_id: string | null;
   definition_id: string;
-  queue_name: string;
+  installation_id: string;
   parent_work_item_id: string | null;
   root_work_item_id: string | null;
   generation: number;
   lifecycle: string;
-  settlement_kind: string | null;
   priority: number;
   max_attempts: number;
   payload: Record<string, unknown>;
@@ -286,21 +285,23 @@ export async function materializeWaitContinuation(
   const predecessor = wait.work_item_id
     ? await queryOne<RawWorkItemDbRow>(
         client,
-        `SELECT *
-           FROM core.work_items
-          WHERE tenant_id = $1::uuid
-            AND work_item_id = $2::uuid
+        `SELECT q.*, q.item_id AS work_item_id, q.parent_item_id AS parent_work_item_id,
+                q.root_item_id AS root_work_item_id, q.state AS lifecycle
+           FROM core.queue q
+          WHERE q.tenant_id = $1::uuid
+            AND q.item_id = $2::uuid
           FOR UPDATE`,
         [input.tenantId, wait.work_item_id],
       )
     : await queryOne<RawWorkItemDbRow>(
         client,
-        `SELECT *
-           FROM core.work_items
-          WHERE tenant_id = $1::uuid
-            AND run_id = $2::uuid
-            AND lifecycle = 'parked'
-          ORDER BY generation DESC
+        `SELECT q.*, q.item_id AS work_item_id, q.parent_item_id AS parent_work_item_id,
+                q.root_item_id AS root_work_item_id, q.state AS lifecycle
+           FROM core.queue q
+          WHERE q.tenant_id = $1::uuid
+            AND q.run_id = $2::uuid
+            AND q.state = 'parked'
+          ORDER BY q.generation DESC
           LIMIT 1
           FOR UPDATE`,
         [input.tenantId, wait.run_id],
@@ -370,14 +371,13 @@ export async function materializeWaitContinuation(
   // 1. Settle parked predecessor as `continued`.
   const settledPred = await queryOne<{ work_item_id: string }>(
     client,
-    `UPDATE core.work_items
-        SET lifecycle = 'settled',
-            settlement_kind = 'continued',
+    `UPDATE core.queue
+        SET state = 'done',
             updated_at = core.now_utc()
       WHERE tenant_id = $1::uuid
-        AND work_item_id = $2::uuid
-        AND lifecycle = 'parked'
-      RETURNING work_item_id`,
+        AND item_id = $2::uuid
+        AND state = 'parked'
+      RETURNING item_id AS work_item_id`,
     [input.tenantId, predecessor.work_item_id],
   );
   if (!settledPred) {
@@ -387,14 +387,14 @@ export async function materializeWaitContinuation(
   // 2. Materialize exactly one higher-generation successor work item.
   await queryOne(
     client,
-    `INSERT INTO core.work_items (
-       tenant_id, work_item_id, run_id, task_id, case_id, definition_id,
-       queue_name, parent_work_item_id, root_work_item_id, generation,
-       lifecycle, priority, available_at, max_attempts, payload
+    `INSERT INTO core.queue (
+       tenant_id, item_id, kind, run_id, task_id, case_id, definition_id,
+       installation_id, parent_item_id, root_item_id, generation,
+       state, priority, available_at, max_attempts, payload
      ) VALUES (
-       $1::uuid, $2::uuid, $3::uuid, $4::uuid, $5::uuid, $6::uuid,
-       $7, $8::uuid, $9::uuid, $10,
-       'queued', $11, core.now_utc(), $12, $13::jsonb
+       $1::uuid, $2::uuid, 'work', $3::uuid, $4::uuid, $5::uuid, $6::uuid,
+       $7::uuid, $8::uuid, $9::uuid, $10,
+       'ready', $11, core.now_utc(), $12, $13::jsonb
      )`,
     [
       input.tenantId,
@@ -403,7 +403,7 @@ export async function materializeWaitContinuation(
       predecessor.task_id,
       predecessor.case_id,
       predecessor.definition_id,
-      predecessor.queue_name,
+      predecessor.installation_id,
       predecessor.work_item_id,
       rootWorkItemId,
       successorGeneration,

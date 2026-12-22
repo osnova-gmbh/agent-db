@@ -65,7 +65,6 @@ export function parseModuleManifest(value: unknown): ModuleManifest {
       'semanticContract',
       'exports',
       'resources',
-      'settings',
       'policies',
       'evidence',
       'eventTypes',
@@ -430,12 +429,6 @@ export function parseModuleManifest(value: unknown): ModuleManifest {
       if (!evidence.some((p) => (p as Record<string, unknown>)['key'] === ref))
         throw new ModuleContractError('unresolved required evidence');
   }
-  if (m['settings'] !== undefined) {
-    const s = object(m['settings'], ['schema', 'defaults', 'validator'], ['schema', 'defaults']);
-    validateAssertionSchema(s['schema']);
-    assertValue(s['schema'], s['defaults']);
-    if (s['validator'] !== undefined) resolve(s['validator'], 'validator');
-  }
   if (m['eventTypes'] !== undefined) {
     const eventTypes = boundedArray(m['eventTypes'], 64);
     distinct(
@@ -464,30 +457,7 @@ export function parseModuleManifest(value: unknown): ModuleManifest {
     }
   }
   if (m['hooks'] !== undefined) {
-    const h = object(
-      m['hooks'],
-      ['settings', 'legacyPolicies', 'governance', 'specialization'],
-      [],
-    );
-    if (h['settings'] !== undefined) {
-      const s = object(
-        h['settings'],
-        ['schemaKey', 'key', 'validate', 'mailbox'],
-        ['schemaKey', 'key', 'validate'],
-      );
-      key(s['schemaKey']);
-      key(s['key']);
-      const validator = resolve(s['validate'], 'validator');
-      if (
-        !m['settings'] ||
-        !(validator['inputSchema'] as { properties?: Record<string, unknown> }).properties?.[
-          'values'
-        ]
-      )
-        throw new ModuleContractError('settings hook schema missing');
-      if (s['mailbox'] !== undefined && resolve(s['mailbox'], 'query')['internal'] !== true)
-        throw new ModuleContractError('mailbox hook must be internal');
-    }
+    const h = object(m['hooks'], ['legacyPolicies', 'governance'], []);
     if (h['legacyPolicies'] !== undefined) {
       const ps = boundedArray(h['legacyPolicies'], 64);
       distinct(ps.map((p) => (p as Record<string, unknown>)['evaluatorKey']));
@@ -544,10 +514,6 @@ export function parseModuleManifest(value: unknown): ModuleManifest {
         if (!(a['operations'] as unknown[]).length)
           throw new ModuleContractError('action operations');
       }
-    }
-    if (h['specialization'] !== undefined) {
-      const s = object(h['specialization'], ['legacyKey'], ['legacyKey']);
-      key(s['legacyKey']);
     }
   }
   return value as ModuleManifest;

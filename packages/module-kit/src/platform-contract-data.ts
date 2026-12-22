@@ -64,11 +64,6 @@ export const MODULE_PLATFORM_CONTRACT_SNAPSHOTS: readonly PlatformContractSnapsh
         arguments: 'ctx jsonb, p_object uuid, p_expected bigint',
         result: 'bigint',
       },
-      {
-        name: 'module_settings_snapshot',
-        arguments: 'p_tenant uuid, p_installation uuid, p_module text, p_version text',
-        result: 'jsonb',
-      },
       { name: 'reject_immutable_mutation', arguments: '', result: 'trigger' },
       { name: 'require_action_access', arguments: 'p_action_id uuid', result: 'uuid' },
       {
@@ -178,49 +173,6 @@ export const MODULE_PLATFORM_CONTRACT_SNAPSHOTS: readonly PlatformContractSnapsh
         ],
       },
       {
-        name: 'agent_settings',
-        kind: 'table',
-        columns: [
-          { name: 'installation_id', type: 'uuid' },
-          { name: 'settings_key', type: 'text' },
-          { name: 'settings_version_id', type: 'uuid' },
-          { name: 'tenant_id', type: 'uuid' },
-          { name: 'version', type: 'bigint' },
-        ],
-      },
-      {
-        name: 'agent_settings_versions',
-        kind: 'table',
-        columns: [
-          { name: 'actor_principal_id', type: 'uuid' },
-          { name: 'content_sha256', type: 'bytea' },
-          { name: 'created_at', type: 'timestamp with time zone' },
-          { name: 'installation_id', type: 'uuid' },
-          { name: 'schema_key', type: 'text' },
-          { name: 'settings_key', type: 'text' },
-          { name: 'settings_version_id', type: 'uuid' },
-          { name: 'tenant_id', type: 'uuid' },
-          { name: 'values', type: 'jsonb' },
-          { name: 'version', type: 'bigint' },
-        ],
-      },
-      {
-        name: 'agent_specialization_versions',
-        kind: 'table',
-        columns: [
-          { name: 'actor_principal_id', type: 'uuid' },
-          { name: 'content_sha256', type: 'bytea' },
-          { name: 'contract', type: 'jsonb' },
-          { name: 'created_at', type: 'timestamp with time zone' },
-          { name: 'installation_id', type: 'uuid' },
-          { name: 'module_key', type: 'text' },
-          { name: 'specialization_key', type: 'text' },
-          { name: 'specialization_version_id', type: 'uuid' },
-          { name: 'tenant_id', type: 'uuid' },
-          { name: 'version', type: 'integer' },
-        ],
-      },
-      {
         name: 'artifact_links',
         kind: 'table',
         columns: [
@@ -270,20 +222,6 @@ export const MODULE_PLATFORM_CONTRACT_SNAPSHOTS: readonly PlatformContractSnapsh
         kind: 'table',
         columns: [
           { name: 'run_id', type: 'uuid' },
-          { name: 'snapshot_id', type: 'uuid' },
-          { name: 'tenant_id', type: 'uuid' },
-        ],
-      },
-      {
-        name: 'governance_snapshots',
-        kind: 'table',
-        columns: [
-          { name: 'actor_principal_id', type: 'uuid' },
-          { name: 'content_sha256', type: 'bytea' },
-          { name: 'created_at', type: 'timestamp with time zone' },
-          { name: 'installation_id', type: 'uuid' },
-          { name: 'payload', type: 'jsonb' },
-          { name: 'settings_version_id', type: 'uuid' },
           { name: 'snapshot_id', type: 'uuid' },
           { name: 'tenant_id', type: 'uuid' },
         ],
@@ -430,28 +368,6 @@ export const MODULE_PLATFORM_CONTRACT_SNAPSHOTS: readonly PlatformContractSnapsh
           { name: 'created_at', type: 'timestamp with time zone' },
           { name: 'schema_name', type: 'name' },
           { name: 'tenant_id', type: 'uuid' },
-        ],
-      },
-      {
-        name: 'tenant_settings',
-        kind: 'table',
-        columns: [
-          { name: 'module_key', type: 'text' },
-          { name: 'revision', type: 'bigint' },
-          { name: 'settings_version_id', type: 'uuid' },
-          { name: 'tenant_id', type: 'uuid' },
-        ],
-      },
-      {
-        name: 'tenant_settings_versions',
-        kind: 'table',
-        columns: [
-          { name: 'actor_principal_id', type: 'uuid' },
-          { name: 'module_key', type: 'text' },
-          { name: 'revision', type: 'bigint' },
-          { name: 'settings_version_id', type: 'uuid' },
-          { name: 'tenant_id', type: 'uuid' },
-          { name: 'values', type: 'jsonb' },
         ],
       },
       {
