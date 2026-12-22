@@ -70,8 +70,6 @@ export const HTTP_OPERATIONS: readonly HttpOperation[] = [
   {"method":"POST","path":"/v1/provider-callbacks/{provider}","operationId":"providerCallback","response":"ActionResource","status":200,"auth":"providerCallback","request":"ProviderCallbackRequest"},
   {"method":"POST","path":"/v1/worker/executions/{executionId}/actions","operationId":"workerPrepareAction","response":"ActionResource","status":201,"auth":"attempt","request":"WorkerPrepareActionRequest"},
   {"method":"POST","path":"/v1/case-intakes","operationId":"acceptCaseIntake","response":"CaseIntakeResource","status":201,"auth":"client","request":"AcceptCaseIntakeRequest"},
-  {"method":"POST","path":"/v1/case-intakes/{intakeId}/reject","operationId":"rejectCaseIntake","response":"CaseIntakeResource","status":200,"auth":"client","request":"RejectCaseIntakeRequest"},
-  {"method":"POST","path":"/v1/case-intakes/{intakeId}/quarantine","operationId":"quarantineCaseIntake","response":"CaseIntakeResource","status":200,"auth":"client","request":"QuarantineCaseIntakeRequest"},
   {"method":"GET","path":"/v1/cases/{caseId}/graph","operationId":"getCaseGraph","response":"CaseGraphPage","status":200,"auth":"client"},
   {"method":"POST","path":"/v1/worker/executions/{executionId}/artifacts","operationId":"storeExecutionArtifact","request":"StoreExecutionArtifactRequest","response":"ArtifactResource","status":201,"auth":"attempt"},
   {"method":"GET","path":"/v1/worker/attempts/{attemptId}/artifacts/{artifactId}/content","operationId":"getClaimArtifactContent","response":"ArtifactContent","status":200,"auth":"attempt"},

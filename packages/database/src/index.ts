@@ -78,12 +78,7 @@ export {
   type VerifiedAttemptRow,
   type VerifyAttemptTokenInput,
 } from './attempt-credential.js';
-export {
-  acceptCaseIntake,
-  quarantineCaseIntake,
-  rejectCaseIntake,
-  type CommandIdentity,
-} from './commands/intakes.js';
+export { acceptCaseIntake, type CommandIdentity } from './commands/intakes.js';
 export {
   CommandError,
   SET_TRANSACTION_CONTEXT_SQL,

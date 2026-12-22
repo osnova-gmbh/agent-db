@@ -21,7 +21,6 @@ export interface ArtifactCommitmentRequest {
 }
 
 export interface AcceptCaseIntakeRequest {
-  inboxId?: AgentDbId;
   source: string;
   externalEventId: string;
   artifactId: AgentDbId;
@@ -29,11 +28,6 @@ export interface AcceptCaseIntakeRequest {
   sourceType: string;
   sourceMetadata?: Record<string, unknown>;
   fingerprint?: string;
-}
-
-export interface IntakeTransitionRequest {
-  expectedVersion: number;
-  reasonCode?: string;
 }
 
 export interface AdmitCaseIntakeTriageRequest {
@@ -145,7 +139,6 @@ export function parseAcceptCaseIntakeRequest(value: unknown): AcceptCaseIntakeRe
   const record = asRecord(value);
   rejectCallerIdentity(record);
   only(record, [
-    'inboxId',
     'source',
     'externalEventId',
     'artifactId',
@@ -172,31 +165,8 @@ export function parseAcceptCaseIntakeRequest(value: unknown): AcceptCaseIntakeRe
     sourceType,
     sourceMetadata,
   };
-  const inboxId = optionalUuid(record, 'inboxId');
-  if (inboxId !== undefined) request.inboxId = inboxId;
   if (fingerprint !== undefined) request.fingerprint = fingerprint;
   return request;
-}
-
-function parseTransition(value: unknown, reasonRequired: boolean): IntakeTransitionRequest {
-  const record = asRecord(value);
-  rejectCallerIdentity(record);
-  only(record, ['expectedVersion', 'reasonCode']);
-  const reasonCode = optionalString(record, 'reasonCode');
-  if (reasonRequired && reasonCode === undefined) throw new Error('validation_failed');
-  const request: IntakeTransitionRequest = {
-    expectedVersion: requireInteger(record, 'expectedVersion'),
-  };
-  if (reasonCode !== undefined) request.reasonCode = bounded(reasonCode, 128);
-  return request;
-}
-
-export function parseRejectCaseIntakeRequest(value: unknown): IntakeTransitionRequest {
-  return parseTransition(value, false);
-}
-
-export function parseQuarantineCaseIntakeRequest(value: unknown): IntakeTransitionRequest {
-  return parseTransition(value, true);
 }
 
 export function parseAdmitCaseIntakeTriageRequest(value: unknown): AdmitCaseIntakeTriageRequest {
