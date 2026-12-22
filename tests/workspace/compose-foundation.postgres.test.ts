@@ -93,7 +93,12 @@ describe('local Compose listener boundaries', () => {
   const profiles = [
     ['foundation', '.env.example', ['compose.yaml'], () => fixtureEnvironment(process.env, paths)],
     ['spike', '.env.spike', ['compose.spike.yaml'], () => fixtureEnvironment(process.env, spike)],
-    ['standalone', 'agentdb.env.example', ['standalone.yaml'], () => composeEnvironment({}, envExample)],
+    [
+      'standalone',
+      'agentdb.env.example',
+      ['standalone.yaml'],
+      () => composeEnvironment({}, envExample),
+    ],
   ] as const;
 
   for (const [name, environment, files, launcherEnv] of profiles) {

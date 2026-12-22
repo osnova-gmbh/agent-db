@@ -114,7 +114,8 @@ export function fixtureEnvironment(env = process.env, paths = composePaths()) {
   const project = env.AGENTDB_COMPOSE_PROJECT || values.AGENTDB_COMPOSE_PROJECT || FIXTURE_STACK;
   const volume = env.AGENTDB_PG_VOLUME || values.AGENTDB_PG_VOLUME;
   const network = env.AGENTDB_PG_NETWORK || values.AGENTDB_PG_NETWORK;
-  const derived = volume && network ? undefined : resolveStackNames({ AGENTDB_STACK: project }).derived;
+  const derived =
+    volume && network ? undefined : resolveStackNames({ AGENTDB_STACK: project }).derived;
   // The fixture is a test database; proofs set AGENTDB_PURPOSE=proof.
   const labels = stackLabels({
     owner: project,
@@ -171,7 +172,13 @@ export async function composeUp(options = {}) {
   // Keep the created-at label of an existing stack, so a second `up` does not recreate it.
   const existing = await runCommand(
     dockerBin(fresh),
-    ['volume', 'inspect', '--format', '{{ index .Labels "agentdb.created-at" }}', fresh.AGENTDB_PG_VOLUME],
+    [
+      'volume',
+      'inspect',
+      '--format',
+      '{{ index .Labels "agentdb.created-at" }}',
+      fresh.AGENTDB_PG_VOLUME,
+    ],
     { env: fresh, timeoutMs: 10_000 },
   ).then(
     ({ stdout }) => stdout.trim(),

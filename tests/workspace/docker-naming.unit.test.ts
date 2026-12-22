@@ -150,9 +150,7 @@ describe('naming module: stack names', () => {
     expect(testStackName('postgres', 'abc123')).toBe('agentdb-test-postgres-abc123');
     expect(testStackName('Packaged_Runtime', 'ab12')).toBe('agentdb-test-packaged-runtime-ab12');
     expect(proofStackName('1f5978f527')).toBe('agentdb-proof-1f5978f527');
-    expect(e2eStackName('0123456789abcdef01234567')).toBe(
-      'agentdb-e2e-0123456789abcdef01234567',
-    );
+    expect(e2eStackName('0123456789abcdef01234567')).toBe('agentdb-e2e-0123456789abcdef01234567');
   });
 
   it('names a dev session with the agent id and 6 hex characters', () => {
@@ -184,9 +182,9 @@ describe('naming module: labels', () => {
 
   it('labels dev, e2e, test and proof stacks as cleanable and carries the agent', () => {
     for (const purpose of ['dev', 'e2e', 'test', 'proof'] as const) {
-      expect(stackLabels({ owner: 'agentdb-x', purpose, createdAt })['agentdb.cleanup-permitted']).toBe(
-        'true',
-      );
+      expect(
+        stackLabels({ owner: 'agentdb-x', purpose, createdAt })['agentdb.cleanup-permitted'],
+      ).toBe('true');
     }
     const dev = stackLabels({
       owner: 'agentdb-dev-invoice-processor-3fa9c1',
@@ -201,9 +199,9 @@ describe('naming module: labels', () => {
     expect(() =>
       stackLabels({ owner: 'agentdb', purpose: 'standalone-runtime' as 'install', createdAt }),
     ).toThrow(/Purpose/);
-    expect(() => stackLabels({ owner: 'agentdb', purpose: 'install', createdAt: 'unknown' })).toThrow(
-      /UTC/,
-    );
+    expect(() =>
+      stackLabels({ owner: 'agentdb', purpose: 'install', createdAt: 'unknown' }),
+    ).toThrow(/UTC/);
   });
 
   it('derives cleanup-permitted from the purpose, never from a setting', () => {
@@ -256,7 +254,9 @@ describe('naming module: label cleanup never selects an install', () => {
     expect(mayCleanUp({ ...disposable, 'agentdb.repository': 'other' }, owner)).toBe(false);
     expect(mayCleanUp({ ...disposable, 'agentdb.owner': 'agentdb' }, owner)).toBe(false);
     expect(mayCleanUp({ ...disposable, 'agentdb.cleanup-permitted': 'TRUE' }, owner)).toBe(false);
-    expect(mayCleanUp({ ...disposable, 'agentdb.purpose': 'standalone-runtime' }, owner)).toBe(false);
+    expect(mayCleanUp({ ...disposable, 'agentdb.purpose': 'standalone-runtime' }, owner)).toBe(
+      false,
+    );
     expect(mayCleanUp(disposable, 'agentdb')).toBe(false);
   });
 });

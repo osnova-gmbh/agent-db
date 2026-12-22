@@ -62,7 +62,9 @@ function serviceContainer(services) {
       `label=com.docker.compose.project=${project}`,
       '--filter',
       `label=com.docker.compose.service=${service}`,
-    ]).stdout.trim().split(/\r?\n/)[0];
+    ])
+      .stdout.trim()
+      .split(/\r?\n/)[0];
     if (id) return id;
   }
   return '';

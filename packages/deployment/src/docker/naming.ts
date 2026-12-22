@@ -82,7 +82,8 @@ export const NAMING_RULES = {
   patterns: {
     docker: '^[a-z0-9]+(?:-[a-z0-9]+)*$',
     dockerTag: '^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$',
-    dockerImage: '^[a-z0-9]+(?:[._-][a-z0-9]+)*(?:/[a-z0-9]+(?:[._-][a-z0-9]+)*)*:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$',
+    dockerImage:
+      '^[a-z0-9]+(?:[._-][a-z0-9]+)*(?:/[a-z0-9]+(?:[._-][a-z0-9]+)*)*:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$',
     postgres: '^[a-z_][a-z0-9_]*$',
     agent: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$',
   },
@@ -321,7 +322,10 @@ function purposeOf(value: string): NamingPurpose {
 }
 
 function utcTime(value: string): string {
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value) || Number.isNaN(Date.parse(value))) {
+  if (
+    !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value) ||
+    Number.isNaN(Date.parse(value))
+  ) {
     throw new NamingError(`Created-at "${value}" must be a UTC ISO-8601 time.`);
   }
   return value;
@@ -410,7 +414,10 @@ export function cleanupLabelFilters(owner: string): string[] {
  * The second check before a resource is removed, on the labels Docker reports for it: it must
  * carry every AgentDB label, belong to `owner`, permit cleanup and not be an install.
  */
-export function mayCleanUp(labels: Readonly<Record<string, string>> | null | undefined, owner: string): boolean {
+export function mayCleanUp(
+  labels: Readonly<Record<string, string>> | null | undefined,
+  owner: string,
+): boolean {
   if (!labels || !isDisposableOwner(owner)) return false;
   const purpose = labels[NAMING_RULES.labels.purpose];
   return (
@@ -423,4 +430,3 @@ export function mayCleanUp(labels: Readonly<Record<string, string>> | null | und
     typeof labels[NAMING_RULES.labels.createdAt] === 'string'
   );
 }
-

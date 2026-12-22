@@ -529,10 +529,7 @@ it('executes through a real Runtime process and preserves recovery across contai
     expect([401, 409]).toContain(stale.status);
     await db.end();
     db = undefined;
-    await runCompose(
-      ['up', '-d', '--no-deps', '--force-recreate', '--wait', 'db'],
-      env,
-    );
+    await runCompose(['up', '-d', '--no-deps', '--force-recreate', '--wait', 'db'], env);
     await runCompose(
       ['up', '-d', '--no-deps', '--force-recreate', '--wait', 'api', 'coordinator'],
       env,
