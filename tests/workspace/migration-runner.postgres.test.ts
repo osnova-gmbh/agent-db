@@ -60,6 +60,7 @@ const BASELINE_IDENTITIES = [
   '20261223000600__governance_policy_settings_and_specializations',
   '20261223000700__mailbox_queue_delivery',
   '20261223000900__queue_and_dispatch_plumbing',
+  '20261223000901__actions_context_and_provider_dispatch',
 ];
 
 afterEach(async () => {
@@ -146,6 +147,7 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       let approvedModuleLoc = 0;
       let spendLoc = 0;
       let deliveryLoc = 0;
+      let actionContextLoc = 0;
       let capabilityLoc = 0;
       let restoredCommandLoc = 0;
       let caseCommandLoc = 0;
@@ -186,6 +188,8 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
           governanceLoc += lines;
         } else if (migration.identity === '20261223000700__mailbox_queue_delivery') {
           mailboxLoc += lines;
+        } else if (migration.identity === '20261223000901__actions_context_and_provider_dispatch') {
+          actionContextLoc += lines;
         } else {
           predecessorLoc += lines;
         }
@@ -197,6 +201,8 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       expect(approvedModuleLoc).toBeLessThan(300);
       expect(spendLoc).toBeLessThan(900);
       expect(predecessorLoc + approvedModuleLoc + spendLoc + deliveryLoc).toBeLessThanOrEqual(8000);
+      // The action, context manifest and provider dispatch restoration has its own bound.
+      expect(actionContextLoc).toBeLessThan(1_100);
       // The restored capability administration is bounded on its own.
       expect(capabilityLoc).toBeLessThan(350);
       // Commands restored from the numbered schema (start gate, tenant purge, recovery freeze).
@@ -245,7 +251,7 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       });
       expect(ready).toMatchObject({
         compatible: true,
-        currentVersion: '20261223000900',
+        currentVersion: '20261223000901',
         minRequiredVersion: RELEASE_MANIFEST.core.minRequiredVersion,
       });
 

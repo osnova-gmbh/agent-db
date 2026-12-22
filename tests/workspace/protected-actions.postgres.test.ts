@@ -95,6 +95,25 @@ it('rechecks installed policy, exact action ownership and complete binding cover
       const prepared = await post(path, action);
       expect(prepared.status, JSON.stringify(prepared.body)).toBe(201);
       expect((await post(path, action)).body).toEqual(prepared.body);
+      // No governance snapshot can be bound to a run on the timestamp baseline: a governed
+      // preparation is refused after the live execution check.
+      const governed = {
+        ...action,
+        idempotencyKey: randomUUID(),
+        governanceSnapshotId: randomUUID(),
+        governanceFacts: {},
+        evidenceArtifactId: artifact.artifactId,
+        evidenceSha256: artifact.sha256,
+      };
+      const unbound = await post(path, governed);
+      expect(unbound.status, JSON.stringify(unbound.body)).toBe(400);
+      expect(unbound.body['code']).toBe('validation_failed');
+      const staleGoverned = await stack.post(
+        '/v1/worker/' + path,
+        { ...governed, generation: generation + 1 },
+        stack.workerAttempt(token, randomUUID()),
+      );
+      expect(staleGoverned.body['code']).toBe('stale_attempt');
       const evaluate = (
         actionId: unknown,
         workerRequestId: string = randomUUID(),
@@ -109,11 +128,38 @@ it('rechecks installed policy, exact action ownership and complete binding cover
           workerRequestId,
           input: { contractVersion: 'universal-policy.v1', actionId },
         });
-      return { action: prepared.body, evaluate };
+      // GET /v1/worker/attempts/{id}/actions/{actionId} and the lookup route read only the
+      // actions prepared by this attempt's work item.
+      const read = (actionId: unknown) =>
+        stack.get(
+          '/v1/worker/attempts/' + attemptId + '/actions/' + String(actionId),
+          stack.workerAttempt(token, randomUUID()),
+        );
+      const lookup = () =>
+        post('attempts/' + attemptId + '/actions/lookup', {
+          provider: action.provider,
+          credentialAccount: action.credentialAccount,
+          operation: action.operation,
+          idempotencyKey: action.idempotencyKey,
+        });
+      return { action: prepared.body, evaluate, read, lookup };
     }
     const a = await prepare();
     const b = await prepare();
     const id = a.action['actionId'];
+    const own = await a.read(id);
+    expect(own.status, JSON.stringify(own.body)).toBe(200);
+    expect(own.body).toMatchObject({
+      actionId: id,
+      lifecycle: 'awaiting_approval',
+      provider: 'test',
+      operation: 'approve_me',
+      inputSha256: a.action['inputSha256'],
+    });
+    const looked = await a.lookup();
+    expect(looked.status, JSON.stringify(looked.body)).toBe(200);
+    expect(looked.body).toEqual(own.body);
+    expect((await b.read(id)).status).toBe(404);
     const policy = createUniversalPolicyFixture(() => stack);
     const target = await policy.target(a.action);
     const key = randomUUID();

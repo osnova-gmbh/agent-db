@@ -295,6 +295,34 @@ describe('PG17 coordinator start gate, tenant purge and recovery freeze', () => 
       body: { tenantId, principalId: ada.body['principalId'], role: 'tenant_admin' },
     });
     expect(membership.status).toBe(201);
+    // Context items, manifests and snapshots of the tenant must go with the purge as well.
+    const asAda = {
+      scope: 'tenant' as const,
+      principalId: String(ada.body['principalId']),
+      tenantId,
+    };
+    const context = (name: string, input: Row) =>
+      withTenantGucTransaction(
+        apiPool,
+        asAda,
+        (c) =>
+          createCommandPort(c).execute({
+            name,
+            input: { ...input, idempotencyKey: randomUUID() },
+          }) as Promise<Row>,
+      );
+    const item = await context('context.items.create', {
+      authorityClass: 'evidence',
+      provenance: 'purge',
+      classification: 'internal',
+      content: 'purge me',
+    });
+    const contextManifest = await context('context.manifests.create', {
+      maxClassification: 'internal',
+      itemIds: [item['itemId']],
+    });
+    expect(contextManifest).toMatchObject({ itemCount: 1 });
+    await context('context.manifests.compile', { manifestId: contextManifest['manifestId'] });
 
     const agent = randomUUID();
     const worker = randomUUID();
