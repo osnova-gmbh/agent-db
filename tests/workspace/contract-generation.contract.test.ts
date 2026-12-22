@@ -319,18 +319,20 @@ print(type(result).__name__, result.status, result.service)
 import sys
 
 sys.path.insert(0, 'clients/python')
-from agentdb.generated import AgentDbClient, CreateCaseStartTemplateRequest
+from agentdb.generated import AgentDbClient, AcceptCaseIntakeRequest
 
-body = CreateCaseStartTemplateRequest(
-    templateKey='triage.start',
-    templateVersion=1,
-    tasks=[{'title': 'Review intake'}],
+body = AcceptCaseIntakeRequest(
+    source='mail',
+    externalEventId='evt-1',
+    artifactId='00000000-0000-4000-8000-000000000001',
+    artifact={'kind': 'mail'},
+    sourceType='mailbox',
 )
 serialized = json.loads(AgentDbClient._serialize(body).decode('utf-8'))
-print('installationId' in serialized, serialized['templateKey'])
+print('inboxId' in serialized, serialized['source'])
 `,
     );
-    expect(omittedFieldsProbe.trim()).toBe('False triage.start');
+    expect(omittedFieldsProbe.trim()).toBe('False mail');
   });
 
   it('passes drift checks across OpenAPI, SDK, Python, and release manifest', async () => {

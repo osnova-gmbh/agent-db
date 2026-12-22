@@ -180,6 +180,53 @@ describe('inconclusive inputs exit 2 instead of passing', () => {
   });
 });
 
+describe('one-time v2 re-baseline (migrations/HISTORY_EPOCH)', () => {
+  const epoch = (dir, value) => writeFileSync(join(dir, 'migrations/HISTORY_EPOCH'), value);
+
+  test('moving from no epoch to v2 may rewrite and delete migrations, and says so', () => {
+    const { dir, base } = fixture({ [A]: 'select 1;\n', [B]: 'select 2;\n' });
+    epoch(dir, 'v2\n');
+    write(dir, A, 'select 999;\n');
+    unlinkSync(join(dir, 'migrations/core', B));
+    commit(dir, 'rebaseline');
+    expect(run(dir, base), 0, 'pass', ['migration_epoch_reset']);
+  });
+
+  test('a re-baseline still rejects a malformed candidate tree', () => {
+    const { dir, base } = fixture({ [A]: 'select 1;\n' });
+    epoch(dir, 'v2\n');
+    write(dir, 'not-a-migration.sql', 'select 1;\n');
+    commit(dir, 'rebaseline with a bad file');
+    expect(run(dir, base), 1, 'fail', ['migration_invalid_filename']);
+  });
+
+  test('moving to any other epoch fails', () => {
+    const { dir, base } = fixture({ [A]: 'select 1;\n' });
+    epoch(dir, 'v3\n');
+    write(dir, A, 'select 999;\n');
+    commit(dir, 'other epoch');
+    expect(run(dir, base), 1, 'fail', ['migration_epoch_changed']);
+  });
+
+  test('inside the v2 epoch, editing a released migration fails again', () => {
+    const { dir } = fixture({ [A]: 'select 1;\n' });
+    epoch(dir, 'v2\n');
+    const rebased = commit(dir, 'rebaseline');
+    write(dir, A, 'select 999;\n');
+    commit(dir, 'edit');
+    expect(run(dir, rebased), 1, 'fail', ['migration_changed']);
+  });
+
+  test('removing or changing the epoch after it is set fails', () => {
+    const { dir } = fixture({ [A]: 'select 1;\n' });
+    epoch(dir, 'v2\n');
+    const rebased = commit(dir, 'rebaseline');
+    unlinkSync(join(dir, 'migrations/HISTORY_EPOCH'));
+    commit(dir, 'drop epoch');
+    expect(run(dir, rebased), 1, 'fail', ['migration_epoch_changed']);
+  });
+});
+
 describe('working-tree mode (no base argument)', () => {
   test('the repository migration corpus is valid', () => {
     const result = run(repoRoot);
