@@ -1,7 +1,7 @@
 {
   "core": {
     "schema": "core",
-    "minRequiredVersion": "20261223001000",
+    "minRequiredVersion": "20261223001001",
     "migrations": [
       "20261218000100__extensions_roles_and_guc_context",
       "20261218000200__identity_tenants_groups_and_pq_principals",
@@ -31,15 +31,16 @@
       "20261223000700__mailbox_queue_delivery",
       "20261223000900__queue_and_dispatch_plumbing",
       "20261223000901__actions_context_and_provider_dispatch",
-      "20261223001000__task_work_cohort_drain_park_replay"
+      "20261223001000__task_work_cohort_drain_park_replay",
+      "20261223001001__messaging_host_commands"
     ]
   },
   "components": {
     "product": "0.1.0",
-    "schema": "20261223001000__task_work_cohort_drain_park_replay",
+    "schema": "20261223001001__messaging_host_commands",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "0713f320fab15353d7afa04213c06efbc53de14527ef6f16698f9b9a0e7c8de6",
+    "openapi": "de9db9aaec794513c4ddaf94a71bf924f57e02836b061b2d486902c1fe5ef8a2",
     "sdk": "1/0.1.12"
   },
   "api": {
@@ -98,7 +99,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "5073788ea1899ac7078d6f1b88e0c951becaa7fe54bf40c2ed84a907e1393e6d",
-    "python": "7626477aaac46943f9d5fef00bc74c3da32390f93616a46f09676e2db6e90665"
+    "typescript": "77bed307ea4ba2d3db90281257d24f54aff05e23e8932453608d8ef20e284a4f",
+    "python": "bc45a17a1edc56cb80d82c0c9b4c6cf8ab92182a834a637507fbcfb961c7b617"
   }
 }
