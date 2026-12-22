@@ -135,23 +135,23 @@ CREATE TABLE core.provider_operations (provider text NOT NULL, operation text NO
   CONSTRAINT provider_operations_status_check CHECK (idempotent OR has_status_lookup));
 ALTER TABLE core.provider_operations OWNER TO agentdb_owner;
 REVOKE ALL ON TABLE core.provider_operations FROM PUBLIC, agentdb_api, agentdb_coordinator;
+-- Release gate (approved, or dispatched from an unreleased lifecycle): the actor never releases
+-- its own action, and core.governance_may_release_action (020000) must allow the principal.
 CREATE FUNCTION core.guard_action_approval() RETURNS trigger
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE v_principal uuid := core.current_principal_id();
 BEGIN
-  IF NEW.lifecycle IS DISTINCT FROM 'approved' OR OLD.lifecycle = 'approved' THEN RETURN NEW; END IF;
+  IF NEW.lifecycle IS NOT DISTINCT FROM OLD.lifecycle OR (NEW.lifecycle = 'dispatched' AND OLD.lifecycle = 'approved')
+    THEN RETURN NEW; END IF;
   IF v_principal IS NOT NULL AND NEW.intent ->> 'actorPrincipalId' = v_principal::text THEN
     PERFORM core.fail_closed('permission_denied', 'action actor cannot approve'); END IF;
-  IF jsonb_typeof(OLD.policy_decision) = 'object' AND OLD.policy_decision ->> 'gate' = 'require_review' THEN
-    IF to_regprocedure('core.governance_may_release_action(uuid,uuid)') IS NULL THEN
-      PERFORM core.fail_closed('policy_denied', 'governance review holds the action'); END IF;
-    IF NOT COALESCE(core.governance_may_release_action(OLD.action_id, v_principal), false) THEN
-      PERFORM core.fail_closed('policy_denied', 'governance review holds the action'); END IF;
-  END IF;
+  IF NOT COALESCE(core.governance_may_release_action(NEW.action_id, v_principal), false) THEN
+    PERFORM core.fail_closed(CASE WHEN OLD.policy_decision ->> 'gate' = 'require_review' THEN 'policy_denied'
+      ELSE 'permission_denied' END, 'governance review holds the action'); END IF;
   RETURN NEW;
 END $$;
 CREATE TRIGGER action_approval_gate BEFORE UPDATE OF lifecycle ON core.actions
-  FOR EACH ROW WHEN (NEW.lifecycle = 'approved') EXECUTE FUNCTION core.guard_action_approval();
+  FOR EACH ROW WHEN (NEW.lifecycle IN ('approved', 'dispatched')) EXECUTE FUNCTION core.guard_action_approval();
 CREATE FUNCTION core.cmd_allocate_artifact_upload(p_upload_id uuid, p_media_type text,
   p_classification text, p_sha256 text, p_byte_length bigint, p_idempotency_key text,
   p_request_hash bytea) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
@@ -453,7 +453,6 @@ CREATE FUNCTION core.cmd_transition_action(p_action uuid, p_version bigint, p_li
 DECLARE v_tenant uuid := core.current_tenant_id(); v_actor uuid := core.current_principal_id();
   v_row core.actions; v_replay jsonb; v_result jsonb; v_event text; v_payload jsonb;
 BEGIN
-  PERFORM core.queue_require_recovery_active();
   PERFORM core.require_scope('tenant');
   IF p_lifecycle IN ('approved', 'rejected') AND NOT EXISTS (SELECT FROM core.principals p
       JOIN core.memberships m ON m.principal_id = p.principal_id AND m.tenant_id = v_tenant

@@ -1,10 +1,6 @@
-import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { createHash, randomUUID } from 'node:crypto';
 import { expect, it } from 'vitest';
 import { parseClaimResource } from '../../packages/contracts/src/claim-resource-parse.ts';
-import { applyModule } from '../../packages/deployment/src/index.ts';
-import { manifestDigest, parseModuleManifest } from '../../packages/module-kit/src/index.ts';
 import { startActionArtifactStack } from './action-artifact-stack.helpers.ts';
 import { finalizeArtifactViaApi } from './artifact-finalize-required.helpers.ts';
 import { freeResourcePort } from './resource-abi-fixture.helpers.ts';
@@ -18,41 +14,24 @@ it('keeps worker actions to their own attempt and refuses self-approval and held
   try {
     const { tenantA, installationA: installationId } = stack.ids;
     // Setup only: the worker action route (packages/database protected-actions) still admits a
-    // worker action only for an installation bound to the first-party policy module.
-    const bundlePath = fileURLToPath(
-      new URL('../../modules/cogit-universal-policy/', import.meta.url),
-    );
-    const manifest = parseModuleManifest(
-      JSON.parse(readFileSync(bundlePath + 'manifest.json', 'utf8')),
-    );
-    const digest = manifestDigest(manifest);
-    const workerExports = manifest.exports.filter((e) => e.callerKinds.includes('fenced_worker'));
-    const admin = await stack.ownerQuery(
-      "SELECT principal_id FROM core.principals WHERE kind='platform_admin' AND status='active'",
-    );
-    await applyModule(
-      { ...stack.apiConnection, user: 'agentdb_migrator' },
-      {
-        tenantId: tenantA!,
-        installationId: installationId!,
-        bundlePath,
-        approvedArtifactSha256: digest,
-        requirements: [
-          {
-            module_key: manifest.moduleKey,
-            version: manifest.version,
-            artifact_sha256: digest,
-            exports: workerExports.map((e) => ({
-              kind: e.kind,
-              key: e.key,
-              export_version: e.version,
-              contract_id: e.contractId,
-            })),
-          },
-        ],
-      },
-      [{ moduleKey: manifest.moduleKey, artifactSha256: digest }],
-      { principalId: admin.rows[0].principal_id },
+    // worker action only for an installation bound to an approved first-party module exporting
+    // action.evaluate. v2 ships no such bundle, so the binding is seeded as fixture rows; the
+    // approver's authority is its action.approve grant and the four-plane release check.
+    const moduleKey = 'cogit.universal-policy';
+    const digest = createHash('sha256').update(moduleKey).digest('hex');
+    await stack.ownerQuery(
+      `WITH m AS (INSERT INTO core.modules (module_key) VALUES ($3) RETURNING module_key),
+         v AS (INSERT INTO core.module_versions (module_key, version, artifact_sha256, manifest)
+               SELECT module_key, '2.0.0', $4, '{"platform":{"contract":{"major":2}}}' FROM m
+               RETURNING module_key, version),
+         t AS (INSERT INTO core.tenant_module_installations
+                 (tenant_id, module_key, module_version, schema_name, artifact_sha256)
+               SELECT $1::uuid, module_key, version, core.tenant_schema_name($1::uuid), $4 FROM v
+               RETURNING tenant_id, module_key)
+       INSERT INTO core.agent_installation_modules (tenant_id, installation_id, module_key, approved_exports)
+       SELECT tenant_id, $2::uuid, module_key,
+              '[{"kind":"command","key":"action.evaluate","contractId":"universal-policy.v1"}]' FROM t`,
+      [tenantA, installationId, moduleKey, digest],
     );
     async function prepare() {
       const artifact = await finalizeArtifactViaApi(
@@ -179,18 +158,14 @@ it('keeps worker actions to their own attempt and refuses self-approval and held
         WHERE action_id = $1::uuid`,
       [heldId],
     );
-    const release = await stack.ownerQuery(
-      `SELECT to_regprocedure('core.governance_may_release_action(uuid,uuid)') IS NULL AS missing`,
+    // core.governance_may_release_action (020000) always exists in v2, so this always runs.
+    const held = await stack.post(
+      `/v1/actions/${heldId}/approve`,
+      { expectedVersion: 1 },
+      stack.approver(randomUUID()),
     );
-    if (release.rows[0].missing === true) {
-      const held = await stack.post(
-        `/v1/actions/${heldId}/approve`,
-        { expectedVersion: 1 },
-        stack.approver(randomUUID()),
-      );
-      expect(held.body['code'], JSON.stringify(held.body)).toBe('policy_denied');
-      expect(await lifecycleOf(heldId)).toEqual([{ lifecycle: 'review_required', version: 1 }]);
-    }
+    expect(held.body['code'], JSON.stringify(held.body)).toBe('policy_denied');
+    expect(await lifecycleOf(heldId)).toEqual([{ lifecycle: 'review_required', version: 1 }]);
 
     // An approver who is not the actor approves an unheld worker action.
     const approved = await stack.post(

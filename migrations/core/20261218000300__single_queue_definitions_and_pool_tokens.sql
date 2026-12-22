@@ -490,6 +490,6 @@ GRANT EXECUTE ON FUNCTION core.cmd_create_publisher(uuid, text, text, text, byte
 REVOKE ALL ON TABLE core.publishers, core.agent_definitions, core.agent_versions,
   core.agent_installations, core.deployment_pools, core.pool_workers,
   core.agent_deployments FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE ON TABLE core.publishers, core.agent_definitions, core.agent_versions,
+GRANT SELECT ON TABLE core.publishers, core.agent_definitions, core.agent_versions,
   core.agent_installations, core.deployment_pools, core.pool_workers,
   core.agent_deployments TO agentdb_api, agentdb_coordinator;
