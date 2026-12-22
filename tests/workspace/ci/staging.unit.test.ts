@@ -56,6 +56,7 @@ describe('staging and batch promotion checks', () => {
     expect(selection(['README.md'], [])).toEqual([]);
     expect(selection(['packages/deployment/src/modules/catalog.ts'], [test])).toEqual([
       'tests/workspace/approved-module.postgres.test.ts',
+      'tests/workspace/core-functions.contract.test.ts',
       test,
     ]);
     expect(() => selection(['packages/example/src/uncovered.ts'], [])).toThrow(
@@ -77,6 +78,7 @@ describe('staging and batch promotion checks', () => {
       expect(selection([path], [])).toContain(inventory);
     for (const path of [
       'packages/database/src/queue-delivery/mutate.ts',
+      'packages/contracts/src/catalog.ts',
       'services/coordinator/src/main.ts',
     ])
       expect(selection([path], [focused])).toEqual([inventory, focused]);
@@ -84,7 +86,10 @@ describe('staging and batch promotion checks', () => {
     expect(() => selection(['packages/database/src/queue-delivery/mutate.ts'], [])).toThrow(
       /focused regression/,
     );
-    expect(selection(['packages/contracts/src/catalog.ts'], [focused])).not.toContain(inventory);
+    // Calls are read from TypeScript sources only, never from tests or scripts.
+    expect(selection(['tests/workspace/queue-delivery.unit.test.ts'], [])).not.toContain(
+      inventory,
+    );
     expect(selection(['README.md'], [])).toEqual([]);
   });
 
@@ -94,6 +99,7 @@ describe('staging and batch promotion checks', () => {
     );
     const focused = [
       'tests/workspace/approved-module.postgres.test.ts',
+      'tests/workspace/core-functions.contract.test.ts',
       'tests/workspace/installation-control.postgres.test.ts',
       'tests/workspace/module-contract.unit.test.ts',
       'tests/workspace/module-maintenance.unit.test.ts',
