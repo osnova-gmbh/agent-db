@@ -1,4 +1,4 @@
-import type { CompleteAttemptRequest, RequestIdentity } from '@agentdb/contracts';
+import type { RequestIdentity } from '@agentdb/application';
 import { hashAttemptToken } from '../attempt-credential.js';
 import { requestHash } from '../commands/dispatch.js';
 import { queryOne, type SqlClient } from '../sql.js';
@@ -9,7 +9,8 @@ export async function readCompletionReceipt(
   client: SqlClient,
   identity: RequestIdentity,
   attemptId: string,
-  input: CompleteAttemptRequest,
+  // Structural (database may not import contracts): hashed whole, only generation is read.
+  input: { readonly generation: number },
   idempotencyKey: string,
 ): Promise<unknown> {
   const { tenantId, workerId, workerPoolId, principalId, attemptToken } = identity;
