@@ -305,17 +305,21 @@ it('drives cases, tasks, waits, attention, timelines, run access and queue admin
       200,
     );
     expect((await resume(bev(key()))).status).toBe(404);
+    // The queue-backed API cannot hand a successor to pg-boss without
+    // core.queue_transaction_targets, so resume refuses and creates nothing.
     const resumed = await resume(ada(key()));
-    expect(resumed.status, JSON.stringify(resumed.body)).toBe(200);
-    expect(resumed.body).toMatchObject({
-      taskId: resumeTask,
-      caseId,
-      runId: work.runId,
-      supersedesWorkItemId: work.workItemId,
-      checkpointId: checkpoint.body['checkpointId'],
-      priorExecutionId: execution.body['executionId'],
-      parentShape: 'run_plus_task',
-    });
+    expect(resumed.status, JSON.stringify(resumed.body)).toBe(409);
+    expect(resumed.body).toMatchObject({ code: 'invalid_transition' });
+    const lineage = (workItemId: string) =>
+      stack.ownerQuery(
+        `SELECT lifecycle, job_id IS NOT NULL bound,
+           (SELECT count(*)::int FROM core.work_items s WHERE s.parent_work_item_id=w.work_item_id) successors
+           FROM core.work_items w WHERE work_item_id=$1`,
+        [workItemId],
+      );
+    expect((await lineage(work.workItemId)).rows).toEqual([
+      { lifecycle: 'parked', bound: true, successors: 0 },
+    ]);
 
     // Run access: the submitter grants, the grantee reads the queue but cannot cancel.
     const runQuery = await post(
@@ -398,16 +402,14 @@ it('drives cases, tasks, waits, attention, timelines, run access and queue admin
     expect((await post(`/v1/queue/dead-letter/${deadItem}/redrive`, {}, cam(key()))).status).toBe(
       404,
     );
+    // Redrive refuses for the same reason and leaves the dead leaf in place.
     const redriven = await post(`/v1/queue/dead-letter/${deadItem}/redrive`, {}, ada(key()));
-    expect(redriven.status, JSON.stringify(redriven.body)).toBe(200);
-    expect(redriven.body).toMatchObject({
-      supersedesWorkItemId: deadItem,
-      rootWorkItemId: deadItem,
-      generation: 2,
-      lifecycle: 'queued',
-    });
-    expect(await dead(ada(key()))).toEqual([]);
-    expect(await visible(ada(key()))).toContain(String(redriven.body['workItemId']));
+    expect(redriven.status, JSON.stringify(redriven.body)).toBe(409);
+    expect(redriven.body).toMatchObject({ code: 'invalid_transition' });
+    expect((await lineage(deadItem)).rows).toEqual([
+      { lifecycle: 'dead', bound: true, successors: 0 },
+    ]);
+    expect(await dead(ada(key()))).toEqual([deadItem]);
 
     // Case cancellation propagates to its open waits and tasks.
     const later = await post(`${casePath}/waits`, { kind: 'human' }, ada(key()));

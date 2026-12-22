@@ -225,6 +225,20 @@ BEGIN
   RETURN n;
 END $$;
 
+-- Workers receive work only through pg-boss, so a successor must be handed to it in the
+-- creating transaction: the queue-backed API binds new work through
+-- core.queue_transaction_targets when the command reports dispatchesCreated. Outside a
+-- queue transaction, or until that binder is installed, refuse instead of leaving a
+-- queued row that no worker can receive.
+CREATE FUNCTION core.require_queue_handoff() RETURNS void
+LANGUAGE plpgsql STABLE SET search_path=pg_catalog AS $$
+BEGIN
+  IF nullif(current_setting('agentdb.queue_transaction_nonce',true),'') IS NULL
+     OR to_regprocedure('core.queue_transaction_targets()') IS NULL THEN
+    PERFORM core.fail_closed('invalid_transition','queue handoff unavailable');
+  END IF;
+END $$;
+
 CREATE FUNCTION core.cmd_get_case(p_case uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER
 SET search_path=pg_catalog AS $$
 BEGIN
@@ -667,6 +681,7 @@ BEGIN
         AND cp.execution_id::text=prior.payload#>>'{resume,priorExecutionId}') THEN
     PERFORM core.fail_closed('validation_failed','park checkpoint binding');
   END IF;
+  PERFORM core.require_queue_handoff();
   INSERT INTO core.work_items(tenant_id,work_item_id,run_id,task_id,case_id,definition_id,queue_name,
       parent_work_item_id,root_work_item_id,generation,priority,max_attempts,payload)
     VALUES(t,p_work,prior.run_id,prior.task_id,prior.case_id,prior.definition_id,prior.queue_name,
@@ -682,6 +697,7 @@ BEGIN
     'parentShape','run_plus_task','rootWorkItemId',coalesce(prior.root_work_item_id,prior.work_item_id),
     'supersedesWorkItemId',prior.work_item_id));
   PERFORM core.record_work_event(t,'work.resumed',result,prior.case_id,p_task,prior.run_id,p_work);
+  result := result || jsonb_build_object('dispatchesCreated',1);
   PERFORM core.finish_idempotency(t,actor,'tasks.resume',k,200,result,'work',p_work);
   RETURN result;
 END $$;
@@ -1019,6 +1035,7 @@ BEGIN
   IF dead.case_id IS NOT NULL THEN PERFORM core.require_case_participant(dead.case_id,true); END IF;
   PERFORM core.require_run_permission(dead.run_id,'run.cancel');
   SELECT * INTO dead FROM core.work_items WHERE tenant_id=t AND work_item_id=p_work FOR UPDATE;
+  PERFORM core.require_queue_handoff();
   INSERT INTO core.work_items(tenant_id,work_item_id,run_id,task_id,case_id,definition_id,queue_name,
       parent_work_item_id,root_work_item_id,generation,priority,max_attempts,payload)
     VALUES(t,successor,dead.run_id,dead.task_id,dead.case_id,dead.definition_id,dead.queue_name,dead.work_item_id,
@@ -1049,6 +1066,7 @@ BEGIN
     'generation',dead.generation+1,'lifecycle','queued','taskReopened',reopened);
   PERFORM core.record_work_event(t,'work.redriven',result-'taskReopened'||jsonb_build_object('retryPolicyVersion',1),
     dead.case_id,dead.task_id,dead.run_id,successor);
+  result := result || jsonb_build_object('dispatchesCreated',1);
   PERFORM core.finish_idempotency(t,actor,'queue.redrive',k,200,result,'work',successor);
   RETURN result;
 END $$;
@@ -1062,7 +1080,7 @@ REVOKE ALL ON FUNCTION core.task_api_lifecycle(text), core.task_store_lifecycle(
   core.require_run_permission(uuid,text), core.completion_unmet(uuid,uuid), core.expire_due_waits(uuid,uuid),
   core.dependency_condition_satisfied(text,text), core.task_all_dependencies_satisfied(uuid,uuid),
   core.evaluate_dependency_successors(uuid,uuid,text), core.queue_project_work_item(core.work_items),
-  core.list_queue_projection(boolean,integer,text,text) FROM PUBLIC;
+  core.list_queue_projection(boolean,integer,text,text), core.require_queue_handoff() FROM PUBLIC;
 REVOKE ALL ON FUNCTION core.cmd_get_case(uuid), core.cmd_transition_case(uuid,bigint,text,text,bytea),
   core.cmd_complete_case(uuid,bigint,text,bytea), core.cmd_cancel_case(uuid,bigint,text,bytea),
   core.cmd_reopen_case(uuid,bigint,text,bytea), core.cmd_mutate_participant(uuid,uuid,uuid,text,boolean,text,bytea),
