@@ -42,18 +42,6 @@ export async function prepareAction(
   return row?.cmd_prepare_action ?? {};
 }
 
-export async function getAction(
-  client: SqlClient,
-  actionId: string,
-): Promise<Record<string, unknown>> {
-  const row = await queryOne<{ cmd_get_action: Record<string, unknown> }>(
-    client,
-    `SELECT core.cmd_get_action($1::uuid)`,
-    [actionId],
-  );
-  return row?.cmd_get_action ?? {};
-}
-
 export async function transitionAction(
   client: SqlClient,
   input: {

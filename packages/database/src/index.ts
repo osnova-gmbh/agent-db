@@ -31,14 +31,10 @@ export {
   type ReadOnlyUnitOfWorkPort,
 } from './unit-of-work.js';
 export {
-  bindNewQueueDispatches,
-  bindNewQueueDispatchesIfNeeded,
-  countCreatedDispatches,
   createApiQueueDelivery,
   executeWorkerStep,
   withBatchTransaction,
   withQueueTransaction,
-  type QueueRuntimeRole,
   type QueueTransaction,
   type QueueTransactionOptions,
   type WorkerStepContext,
@@ -49,12 +45,6 @@ export {
 export { beginRequest, switchRequestPrincipal } from './commands/begin-request.js';
 export { createCommandPort, createQueryPort, requestHash } from './commands/dispatch.js';
 export { createCoordinatorCommandPort } from './commands/coordinator.js';
-export {
-  rebuildProjection,
-  recordProjectionRebuildFailure,
-  type ProjectionRebuildInput,
-} from './commands/projection-rebuild.js';
-export { claimQueueOutbox, finishQueueOutbox } from './commands/worker.js';
 export {
   AUTH_REVOCATION_CHANNEL,
   DEFAULT_AUTH_CACHE_MAX_ENTRIES,

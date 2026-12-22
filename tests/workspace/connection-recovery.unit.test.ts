@@ -1,8 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
-import type { ApiTransactionalQueuePort } from '@agentdb/application';
 import { describe, expect, it, vi } from 'vitest';
 import { createAttemptCredentialVerifier } from '../../packages/database/src/attempt-credential.ts';
-import { createCoordinatorCommandPort } from '../../packages/database/src/commands/coordinator.ts';
 import {
   hasUnknownQueryOutcome,
   rollbackForReuse,
@@ -21,7 +19,6 @@ const identity = {
   requestId: '22222222-2222-4222-8222-222222222222',
   correlationId: '33333333-3333-4333-8333-333333333333',
 };
-const queue = {} as ApiTransactionalQueuePort;
 
 type Boundary = { name: string; run: (pool: Pool) => Promise<unknown>; pipelinedQueries?: number };
 const transactions: Boundary[] = [
@@ -34,14 +31,6 @@ const transactions: Boundary[] = [
     name: 'worker delivery',
     run: (pool) => withQueueTransaction(pool, identity, async () => 1),
     pipelinedQueries: 2,
-  },
-  {
-    name: 'coordinator producer',
-    run: (pool) =>
-      createCoordinatorCommandPort(pool, { queue }).execute({
-        name: 'coordinator.timers.release',
-        input: { limit: 1 },
-      }),
   },
 ];
 const reads: Boundary[] = [

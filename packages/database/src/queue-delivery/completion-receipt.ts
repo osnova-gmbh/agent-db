@@ -34,8 +34,8 @@ export async function readCompletionReceipt(
     SELECT r.response
       FROM core.idempotency_records r
       JOIN core.work_attempts a ON a.tenant_id=r.tenant_id AND a.attempt_id=r.resource_id
-      JOIN core.work_items i ON i.tenant_id=a.tenant_id AND i.work_item_id=a.work_item_id
-        AND i.run_id=a.run_id AND i.generation=a.generation
+      JOIN core.queue q ON q.tenant_id=a.tenant_id AND q.item_id=a.work_item_id
+        AND q.run_id=a.run_id AND q.generation=a.generation
       JOIN core.pool_workers w ON w.tenant_id=a.tenant_id AND w.worker_id=a.worker_id
         AND w.principal_id=r.principal_id
       JOIN core.deployment_pools p ON p.tenant_id=w.tenant_id AND p.pool_id=w.pool_id
@@ -45,9 +45,7 @@ export async function readCompletionReceipt(
        AND r.idempotency_key=$3 AND r.request_sha256=$4 AND r.status='completed'
        AND r.resource_kind='attempt' AND r.http_status=200 AND r.expires_at>clock_timestamp()
        AND a.attempt_id=$5 AND a.attempt_token_sha256=$6 AND a.generation=$7
-       AND a.lifecycle='completed' AND a.finished_at<=a.lease_expires_at
-       AND a.delivery_generation IS NOT NULL AND i.job_id IS NOT NULL
-       AND i.lifecycle='settled' AND i.settlement_kind='completed'
+       AND a.lifecycle='completed' AND a.finished_at<=a.lease_expires_at AND q.state='done'
        AND w.worker_id=$8 AND w.pool_id=$9 AND w.status='active' AND w.revoked_at IS NULL
        AND p.lifecycle='active' AND t.lifecycle='active' AND actor.status='active'
        AND r.response=jsonb_build_object('attemptId',a.attempt_id,'generation',a.generation,

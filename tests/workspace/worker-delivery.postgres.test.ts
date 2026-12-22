@@ -63,7 +63,7 @@ it('binds one continuation across restart and fences module authority across ten
         stack.ada(randomUUID()),
       );
       expect(result.status, JSON.stringify(result.body)).toBe(202);
-      return String(result.body['dispatchId']);
+      return String(result.body['itemId']);
     };
     const claim = (key: string) =>
       stack.post('/v1/worker/claims', { poolId: stack.ids.pool }, stack.worker('worker-1', key));
@@ -117,20 +117,20 @@ it('binds one continuation across restart and fences module authority across ten
         });
       return { key, work, checkpoint, park, executionId, command };
     };
+    // The lapsed lease is swept: the attempt expires and its queue row is returned to
+    // ready or dead-lettered. Returns that row's state.
     const expire = async (attemptId: string) => {
       await stack.expireFixtureAttempt(attemptId);
       const lease = await stack.ownerQuery(
-        `UPDATE core.work_attempts a SET lease_expires_at=clock_timestamp()-interval '1 second'
-           FROM core.work_items i JOIN pgboss.job j ON j.id=i.job_id AND j.name=i.queue_name
-          WHERE a.tenant_id=$1 AND a.attempt_id=$2 AND a.tenant_id=i.tenant_id
-            AND a.work_item_id=i.work_item_id AND a.run_id=i.run_id AND a.generation=i.generation
-            AND i.lifecycle='claimed' AND a.lifecycle='active'
-            AND j.state='retry' AND j.retry_count=a.delivery_generation RETURNING j.id`,
+        `SELECT q.state FROM core.work_attempts a
+           JOIN core.queue q ON q.tenant_id=a.tenant_id AND q.item_id=a.work_item_id
+          WHERE a.tenant_id=$1 AND a.attempt_id=$2 AND a.lifecycle='expired'`,
         [tenantA, attemptId],
       );
       expect(lease.rowCount).toBe(1);
+      return String(lease.rows[0].state);
     };
-    // A forged latest checkpoint must roll back the fetch and lease fence.
+    // A forged latest checkpoint is never resumed: its row is dead-lettered as poison.
     // In particular, do not silently select the valid older checkpoint.
     const rejectedDispatch = await admit();
     const rejected = await start(rejectedDispatch);
@@ -142,21 +142,24 @@ it('binds one continuation across restart and fences module authority across ten
       identity: { tenant_id: tenantA, run_id: rejected.work.runId },
       artifacts: [],
     });
-    await expire(rejected.work.attemptId);
+    expect(await expire(rejected.work.attemptId)).toBe('dead');
     const refused = await stack.withOnlyFixtureDispatch(rejectedDispatch, () =>
       claim(randomUUID()),
     );
-    expect(refused.status).toBe(409);
-    expect(refused.body).toMatchObject({ code: 'invalid_transition' });
+    expect(refused.status).toBe(204);
     const fence = await stack.ownerQuery(
-      `SELECT a.lifecycle, i.generation, j.state FROM core.work_attempts a
-       JOIN core.work_items i USING(tenant_id,work_item_id,run_id)
-       JOIN pgboss.job j ON j.id=i.job_id AND j.name=i.queue_name
+      `SELECT a.lifecycle, q.generation, q.state, q.dead_reason FROM core.work_attempts a
+       JOIN core.queue q ON q.tenant_id=a.tenant_id AND q.item_id=a.work_item_id
        WHERE a.tenant_id=$1 AND a.attempt_id=$2`,
       [tenantA, rejected.work.attemptId],
     );
     expect(fence.rows).toEqual([
-      { lifecycle: 'active', generation: rejected.work.generation, state: 'retry' },
+      {
+        lifecycle: 'expired',
+        generation: rejected.work.generation,
+        state: 'dead',
+        dead_reason: 'unverified_checkpoint',
+      },
     ]);
 
     const dispatch = await admit();
@@ -177,7 +180,7 @@ it('binds one continuation across restart and fences module authority across ten
       artifacts: [grant(evidence)],
     });
     await stack.restartApi();
-    await expire(crashed.work.attemptId);
+    expect(await expire(crashed.work.attemptId)).toBe('ready');
     const retry = await start(dispatch);
     expect(retry.work.generation).toBe(crashed.work.generation + 1);
     expect(retry.work.attemptId).not.toBe(crashed.work.attemptId);
@@ -218,22 +221,22 @@ it('binds one continuation across restart and fences module authority across ten
     const old = await first.checkpoint('1');
     const latest = await first.checkpoint('2');
     expect((await first.park(old.checkpointId)).status).toBe(409);
-    // Fail binding after pg-boss has accepted the send. The same live lease
-    // must still be able to park, with no orphan job from the aborted send.
-    const jobs = async () =>
+    // Fail the continuation insert of the park. The same live lease must still be able
+    // to park, with no orphan successor row from the aborted transaction.
+    const rows = async () =>
       (
         await stack.ownerQuery(
-          'SELECT id FROM pgboss.job WHERE name=(SELECT queue_name FROM core.work_items WHERE work_item_id=$1) ORDER BY id',
-          [first.work.workItemId],
+          'SELECT item_id, state FROM core.queue WHERE tenant_id=$1 ORDER BY item_id',
+          [tenantA],
         )
       ).rows;
-    const before = await jobs();
+    const before = await rows();
     await stack.ownerQuery(
-      'ALTER TABLE core.work_items ADD CONSTRAINT fixture_reject_bind CHECK(parent_work_item_id IS NULL OR job_id IS NULL)',
+      'ALTER TABLE core.queue ADD CONSTRAINT fixture_reject_bind CHECK(parent_item_id IS NULL) NOT VALID',
     );
     expect((await first.park(latest.checkpointId)).status).toBe(500);
-    expect(await jobs()).toEqual(before);
-    await stack.ownerQuery('ALTER TABLE core.work_items DROP CONSTRAINT fixture_reject_bind');
+    expect(await rows()).toEqual(before);
+    await stack.ownerQuery('ALTER TABLE core.queue DROP CONSTRAINT fixture_reject_bind');
     const parked = await first.park(latest.checkpointId);
     expect(parked.status, JSON.stringify(parked.body)).toBe(200);
     expect(parked.body).toMatchObject({
@@ -244,7 +247,7 @@ it('binds one continuation across restart and fences module authority across ten
     await stack.restartApi();
     expect((await first.park(latest.checkpointId)).status).toBe(401);
     const children = await stack.ownerQuery(
-      'SELECT i.work_item_id FROM core.work_items i JOIN pgboss.job j ON j.name=i.queue_name AND j.id=i.job_id WHERE i.tenant_id=$1 AND i.parent_work_item_id=$2',
+      "SELECT item_id AS work_item_id FROM core.queue WHERE tenant_id=$1 AND parent_item_id=$2 AND state='ready'",
       [tenantA, first.work.workItemId],
     );
     expect(children.rows).toEqual([{ work_item_id: parked.body['successorDispatchId'] }]);
@@ -268,7 +271,7 @@ it('binds one continuation across restart and fences module authority across ten
       expect((await held.park(cp.checkpointId)).body).toMatchObject({ waiting: true });
       expect(
         (
-          await stack.ownerQuery('SELECT 1 FROM core.work_items WHERE parent_work_item_id=$1', [
+          await stack.ownerQuery('SELECT 1 FROM core.queue WHERE parent_item_id=$1', [
             held.work.workItemId,
           ])
         ).rows,
@@ -298,11 +301,8 @@ it('binds one continuation across restart and fences module authority across ten
       403,
     );
     expect(
-      (
-        await stack.ownerQuery('SELECT attempt_count FROM core.work_items WHERE work_item_id=$1', [
-          denied,
-        ])
-      ).rows,
+      (await stack.ownerQuery('SELECT attempt_count FROM core.queue WHERE item_id=$1', [denied]))
+        .rows,
     ).toEqual([{ attempt_count: 0 }]);
   } finally {
     await stack.stop();
@@ -391,14 +391,14 @@ it('replays only the exact completion after a lost HTTP response and worker take
       (
         await stack.ownerQuery(
           `
-      SELECT a.worker_id,a.lifecycle,i.settlement_kind,j.state,j.retry_count,
-        a.xmin::text AS attempt_version,i.xmin::text AS work_version,j.xmin::text AS job_version,
+      SELECT a.worker_id,a.lifecycle,q.state,q.attempt_count,
+        a.xmin::text AS attempt_version,q.xmin::text AS work_version,
         r.version,r.output,receipt.xmin::text AS receipt_version,
         (SELECT count(*)::int FROM core.events e WHERE e.tenant_id=a.tenant_id
           AND e.event_type='attempt.completed' AND e.payload->>'attemptId'=a.attempt_id::text) AS effects
-      FROM core.work_attempts a JOIN core.work_items i USING(tenant_id,work_item_id,run_id,generation)
-      JOIN core.runs r USING(tenant_id,run_id)
-      JOIN pgboss.job j ON j.id=i.job_id AND j.name=i.queue_name
+      FROM core.work_attempts a JOIN core.queue q ON q.tenant_id=a.tenant_id
+        AND q.item_id=a.work_item_id AND q.run_id=a.run_id AND q.generation=a.generation
+      JOIN core.runs r ON r.tenant_id=a.tenant_id AND r.run_id=a.run_id
       JOIN core.idempotency_records receipt ON receipt.tenant_id=a.tenant_id
         AND receipt.resource_id=a.attempt_id AND receipt.operation='attempt.completed'
       WHERE a.tenant_id=$1 AND a.attempt_id=$2`,
@@ -409,9 +409,8 @@ it('replays only the exact completion after a lost HTTP response and worker take
     expect(before).toMatchObject([
       {
         lifecycle: 'completed',
-        settlement_kind: 'completed',
-        state: 'completed',
-        retry_count: 1,
+        state: 'done',
+        attempt_count: 2,
         effects: 1,
         output: { sha256: body.resultSha256 },
       },

@@ -27,8 +27,8 @@ import {
 } from '@agentdb/application';
 import { CommandError, queryOne, type SqlClient } from '../sql.js';
 import { readOnlyUnitOfWork } from '../unit-of-work.js';
-import { createCommandPort } from '../commands/dispatch.js';
-import { withQueueTransaction } from '../queue-delivery/transaction.js';
+import { admitQueueWorkInTransaction } from '../queue-delivery/admission.js';
+import { cancelQueueRun } from '../queue-delivery/cancel.js';
 import { DEFAULT_RETENTION_PURGE_INTERVAL_MS, RETENTION_PURGE_BATCH } from './retention.js';
 
 export interface NativeMessageAdmission {
@@ -53,9 +53,7 @@ export interface MessagingLimits extends AdmissionLimits {
 }
 export function createApiMessaging(
   pool: Pool,
-  // Native work is a core.queue row written by its own command (CONTEXT §3.2): no broker
-  // job is sent or cancelled, so the queue port is no longer used here.
-  _queue: ApiTransactionalQueuePort,
+  queue: ApiTransactionalQueuePort,
   recipients: readonly MessageRecipient[],
   limits: MessagingLimits,
   options: {
@@ -244,16 +242,9 @@ export function createApiMessaging(
           );
           if (!delegated?.principal)
             throw new CommandError('permission_denied', 'recipient admission principal');
-          // The native command admits the run and its core.queue row in this transaction.
-          const admitted = await asPrincipal(db, identity, delegated.principal, () =>
-            createCommandPort(db).execute({
-              name: prepared.command,
-              input: { ...nativeInput, idempotencyKey: key },
-            }),
-          );
-          if (!admitted || typeof admitted !== 'object')
-            throw new CommandError('validation_failed', 'admission result');
-          const native = admitted as Record<string, unknown>;
+          const native = (await asPrincipal(db, identity, delegated.principal, () =>
+            admitQueueWorkInTransaction(tx, prepared.command, nativeInput, key),
+          )) as Record<string, unknown>;
           const runId = String(native['runId'] ?? '');
           if (!runId) throw new CommandError('invalid_transition', 'native run missing');
           const root = intent.taskId ?? runId;
@@ -345,53 +336,40 @@ export function createApiMessaging(
           noteTrace(current.row, context);
           return current.task;
         }
-        // The run is cancelled as its admission principal by core.cmd_cancel_run, which also
-        // closes the run's core.queue rows; the caller's grants and the cancellation record
-        // stay with the sending principal, all in one transaction.
         const effectIdentity = { ...identity, principalId: current.row.admission_principal_id };
-        await withQueueTransaction(
+        await cancelQueueRun(
           pool,
           effectIdentity,
-          async ({ client: db }) => {
-            await asPrincipal(db, effectIdentity, identity.principalId, async () => {
-              await authorize(db, recipientId, 'cancel');
-              await authorize(db, recipientId, 'read');
-              await queryOne(db, 'SELECT pg_advisory_xact_lock(hashtextextended($1,217))', [
-                rfc8785([identity.tenantId, identity.principalId, recipientId]),
-              ]);
-              const latest = await taskBinding(db, recipientId, taskId);
-              if (latest.run_id !== current.row.run_id)
-                throw new CommandError('version_conflict', 'message advanced');
-            });
-            await createCommandPort(db).execute({
-              name: 'runs.cancel',
-              input: {
-                runId: current.row.run_id,
-                expectedVersion: current.nativeVersion,
-                idempotencyKey:
-                  'message-cancel-' +
-                  createHash('sha256')
-                    .update(
-                      rfc8785([
-                        identity.tenantId,
-                        identity.principalId,
-                        recipientId,
-                        taskId,
-                        messageId,
-                      ]),
-                    )
-                    .digest('hex'),
-              },
-            });
-            await asPrincipal(db, effectIdentity, identity.principalId, async () => {
-              await queryOne(db, 'SELECT core.record_message_cancellation($1,$2::uuid,$3)', [
-                recipientId,
-                taskId,
-                messageId,
-              ]);
-            });
+          current.row.run_id,
+          current.nativeVersion,
+          'message-cancel-' +
+            createHash('sha256')
+              .update(
+                rfc8785([identity.tenantId, identity.principalId, recipientId, taskId, messageId]),
+              )
+              .digest('hex'),
+          {
+            timeoutMs: limits.admissionTimeoutMs,
+            authorize: (db) =>
+              asPrincipal(db, effectIdentity, identity.principalId, async () => {
+                await authorize(db, recipientId, 'cancel');
+                await authorize(db, recipientId, 'read');
+                await queryOne(db, 'SELECT pg_advisory_xact_lock(hashtextextended($1,217))', [
+                  rfc8785([identity.tenantId, identity.principalId, recipientId]),
+                ]);
+                const latest = await taskBinding(db, recipientId, taskId);
+                if (latest.run_id !== current.row.run_id)
+                  throw new CommandError('version_conflict', 'message advanced');
+              }),
+            record: (db) =>
+              asPrincipal(db, effectIdentity, identity.principalId, async () => {
+                await queryOne(db, 'SELECT core.record_message_cancellation($1,$2::uuid,$3)', [
+                  recipientId,
+                  taskId,
+                  messageId,
+                ]);
+              }),
           },
-          { timeoutMs: limits.admissionTimeoutMs },
         );
         return read(identity, async (db) => {
           await authorize(db, recipientId, 'read');

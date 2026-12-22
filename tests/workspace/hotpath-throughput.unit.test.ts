@@ -1,12 +1,9 @@
 import { EventEmitter } from 'node:events';
-import type { Pool, PoolClient } from 'pg';
+import type { Pool } from 'pg';
 import { describe, expect, it, vi } from 'vitest';
-import type { ApiTransactionalQueuePort } from '@agentdb/application';
 import {
   AUTH_REVOCATION_CHANNEL,
   DEFAULT_AUTH_CACHE_TTL_MS,
-  bindNewQueueDispatchesIfNeeded,
-  countCreatedDispatches,
   createApiRequestUnitOfWork,
   createAttemptCredentialVerifier,
   createPrincipalMembershipDirectory,
@@ -27,27 +24,6 @@ const WORK_ITEM_1 = '66666666-6666-4666-8666-666666666666';
 const RUN_1 = '77777777-7777-4777-8777-777777777777';
 const REQUEST_1 = '88888888-8888-4888-8888-888888888888';
 const CORRELATION_1 = '99999999-9999-4999-8999-999999999999';
-
-function createMockQueue(): ApiTransactionalQueuePort & {
-  ensureQueue: ReturnType<typeof vi.fn>;
-  send: ReturnType<typeof vi.fn>;
-} {
-  return {
-    capability: 'api-transactional-queue',
-    start: vi.fn(async () => undefined),
-    ensureQueue: vi.fn(async () => undefined),
-    send: vi.fn(async () => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'),
-    fetch: vi.fn(async () => undefined),
-    sendMany: vi.fn(async () => undefined),
-    fetchMany: vi.fn(async () => []),
-    completeMany: vi.fn(async () => 0),
-    touch: vi.fn(async () => 1),
-    complete: vi.fn(async () => 1),
-    fail: vi.fn(async () => 1),
-    cancel: vi.fn(async () => 1),
-    schedule: vi.fn(async () => undefined),
-  };
-}
 
 class FakeListenerClient extends EventEmitter implements RevocationListenerClient {
   readonly queries: string[] = [];
@@ -138,9 +114,8 @@ describe('zero-WAL readOnlyUnitOfWork and pipelined GUC unit of work', () => {
     expect(release).toHaveBeenCalledWith(false);
   });
 
-  it('pipelines BEGIN with GUC context on write unit-of-work and skips bindNewQueueDispatches when dispatchesCreated is 0', async () => {
+  it('pipelines BEGIN with GUC context on write unit-of-work', async () => {
     const calls: string[] = [];
-    const queue = createMockQueue();
     const pool = {
       connect: vi.fn(async () => ({
         query: vi.fn(async (sql: string) => {
@@ -151,7 +126,7 @@ describe('zero-WAL readOnlyUnitOfWork and pipelined GUC unit of work', () => {
       })),
     } as unknown as Pool;
 
-    const uow = createApiRequestUnitOfWork(pool, { queue });
+    const uow = createApiRequestUnitOfWork(pool);
     await uow.run(
       {
         scope: 'tenant',
@@ -165,11 +140,8 @@ describe('zero-WAL readOnlyUnitOfWork and pipelined GUC unit of work', () => {
 
     expect(calls[0]).toBe('BEGIN');
     expect(calls[1]).toContain("set_config('agentdb.scope', $1, true)");
-    expect(calls[1]).toContain("set_config('agentdb.queue_transaction_nonce', $5, true)");
     expect(calls.some((sql) => sql.includes('SET LOCAL ROLE'))).toBe(false);
     expect(calls.at(-1)).toBe('COMMIT');
-    expect(queue.ensureQueue).not.toHaveBeenCalled();
-    expect(queue.send).not.toHaveBeenCalled();
   });
 });
 
@@ -195,11 +167,10 @@ describe('3-round-trip worker steps and single in-transaction attempt verificati
     expect(connect).not.toHaveBeenCalled();
   });
 
-  it('verifies attempt token once in-transaction with zero to_regprocedure and skips bindNewQueueDispatches when dispatchesCreated === 0', async () => {
+  it('verifies attempt token once in-transaction with zero to_regprocedure', async () => {
     const token = 'secret-attempt-token-1c';
     const expectedHash = hashAttemptToken(token);
     const calls: Array<{ sql: string; values?: unknown[] }> = [];
-    const queue = createMockQueue();
 
     const pool = {
       connect: vi.fn(async () => ({
@@ -244,7 +215,7 @@ describe('3-round-trip worker steps and single in-transaction attempt verificati
         await client.query('SELECT 1 AS heartbeat');
         return { result: { ack: true }, dispatchesCreated: 0 };
       },
-      { queue, expectedGeneration: 2 },
+      { expectedGeneration: 2 },
     );
 
     expect(execution.result).toEqual({ ack: true });
@@ -255,29 +226,6 @@ describe('3-round-trip worker steps and single in-transaction attempt verificati
     expect(calls.some((c) => c.sql.includes('SET LOCAL ROLE'))).toBe(false);
     expect(calls.filter((c) => c.sql.includes('core.verify_worker_attempt'))).toHaveLength(1);
     expect(calls.at(-1)?.sql).toBe('COMMIT');
-    expect(queue.ensureQueue).not.toHaveBeenCalled();
-  });
-
-  it('calls bindNewQueueDispatches ONLY when dispatchesCreated > 0', async () => {
-    expect(countCreatedDispatches({ ok: true })).toBe(0);
-    expect(countCreatedDispatches({ dispatchesCreated: 0 })).toBe(0);
-    expect(countCreatedDispatches({ dispatchesCreated: 2 })).toBe(2);
-    expect(countCreatedDispatches({ dispatches: ['a', 'b'] })).toBe(2);
-
-    const calls: string[] = [];
-    const client = {
-      query: vi.fn(async (sql: string) => {
-        calls.push(sql);
-        return { rows: [{ targets: [] }] };
-      }),
-    } as unknown as PoolClient;
-    const queue = createMockQueue();
-
-    expect(await bindNewQueueDispatchesIfNeeded(client, queue, 'agentdb_queue_api', 0)).toBe(0);
-    expect(calls).toHaveLength(0);
-
-    await bindNewQueueDispatchesIfNeeded(client, queue, 'agentdb_queue_api', 1);
-    expect(calls[0]).toBe('SET LOCAL ROLE agentdb_queue_api');
   });
 });
 
