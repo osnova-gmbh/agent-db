@@ -204,6 +204,7 @@ defined core.queue_finish_action_review_cancellation
 defined core.queue_park_attempt
 defined core.queue_project_failed_jobs
 missing core.queue_record_action_delivery
+defined core.queue_record_park_receipt
 defined core.queue_release_dead_action_attempts
 missing core.queue_release_dead_action_delivery
 defined core.queue_release_timer
