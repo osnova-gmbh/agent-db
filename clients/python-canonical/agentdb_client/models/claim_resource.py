@@ -26,7 +26,6 @@ from agentdb_client.models.claim_context_delivery import ClaimContextDelivery
 from agentdb_client.models.claim_effective_capability import ClaimEffectiveCapability
 from agentdb_client.models.claim_immutable_route import ClaimImmutableRoute
 from agentdb_client.models.claim_input_commitment import ClaimInputCommitment
-from agentdb_client.models.claim_model_spend import ClaimModelSpend
 from agentdb_client.models.claim_release_compatibility import ClaimReleaseCompatibility
 from agentdb_client.models.claim_resume_state import ClaimResumeState
 from agentdb_client.models.claim_work_parents import ClaimWorkParents
@@ -60,9 +59,8 @@ class ClaimResource(BaseModel):
     release: ClaimReleaseCompatibility
     processing: Optional[ProcessingClaim] = None
     run_id: Optional[UUID] = Field(default=None, alias="runId")
-    model_spend: Optional[ClaimModelSpend] = Field(default=None, alias="modelSpend")
     additional_properties: Dict[str, Any] = {}
-    __properties: ClassVar[List[str]] = ["contractVersion", "tenantId", "tenantDerived", "principalId", "effectiveCapabilities", "workItemId", "dispatchId", "attemptId", "generation", "token", "delivery", "leaseExpiresAt", "route", "parentShape", "parents", "input", "context", "resume", "release", "processing", "runId", "modelSpend"]
+    __properties: ClassVar[List[str]] = ["contractVersion", "tenantId", "tenantDerived", "principalId", "effectiveCapabilities", "workItemId", "dispatchId", "attemptId", "generation", "token", "delivery", "leaseExpiresAt", "route", "parentShape", "parents", "input", "context", "resume", "release", "processing", "runId"]
 
     @field_validator('token', mode='before')
     def token_validate_regular_expression(cls, value):
@@ -160,9 +158,6 @@ class ClaimResource(BaseModel):
         # override the default output from pydantic by calling `to_dict()` of processing
         if self.processing:
             _dict['processing'] = self.processing.to_dict()
-        # override the default output from pydantic by calling `to_dict()` of model_spend
-        if self.model_spend:
-            _dict['modelSpend'] = self.model_spend.to_dict()
         # puts key-value pairs in additional_properties in the top level
         if self.additional_properties is not None:
             for _key, _value in self.additional_properties.items():
@@ -201,8 +196,7 @@ class ClaimResource(BaseModel):
             "resume": ClaimResumeState.from_dict(obj["resume"]) if obj.get("resume") is not None else None,
             "release": ClaimReleaseCompatibility.from_dict(obj["release"]) if obj.get("release") is not None else None,
             "processing": ProcessingClaim.from_dict(obj["processing"]) if obj.get("processing") is not None else None,
-            "runId": obj.get("runId"),
-            "modelSpend": ClaimModelSpend.from_dict(obj["modelSpend"]) if obj.get("modelSpend") is not None else None
+            "runId": obj.get("runId")
         })
         # store additional fields in additional_properties
         for _key in obj.keys():
