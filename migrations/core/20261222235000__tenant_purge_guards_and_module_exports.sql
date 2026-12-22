@@ -5,6 +5,8 @@
 -- tenant named by the transaction-local agentdb.tenant_purge setting and in lifecycle 'deleting'.
 -- Sealed Merkle batches are kept, so tombstoned events stay verifiable. The business-rule
 -- version guard of 20261218020000 already calls core.tenant_purge_allows; this file defines it.
+-- The deletion now runs in bounded steps (one transaction per call) and revokes the principals
+-- whose only tenant is the deleted one; see core.cmd_delete_tenant below.
 -- M5: the dead-letter list is tenant scope only and lists the caller's tenant only.
 -- M7: module dispatch calls only an export that is SECURITY DEFINER, owned by agentdb_owner and
 -- has the exact (jsonb, jsonb) signature. Owners, definer rights and grants of the replaced
@@ -77,32 +79,68 @@ BEGIN
   END IF;
   RETURN NEW;
 END; $$;
-CREATE OR REPLACE FUNCTION core.cmd_delete_tenant(p_tenant_id uuid)
+-- Tenant offboarding runs in bounded steps. Each call deletes at most p_batch_rows rows
+-- (default 10000, at most 100000) in its own transaction and returns lifecycle 'deleting'
+-- with complete = false until nothing is left; the caller repeats the call. The first call
+-- moves the suspended tenant to 'deleting' (no request context opens for it from then on) and
+-- revokes the principals whose only tenant this is: status 'revoked', display name replaced,
+-- identities (issuer, subject, public key) deleted. The principal row stays because kept
+-- event tombstones reference it. Artifact bodies live in the object store under
+-- objectPrefix; the final result names that prefix for the store's tenant prefix deletion.
+DROP FUNCTION core.cmd_delete_tenant(uuid);
+CREATE FUNCTION core.cmd_delete_tenant(p_tenant_id uuid, p_batch_rows integer DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
-  v_left regclass[]; v_next regclass[]; v_t regclass; v_n bigint; v_rows bigint := 0;
-  v_events bigint; v_version bigint; v_broken oid[] := '{}'; v_fk record;
+  v_budget bigint := LEAST(GREATEST(coalesce(p_batch_rows, 10000), 1), 100000);
+  v_lifecycle text; v_version bigint; v_all regclass[]; v_left regclass[] := '{}';
+  v_next regclass[]; v_t regclass; v_n bigint; v_rows bigint := 0; v_events bigint := 0;
+  v_people bigint := 0; v_broken oid[] := '{}'; v_fk record; v_has boolean;
 BEGIN
   PERFORM core.require_scope('platform');
   IF NOT EXISTS (SELECT FROM core.principals WHERE principal_id = core.current_principal_id()
       AND kind = 'platform_admin' AND status = 'active') THEN
     PERFORM core.fail_closed('permission_denied', 'platform administrator required');
   END IF;
-  SELECT version INTO v_version FROM core.tenants
-   WHERE tenant_id = p_tenant_id AND lifecycle = 'suspended' FOR UPDATE;
-  IF NOT FOUND THEN
-    PERFORM core.fail_closed(CASE WHEN EXISTS (SELECT FROM core.tenants WHERE tenant_id = p_tenant_id)
-      THEN 'invalid_transition' ELSE 'not_found' END, 'tenant must be suspended');
+  SELECT lifecycle, version INTO v_lifecycle, v_version FROM core.tenants
+   WHERE tenant_id = p_tenant_id FOR UPDATE;
+  IF NOT FOUND THEN PERFORM core.fail_closed('not_found', 'tenant must be suspended'); END IF;
+  IF v_lifecycle NOT IN ('suspended', 'deleting') THEN
+    PERFORM core.fail_closed('invalid_transition', 'tenant must be suspended');
   END IF;
-  UPDATE core.tenants SET lifecycle = 'deleting', version = version + 1, updated_at = clock_timestamp()
-   WHERE tenant_id = p_tenant_id;
+  IF v_lifecycle = 'suspended' THEN
+    WITH member AS (
+      SELECT principal_id, tenant_id FROM core.memberships
+      UNION ALL SELECT principal_id, tenant_id FROM core.agent_group_members
+      UNION ALL SELECT principal_id, tenant_id FROM core.capability_grants
+      UNION ALL SELECT principal_id, tenant_id FROM core.pool_workers),
+    alone AS (
+      SELECT DISTINCT m.principal_id FROM member m JOIN core.principals x ON x.principal_id = m.principal_id
+       WHERE m.tenant_id = p_tenant_id AND x.kind <> 'platform_admin'
+         AND NOT EXISTS (SELECT FROM core.operator_bootstrap b WHERE b.principal_id = m.principal_id)
+         AND NOT EXISTS (SELECT FROM member o JOIN core.tenants t ON t.tenant_id = o.tenant_id
+              WHERE o.principal_id = m.principal_id AND o.tenant_id <> p_tenant_id
+                AND t.lifecycle NOT IN ('deleting', 'deleted'))),
+    gone AS (DELETE FROM core.principal_identities i USING alone a WHERE i.principal_id = a.principal_id)
+    UPDATE core.principals x SET status = 'revoked', display_name = 'deleted principal',
+           version = x.version + 1, updated_at = clock_timestamp()
+      FROM alone a WHERE x.principal_id = a.principal_id;
+    GET DIAGNOSTICS v_people = ROW_COUNT;
+    UPDATE core.tenants SET lifecycle = 'deleting', version = version + 1, updated_at = clock_timestamp()
+     WHERE tenant_id = p_tenant_id;
+    v_version := v_version + 1;
+  END IF;
   PERFORM set_config('agentdb.tenant_purge', p_tenant_id::text, true);
-  SELECT array_agg(c.oid::regclass) INTO v_left
+  SELECT array_agg(c.oid::regclass) INTO v_all
     FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
     JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped
    WHERE n.nspname = 'core' AND c.relkind IN ('r', 'p') AND NOT c.relispartition
      AND c.oid NOT IN ('core.tenants'::regclass, 'core.events'::regclass,
                        'core.event_merkle_batches'::regclass);
+  FOREACH v_t IN ARRAY coalesce(v_all, '{}') LOOP
+    EXECUTE format('SELECT EXISTS (SELECT FROM %s WHERE tenant_id = $1)', v_t) INTO v_has USING p_tenant_id;
+    IF v_has THEN v_left := v_left || v_t; END IF;
+  END LOOP;
+  <<purge>>
   WHILE cardinality(v_left) > 0 LOOP
     SELECT array_agg(t) INTO v_next FROM unnest(v_left) t WHERE NOT EXISTS (
       SELECT FROM pg_catalog.pg_constraint k WHERE k.contype = 'f' AND k.confrelid = t
@@ -125,23 +163,35 @@ BEGIN
       CONTINUE;
     END IF;
     FOREACH v_t IN ARRAY v_next LOOP
-      EXECUTE format('DELETE FROM %s WHERE tenant_id = $1', v_t) USING p_tenant_id;
+      EXECUTE format('DELETE FROM %1$s WHERE (tableoid, ctid) IN (SELECT tableoid, ctid FROM %1$s
+        WHERE tenant_id = $1 LIMIT $2)', v_t) USING p_tenant_id, v_budget - v_rows;
       GET DIAGNOSTICS v_n = ROW_COUNT;
       v_rows := v_rows + v_n;
+      EXIT purge WHEN v_rows >= v_budget;
     END LOOP;
     v_left := ARRAY(SELECT t FROM unnest(v_left) t WHERE t <> ALL (v_next));
   END LOOP;
-  UPDATE core.events SET payload = '{}'::jsonb, config_fingerprint = '{}'::jsonb,
-         source_identity = NULL, request_id = NULL
-   WHERE tenant_id = p_tenant_id AND (payload <> '{}'::jsonb OR config_fingerprint <> '{}'::jsonb
-     OR source_identity IS NOT NULL OR request_id IS NOT NULL);
-  GET DIAGNOSTICS v_events = ROW_COUNT;
+  IF v_rows < v_budget THEN
+    UPDATE core.events SET payload = '{}'::jsonb, config_fingerprint = '{}'::jsonb,
+           source_identity = NULL, request_id = NULL
+     WHERE (tableoid, ctid) IN (SELECT tableoid, ctid FROM core.events WHERE tenant_id = p_tenant_id
+       AND (payload <> '{}'::jsonb OR config_fingerprint <> '{}'::jsonb
+         OR source_identity IS NOT NULL OR request_id IS NOT NULL) LIMIT v_budget - v_rows);
+    GET DIAGNOSTICS v_events = ROW_COUNT;
+  END IF;
+  IF v_rows + v_events >= v_budget THEN
+    PERFORM set_config('agentdb.tenant_purge', '', true);
+    RETURN jsonb_build_object('tenantId', p_tenant_id, 'lifecycle', 'deleting', 'complete', false,
+      'version', v_version, 'deletedRows', v_rows, 'tombstonedEvents', v_events,
+      'revokedPrincipals', v_people);
+  END IF;
   PERFORM set_config('agentdb.tenant_purge', '', true);
   UPDATE core.tenants SET lifecycle = 'deleted', version = version + 1, updated_at = clock_timestamp()
    WHERE tenant_id = p_tenant_id;
   PERFORM core.record_tenant_event(p_tenant_id, 'tenant.deleted', '{}'::jsonb);
-  RETURN jsonb_build_object('tenantId', p_tenant_id, 'lifecycle', 'deleted',
-    'version', v_version + 2, 'deletedRows', v_rows, 'tombstonedEvents', v_events);
+  RETURN jsonb_build_object('tenantId', p_tenant_id, 'lifecycle', 'deleted', 'complete', true,
+    'version', v_version + 1, 'deletedRows', v_rows, 'tombstonedEvents', v_events,
+    'revokedPrincipals', v_people, 'objectPrefix', 't/' || p_tenant_id::text || '/');
 END $$;
 CREATE OR REPLACE FUNCTION core.cmd_list_dead_queue_items(p_definition uuid DEFAULT NULL, p_limit integer DEFAULT NULL,
   p_after text DEFAULT NULL)
@@ -240,10 +290,10 @@ BEGIN
 END $$;
 DO $own$ DECLARE f regprocedure; BEGIN FOREACH f IN ARRAY ARRAY[
   'core.reject_immutable_mutation()', 'core.guard_message_binding_retention()',
-  'core.guard_events_append_only()', 'core.cmd_delete_tenant(uuid)',
+  'core.guard_events_append_only()', 'core.cmd_delete_tenant(uuid,integer)',
   'core.cmd_list_dead_queue_items(uuid,integer,text)',
   'core.module_dispatch(jsonb,text,bytea)']::regprocedure[] LOOP
   EXECUTE format('ALTER FUNCTION %s OWNER TO agentdb_owner', f);
   EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f); END LOOP; END $own$;
-GRANT EXECUTE ON FUNCTION core.cmd_delete_tenant(uuid), core.cmd_list_dead_queue_items(uuid,integer,text),
+GRANT EXECUTE ON FUNCTION core.cmd_delete_tenant(uuid,integer), core.cmd_list_dead_queue_items(uuid,integer,text),
   core.module_dispatch(jsonb,text,bytea) TO agentdb_api;
