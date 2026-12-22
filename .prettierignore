@@ -2,8 +2,6 @@ pnpm-lock.yaml
 dist
 node_modules
 coverage
-# Python virtual environment the staging check creates for the canonical client tests.
-.venv-canonical
 .verification
 .factory
 .factory-spaces
