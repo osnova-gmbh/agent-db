@@ -682,7 +682,7 @@ describe('worker claim, park and delivery on core.queue', () => {
         expect(doneLeft).toBeLessThan(doneBefore);
         // A discarded dead row is removed by the next sweep once past the window.
         await owner(
-          `UPDATE core.queue SET dead_reason='discarded' WHERE tenant_id=$1 AND item_id=$2`,
+          `UPDATE core.queue SET discarded_at=clock_timestamp()-interval '8 days' WHERE tenant_id=$1 AND item_id=$2`,
           [tenantA, fatal],
         );
         expect(await sweep('sweep_queue_retention', ['7 days', 1000])).toBe(1);
