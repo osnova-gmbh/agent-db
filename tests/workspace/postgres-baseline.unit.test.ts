@@ -88,10 +88,11 @@ it('keeps every PostgreSQL file runnable and migration/lifecycle proofs cold', a
   const cold = files.filter((file) => !reused.has(file));
   expect(REUSABLE_POSTGRES_FILES).toHaveLength(0);
   expect(reused.size).toBe(1);
-  expect(files).toHaveLength(22);
-  expect(cold).toHaveLength(21);
+  expect(files).toHaveLength(23);
+  expect(cold).toHaveLength(22);
   expect([...reused].every((file) => files.includes(file))).toBe(true);
   for (const proof of [
+    'bootstrap-operator',
     'business-rules',
     'compose-foundation',
     'governance-hooks',
