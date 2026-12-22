@@ -1,11 +1,8 @@
 import type { Pool, PoolClient } from 'pg';
 import type { ApiTransactionalQueuePort } from '@agentdb/application';
 import { describe, expect, it, vi } from 'vitest';
-import { createCoordinatorActionQueue } from '../../packages/database/src/action-queue.ts';
 import { createAttemptCredentialVerifier } from '../../packages/database/src/attempt-credential.ts';
 import { createCoordinatorCommandPort } from '../../packages/database/src/commands/coordinator.ts';
-import { cutoverTransaction } from '../../packages/database/src/commands/cutover/context.ts';
-import { createQueueCutover } from '../../packages/database/src/commands/cutover/index.ts';
 import {
   hasUnknownQueryOutcome,
   rollbackForReuse,
@@ -16,7 +13,6 @@ import {
 } from '../../packages/database/src/principal-directory.ts';
 import { withQueueTransaction } from '../../packages/database/src/queue-delivery/transaction.ts';
 import { CommandError } from '../../packages/database/src/sql.ts';
-import { createCoordinatorTimerQueue } from '../../packages/database/src/timer-queue.ts';
 import { createApiRequestUnitOfWork } from '../../packages/database/src/unit-of-work.ts';
 
 const identity = {
@@ -40,11 +36,6 @@ const transactions: Boundary[] = [
     pipelinedQueries: 2,
   },
   {
-    name: 'action queue',
-    run: (pool) => createCoordinatorActionQueue(pool, queue).claim('dispatch'),
-  },
-  { name: 'timer queue', run: (pool) => createCoordinatorTimerQueue(pool, queue).releaseDue() },
-  {
     name: 'coordinator producer',
     run: (pool) =>
       createCoordinatorCommandPort(pool, { queue }).execute({
@@ -52,8 +43,6 @@ const transactions: Boundary[] = [
         input: { limit: 1 },
       }),
   },
-  { name: 'cutover step', run: (pool) => cutoverTransaction(pool, queue, async () => 1) },
-  { name: 'cutover enable', run: (pool) => createQueueCutover(pool, queue).enable() },
 ];
 const reads: Boundary[] = [
   {
@@ -81,7 +70,6 @@ const reads: Boundary[] = [
     name: 'combined principal lookup',
     run: (pool) => lookupPrincipalMemberships(pool, 'test', 'test'),
   },
-  { name: 'cutover inventory', run: (pool) => createQueueCutover(pool, queue).inventory() },
 ];
 
 function failingConnection(error: Error, rollbackError?: Error) {

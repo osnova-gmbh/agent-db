@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -48,8 +48,14 @@ describe('client release coordination', () => {
 
   it('registers baseline timestamped migrations matching schema readiness', () => {
     const manifest = JSON.parse(readFileSync(join(repoRoot, 'docs/release-manifest.json'), 'utf8'));
-    expect(manifest.core.minRequiredVersion).toBe('20261223001500');
-    expect(manifest.core.migrations).toHaveLength(34);
+    expect(manifest.core.minRequiredVersion).toBe(manifest.core.migrations.at(-1).slice(0, 14));
+    // The manifest lists exactly the corpus on disk, in timestamp order.
+    expect(manifest.core.migrations).toEqual(
+      readdirSync(join(repoRoot, 'migrations/core'))
+        .filter((name) => name.endsWith('.sql'))
+        .map((name) => name.slice(0, -'.sql'.length))
+        .sort(),
+    );
     expect(manifest.core.migrations.at(-1)).toBe(manifest.components.schema);
     for (const identity of manifest.core.migrations as string[]) {
       const sql = readFileSync(join(repoRoot, `migrations/core/${identity}.sql`), 'utf8');

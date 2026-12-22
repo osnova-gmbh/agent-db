@@ -112,7 +112,7 @@ it('keeps every PostgreSQL file runnable and migration/lifecycle proofs cold', a
     'queue-boundary',
     'queue-dispatch-plumbing',
     'queue-install',
-    'recovery-freeze-backup',
+    'backup-restore',
     'module-control',
     'roles-provision',
     'routes-wave1',
