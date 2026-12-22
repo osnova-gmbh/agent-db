@@ -13,7 +13,6 @@ import { freeResourcePort } from './resource-abi-fixture.helpers.ts';
  *    (a step result of an earlier, crashed execution and loop evidence);
  *  - another case, task or tenant, a stale generation, an expired lease, another run's artifact,
  *    another tenant's artifact and an unreferenced artifact all fail closed;
- *  - a decision without a hook receipt takes its gating rule's review obligations;
  *  - a claim carries the agent's live core grants (scope {}), and nothing else.
  */
 type Body = Record<string, unknown>;
@@ -258,39 +257,7 @@ it('lets a worker open its own human wait and a continuation read its run eviden
       200,
     );
 
-    // ---- The decision on the wait takes the review obligation of its gating rule. ----
-    const reviewer = String(
-      (
-        await created(
-          stack.post(
-            '/v1/admin/principals/resolve',
-            {
-              issuer: 'https://idp.example',
-              subject: 'a2-approver',
-              kind: 'user',
-              displayName: 'Approver',
-            },
-            platformHeaders(randomUUID()),
-          ),
-          200,
-        )
-      )['principalId'],
-    );
-    await created(
-      stack.post(
-        '/v1/admin/memberships',
-        { tenantId: tenantA, principalId: reviewer, role: 'member' },
-        platformHeaders(randomUUID()),
-      ),
-    );
-    const obligations = { review: { eligible: { principals: [reviewer] } } };
-    await stack.ownerQuery(
-      `INSERT INTO core.governance_rules (tenant_id, rule_id, scope_level, hook_points, effect,
-         rationale, obligations)
-       VALUES ($1::uuid, 'worker.approval', 'tenant', ARRAY['post-agent'], 'require_decision',
-         'A named approver decides.', $2::jsonb)`,
-      [tenantA, JSON.stringify(obligations)],
-    );
+    // ---- The worker records the decision on its wait. ----
     const decided = await created(
       as(second, '/v1/governance/decisions', {
         requestId: 'approval-1',
@@ -302,10 +269,10 @@ it('lets a worker open its own human wait and a continuation read its run eviden
     );
     const decisionId = String(decided['decisionId']);
     const stored = await stack.ownerQuery(
-      'SELECT obligations, wait_id::text AS wait FROM core.governance_decisions WHERE decision_id = $1',
+      'SELECT wait_id::text AS wait FROM core.governance_decisions WHERE decision_id = $1',
       [decisionId],
     );
-    expect(stored.rows).toEqual([{ obligations, wait: waitId }]);
+    expect(stored.rows).toEqual([{ wait: waitId }]);
 
     // ---- The worker checkpoints its evidence and parks waiting. ----
     const checkpoint = await created(
@@ -343,19 +310,10 @@ it('lets a worker open its own human wait and a continuation read its run eviden
     );
     expect(parked).toMatchObject({ checkpointId, waiting: true });
 
-    // ---- Only the rule's approver resolves; then the task resumes. ----
+    // ---- The client resolves the decision, which satisfies the wait; the task resumes. ----
     const resolution = { answer: 'approve', note: 'checked' };
-    const byAda = await ada('/v1/governance/decisions', {
-      decisionId,
-      humanResolution: resolution,
-    });
-    expect(byAda.status, JSON.stringify(byAda.body)).toBe(403);
     const resolved = await created(
-      stack.post(
-        '/v1/governance/decisions',
-        { decisionId, humanResolution: resolution },
-        stack.approver(randomUUID()),
-      ),
+      ada('/v1/governance/decisions', { decisionId, humanResolution: resolution }),
       200,
     );
     expect(resolved).toMatchObject({ status: 'resolved', waitSatisfied: true });

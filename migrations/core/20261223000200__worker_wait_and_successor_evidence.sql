@@ -5,11 +5,8 @@
 --    time waits, and the row carries run, work item and attempt for the park and the release.
 -- 2. A continuation reads a finalized artifact of its run, written by any item or execution,
 --    that its resume checkpoint's runtime state references (the failed-predecessor rule).
--- 3. effectiveCapabilities adds the installation principal's live grants of scope {}: sorted by
---    name and scope, distinct, at most 128 entries and 32,768 bytes or the claim fails. A replay
---    recomputes the set and fails when it changed, as for module grants.
--- 4. A decision recorded without a hook receipt takes the obligations of its active, unexpired
---    gating rule (the tenant's, else the system's), so the resolver checks of that rule apply.
+-- 3. A claim adds the installation principal's live grants of scope {} (sorted, distinct, at most
+--    128 entries and 32,768 bytes, else it fails); a replay fails when they changed, as for modules.
 SET LOCAL check_function_bodies = off;
 CREATE FUNCTION core.cmd_create_attempt_wait(p_attempt uuid, p_id uuid, p_case uuid, p_task uuid,
   p_kind text, p_due timestamptz, p_mandatory boolean, k text, h bytea)
@@ -88,14 +85,7 @@ DO $$ DECLARE p text[]; d text; BEGIN
     ['core.queue_replay_claim(text,bytea)', $a$'effectiveCapabilities' IS DISTINCT FROM ($a$,
      $b$'effectiveCapabilities' IS DISTINCT FROM core.claim_capabilities(replay.tenant_id,
       (replay.response->>'principalId')::uuid, ($b$],
-    ['core.queue_replay_claim(text,bytea)', 'WHERE allowed) THEN', 'WHERE allowed)) THEN'],
-    ['core.record_governance_decision_body(jsonb)', 'subject_id, actor_id) VALUES (',
-     'subject_id, actor_id, obligations) VALUES ('],
-    ['core.record_governance_decision_body(jsonb)', 'v_subject, v_principal', $b$v_subject, v_principal,
-      COALESCE((SELECT r.obligations FROM core.governance_rules r WHERE r.rule_id = v_rule
-        AND (r.tenant_id = v_tenant OR r.tenant_id IS NULL) AND r.status = 'active'
-        AND r.effect IN ('require_review', 'require_decision') AND (r.expires_at IS NULL
-          OR r.expires_at > clock_timestamp()) ORDER BY r.tenant_id NULLS LAST LIMIT 1), '{}')$b$]] LOOP
+    ['core.queue_replay_claim(text,bytea)', 'WHERE allowed) THEN', 'WHERE allowed)) THEN']] LOOP
     d := pg_get_functiondef(p[1]::regprocedure);
     IF array_length(string_to_array(d, p[2]), 1) <> 2 THEN RAISE EXCEPTION 'anchor % in %', p[2], p[1]; END IF;
     EXECUTE replace(d, p[2], p[3]);
