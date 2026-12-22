@@ -59,23 +59,18 @@ export async function startActionArtifactStack(options: {
     },
   });
   const originalStop = stack.stop;
-  // Real platform-issued permissions for the two separate policy actors.
+  // v2 action authority: the agent installation's principal may prepare worker actions
+  // (action.execute bound to the installation's policy module, as the worker action route
+  // checks), and the separate approver releases them through its action.approve grant
+  // (query-wait stack) and the four-plane release check of the 000600 approval trigger.
   // Neither credential receives tenant-wide worker or policy administration.
   if (options.historicalMigrationCeiling === undefined)
-    for (const [principalId, capability] of [
-      [stack.ids.agent, 'action.execute'],
-      [stack.ids.approver, 'universal.policy.target'],
-    ]) {
-      const grant = await stack.post(
-        `/v1/admin/tenants/${stack.ids.tenantA}/capability-grants`,
-        { principalId, capability, scope: { moduleKey: 'cogit.universal-policy' } },
-        platformHeaders(randomUUID()),
-      );
-      if (grant.status !== 201) {
-        await originalStop();
-        throw new Error('Action authority provisioning failed ' + JSON.stringify(grant.body));
-      }
-    }
+    await stack.ownerQuery(
+      `INSERT INTO core.capability_grants (tenant_id, grant_id, principal_id, capability, scope)
+       VALUES ($1::uuid, gen_random_uuid(), $2::uuid, 'action.execute',
+               '{"moduleKey":"cogit.universal-policy"}'::jsonb)`,
+      [stack.ids.tenantA, stack.ids.agent],
+    );
   await stack.ownerQuery(
     `INSERT INTO core.capability_grants (tenant_id, grant_id, principal_id, capability, scope)
      VALUES ($1::uuid, gen_random_uuid(), $2::uuid, 'action.execute', '{}'::jsonb)`,
