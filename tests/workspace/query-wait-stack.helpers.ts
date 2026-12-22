@@ -331,8 +331,7 @@ export async function startQueryWaitStack(options: {
                 JOIN core.principals a ON a.principal_id=w.principal_id
                 WHERE w.principal_id=$1 AND w.status='active' AND w.revoked_at IS NULL
                   AND a.status='active' AND p.lifecycle='active' AND t.lifecycle='active'
-                  AND EXISTS (SELECT FROM core.agent_deployments d
-                    WHERE d.tenant_id=w.tenant_id AND d.pool_id=w.pool_id AND d.lifecycle='active')`,
+                  AND core.pool_accepts_worker(w.tenant_id,w.pool_id)`,
               [verified.workerPrincipalId],
             );
             if (enrollment.rows.length !== 1)
@@ -645,7 +644,12 @@ export async function startQueryWaitStack(options: {
             await transactionalQueue.ensureQueue(target.queueName);
             const jobId = await transactionalQueue.send(
               target.queueName,
-              { dispatchId, businessKey: target.businessKey },
+              {
+                dispatchId,
+                // As admission.ts: a bare dispatch id is the work business key.
+                businessKey:
+                  target.businessKey === dispatchId ? `work:${dispatchId}` : target.businessKey,
+              },
               { retryLimit: target.retryLimit, retryDelay: target.retryDelay },
               db,
             );
