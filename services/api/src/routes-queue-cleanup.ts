@@ -7,7 +7,7 @@ type Query = (name: string, input: Record<string, unknown>) => Result;
 
 const ID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const QUEUE_PARAMS = new Set(['definition_id', 'limit', 'after']);
-const OUTBOX_PARAMS = new Set(['limit', 'after']);
+const OUTBOX_PARAMS = new Set(['limit']);
 const STATS_PARAMS = new Set(['definition_id']);
 
 function requireTenantScope(identity: RequestIdentity): void {
@@ -89,10 +89,14 @@ export async function dispatchQueueCleanupHttp(
       200,
     );
   }
-  const message = new RegExp(`^/v1/outbox/dead/(${ID})/redrive$`).exec(path);
-  if (message) {
+  const delivery = new RegExp(`^/v1/outbox/dead/(${ID})/(redrive|discard)$`).exec(path);
+  if (delivery) {
     requireTenantScope(identity);
-    return command('outbox.dead.redrive', { messageId: message[1], ...reasonBody(body) }, 200);
+    return command(
+      delivery[2] === 'redrive' ? 'outbox.dead.redrive' : 'outbox.dead.discard',
+      { deliveryId: delivery[1], ...reasonBody(body) },
+      200,
+    );
   }
   return undefined;
 }

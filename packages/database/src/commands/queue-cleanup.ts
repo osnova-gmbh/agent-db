@@ -65,10 +65,50 @@ async function single(client: SqlClient, sql: string, params: unknown[]): Promis
   return row?.result ?? {};
 }
 
+/** Per (tenant, definition, state): row count and age of the oldest ready row (S3 view). */
+async function queueStats(client: SqlClient, definitionId: string | null): Promise<unknown> {
+  const result = await client.query(
+    `SELECT tenant_id AS "tenantId", definition_id AS "definitionId", state,
+            item_count::text AS "itemCount", oldest_ready_age_seconds AS "oldestReadyAgeSeconds"
+       FROM core.queue_stats
+      WHERE tenant_id = core.current_tenant_id()
+        AND ($1::uuid IS NULL OR definition_id = $1::uuid)
+      ORDER BY definition_id, state`,
+    [definitionId],
+  );
+  return { items: result.rows };
+}
+
+async function outboxDead(client: SqlClient, limit: number | null): Promise<unknown> {
+  const result = await client.query(
+    `SELECT delivery_id AS "deliveryId", principal_id AS "principalId",
+            recipient_id AS "recipientId", message_id AS "messageId",
+            attempt_count AS "attemptCount", dead_reason AS "deadReason", dead_at AS "deadAt"
+       FROM core.outbox_list_dead(core.current_tenant_id(), $1::integer)`,
+    [limit ?? 100],
+  );
+  return { items: result.rows };
+}
+
+async function outboxTransition(
+  client: SqlClient,
+  fn: 'outbox_redrive' | 'outbox_discard',
+  input: Record<string, unknown>,
+  outcome: 'redriven' | 'discarded',
+): Promise<unknown> {
+  const deliveryId = uuid(input, 'deliveryId');
+  await client.query(`SELECT core.${fn}(core.current_tenant_id(), $1::uuid, $2)`, [
+    deliveryId,
+    reason(input),
+  ]);
+  return { deliveryId, outcome };
+}
+
 export const QUEUE_CLEANUP_COMMANDS: ReadonlySet<string> = new Set([
   'queue.dead.redrive',
   'queue.dead.discard',
   'outbox.dead.redrive',
+  'outbox.dead.discard',
 ]);
 
 export function dispatchQueueCleanupCommand(
@@ -104,12 +144,10 @@ function runCommand(
         idempotencyKey,
         hash,
       ]);
+    case 'outbox.dead.redrive':
+      return outboxTransition(client, 'outbox_redrive', input, 'redriven');
     default:
-      return single(
-        client,
-        'SELECT core.cmd_redrive_outbound_message($1::uuid, $2, $3, $4) AS result',
-        [uuid(input, 'messageId'), reason(input), idempotencyKey, hash],
-      );
+      return outboxTransition(client, 'outbox_discard', input, 'discarded');
   }
 }
 
@@ -142,18 +180,14 @@ function runQuery(
         [optionalUuid(input, 'definitionId'), optionalLimit(input), optionalAfter(input)],
       );
     case 'queue.stats':
-      return single(client, 'SELECT core.get_queue_stats($1::uuid) AS result', [
-        optionalUuid(input, 'definitionId'),
-      ]);
+      return queueStats(client, optionalUuid(input, 'definitionId'));
     case 'outbox.dead.list':
-      return single(
-        client,
-        'SELECT core.cmd_list_dead_outbound_messages($1::integer, $2) AS result',
-        [optionalLimit(input), optionalAfter(input)],
-      );
-    default:
-      return single(client, 'SELECT core.get_governance_coverage($1) AS result', [
-        optionalEnforcementPoint(input),
+      return outboxDead(client, optionalLimit(input));
+    default: {
+      const point = optionalEnforcementPoint(input);
+      return single(client, 'SELECT core.get_governance_coverage($1::jsonb) AS result', [
+        JSON.stringify(point === null ? {} : { enforcementPoint: point }),
       ]);
+    }
   }
 }

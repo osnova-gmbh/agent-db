@@ -104,6 +104,7 @@ describe('v2 edge catalog', () => {
     expect(resolveHttpAuthClass('POST', `/v1/queue/dead/${ITEM}/discard`)).toBe('client');
     expect(resolveHttpAuthClass('GET', '/v1/outbox/dead')).toBe('client');
     expect(resolveHttpAuthClass('POST', `/v1/outbox/dead/${ITEM}/redrive`)).toBe('client');
+    expect(resolveHttpAuthClass('POST', `/v1/outbox/dead/${ITEM}/discard`)).toBe('client');
     expect(resolveHttpAuthClass('POST', '/v1/queue/dead/not-a-uuid/redrive')).toBeUndefined();
   });
 
@@ -149,6 +150,14 @@ describe('queue and outbox cleanup routes', () => {
       h.command,
       h.query,
     );
+    await dispatchQueueCleanupHttp(
+      'POST',
+      `/v1/outbox/dead/${ITEM}/discard`,
+      { reason: 'peer gone' },
+      tenant,
+      h.command,
+      h.query,
+    );
     expect(h.calls).toEqual([
       { kind: 'query', name: 'queue.dead.list', input: { definitionId: DEFINITION, limit: 25 } },
       { kind: 'query', name: 'queue.stats', input: {} },
@@ -162,7 +171,12 @@ describe('queue and outbox cleanup routes', () => {
       {
         kind: 'command',
         name: 'outbox.dead.redrive',
-        input: { messageId: ITEM, reason: 'peer back' },
+        input: { deliveryId: ITEM, reason: 'peer back' },
+      },
+      {
+        kind: 'command',
+        name: 'outbox.dead.discard',
+        input: { deliveryId: ITEM, reason: 'peer gone' },
       },
     ]);
   });
@@ -222,8 +236,15 @@ describe('queue and outbox cleanup routes', () => {
     await dispatchQueueCleanupCommand(
       client,
       'outbox.dead.redrive',
-      { messageId: ITEM, reason: 'r' },
+      { deliveryId: ITEM, reason: 'r' },
       'k3',
+      hash,
+    );
+    await dispatchQueueCleanupCommand(
+      client,
+      'outbox.dead.discard',
+      { deliveryId: ITEM, reason: 'r' },
+      'k4',
       hash,
     );
     await dispatchQueueCleanupQuery(client, 'queue.dead.list', { definitionId: DEFINITION });
@@ -232,18 +253,25 @@ describe('queue and outbox cleanup routes', () => {
     await dispatchQueueCleanupQuery(client, 'governance.coverage', {
       enforcementPoint: 'action.mail.send',
     });
-    expect(statements.map((s) => /core\.([a-z_]+)\(/.exec(s.sql)?.[1])).toEqual([
+    expect(statements.map((s) => /core\.(?!current_tenant_id)([a-z_]+)/.exec(s.sql)?.[1])).toEqual([
       'cmd_redrive_queue_item',
       'cmd_discard_queue_item',
-      'cmd_redrive_outbound_message',
+      'outbox_redrive',
+      'outbox_discard',
       'cmd_list_dead_queue_items',
-      'get_queue_stats',
-      'cmd_list_dead_outbound_messages',
+      'queue_stats',
+      'outbox_list_dead',
       'get_governance_coverage',
     ]);
     expect(statements[0]!.params).toEqual([ITEM, 'r', 'k1', hash]);
-    expect(statements[3]!.params).toEqual([DEFINITION, null, null]);
-    expect(statements[6]!.params).toEqual(['action.mail.send']);
+    expect(statements[2]!.params).toEqual([ITEM, 'r']);
+    expect(statements[2]!.sql).toContain('core.current_tenant_id()');
+    expect(statements[4]!.params).toEqual([DEFINITION, null, null]);
+    expect(statements[5]!.params).toEqual([null]);
+    expect(statements[6]!.params).toEqual([10]);
+    expect(statements[7]!.params).toEqual([
+      JSON.stringify({ enforcementPoint: 'action.mail.send' }),
+    ]);
     expect(statements.every((s) => !/queue_name|work_items|processing_items/.test(s.sql))).toBe(
       true,
     );

@@ -29,7 +29,7 @@ function patternFor(path: string): RegExp {
     .replace(/\{sourceId\}/g, UUID)
     .replace(/\{jobId\}/g, UUID)
     .replace(/\{objectId\}/g, UUID)
-    .replace(/\{(?:itemId|messageId|invoiceId)\}/g, UUID)
+    .replace(/\{(?:itemId|deliveryId|invoiceId)\}/g, UUID)
     .replace(/\{provider\}/g, PROVIDER);
   const keys = escaped.replace(
     /\{(?:moduleKey|resourceKey|commandKey|queryKey|actionKey)\}/g,
@@ -123,10 +123,19 @@ export const V2_HTTP_OPERATIONS: readonly HttpOperation[] = [
   },
   {
     method: 'POST',
-    path: '/v1/outbox/dead/{messageId}/redrive',
-    operationId: 'redriveDeadOutboundMessage',
+    path: '/v1/outbox/dead/{deliveryId}/redrive',
+    operationId: 'redriveDeadOutboundDelivery',
     request: 'QueueCleanupRequest',
-    response: 'OutboundMessageResource',
+    response: 'OutboundDeliveryTransition',
+    status: 200,
+    auth: 'client',
+  },
+  {
+    method: 'POST',
+    path: '/v1/outbox/dead/{deliveryId}/discard',
+    operationId: 'discardDeadOutboundDelivery',
+    request: 'QueueCleanupRequest',
+    response: 'OutboundDeliveryTransition',
     status: 200,
     auth: 'client',
   },
