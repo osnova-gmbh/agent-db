@@ -100,7 +100,9 @@ const heavyTest = /\.(postgres|object-store|stack|runtime|cross-repo)\.test\.ts$
 const light = process.argv.includes('--light') || process.env.STAGING_LIGHT === '1';
 
 async function main() {
-  const base = process.argv.slice(2).find((a) => !a.startsWith('--')) ?? git('merge-base', 'origin/staging', 'HEAD');
+  const base =
+    process.argv.slice(2).find((a) => !a.startsWith('--')) ??
+    git('merge-base', 'origin/staging', 'HEAD');
   if (!/^[\da-f]{40}$/.test(base)) throw new Error('Expected the immutable staging base SHA.');
   const paths = git('diff', '--no-renames', '--name-only', '-z', base, 'HEAD')
     .split('\0')
