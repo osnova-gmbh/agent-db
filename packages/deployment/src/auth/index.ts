@@ -17,11 +17,15 @@ export {
 } from './oidc-request-auth.js';
 export {
   createProviderCallbackVerifier,
-  defaultProviderIdResolver,
+  parseProviderCallbackSecrets,
+  providerCallbackSigningInput,
+  providerIdFromCallbackPath,
+  signProviderCallback,
+  PROVIDER_CALLBACK_MAC_VERSION,
   type ProviderCallbackVerifierOptions,
 } from './provider-callback.js';
 export { buildAuthReadinessSnapshot, type AuthReadinessSnapshot } from './readiness.js';
-export { assertPlatformAdminBinding, resolveRequestScope } from './scope.js';
+export { assertPlatformAdminBinding, isPlatformScopeRoute, resolveRequestScope } from './scope.js';
 export {
   createTestRequestAuthenticator,
   isTestOnlyRequestAuthenticator,
@@ -44,7 +48,13 @@ export type {
   WorkerAuthRuntimeConfig,
 } from './types.js';
 export { createPoolWorkerCredentialVerifier } from './worker-credential.js';
-export { JwksCache, createHttpJwksFetcher, type JwksCacheOptions } from './jwks-cache.js';
+export {
+  JwksCache,
+  createHttpJwksFetcher,
+  jwksTlsOptions,
+  type HttpJwksFetcherOptions,
+  type JwksCacheOptions,
+} from './jwks-cache.js';
 export {
   assertJwtPolicy,
   assertJwtTimeClaims,

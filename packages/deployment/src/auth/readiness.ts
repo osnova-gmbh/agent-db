@@ -38,7 +38,7 @@ export function buildAuthReadinessSnapshot(input: {
       configured: input.workerConfigured,
     },
     providerCallback: {
-      configured: input.providerCallback.signingSecret.length > 0,
+      configured: input.providerCallback.providerSecrets.size > 0,
       replayWindowSeconds: input.providerCallback.replayWindowSeconds,
     },
   };
