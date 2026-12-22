@@ -87,9 +87,7 @@ describe('staging and batch promotion checks', () => {
       /focused regression/,
     );
     // Calls are read from TypeScript sources only, never from tests or scripts.
-    expect(selection(['tests/workspace/queue-delivery.unit.test.ts'], [])).not.toContain(
-      inventory,
-    );
+    expect(selection(['tests/workspace/queue-delivery.unit.test.ts'], [])).not.toContain(inventory);
     expect(selection(['README.md'], [])).toEqual([]);
   });
 
