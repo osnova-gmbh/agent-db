@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url';
 export const GATES = [
   'intent-before-dispatch',
   'unregistered-provider',
-  'recovery-freeze',
   'duplicate-dispatch-convergence',
 ];
 
@@ -43,13 +42,6 @@ async function main() {
         if (code !== 0) throw new Error(output || 'gate f vitest failed');
         if (!output.includes('unregistered provider fails closed')) {
           throw new Error('missing unregistered-provider proof');
-        }
-      }),
-    'recovery-freeze': () =>
-      runVitest('tests/workspace/coordinator-safety.postgres.test.ts').then(({ code, output }) => {
-        if (code !== 0) throw new Error(output || 'gate f vitest failed');
-        if (!output.includes('recovery freeze prevents coordinator dispatch')) {
-          throw new Error('missing recovery-freeze proof');
         }
       }),
     'duplicate-dispatch-convergence': () =>

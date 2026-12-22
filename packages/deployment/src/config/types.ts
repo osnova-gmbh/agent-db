@@ -1,7 +1,5 @@
 export type DeploymentMode = 'production' | 'test';
 
-export type RecoveryMode = 'active' | 'freeze';
-
 export type TelemetryExporterKind = 'none' | 'otlp' | 'prometheus';
 
 export type DeploymentConfigScope = 'all' | 'api' | 'coordinator' | 'migrate' | 'verify';
@@ -103,7 +101,6 @@ export interface AgentDbDeploymentConfig {
   /** S3-compatible settings; required and used only when `artifactStore.backend` is s3. */
   readonly objectStore: ObjectStoreConfig;
   readonly telemetry: TelemetryConfig;
-  readonly recoveryMode: RecoveryMode;
 }
 
 export interface ConfigValidationIssue {

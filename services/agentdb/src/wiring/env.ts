@@ -24,7 +24,6 @@ function applyCommonRuntimeEnv(merged: NodeJS.ProcessEnv, config: AgentDbDeploym
   merged['AGENTDB_API_PROBE_PORT'] = String(config.api.probePort);
   merged['AGENTDB_COORDINATOR_PRODUCT_PORT'] = String(config.coordinator.productPort);
   merged['AGENTDB_COORDINATOR_PROBE_PORT'] = String(config.coordinator.probePort);
-  merged['AGENTDB_RECOVERY_MODE'] = config.recoveryMode;
   merged['AGENTDB_OIDC_ISSUER'] = config.oidc.issuer;
   merged['AGENTDB_OIDC_AUDIENCE'] = config.oidc.audiences.join(',');
   merged['AGENTDB_OIDC_ALGORITHMS'] = config.oidc.algorithms.join(',');

@@ -143,20 +143,18 @@ function safeJson(text) {
   }
 }
 
-async function waitReady(label, purpose, port, { frozen } = {}) {
+async function waitReady(label, purpose, port) {
   let last = 'no response';
   for (let attempt = 0; attempt < 60; attempt += 1) {
     const res = probeInside(purpose, port);
     last = res.text;
-    if (res.status === 200 && (frozen === undefined || res.json?.dispatchFrozen === frozen)) {
+    if (res.status === 200) {
       log(`ready ${label}: ${last}`);
       return res.json;
     }
     await new Promise((r) => setTimeout(r, 2000));
   }
-  fail(
-    `${label} /ready did not become ready${frozen === undefined ? '' : ` frozen=${frozen}`}: ${last}`,
-  );
+  fail(`${label} /ready did not become ready: ${last}`);
 }
 
 // Tables whose rows are compared by count and by content checksum across every step.
@@ -200,7 +198,6 @@ async function snapshot(label) {
     )
       .split(',')
       .filter(Boolean),
-    recoveryMode: psql(`SELECT mode FROM core.recovery_state WHERE state_key = 'singleton'`),
     artifactBytes: null,
     capabilityGrantsViaApi: null,
   };
@@ -235,7 +232,7 @@ async function snapshot(label) {
   for (const [table, v] of Object.entries(snap.tables)) {
     log(`  core.${table}: ${v.present ? `${v.count} rows md5=${v.checksum}` : 'table absent'}`);
   }
-  log(`  migrations in ledger: ${snap.ledger.length}; recovery mode: ${snap.recoveryMode}`);
+  log(`  migrations in ledger: ${snap.ledger.length}`);
   if (snap.artifactBytes) {
     log(
       `  artifact bytes via API: status ${snap.artifactBytes.status} sha256=${snap.artifactBytes.sha256}`,
@@ -437,15 +434,6 @@ function probeFunction() {
   if (flag('require')) fail(message);
 }
 
-function freeze() {
-  psql(
-    `UPDATE core.recovery_state SET mode = 'freeze', reason = 'operator lifecycle backup', updated_at = clock_timestamp() WHERE state_key = 'singleton'`,
-  );
-  log(
-    `recovery mode: ${psql(`SELECT mode FROM core.recovery_state WHERE state_key = 'singleton'`)}`,
-  );
-}
-
 function backupPaths() {
   const composeDir = join(stackRepo, 'infra', 'compose');
   return {
@@ -570,33 +558,6 @@ function functionInstalled(name) {
   );
 }
 
-// The documented unfreeze is POST /v1/admin/recovery/unfreeze (core.cmd_recovery_unfreeze). When the
-// database lacks that function the operator-level fallback used by the repository's own restore
-// test is applied and reported; --require turns the missing function into a failure.
-async function unfreeze() {
-  if (!functionInstalled('core.cmd_recovery_unfreeze')) {
-    const message =
-      'core.cmd_recovery_unfreeze is NOT installed: the documented unfreeze route cannot work; applying the SQL fallback from the restore test';
-    process.stdout.write(`::warning title=recovery unfreeze function missing::${message}\n`);
-    log(`MISSING ${message}`);
-    if (flag('require')) fail(message);
-    psql(
-      `UPDATE core.recovery_state SET mode = 'active', reason = 'operator lifecycle restore verified', updated_at = clock_timestamp() WHERE state_key = 'singleton'`,
-    );
-    log(
-      `recovery mode: ${psql(`SELECT mode FROM core.recovery_state WHERE state_key = 'singleton'`)}`,
-    );
-    return;
-  }
-  const res = await http('POST', '/v1/admin/recovery/unfreeze', {
-    token: 'platform-admin',
-    key: `unfreeze-${randomUUID()}`,
-    body: {},
-  });
-  log(`unfreeze: ${res.status} ${res.buffer.toString('utf8')}`);
-  if (res.status !== 200) fail('recovery unfreeze was refused');
-}
-
 async function main() {
   switch (command) {
     case 'seed':
@@ -607,15 +568,8 @@ async function main() {
       return grant();
     case 'probe-function':
       return probeFunction();
-    case 'freeze':
-      return freeze();
     case 'ready':
-      await waitReady(
-        'api',
-        'standalone-api',
-        8081,
-        flag('frozen') ? { frozen: true } : flag('active') ? { frozen: false } : {},
-      );
+      await waitReady('api', 'standalone-api', 8081);
       await waitReady('coordinator', 'standalone-coordinator', 8083);
       {
         // The product port also serves /ready and is reachable from the host.
@@ -645,15 +599,13 @@ async function main() {
       return restorePrepare();
     case 'restore':
       return restore();
-    case 'unfreeze':
-      return unfreeze();
     case 'copy-env': {
       cpSync(envFile, resolve(option('to')));
       return undefined;
     }
     default:
       throw new Error(
-        'usage: node scripts/operator-lifecycle.mjs <seed|grant|freeze|ready|snapshot|compare|backup|restore-prepare|restore|unfreeze> [--stack DIR] [--state DIR]',
+        'usage: node scripts/operator-lifecycle.mjs <seed|seed-work|grant|probe-function|ready|snapshot|compare|backup|restore-prepare|restore|copy-env> [--stack DIR] [--state DIR]',
       );
   }
 }

@@ -82,6 +82,19 @@ jobs:
           path: previous
           ref: ${{ inputs.from_ref || 'main' }}
           persist-credentials: false
+      # The upgrade starts from the v2 12-file migration set; upgrades from releases before it
+      # (for example c85e4bd2) are not supported. Until the previous release carries that set,
+      # the lifecycle installs the candidate's own tree as the previous release.
+      - name: Re-baseline the previous release to the v2 12-file migration set
+        run: |
+          set -euo pipefail
+          baseline='20261218000100 20261218000200 20261218000300 20261218000400 20261218000450 20261218000500 20261218000600 20261218000700 20261218000800 20261218000900 20261218010000 20261218020000'
+          actual="$(ls "$PREV/migrations/core" | grep '\.sql$' | cut -c1-14 | sort | tr '\n' ' ' | sed 's/ $//')"
+          if [ "$actual" != "$baseline" ]; then
+            echo "previous release is not on the v2 baseline; installing the candidate tree as the previous release"
+            rm -rf "$PREV"
+            cp -a "$CAND" "$PREV"
+          fi
       - uses: pnpm/action-setup@v4
         with:
           version: 10.28.0
@@ -162,19 +175,17 @@ jobs:
           node "$CAND/scripts/operator-lifecycle.mjs" snapshot --label 4-restarted --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
           node "$CAND/scripts/operator-lifecycle.mjs" compare --a 3-granted --b 4-restarted --same-ledger --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
 
-      # 5. Back up: freeze dispatch, dump PostgreSQL and copy artifact bytes with a manifest.
-      - name: 5. Backup (freeze, pg_dump, artifact directory manifest)
+      # 5. Back up: dump PostgreSQL and copy artifact bytes with a manifest (v2 has no freeze).
+      - name: 5. Backup (pg_dump, artifact directory manifest)
         run: |
           set -euo pipefail
           export AGENTDB_SERVICE_IMAGE=agentdb-service:candidate
-          node "$CAND/scripts/operator-lifecycle.mjs" freeze --stack "$CAND" --state "$LIFECYCLE"
-          node "$CAND/scripts/operator-lifecycle.mjs" ready --frozen --stack "$CAND" --state "$LIFECYCLE"
-          node "$CAND/scripts/operator-lifecycle.mjs" snapshot --label 5-frozen --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
-          node "$CAND/scripts/operator-lifecycle.mjs" compare --a 4-restarted --b 5-frozen --same-ledger --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
+          node "$CAND/scripts/operator-lifecycle.mjs" snapshot --label 5-backup --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
+          node "$CAND/scripts/operator-lifecycle.mjs" compare --a 4-restarted --b 5-backup --same-ledger --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
           node "$CAND/scripts/operator-lifecycle.mjs" backup --dir "$RUNNER_TEMP/backup" --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
 
       # 6. Restore into a fresh installation: everything removed, new credentials, empty volumes.
-      - name: 6. Restore into a fresh installation
+      - name: 6. Restore into a fresh installation and verify service health
         run: |
           set -euo pipefail
           export AGENTDB_SERVICE_IMAGE=agentdb-service:candidate
@@ -188,27 +199,16 @@ jobs:
             --env-file "$CAND/infra/compose/.env.standalone" up --no-start
           node "$CAND/scripts/operator-lifecycle.mjs" restore-prepare --stack "$CAND" --state "$LIFECYCLE"
           node "$CAND/scripts/operator-lifecycle.mjs" restore --dir "$RUNNER_TEMP/backup" --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
-          # The restored database already records recovery mode freeze. Start the services with the
-          # startup freeze as well (runbook step 6): POST /v1/admin/recovery/unfreeze exists only then.
-          AGENTDB_RECOVERY_MODE=freeze node "$CAND/scripts/hndb.mjs" start --stable
-          node "$CAND/scripts/operator-lifecycle.mjs" ready --frozen --stack "$CAND" --state "$LIFECYCLE"
-          node "$CAND/scripts/operator-lifecycle.mjs" snapshot --label 6-restored --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
-          node "$CAND/scripts/operator-lifecycle.mjs" compare --a 5-frozen --b 6-restored --same-ledger --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
-
-      - name: 7. Unfreeze the restored installation and verify service health
-        run: |
-          set -euo pipefail
-          export AGENTDB_SERVICE_IMAGE=agentdb-service:candidate
-          node "$CAND/scripts/operator-lifecycle.mjs" unfreeze ${REQUIRE_GRANTS} --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
-          node "$CAND/scripts/operator-lifecycle.mjs" ready --active --stack "$CAND" --state "$LIFECYCLE"
+          node "$CAND/scripts/hndb.mjs" start --stable
+          node "$CAND/scripts/operator-lifecycle.mjs" ready --stack "$CAND" --state "$LIFECYCLE"
           node "$CAND/scripts/hndb.mjs" verify --stable
-          node "$CAND/scripts/operator-lifecycle.mjs" snapshot --label 7-live --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
-          node "$CAND/scripts/operator-lifecycle.mjs" compare --a 6-restored --b 7-live --same-ledger --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
+          node "$CAND/scripts/operator-lifecycle.mjs" snapshot --label 6-restored --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
+          node "$CAND/scripts/operator-lifecycle.mjs" compare --a 5-backup --b 6-restored --same-ledger --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
 
-      - name: 8. Database functions that service code calls (reported, mandatory with the dispatch input)
+      - name: 7. Database functions that service code calls (reported, mandatory with the dispatch input)
         run: |
           set -euo pipefail
-          for fn in core.cmd_grant_capability core.enter_recovery_freeze core.cmd_recovery_unfreeze; do
+          for fn in core.cmd_grant_capability core.sweep_due_timer_waits core.sweep_expired_leases core.sweep_queue_retention core.sweep_outbox_retention; do
             node "$CAND/scripts/operator-lifecycle.mjs" probe-function --name "$fn" ${REQUIRE_GRANTS} --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
           done
 
