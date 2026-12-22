@@ -515,4 +515,53 @@ describe('operator bootstrap script on PG17', () => {
       await admin.end();
     }
   });
+
+  it('attributes direct event writes to the caller and keeps reserved event types to owner commands', async () => {
+    const admin = new pg.Client(roleConfig(SUPERUSER.user, SUPERUSER.password));
+    const api = new pg.Client(roleConfig('agentdb_api'));
+    await admin.connect();
+    await api.connect();
+    try {
+      const [tenant, member, other] = [randomUUID(), randomUUID(), randomUUID()];
+      await admin.query(
+        "INSERT INTO core.tenants(tenant_id,slug,display_name) VALUES($1,'event-writes','E')",
+        [tenant],
+      );
+      await admin.query(
+        "INSERT INTO core.principals(principal_id,kind,display_name) VALUES($1,'user','M'),($2,'user','O')",
+        [member, other],
+      );
+      await admin.query(
+        "INSERT INTO core.memberships(tenant_id,principal_id,role_name) VALUES($1,$2,'member')",
+        [tenant, member],
+      );
+      const write = async (eventType: string, actor: string | null) => {
+        await api.query('BEGIN');
+        try {
+          await api.query(
+            'SELECT core.begin_request($1,$2,$3,gen_random_uuid(),gen_random_uuid())',
+            ['tenant', tenant, member],
+          );
+          await api.query(
+            `INSERT INTO core.events(tenant_id,event_type,actor_principal_id,payload,payload_sha256)
+             VALUES($1,$2,$3,'{}'::jsonb,sha256('{}'))`,
+            [tenant, eventType, actor],
+          );
+          return 'ok';
+        } catch (error) {
+          return (error as Error).message;
+        } finally {
+          await api.query('ROLLBACK');
+        }
+      };
+      expect(await write('capability.granted', member)).toBe('permission_denied');
+      expect(await write('tenant.deleted', null)).toBe('permission_denied');
+      expect(await write('signal.observed', other)).toBe('permission_denied');
+      expect(await write('signal.observed', member)).toBe('ok');
+      expect(await write('signal.observed', null)).toBe('ok');
+    } finally {
+      await api.end();
+      await admin.end();
+    }
+  });
 });
