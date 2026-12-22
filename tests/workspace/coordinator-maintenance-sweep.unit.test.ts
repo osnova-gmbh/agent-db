@@ -155,7 +155,6 @@ describe('coordinator maintenance sweep', () => {
           sweepBatchSize: 10,
           artifacts,
           telemetry,
-          instanceId: name,
         }),
       );
       await Promise.all(coordinators.map((c) => c.start()));

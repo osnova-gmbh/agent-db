@@ -165,12 +165,11 @@ export function buildApiRuntime(
         unitOfWork: createApiRequestUnitOfWork(pools.core as Pool, {
           fenceQueueAttempts: true,
           moduleControl: moduleControlRuntime(config, process.env),
-          queue,
           telemetry: telemetryRuntime.telemetry,
         }),
+        // The core commands that admit, claim and settle core.queue rows run as agentdb_api.
         queueDelivery: createApiQueueDelivery(
-          pools.queue as Pool,
-          queue,
+          pools.core as Pool,
           () => config.workerAuth.legacyDefaultPoolId,
         ),
         artifacts: artifacts.createApiTransfer(),
