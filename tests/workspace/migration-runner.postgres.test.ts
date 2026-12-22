@@ -310,63 +310,69 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
           await seedClient.end();
         }
 
-        await apiClient.query('BEGIN');
-        await apiClient.query("SELECT set_config('agentdb.scope', 'platform', true)");
+        // Since the authority-table rule, the runtime roles hold only SELECT on publishers,
+        // definitions, versions, installations, pools, workers and deployments, and nothing on
+        // core.queue; the migrator seeds them as the owner.
+        const winStart = '2026-12-18T00:00:00Z';
+        const winEnd = '2026-12-19T00:00:00Z';
+        const platformSeed = new pg.Client(roleConfig('agentdb_migrator'));
+        await platformSeed.connect();
+        try {
+          await platformSeed.query('BEGIN');
+          await platformSeed.query('SET LOCAL ROLE agentdb_owner');
+          await platformSeed.query("SELECT set_config('agentdb.scope', 'platform', true)");
 
-        await apiClient.query(
-          `INSERT INTO core.publishers (tenant_id, publisher_id, slug, display_name) VALUES ($1, $2, 'osnova', 'Osnova')`,
-          [tenantA, publisherA],
-        );
-        await apiClient.query(
-          `INSERT INTO core.agent_definitions (tenant_id, definition_id, publisher_id, slug, display_name)
+          await platformSeed.query(
+            `INSERT INTO core.publishers (tenant_id, publisher_id, slug, display_name) VALUES ($1, $2, 'osnova', 'Osnova')`,
+            [tenantA, publisherA],
+          );
+          await platformSeed.query(
+            `INSERT INTO core.agent_definitions (tenant_id, definition_id, publisher_id, slug, display_name)
            VALUES ($1, $2, $4, 'worker-v1', 'Worker V1'),
                   ($1, $3, $4, 'worker-v2', 'Worker V2')`,
-          [tenantA, defA, defA2, publisherA],
-        );
-        await apiClient.query(
-          `INSERT INTO core.agent_versions (tenant_id, version_id, definition_id, semantic_version)
+            [tenantA, defA, defA2, publisherA],
+          );
+          await platformSeed.query(
+            `INSERT INTO core.agent_versions (tenant_id, version_id, definition_id, semantic_version)
            VALUES ($1, $2, $4, '1.0.0'), ($1, $3, $5, '2.0.0')`,
-          [tenantA, verA, verA2, defA, defA2],
-        );
-        await apiClient.query(
-          `INSERT INTO core.agent_installations (tenant_id, installation_id, definition_id, version_id, principal_id)
+            [tenantA, verA, verA2, defA, defA2],
+          );
+          await platformSeed.query(
+            `INSERT INTO core.agent_installations (tenant_id, installation_id, definition_id, version_id, principal_id)
            VALUES ($1, $2, $4, $6, $8), ($1, $3, $5, $7, $8)`,
-          [tenantA, instA, instA2, defA, defA2, verA, verA2, principalA],
-        );
-        await apiClient.query(
-          `INSERT INTO core.deployment_pools (tenant_id, pool_id, slug, display_name) VALUES ($1, $2, 'default-pool', 'Default Pool')`,
-          [tenantA, poolA],
-        );
-        const workerTokenHash = createHash('sha256').update('worker-secret-token').digest();
-        await apiClient.query(
-          `INSERT INTO core.pool_workers (tenant_id, pool_id, principal_id, worker_name, token_sha256)
+            [tenantA, instA, instA2, defA, defA2, verA, verA2, principalA],
+          );
+          await platformSeed.query(
+            `INSERT INTO core.deployment_pools (tenant_id, pool_id, slug, display_name) VALUES ($1, $2, 'default-pool', 'Default Pool')`,
+            [tenantA, poolA],
+          );
+          const workerTokenHash = createHash('sha256').update('worker-secret-token').digest();
+          await platformSeed.query(
+            `INSERT INTO core.pool_workers (tenant_id, pool_id, principal_id, worker_name, token_sha256)
            VALUES ($1, $2, $3, 'w-1', $4)`,
-          [tenantA, poolA, principalA, workerTokenHash],
-        );
-        await apiClient.query(
-          `INSERT INTO core.agent_deployments (tenant_id, definition_id, installation_id, pool_id)
+            [tenantA, poolA, principalA, workerTokenHash],
+          );
+          await platformSeed.query(
+            `INSERT INTO core.agent_deployments (tenant_id, definition_id, installation_id, pool_id)
            VALUES ($1, $2, $4, $6), ($1, $3, $5, $6)`,
-          [tenantA, defA, defA2, instA, instA2, poolA],
-        );
-        await apiClient.query('COMMIT');
+            [tenantA, defA, defA2, instA, instA2, poolA],
+          );
 
-        // One queue (CONTEXT 3.2): an intake is a core.queue row. The runtime roles have no
-        // direct grant on core.queue, so the migrator seeds the row.
-        const queueSeed = new pg.Client(roleConfig('agentdb_migrator'));
-        await queueSeed.connect();
-        try {
-          await queueSeed.query('BEGIN');
-          // Intake rows are managed rows: only the owner may write them outside the commands.
-          await queueSeed.query('SET LOCAL ROLE agentdb_owner');
-          await queueSeed.query("SELECT set_config('agentdb.scope', 'platform', true)");
-          await queueSeed.query(
+          await platformSeed.query(
+            `INSERT INTO core.usage_budget_counters
+               (scope_type, tenant_id, scope_id, window_kind, window_start, window_end, currency, token_limit, cost_limit_micros)
+             VALUES ('agent', $1, $2, 'daily', $3, $4, 'EUR', 1000, 500000)`,
+            [tenantA, instA, winStart, winEnd],
+          );
+          // One queue (CONTEXT 3.2): an intake is a core.queue row, admitted by principal A.
+          await platformSeed.query(
             `INSERT INTO core.queue (tenant_id, item_id, definition_id, installation_id, kind, external_key, payload)
              VALUES ($1, $2, $3, $4, 'intake', 'ext-1', jsonb_build_object('admittedBy', $5::text))`,
             [tenantA, procA, defA, instA, principalA],
           );
-          await queueSeed.query('COMMIT');
+          await platformSeed.query('COMMIT');
         } finally {
-          await queueSeed.end();
+          await platformSeed.end();
         }
 
         // Verify GUC RLS tenant isolation as agentdb_api scoped strictly to tenantA.
@@ -430,14 +436,7 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
         });
 
         // Hierarchical O(1) budget counter reserve, pacing watermark, and hard budget_exceeded cutoff.
-        const winStart = '2026-12-18T00:00:00Z';
-        const winEnd = '2026-12-19T00:00:00Z';
-        await apiClient.query(
-          `INSERT INTO core.usage_budget_counters
-             (scope_type, tenant_id, scope_id, window_kind, window_start, window_end, currency, token_limit, cost_limit_micros)
-           VALUES ('agent', $1, $2, 'daily', $3, $4, 'EUR', 1000, 500000)`,
-          [tenantA, instA, winStart, winEnd],
-        );
+        // The counter row itself is seeded by the migrator above (authority table).
         const r1 = await apiClient.query<{ res: { allowed: boolean; pacingWatermarkPct: number } }>(
           `SELECT core.reserve_usage_budget('agent', $1, $2, 'daily', $3, $4, 'EUR', 800, 100000) AS res`,
           [tenantA, instA, winStart, winEnd],
