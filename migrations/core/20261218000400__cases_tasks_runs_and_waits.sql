@@ -315,7 +315,7 @@ GRANT SELECT ON TABLE core.queue_stats TO agentdb_api, agentdb_coordinator;
 CREATE TABLE core.work_attempts (
   tenant_id uuid NOT NULL REFERENCES core.tenants (tenant_id),
   attempt_id uuid NOT NULL DEFAULT gen_random_uuid(),
-  item_id uuid NOT NULL,
+  work_item_id uuid NOT NULL,
   run_id uuid NOT NULL,
   worker_id uuid,
   generation integer NOT NULL,
@@ -329,7 +329,8 @@ CREATE TABLE core.work_attempts (
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   finished_at timestamptz,
   PRIMARY KEY (tenant_id, attempt_id),
-  FOREIGN KEY (tenant_id, item_id) REFERENCES core.queue (tenant_id, item_id),
+  UNIQUE (tenant_id, work_item_id, generation),
+  FOREIGN KEY (tenant_id, work_item_id) REFERENCES core.queue (tenant_id, item_id),
   FOREIGN KEY (tenant_id, run_id) REFERENCES core.runs (tenant_id, run_id),
   FOREIGN KEY (tenant_id, worker_id) REFERENCES core.pool_workers (tenant_id, worker_id),
   CONSTRAINT work_attempts_generation_check CHECK (generation >= 1),
@@ -339,11 +340,6 @@ CREATE TABLE core.work_attempts (
   CONSTRAINT work_attempts_retry_hint_check
     CHECK (retry_hint IS NULL OR jsonb_typeof(retry_hint) = 'object')
 );
--- Several attempts may share a generation (retries); one is active at a time.
-CREATE UNIQUE INDEX work_attempts_one_active_uidx
-  ON core.work_attempts (tenant_id, item_id)
-  WHERE lifecycle = 'active';
-CREATE INDEX work_attempts_item_idx ON core.work_attempts (tenant_id, item_id, created_at DESC);
 CREATE INDEX work_attempts_active_lease_idx
   ON core.work_attempts (lease_expires_at)
   WHERE lifecycle = 'active';
@@ -359,7 +355,7 @@ CREATE TABLE core.executions (
   tenant_id uuid NOT NULL REFERENCES core.tenants (tenant_id),
   execution_id uuid NOT NULL DEFAULT gen_random_uuid(),
   run_id uuid NOT NULL,
-  item_id uuid NOT NULL,
+  work_item_id uuid NOT NULL,
   attempt_id uuid NOT NULL,
   generation integer NOT NULL,
   request_id text,
@@ -369,7 +365,7 @@ CREATE TABLE core.executions (
   finished_at timestamptz,
   PRIMARY KEY (tenant_id, execution_id),
   FOREIGN KEY (tenant_id, run_id) REFERENCES core.runs (tenant_id, run_id),
-  FOREIGN KEY (tenant_id, item_id) REFERENCES core.queue (tenant_id, item_id),
+  FOREIGN KEY (tenant_id, work_item_id) REFERENCES core.queue (tenant_id, item_id),
   FOREIGN KEY (tenant_id, attempt_id) REFERENCES core.work_attempts (tenant_id, attempt_id),
   CONSTRAINT executions_generation_check CHECK (generation >= 1),
   CONSTRAINT executions_config_fingerprint_check
@@ -378,7 +374,7 @@ CREATE TABLE core.executions (
     CHECK (status IN ('running', 'succeeded', 'failed', 'parked', 'cancelled'))
 );
 CREATE INDEX executions_run_idx ON core.executions (tenant_id, run_id, started_at DESC);
-CREATE INDEX executions_item_idx ON core.executions (tenant_id, item_id);
+CREATE INDEX executions_item_idx ON core.executions (tenant_id, work_item_id);
 ALTER TABLE core.executions OWNER TO agentdb_owner;
 REVOKE ALL ON TABLE core.executions FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE ON TABLE core.executions TO agentdb_api, agentdb_coordinator;
@@ -395,7 +391,7 @@ CREATE TABLE core.waits (
   run_id uuid,
   case_id uuid,
   task_id uuid,
-  item_id uuid,
+  work_item_id uuid,
   attempt_id uuid,
   wait_kind text NOT NULL,
   predicate jsonb NOT NULL DEFAULT '{}'::jsonb,
@@ -403,7 +399,7 @@ CREATE TABLE core.waits (
   mandatory boolean NOT NULL DEFAULT true,
   status text NOT NULL DEFAULT 'waiting',
   satisfied_by_signal_id uuid,
-  continuation_item_id uuid,
+  continuation_work_item_id uuid,
   continuation_key text,
   version bigint NOT NULL DEFAULT 1,
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
@@ -413,9 +409,9 @@ CREATE TABLE core.waits (
   FOREIGN KEY (tenant_id, run_id) REFERENCES core.runs (tenant_id, run_id),
   FOREIGN KEY (tenant_id, case_id) REFERENCES core.cases (tenant_id, case_id),
   FOREIGN KEY (tenant_id, task_id) REFERENCES core.tasks (tenant_id, task_id),
-  FOREIGN KEY (tenant_id, item_id) REFERENCES core.queue (tenant_id, item_id),
+  FOREIGN KEY (tenant_id, work_item_id) REFERENCES core.queue (tenant_id, item_id),
   FOREIGN KEY (tenant_id, attempt_id) REFERENCES core.work_attempts (tenant_id, attempt_id),
-  FOREIGN KEY (tenant_id, continuation_item_id) REFERENCES core.queue (tenant_id, item_id),
+  FOREIGN KEY (tenant_id, continuation_work_item_id) REFERENCES core.queue (tenant_id, item_id),
   CONSTRAINT waits_parent_check CHECK (run_id IS NOT NULL OR case_id IS NOT NULL),
   CONSTRAINT waits_kind_check
     CHECK (wait_kind IN ('timer', 'signal', 'human_decision', 'action_review', 'composite')),
@@ -448,7 +444,7 @@ CREATE TABLE core.attention_items (
   case_id uuid,
   task_id uuid,
   run_id uuid,
-  item_id uuid,
+  work_item_id uuid,
   severity text NOT NULL DEFAULT 'medium',
   category text NOT NULL,
   summary text NOT NULL,
@@ -463,7 +459,7 @@ CREATE TABLE core.attention_items (
   FOREIGN KEY (tenant_id, case_id) REFERENCES core.cases (tenant_id, case_id),
   FOREIGN KEY (tenant_id, task_id) REFERENCES core.tasks (tenant_id, task_id),
   FOREIGN KEY (tenant_id, run_id) REFERENCES core.runs (tenant_id, run_id),
-  FOREIGN KEY (tenant_id, item_id) REFERENCES core.queue (tenant_id, item_id),
+  FOREIGN KEY (tenant_id, work_item_id) REFERENCES core.queue (tenant_id, item_id),
   CONSTRAINT attention_items_severity_check CHECK (severity IN ('low', 'medium', 'high', 'critical')),
   CONSTRAINT attention_items_status_check
     CHECK (status IN ('open', 'acknowledged', 'resolved', 'dismissed')),
@@ -486,7 +482,7 @@ CREATE TABLE core.checkpoints (
   tenant_id uuid NOT NULL REFERENCES core.tenants (tenant_id),
   checkpoint_id uuid NOT NULL DEFAULT gen_random_uuid(),
   run_id uuid NOT NULL,
-  item_id uuid NOT NULL,
+  work_item_id uuid NOT NULL,
   attempt_id uuid NOT NULL,
   execution_id uuid,
   generation integer NOT NULL,
@@ -496,7 +492,7 @@ CREATE TABLE core.checkpoints (
   created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   PRIMARY KEY (tenant_id, checkpoint_id),
   FOREIGN KEY (tenant_id, run_id) REFERENCES core.runs (tenant_id, run_id),
-  FOREIGN KEY (tenant_id, item_id) REFERENCES core.queue (tenant_id, item_id),
+  FOREIGN KEY (tenant_id, work_item_id) REFERENCES core.queue (tenant_id, item_id),
   FOREIGN KEY (tenant_id, attempt_id) REFERENCES core.work_attempts (tenant_id, attempt_id),
   FOREIGN KEY (tenant_id, execution_id) REFERENCES core.executions (tenant_id, execution_id),
   CONSTRAINT checkpoints_generation_check CHECK (generation >= 1),
@@ -837,11 +833,11 @@ BEGIN
     WHERE tenant_id = t AND case_id = p_case AND lifecycle IN ('pending', 'ready', 'running', 'waiting');
   GET DIAGNOSTICS n_tasks = ROW_COUNT;
   UPDATE core.executions e SET status = 'cancelled', finished_at = clock_timestamp() FROM core.queue q
-    WHERE q.tenant_id = t AND q.case_id = p_case AND e.tenant_id = q.tenant_id AND e.item_id = q.item_id
+    WHERE q.tenant_id = t AND q.case_id = p_case AND e.tenant_id = q.tenant_id AND e.work_item_id = q.item_id
       AND e.status = 'running';
   GET DIAGNOSTICS n_exec = ROW_COUNT;
   UPDATE core.work_attempts a SET lifecycle = 'cancelled', finished_at = clock_timestamp() FROM core.queue q
-    WHERE q.tenant_id = t AND q.case_id = p_case AND a.tenant_id = q.tenant_id AND a.item_id = q.item_id
+    WHERE q.tenant_id = t AND q.case_id = p_case AND a.tenant_id = q.tenant_id AND a.work_item_id = q.item_id
       AND a.lifecycle = 'active';
   GET DIAGNOSTICS n_attempts = ROW_COUNT;
   UPDATE core.queue SET state = 'done', updated_at = clock_timestamp()
@@ -1181,7 +1177,7 @@ BEGIN
   END IF;
   IF NOT EXISTS (SELECT FROM core.checkpoints cp JOIN core.work_attempts a USING (tenant_id, attempt_id)
       WHERE cp.tenant_id = t AND cp.checkpoint_id::text = prior.payload #>> '{resume,checkpointId}'
-        AND cp.item_id = prior.item_id AND a.lifecycle = 'parked'
+        AND cp.work_item_id = prior.item_id AND a.lifecycle = 'parked'
         AND cp.execution_id::text = prior.payload #>> '{resume,priorExecutionId}') THEN
     PERFORM core.fail_closed('validation_failed', 'park checkpoint binding');
   END IF;

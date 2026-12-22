@@ -670,12 +670,12 @@ describe('PG cases, tasks, waits, runs and the core.queue table', () => {
       const executionId = randomUUID();
       const checkpointId = randomUUID();
       await superuser(
-        `INSERT INTO core.work_attempts (tenant_id, attempt_id, item_id, run_id, generation,
+        `INSERT INTO core.work_attempts (tenant_id, attempt_id, work_item_id, run_id, generation,
              attempt_token_sha256, lifecycle, lease_expires_at, finished_at)
            VALUES ($1, $2, $3, $4, 1, sha256('token'::bytea), 'parked', now(), now());
-         INSERT INTO core.executions (tenant_id, execution_id, run_id, item_id, attempt_id, generation, status)
+         INSERT INTO core.executions (tenant_id, execution_id, run_id, work_item_id, attempt_id, generation, status)
            VALUES ($1, $5, $4, $3, $2, 1, 'parked');
-         INSERT INTO core.checkpoints (tenant_id, checkpoint_id, run_id, item_id, attempt_id, execution_id,
+         INSERT INTO core.checkpoints (tenant_id, checkpoint_id, run_id, work_item_id, attempt_id, execution_id,
              generation, state, state_sha256)
            VALUES ($1, $6, $4, $3, $2, $5, 1, '{"format":"agentdb.checkpoint.v2"}', sha256('cp'::bytea));
          UPDATE core.queue SET state = 'parked', attempt_count = 1,
@@ -698,6 +698,15 @@ describe('PG cases, tasks, waits, runs and the core.queue table', () => {
             ][Number(n)]!,
         ),
       );
+      // Attempts are generation-fenced: one attempt per queue row and generation.
+      await expect(
+        superuser(
+          `INSERT INTO core.work_attempts (tenant_id, attempt_id, work_item_id, run_id, generation,
+               attempt_token_sha256, lease_expires_at)
+             VALUES ($1, $2, $3, $4, 1, sha256('other'::bytea), now())`,
+          [tenantA, randomUUID(), resumeItem, resumeRun],
+        ),
+      ).rejects.toThrow(/work_attempts_tenant_id_work_item_id_generation_key/);
       const gate = await wait(asAda, 'api', { task: resumeTask });
       const resume = (actor: Actor, item = randomUUID()) =>
         as<Record<string, unknown>>(actor, 'SELECT core.cmd_resume_task($1, $2, $3, $4)', [
