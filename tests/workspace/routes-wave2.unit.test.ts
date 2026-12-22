@@ -82,6 +82,28 @@ describe('dispatchWave2Http', () => {
     );
   });
 
+  it('reads one governance decision as a tenant query without a command or key', async () => {
+    const h = harness({ decisionId: TENANT, status: 'resolved' });
+    const read = await call(h, 'GET', `/v1/governance/decisions/${TENANT}`, undefined);
+    expect(read).toMatchObject({ status: 200 });
+    expect(h.calls).toEqual([
+      { kind: 'query', name: 'governance.decision.get', input: { decisionId: TENANT } },
+    ]);
+    const platform = { ...identity, scope: 'platform' } as unknown as RequestIdentity;
+    expect(() =>
+      call(h, 'GET', `/v1/governance/decisions/${TENANT}`, undefined, { id: platform }),
+    ).toThrow('tenant scope required');
+    expect(() =>
+      call(h, 'GET', '/v1/governance/decisions/11111111-1111-4111-8111-11111111111G', undefined),
+    ).not.toThrow();
+    expect(
+      call(h, 'GET', '/v1/governance/decisions/11111111-1111-4111-8111-11111111111G', undefined),
+    ).toBeUndefined();
+    expect(() =>
+      call(h, 'GET', '/v1/governance/decisions/------------------------------------', undefined),
+    ).toThrow('validation_failed');
+  });
+
   it('routes admin control-plane commands with path ids', async () => {
     const h = harness();
     await call(h, 'POST', `/v1/admin/tenants/${TENANT}/modules/apply`, {

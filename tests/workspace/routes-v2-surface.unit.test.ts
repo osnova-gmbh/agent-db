@@ -54,6 +54,9 @@ describe('v2 edge catalog', () => {
     expect(resolveHttpAuthClass('POST', '/v1/processing-items/admit')).toBeDefined();
     expect(resolveHttpAuthClass('POST', '/v1/worker/claims')).toBeDefined();
     expect(resolveHttpAuthClass('POST', '/v1/governance/decisions')).toBeDefined();
+    expect(
+      resolveHttpAuthClass('GET', '/v1/governance/decisions/11111111-1111-4111-8111-111111111111'),
+    ).toBe('client');
     expect(resolveHttpAuthClass('POST', '/v1/governance/hooks/pre-tool')).toBeDefined();
     expect(resolveHttpAuthClass('GET', '/v1/governance/coverage')).toBe('client');
     expect(resolveHttpAuthClass('GET', '/v1/queue/dead')).toBe('client');
