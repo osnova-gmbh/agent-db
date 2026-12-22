@@ -34,6 +34,8 @@ export function moduleControlRuntime(
   env: NodeJS.ProcessEnv,
 ): ModuleControlRuntime {
   const socketPath = env['AGENTDB_MODULE_SOCKET'];
+  // A configured socket on Windows refuses the API start, not the first module apply.
+  if (socketPath) assertModuleSocketPlatform();
   return {
     async apply(input) {
       if (!socketPath) {
@@ -75,11 +77,30 @@ export function moduleControlRuntime(
  */
 export const MODULE_SOCKET_MODE = 0o600;
 
+/**
+ * Module control runs in the Linux service image (Compose shares the socket volume between the
+ * API and module-control containers). On Windows a socket path is a named pipe, not a file:
+ * Node cannot listen on a filesystem path there, and the file ownership and mode checks that
+ * keep the socket private have no meaning, while Node cannot set a pipe's security descriptor.
+ * So the socket is refused on win32, fail closed. Without AGENTDB_MODULE_SOCKET the API applies
+ * modules in its own process with the migrator login, which works on every platform.
+ */
+export const MODULE_SOCKET_WINDOWS_REFUSAL =
+  'module-control socket is not supported on Windows: its privacy rests on POSIX file ownership and modes. Run module control in the Linux service image, or leave AGENTDB_MODULE_SOCKET unset to apply modules in the API process.';
+
+export function assertModuleSocketPlatform(platform: NodeJS.Platform = process.platform): void {
+  if (platform === 'win32') throw new Error(MODULE_SOCKET_WINDOWS_REFUSAL);
+}
+
 function currentUid(): number | undefined {
   return typeof process.getuid === 'function' ? process.getuid() : undefined;
 }
 
-export async function assertPrivateModuleSocketDirectory(socketPath: string): Promise<void> {
+export async function assertPrivateModuleSocketDirectory(
+  socketPath: string,
+  platform: NodeJS.Platform = process.platform,
+): Promise<void> {
+  assertModuleSocketPlatform(platform);
   const directory = dirname(socketPath);
   const info = await lstat(directory);
   if (!info.isDirectory()) {
