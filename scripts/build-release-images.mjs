@@ -23,13 +23,15 @@ import { IMAGE_NAMES } from './image-manifest.mjs';
 const root = fileURLToPath(new URL('..', import.meta.url));
 const docker = process.env.AGENTDB_DOCKER_BIN || 'docker';
 const run = (program, args, options = {}) =>
-  execFileSync(program, args, {
-    cwd: root,
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'inherit'],
-    maxBuffer: 64 * 1024 * 1024,
-    ...options,
-  }).trim();
+  (
+    execFileSync(program, args, {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'inherit'],
+      maxBuffer: 64 * 1024 * 1024,
+      ...options,
+    }) ?? ''
+  ).trim();
 
 export const BUILDS = {
   postgres: { context: 'infra/postgres', dockerfile: 'infra/postgres/Dockerfile' },
