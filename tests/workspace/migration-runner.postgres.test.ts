@@ -62,6 +62,7 @@ const BASELINE_IDENTITIES = [
   '20261223000900__queue_and_dispatch_plumbing',
   '20261223000901__actions_context_and_provider_dispatch',
   '20261223001000__task_work_cohort_drain_park_replay',
+  '20261223001001__messaging_host_commands',
   '20261223001300__action_queue_delivery',
 ];
 
@@ -159,6 +160,7 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       let mailboxLoc = 0;
       let queuePlumbingLoc = 0;
       let restoredWorkLoc = 0;
+      let messagingLoc = 0;
       for (const migration of discovered) {
         const sql = await readFile(migration.path, 'utf8');
         const lines = sql.split(/\r?\n/).length;
@@ -196,6 +198,8 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
           mailboxLoc += lines;
         } else if (migration.identity === '20261223000901__actions_context_and_provider_dispatch') {
           actionContextLoc += lines;
+        } else if (migration.identity === '20261223001001__messaging_host_commands') {
+          messagingLoc += lines;
         } else if (migration.identity === '20261223001300__action_queue_delivery') {
           actionQueueLoc += lines;
         } else {
@@ -230,6 +234,8 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       expect(queuePlumbingLoc).toBeLessThan(1_100);
       // Task-only work, retained-cohort draining, park replay and the checkpoint bound.
       expect(restoredWorkLoc).toBeLessThan(700);
+      // The restored message host admission, cancellation, retention and spend commands.
+      expect(messagingLoc).toBeLessThan(600);
 
       // Apply migrations 1..7 first, then upgrade through 8..9.
       const partialFiles: Record<string, string> = {};
