@@ -29,6 +29,8 @@ export function createIntegrationTestAuthPorts(pool: Pool): HttpAuthPorts {
     ['a2-approver', { issuer: 'https://idp.example', subject: 'a2-approver' }],
     ['a2-scanner', { issuer: 'https://idp.example', subject: 'a2-scanner' }],
     ['a2-mailbox-admin', { issuer: 'https://idp.example', subject: 'a2-mailbox-admin' }],
+    ['decision-reviewer', { issuer: 'https://idp.example', subject: 'decision-reviewer' }],
+    ['decision-outsider', { issuer: 'https://idp.example', subject: 'decision-outsider' }],
     ['worker-1', { issuer: 'agentdb.local', subject: 'worker-1' }],
     ['worker-2', { issuer: 'agentdb.local', subject: 'worker-2' }],
   ]);
