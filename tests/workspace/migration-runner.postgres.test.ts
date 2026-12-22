@@ -53,6 +53,7 @@ const BASELINE_IDENTITIES = [
   '20261220000600__parented_model_spend',
   '20261220000700__worker_delivery',
   '20261220000800__crash_redelivery',
+  '20261222000100__capability_grant_administration',
 ];
 
 afterEach(async () => {
@@ -139,6 +140,7 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       let approvedModuleLoc = 0;
       let spendLoc = 0;
       let deliveryLoc = 0;
+      let capabilityLoc = 0;
       for (const migration of discovered) {
         const sql = await readFile(migration.path, 'utf8');
         const lines = sql.split(/\r?\n/).length;
@@ -152,6 +154,8 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
           )
         ) {
           deliveryLoc += lines;
+        } else if (migration.identity === '20261222000100__capability_grant_administration') {
+          capabilityLoc += lines;
         } else {
           predecessorLoc += lines;
         }
@@ -163,6 +167,8 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       expect(approvedModuleLoc).toBeLessThan(300);
       expect(spendLoc).toBeLessThan(900);
       expect(predecessorLoc + approvedModuleLoc + spendLoc + deliveryLoc).toBeLessThanOrEqual(8000);
+      // The restored capability administration is bounded on its own.
+      expect(capabilityLoc).toBeLessThan(350);
 
       // Apply migrations 1..7 first, then upgrade through 8..9.
       const partialFiles: Record<string, string> = {};
@@ -196,7 +202,7 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       });
       expect(ready).toMatchObject({
         compatible: true,
-        currentVersion: '20261220000800',
+        currentVersion: '20261222000100',
         minRequiredVersion: RELEASE_MANIFEST.core.minRequiredVersion,
       });
 
