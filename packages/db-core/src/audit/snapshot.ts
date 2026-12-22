@@ -85,163 +85,68 @@ const QUEUE_ROLES = [
   'agentdb_queue_coordinator',
 ] as const;
 
-// Cross-schema bridge: the core function owner locks one pg-boss row while the
-// API queue role can invoke only named SECURITY DEFINER entry points.
-const CROSS_SCHEMA_PRIVILEGES = new Set([
+// Core roles on the pg-boss schema: the queue installer
+// (packages/queue-boundary/src/install.ts) still grants agentdb_owner USAGE on the
+// schema and SELECT, UPDATE on pgboss.job. Every other core-role privilege there is a leak.
+const CORE_ROLE_PGBOSS_PRIVILEGES: ReadonlySet<string> = new Set([
   'agentdb_owner:pgboss:pgboss:USAGE',
   'agentdb_owner:pgboss:job:SELECT',
   'agentdb_owner:pgboss:job:UPDATE',
+]);
+
+/**
+ * Queue roles on schema core: exactly what migrations/core grants. Only the message
+ * host's role agentdb_queue_api holds anything there; agentdb_queue_owner,
+ * agentdb_queue_migrator and agentdb_queue_coordinator hold nothing. Each key is
+ * `grantee:schema:object:privilege`, functions with their argument types as the
+ * privileges query prints them. Any queue-role privilege on core outside this set fails
+ * the audit.
+ */
+const QUEUE_ROLE_CORE_PRIVILEGES: ReadonlySet<string> = new Set([
+  // 20261222180000: the schema itself.
   'agentdb_queue_api:core:core:USAGE',
-  'agentdb_queue_coordinator:core:core:USAGE',
-  'agentdb_queue_coordinator:core:queue_require_recovery_active():EXECUTE',
-  'agentdb_queue_coordinator:core:queue_transaction_targets():EXECUTE',
-  'agentdb_queue_coordinator:core:queue_bind_transaction_job(uuid, uuid):EXECUTE',
-  'agentdb_queue_coordinator:core:queue_action_transaction_targets():EXECUTE',
-  'agentdb_queue_coordinator:core:queue_bind_action_job(uuid, uuid, text, bigint, uuid):EXECUTE',
-  'agentdb_queue_coordinator:core:queue_claim_action_delivery(uuid, uuid, text, bigint, uuid, integer):EXECUTE',
-  'agentdb_queue_coordinator:core:queue_action_delivery_target(uuid):EXECUTE',
-  'agentdb_queue_coordinator:core:queue_record_action_delivery(uuid, uuid, uuid, integer, text, text):EXECUTE',
-  // Migration 270: the coordinator closes its own dead delivery and releases its lock.
-  'agentdb_queue_coordinator:core:queue_release_dead_action_delivery(uuid, uuid, integer):EXECUTE',
-  'agentdb_queue_coordinator:core:queue_timer_transaction_targets():EXECUTE',
-  'agentdb_queue_coordinator:core:queue_bind_timer_job(uuid, uuid, uuid):EXECUTE',
-  'agentdb_queue_coordinator:core:queue_release_timer(uuid, uuid, uuid, uuid, integer):EXECUTE',
-  // Migration 321: tenant-fair pg-boss priority for jobs this transaction binds.
-  'agentdb_queue_coordinator:core:queue_transaction_fair_priority(uuid):EXECUTE',
-  'agentdb_queue_coordinator:core:queue_action_fair_priority(uuid, uuid, text, bigint):EXECUTE',
   ...[
-    'queue_transaction_targets()',
-    'queue_bind_transaction_job(uuid, uuid)',
-    'queue_action_transaction_targets()',
-    'queue_bind_action_job(uuid, uuid, text, bigint, uuid)',
-    'queue_timer_transaction_targets()',
-    'queue_bind_timer_job(uuid, uuid, uuid)',
-    'queue_admission_target(uuid)',
-    // Migration 321: tenant-fair pg-boss priority for the job about to be bound.
-    'queue_transaction_fair_priority(uuid)',
-    'queue_action_fair_priority(uuid, uuid, text, bigint)',
-    'queue_admission_fair_priority(uuid)',
-    'queue_require_recovery_active()',
-    'queue_bind_job(uuid, uuid)',
-    'worker_queue_names(uuid)',
-    'queue_claim_delivery(uuid, uuid, integer, text, bytea)',
-    'queue_replay_claim(text, bytea)',
-    'queue_delivery_target(uuid, uuid, text)',
-    'queue_fail_attempt(uuid, integer, text, text, uuid)',
-    'queue_fail_attempt(uuid, integer, text, text, uuid, boolean)',
-    'queue_park_attempt(uuid, integer, text, uuid)',
-    // The park receipt committed with its park, for same-key replay.
-    'queue_record_park_receipt(uuid, text, bytea, jsonb)',
-    'queue_mutation_replay(uuid, uuid, text, text, text, bytea)',
-    'queue_reserve_mutation(uuid, uuid, text, text, text, bytea)',
-    'queue_finish_mutation(uuid, uuid, text, text, bytea, jsonb)',
-    'queue_run_cancel_jobs(uuid)',
-    'queue_finalize_run_cancel(uuid)',
-    'require_action_approver()',
-    'action_review_queue_name()',
-    'queue_replay_action_review_claim(text)',
-    'queue_claim_action_review(uuid, integer, text)',
-    'queue_replay_action_review_decision(text, bytea)',
-    'queue_decide_action_review(uuid, integer, text, text, bytea)',
-    'queue_action_review_cancellations()',
-    'queue_finish_action_review_cancellation(uuid)',
-    'require_mailbox_scanner(uuid)',
-    'register_mailbox_queue_source(uuid, text, text, text, uuid, text, bytea)',
-    'mailbox_queue_name(uuid, text)',
-    'mailbox_scan_cadence(uuid)',
-    'mailbox_schedule_next_scan(uuid, uuid, integer)',
-    'mailbox_live_delivery(uuid, text, uuid, integer)',
-    'mailbox_replay_claim(uuid, text, text)',
-    'mailbox_claim_delivery(uuid, text, uuid, integer, text)',
-    'mailbox_replay_result(uuid, text, text, bytea)',
-    'mailbox_record_result(uuid, text, uuid, integer, text, bytea, jsonb)',
-    'mailbox_advance_scan_checkpoint(uuid, uuid, integer, integer, jsonb)',
-    'mailbox_existing_attachment(uuid, text, text, text)',
-    'mailbox_bind_attachment(uuid, text, text, text, uuid)',
-    'mailbox_confirm_attachment(uuid, uuid, integer)',
-    'mailbox_claim_owner(uuid, text, uuid, integer)',
-    'cmd_cancel_run(uuid, bigint, text, bytea)',
-    // Attempt-token verification for attempt-keyed worker routes (the queue role reads no core table).
-    'verify_worker_attempt(uuid, bytea, uuid, boolean)',
-    'begin_request(text, uuid, uuid, uuid, uuid, uuid)',
-    // Migration 300: acting as another principal of the transaction's own tenant.
-    'switch_request_principal(uuid)',
-    // Migration 320: pg-boss-managed worker mutations bind their attempt's tenant.
-    'bind_worker_attempt(uuid, text)',
-    'recovery_mode()',
-    'cmd_accept_query(uuid, uuid, uuid, uuid, text, text, uuid, text, bytea, uuid, uuid, jsonb)',
-    'cmd_accept_query(uuid, uuid, uuid, uuid, text, text, uuid, text, bytea, uuid, uuid, jsonb, jsonb)',
-    'cmd_admit_processing_intake(jsonb, text, bytea)',
-    'cmd_admit_governed_processing_intake(jsonb, text, bytea)',
-    'cmd_heartbeat_attempt(uuid, integer)',
-    'cmd_park_attempt(uuid, integer, uuid)',
-    'cmd_complete_attempt(uuid, integer, text, text, bytea)',
-    'cmd_settle_processing_attempt(jsonb, text, bytea)',
-  ].map((name) => `agentdb_queue_api:core:${name}:EXECUTE`),
-  // Agent messaging delivery host (migrations 219-240): SECURITY DEFINER entry
-  // points that re-check tenant, principal and capability, plus read-only views.
-  ...[
-    'message_owner_visible(uuid, uuid)',
-    'require_message_capability(text, text)',
-    'purge_message_retention(integer)',
-    'purge_tenant_message_retention(integer)',
-    'message_admission_principal(text, uuid, text)',
-    'record_message_admission(text, text)',
-    'bind_message(uuid, uuid, text, text, bytea, uuid, text, uuid, uuid, uuid, timestamp with time zone, integer, uuid)',
-    // Migration 229: the same commands storing the admitting trace context.
-    'bind_message(uuid, uuid, text, text, bytea, uuid, text, uuid, uuid, uuid, timestamp with time zone, integer, uuid, text)',
-    'bind_external_message(uuid, uuid, text, text, uuid, text, uuid)',
-    // The unpinned overload remains callable only to fail closed for older hosts.
-    'enqueue_message_delivery(uuid, uuid, uuid, text, text, jsonb, bytea, text, uuid, timestamp with time zone, integer)',
-    'enqueue_message_delivery(uuid, uuid, uuid, text, text, jsonb, bytea, text, uuid, timestamp with time zone, integer, text)',
-    'enqueue_message_delivery(uuid, uuid, uuid, text, text, jsonb, bytea, text, uuid, timestamp with time zone, integer, text, text)',
-    'reconcile_message_outcome(uuid, text)',
-    'rebind_message_delivery(uuid, uuid)',
-    'mark_message_attempted(uuid)',
-    'settle_message_delivery(uuid, text, jsonb, uuid, integer)',
-    'poll_message_delivery(uuid, jsonb, uuid, uuid, integer)',
-    'message_pending_count(text)',
-    'message_task_version(text, uuid)',
-    'cmd_get_run(uuid)',
-    'get_processing_item(jsonb)',
-    'lock_message_delivery(uuid)',
-    'lock_message_recovery(text)',
-    'record_message_cancellation(text, uuid, text)',
-    // Migration 240: budget reservation at admission, spike suspension and budget changes.
-    'reserve_message_spend(uuid)',
-    'record_message_spend_suspension(uuid)',
-    'put_message_spend_budget(uuid, text, text, text, text, integer)',
-    // Migration 250: context readers the message policies evaluate once per statement.
-    // Granted to the same roles as message_owner_visible; they return only the caller's own
-    // tenant and principal, or NULL without a request context.
-    'message_owner_tenant()',
-    'message_owner_principal()',
-    // Migration 293: the tenant check of the spend tables' policies (migration 240), which
-    // this role already reads for the spend metrics. It answers only whether a tenant is
-    // the caller's own (or the request is platform-scoped), like the readers above.
+    // 20261218000100: the tenant check of the messaging tables' policies.
     'tenant_visible(uuid)',
-    // Migration 260: batched external admission, claim and settlement.
-    'admit_message_batch(jsonb, integer, integer)',
-    'claim_message_batch(jsonb)',
-    'settle_message_batch(jsonb)',
-    // Migration 20261223001500: the shared outbox's admission, claim, settlement and lease
-    // recovery commands; the role holds no write grant on core.message_outbound itself.
+    // 20261218000200: acting as another principal of the request's own tenant, and the
+    // per-recipient capability check.
+    'switch_request_principal(uuid)',
+    'require_message_capability(text, text)',
+    // 20261218000800: the shared outbox commands, which re-check tenant, principal and
+    // capability; the role holds no write grant on core.message_outbound itself.
     'outbox_require_senders(uuid[], uuid[], text[])',
     'outbox_admit_pending(uuid[], uuid[], text[], text[], text[], jsonb[], bytea[], text[], timestamp with time zone[], timestamp with time zone[])',
     'outbox_claim(integer, text, double precision, uuid, uuid)',
     'outbox_release_unpinned(uuid[], uuid[], double precision)',
     'outbox_settle(integer[], uuid[], uuid[], integer[], text[], text[], jsonb[], double precision)',
     'outbox_reconcile(integer, integer, uuid, uuid)',
+    'outbox_list_dead(uuid, integer)',
+    'outbox_redrive(uuid, uuid, text)',
+    'outbox_discard(uuid, uuid, text)',
+    'sweep_outbox_retention(integer, interval, interval)',
+    // 20261218000800: the messaging entry points of the message host.
+    'bind_message(uuid, uuid, text, text, bytea, uuid, text, uuid, uuid, uuid, timestamp with time zone, integer, uuid, text)',
+    'message_pending_count(text)',
+    'message_task_version(text, uuid)',
+    'record_message_cancellation(text, uuid, text)',
+    'purge_tenant_message_retention(integer)',
+    'message_admission_principal(text, uuid, text)',
+    'record_message_admission(text, text)',
+    'cmd_get_run(uuid)',
+    // 20261222190000: the message host admits and cancels native work.
+    'cmd_accept_query(uuid, uuid, uuid, uuid, text, text, uuid, text, bytea, uuid, uuid, jsonb, jsonb)',
+    'cmd_cancel_run(uuid, bigint, text, bytea)',
   ].map((name) => `agentdb_queue_api:core:${name}:EXECUTE`),
-  ...[
-    'message_bindings',
-    'message_outbound',
-    'external_message_bindings',
-    'message_spend_budgets',
-    'message_spend_reservations',
-    'message_spend_suspensions',
-  ].map((name) => `agentdb_queue_api:core:${name}:SELECT`),
+  // 20261218000800: read-only access to the messaging tables, under forced RLS.
+  ...['message_bindings', 'external_message_bindings', 'message_outbound'].map(
+    (name) => `agentdb_queue_api:core:${name}:SELECT`,
+  ),
 ]);
+
+/** A sorted copy of the queue-role allowlist on core, for comparison with the migrations. */
+export function queueRoleCorePrivileges(): string[] {
+  return [...QUEUE_ROLE_CORE_PRIVILEGES].sort();
+}
 
 export function normalizeSecuritySnapshot(input: SecuritySnapshot): SecuritySnapshot {
   const sortBy = <T>(rows: T[], keys: (keyof T)[]) =>
@@ -333,20 +238,18 @@ export function assertSecurityInvariants(snapshot: SecuritySnapshot): void {
     }
   }
   for (const priv of snapshot.privileges) {
-    const bridge = CROSS_SCHEMA_PRIVILEGES.has(
-      `${priv.grantee}:${priv.schema}:${priv.name}:${priv.privilege}`,
-    );
+    const key = `${priv.grantee}:${priv.schema}:${priv.name}:${priv.privilege}`;
     if (
       (CORE_ROLES as readonly string[]).includes(priv.grantee) &&
       priv.schema === 'pgboss' &&
-      !bridge
+      !CORE_ROLE_PGBOSS_PRIVILEGES.has(key)
     ) {
       throw new Error(`core role ${priv.grantee} has ${priv.privilege} on pgboss.${priv.name}`);
     }
     if (
       (QUEUE_ROLES as readonly string[]).includes(priv.grantee) &&
       priv.schema === 'core' &&
-      !bridge
+      !QUEUE_ROLE_CORE_PRIVILEGES.has(key)
     ) {
       throw new Error(`queue role ${priv.grantee} has ${priv.privilege} on core.${priv.name}`);
     }
