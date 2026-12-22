@@ -418,9 +418,16 @@ describe('PG17 definitions, installations, pools and succession (spec 3)', () =>
         });
         // revocation NOTIFY for each rotated worker principal
         await new Promise((r) => setTimeout(r, 300));
-        expect(notices.map((n) => n['principalId']).sort()).toEqual([workerP1, workerP2].sort());
+        const workerNotices = notices.filter((n) => n['table'] === 'pool_workers');
+        expect(workerNotices.map((n) => n['principalId']).sort()).toEqual(
+          [workerP1, workerP2].sort(),
+        );
+        expect(workerNotices.every((n) => n['tenantId'] === tenant)).toBe(true);
+        // the only other notices are the grant inserts for the successor principal
         expect(
-          notices.every((n) => n['table'] === 'pool_workers' && n['tenantId'] === tenant),
+          notices
+            .filter((n) => n['table'] !== 'pool_workers')
+            .every((n) => n['table'] === 'capability_grants' && n['principalId'] === agentB),
         ).toBe(true);
 
         // --- the grant carry runs once, inside the succession (H1) ------------------------

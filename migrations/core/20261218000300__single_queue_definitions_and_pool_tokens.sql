@@ -555,6 +555,9 @@ REVOKE ALL ON FUNCTION core.carry_installation_capability_grants(uuid, uuid)
 -- p_request: {semanticVersion, artifactDigest?, manifestSha256?, policySetDigest,
 -- hookSpecDigest, modelId, promptDigest, workerTokens: [{workerName, tokenSha256}],
 -- principalId?} as parsed by the installation-control contract.
+--
+-- No EXCEPTION block on purpose: a block would run the body in a subtransaction, and the
+-- grant carry accepts only a successor row created by the top-level transaction.
 CREATE FUNCTION core.cmd_succeed_installation(p_tenant uuid, p_inst uuid, p_request jsonb, p_key text, p_hash bytea)
 RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER
@@ -650,6 +653,11 @@ BEGIN
     (SELECT config_fingerprint->>'manifestSha256' FROM core.agent_versions
       WHERE tenant_id = p_tenant AND version_id = old.version_id));
   IF v_manifest IS NOT NULL THEN PERFORM core.require_sha256(v_manifest); END IF;
+  IF EXISTS (SELECT FROM core.agent_versions WHERE tenant_id = p_tenant
+              AND definition_id = old.definition_id
+              AND semantic_version = p_request->>'semanticVersion') THEN
+    PERFORM core.fail_closed('conflict', 'semantic version');
+  END IF;
   INSERT INTO core.agent_versions
     (tenant_id, version_id, definition_id, semantic_version, artifact_digest, config_fingerprint)
   VALUES (p_tenant, v_version, old.definition_id, p_request->>'semanticVersion',
@@ -718,8 +726,6 @@ BEGIN
   PERFORM core.finish_idempotency(p_tenant, actor, operation_name, p_key, 201, result,
     'installation', v_inst);
   RETURN result;
-EXCEPTION WHEN unique_violation THEN
-  PERFORM core.fail_closed('conflict', operation_name);
 END;
 $$;
 ALTER FUNCTION core.cmd_succeed_installation(uuid, uuid, jsonb, text, bytea) OWNER TO agentdb_owner;
