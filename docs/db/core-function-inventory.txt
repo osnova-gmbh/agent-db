@@ -1,4 +1,5 @@
 defined core.action_review_queue_name
+missing core.append_event
 missing core.append_event_attributed
 defined core.begin_request
 defined core.bind_message
@@ -36,7 +37,7 @@ missing core.cmd_confirm_provider_executor_stopped
 missing core.cmd_correct_attribution
 defined core.cmd_create_agent_definition
 defined core.cmd_create_agent_version
-defined core.cmd_create_case
+missing core.cmd_create_case
 defined core.cmd_create_case_start_template
 defined core.cmd_create_checkpoint
 defined core.cmd_create_context_item
@@ -49,7 +50,7 @@ missing core.cmd_create_object
 defined core.cmd_create_pool
 defined core.cmd_create_pool_worker
 defined core.cmd_create_publisher
-defined core.cmd_create_task
+missing core.cmd_create_task
 defined core.cmd_create_tenant
 defined core.cmd_create_wait
 defined core.cmd_decide_human
@@ -85,7 +86,7 @@ defined core.cmd_hold_processing_item
 defined core.cmd_import_processing_item
 defined core.cmd_list_dead_letter_work
 defined core.cmd_list_queue_items
-defined core.cmd_mark_model_spend_uncertain
+missing core.cmd_mark_model_spend_uncertain
 defined core.cmd_mutate_participant
 missing core.cmd_observe_dispatch_jobs
 defined core.cmd_park_attempt
@@ -94,13 +95,13 @@ defined core.cmd_prepare_governed_action
 defined core.cmd_provider_callback
 defined core.cmd_publish_policy
 defined core.cmd_purge_tenant
-defined core.cmd_put_agent_settings
+missing core.cmd_put_agent_settings
 defined core.cmd_put_agent_specialization
 defined core.cmd_put_discovery_checkpoint
 defined core.cmd_quarantine_case_intake
 defined core.cmd_read_recovery_mode
 missing core.cmd_rebuild_projection
-defined core.cmd_reconcile_model_spend
+missing core.cmd_reconcile_model_spend
 missing core.cmd_record_action_disposition
 missing core.cmd_record_action_reconciliation
 missing core.cmd_record_action_result
@@ -118,7 +119,7 @@ missing core.cmd_replace_dispatch
 defined core.cmd_request_attention
 defined core.cmd_request_human_decision
 defined core.cmd_requeue_processing_item
-defined core.cmd_reserve_model_spend
+missing core.cmd_reserve_model_spend
 defined core.cmd_resolve_attention
 defined core.cmd_resolve_case_intake
 defined core.cmd_resolve_principal
@@ -126,7 +127,7 @@ defined core.cmd_resume_task
 defined core.cmd_review_universal_policy
 defined core.cmd_revoke_capability
 defined core.cmd_revoke_run_grant
-defined core.cmd_settle_model_spend
+missing core.cmd_settle_model_spend
 defined core.cmd_settle_processing_attempt
 defined core.cmd_start_execution
 defined core.cmd_transition_action
@@ -140,6 +141,7 @@ defined core.current_principal_id
 defined core.current_scope
 defined core.current_tenant_id
 defined core.emit_governance_signal
+missing core.ensure_module_legacy_policy_bindings
 defined core.enter_recovery_freeze
 defined core.evaluate_governance_hook
 defined core.get_action_governance_snapshot
@@ -240,6 +242,7 @@ missing core.resolve_request_principal
 defined core.resolve_worker_credential
 defined core.scan_governance_ablation
 defined core.switch_request_principal
+missing core.tenant_audit_stream_id
 defined core.tenant_purge_complete_phase
 defined core.tenant_purge_finish
 defined core.tenant_purge_inventory
