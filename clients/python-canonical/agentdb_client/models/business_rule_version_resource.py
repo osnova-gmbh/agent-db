@@ -34,15 +34,23 @@ class BusinessRuleVersionResource(BaseModel):
     etag: Annotated[str, Field(min_length=1, strict=True, max_length=128)]
     effect: StrictStr
     is_wall: StrictBool = Field(alias="isWall")
+    status: StrictStr
     created: StrictBool
     additional_properties: Dict[str, Any] = {}
-    __properties: ClassVar[List[str]] = ["setKey", "versionId", "version", "etag", "effect", "isWall", "created"]
+    __properties: ClassVar[List[str]] = ["setKey", "versionId", "version", "etag", "effect", "isWall", "status", "created"]
 
     @field_validator('effect')
     def effect_validate_enum(cls, value):
         """Validates the enum"""
         if value not in set(['deny', 'require_review', 'require_decision', 'decide_and_report', 'allow', 'signal']):
             raise ValueError("must be one of enum values ('deny', 'require_review', 'require_decision', 'decide_and_report', 'allow', 'signal')")
+        return value
+
+    @field_validator('status')
+    def status_validate_enum(cls, value):
+        """Validates the enum"""
+        if value not in set(['pending_approval', 'published', 'approved', 'rejected', 'retired']):
+            raise ValueError("must be one of enum values ('pending_approval', 'published', 'approved', 'rejected', 'retired')")
         return value
 
     model_config = ConfigDict(
@@ -109,6 +117,7 @@ class BusinessRuleVersionResource(BaseModel):
             "etag": obj.get("etag"),
             "effect": obj.get("effect"),
             "isWall": obj.get("isWall"),
+            "status": obj.get("status"),
             "created": obj.get("created")
         })
         # store additional fields in additional_properties

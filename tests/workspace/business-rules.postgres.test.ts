@@ -15,6 +15,7 @@ import {
 } from '../../packages/database/src/signals.ts';
 import {
   bindBusinessRule,
+  decideBusinessRuleChange,
   dispatchBusinessRuleCommand,
   evaluateBusinessRules,
   getActiveBusinessRules,
@@ -142,7 +143,9 @@ describe('PG typed deterministic business rules', () => {
         const tenantA = randomUUID();
         const tenantB = randomUUID();
         const agent = randomUUID();
+        const checker = randomUUID();
         const ctxA = { scope: 'tenant' as const, tenantId: tenantA, principalId: agent };
+        const checkerA = { scope: 'tenant' as const, tenantId: tenantA, principalId: checker };
         const ctxB = { scope: 'tenant' as const, tenantId: tenantB, principalId: agent };
         const inA = <T>(fn: (c: pg.PoolClient) => Promise<T>) =>
           withTenantGucTransaction(pool, ctxA, fn);
@@ -165,8 +168,23 @@ describe('PG typed deterministic business rules', () => {
              VALUES ($1, $3, 'governance.publish'), ($2, $3, 'governance.publish')`,
             [tenantA, tenantB, agent],
           );
+          // Four-eyes: a second principal approves what the publisher proposes.
+          await c.query(
+            `INSERT INTO core.principals (principal_id, kind, display_name)
+             VALUES ($1, 'user', 'Checker')`,
+            [checker],
+          );
+          await c.query(
+            `INSERT INTO core.capability_grants (tenant_id, principal_id, capability)
+             VALUES ($1, $2, 'governance.approve')`,
+            [tenantA, checker],
+          );
         });
-        const publish = (input: Partial<Parameters<typeof publishBusinessRule>[1]> = {}) =>
+        const approve = (change: { versionId: string } | { bindingId: string }) =>
+          withTenantGucTransaction(pool, checkerA, (c) =>
+            decideBusinessRuleChange(c, 'approve', change),
+          );
+        const propose = (input: Partial<Parameters<typeof publishBusinessRule>[1]> = {}) =>
           inA((c) =>
             publishBusinessRule(c, {
               setKey: 'order.limit',
@@ -177,6 +195,21 @@ describe('PG typed deterministic business rules', () => {
               ...input,
             }),
           );
+        const publish = async (input: Partial<Parameters<typeof publishBusinessRule>[1]> = {}) => {
+          const proposed = await propose(input);
+          if (proposed.status !== 'pending_approval') return proposed;
+          const decided = await approve({ versionId: proposed.versionId });
+          expect(decided).toMatchObject({ state: 'published', proposedBy: agent, decidedBy: checker });
+          return { ...proposed, status: decided.state };
+        };
+        const bindApproved = async (input: Parameters<typeof bindBusinessRule>[1]) => {
+          const proposed = await inA((c) => bindBusinessRule(c, input));
+          expect(proposed).toMatchObject({ supersededBindingIds: [] });
+          if (proposed.approval === 'approved') return proposed;
+          const decided = await approve({ bindingId: proposed.bindingId });
+          expect(decided).toMatchObject({ state: 'approved', decidedBy: checker });
+          return { ...proposed, supersededBindingIds: decided.supersededBindingIds };
+        };
 
         // --- 1. Publish-time type rejection: nothing is persisted. ---
         const bad: Array<[string, unknown]> = [
@@ -198,13 +231,13 @@ describe('PG typed deterministic business rules', () => {
           ],
         ];
         for (const [, ast] of bad) {
-          await expect(publish({ ruleAst: ast })).rejects.toMatchObject({
+          await expect(propose({ ruleAst: ast })).rejects.toMatchObject({
             code: 'validation_failed',
           });
         }
         let deep: unknown = { op: 'eq', field: 'customer.rating', value: 'A' };
         for (let i = 0; i < 12; i += 1) deep = { not: deep };
-        await expect(publish({ ruleAst: { kind: 'predicate', when: deep } })).rejects.toMatchObject(
+        await expect(propose({ ruleAst: { kind: 'predicate', when: deep } })).rejects.toMatchObject(
           {
             code: 'validation_failed',
           },
@@ -216,7 +249,7 @@ describe('PG typed deterministic business rules', () => {
 
         // --- 2. Publish is versioned and idempotent; content is immutable. ---
         const v1 = await publish();
-        expect(v1).toMatchObject({ version: 1, created: true });
+        expect(v1).toMatchObject({ version: 1, created: true, status: 'published' });
         expect(await publish()).toMatchObject({ version: 1, created: false, etag: v1.etag });
         const v2 = await publish({ rationale: 'second version of the limit rule (test)' });
         expect(v2).toMatchObject({ version: 2, created: true });
@@ -231,22 +264,22 @@ describe('PG typed deterministic business rules', () => {
         ).rejects.toThrow(/immutable/);
 
         // --- 3. Bind, replace within a scope, and live evaluation. ---
-        const b1 = await inA((c) =>
-          bindBusinessRule(c, { setKey: 'order.limit', version: 1, scopeLevel: 'tenant' }),
-        );
+        const b1 = await bindApproved({ setKey: 'order.limit', version: 1, scopeLevel: 'tenant' });
         expect(b1).toMatchObject({ version: 1, created: true, supersededBindingIds: [] });
         const again = await inA((c) =>
           bindBusinessRule(c, { setKey: 'order.limit', version: 1, scopeLevel: 'tenant' }),
         );
-        expect(again).toMatchObject({ created: false, bindingId: b1.bindingId });
+        expect(again).toMatchObject({
+          created: false,
+          bindingId: b1.bindingId,
+          approval: 'approved',
+        });
         await expect(
           inA((c) =>
             bindBusinessRule(c, { setKey: 'order.limit', version: 9, scopeLevel: 'tenant' }),
           ),
         ).rejects.toMatchObject({ code: 'not_found' });
-        const b2 = await inA((c) =>
-          bindBusinessRule(c, { setKey: 'order.limit', scopeLevel: 'tenant' }),
-        );
+        const b2 = await bindApproved({ setKey: 'order.limit', scopeLevel: 'tenant' });
         expect(b2).toMatchObject({
           version: 2,
           created: true,
@@ -285,9 +318,7 @@ describe('PG typed deterministic business rules', () => {
           effect: 'allow',
           rationale: 'table (test)',
         });
-        await inA((c) =>
-          bindBusinessRule(c, { setKey: 'order.table', scopeLevel: 'agent', scopeAgentId: agent }),
-        );
+        await bindApproved({ setKey: 'order.table', scopeLevel: 'agent', scopeAgentId: agent });
         const tbl = await evalA('r-table', {
           order: { amount_cents: 2000000 },
           customer: { rating: 'B' },
@@ -367,7 +398,7 @@ describe('PG typed deterministic business rules', () => {
         expect(stale.etag).toBe(active.etag);
         // A new binding changes the ETag; tenant B is isolated by RLS.
         await publish({ setKey: 'order.extra', effect: 'allow', rationale: 'extra (test)' });
-        await inA((c) => bindBusinessRule(c, { setKey: 'order.extra', scopeLevel: 'tenant' }));
+        await bindApproved({ setKey: 'order.extra', scopeLevel: 'tenant' });
         const changed = await readA((c) =>
           getActiveBusinessRules(c, { agentId: agent, ifNoneMatch: active.etag }),
         );
@@ -385,7 +416,7 @@ describe('PG typed deterministic business rules', () => {
           effect: 'signal',
           rationale: 'shadow trial of the limit (test)',
         });
-        await inA((c) => bindBusinessRule(c, { setKey: 'order.shadow', scopeLevel: 'tenant' }));
+        await bindApproved({ setKey: 'order.shadow', scopeLevel: 'tenant' });
         const facts = { order: { amount_cents: 10 }, customer: { rating: 'A' } };
         const fingerprint = { agentVersionId: 'av-1', modelId: 'model-x', promptDigest: 'pd-1' };
         const shadow = await evalA('r-shadow', facts, { fingerprint });
@@ -467,9 +498,7 @@ describe('PG typed deterministic business rules', () => {
           isWall: false,
           rationale: 'weaker (test)',
         });
-        await inA((c) =>
-          bindBusinessRule(c, { setKey: 'order.wall', version: 1, scopeLevel: 'tenant' }),
-        );
+        await bindApproved({ setKey: 'order.wall', version: 1, scopeLevel: 'tenant' });
         await expect(
           inA((c) =>
             bindBusinessRule(c, { setKey: 'order.wall', version: 2, scopeLevel: 'tenant' }),
@@ -484,7 +513,7 @@ describe('PG typed deterministic business rules', () => {
         ).toBeUndefined();
 
         // System rules need the platform scope.
-        await expect(publish({ setKey: 'sys.rule', system: true })).rejects.toThrow();
+        await expect(propose({ setKey: 'sys.rule', system: true })).rejects.toThrow();
       } finally {
         await seedPool.end();
         await pool.end();

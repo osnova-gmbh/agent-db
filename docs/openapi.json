@@ -19782,7 +19782,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "20261223000100__review_medium_fixes"
+            "const": "20261223000400__business_rule_second_approver"
           },
           "queueSurface": {
             "type": "string",
@@ -27082,7 +27082,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "20261223000100__review_medium_fixes"
+            "const": "20261223000400__business_rule_second_approver"
           },
           "api": {
             "type": "string",

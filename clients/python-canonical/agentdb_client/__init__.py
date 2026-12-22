@@ -55,10 +55,12 @@ __all__ = [
     "ArtifactResource",
     "ArtifactUploadContentResult",
     "AssignTaskRequest",
+    "AttemptBusinessRules",
     "AttemptResource",
     "AttentionResource",
     "BindBusinessRuleRequest",
     "BusinessRuleBindingResource",
+    "BusinessRuleDecisionResource",
     "BusinessRuleEvaluation",
     "BusinessRuleEvaluationSignalsInner",
     "BusinessRuleEvaluationWinningRuleId",
@@ -133,6 +135,7 @@ __all__ = [
     "CreateTenantRequest",
     "CreateVersionRequest",
     "CreateWaitRequest",
+    "DecideBusinessRuleChangeRequest",
     "DefinitionResource",
     "DeploymentResource",
     "EvaluateBusinessRulesRequest",
@@ -323,10 +326,12 @@ from agentdb_client.models.artifact_content import ArtifactContent as ArtifactCo
 from agentdb_client.models.artifact_resource import ArtifactResource as ArtifactResource
 from agentdb_client.models.artifact_upload_content_result import ArtifactUploadContentResult as ArtifactUploadContentResult
 from agentdb_client.models.assign_task_request import AssignTaskRequest as AssignTaskRequest
+from agentdb_client.models.attempt_business_rules import AttemptBusinessRules as AttemptBusinessRules
 from agentdb_client.models.attempt_resource import AttemptResource as AttemptResource
 from agentdb_client.models.attention_resource import AttentionResource as AttentionResource
 from agentdb_client.models.bind_business_rule_request import BindBusinessRuleRequest as BindBusinessRuleRequest
 from agentdb_client.models.business_rule_binding_resource import BusinessRuleBindingResource as BusinessRuleBindingResource
+from agentdb_client.models.business_rule_decision_resource import BusinessRuleDecisionResource as BusinessRuleDecisionResource
 from agentdb_client.models.business_rule_evaluation import BusinessRuleEvaluation as BusinessRuleEvaluation
 from agentdb_client.models.business_rule_evaluation_signals_inner import BusinessRuleEvaluationSignalsInner as BusinessRuleEvaluationSignalsInner
 from agentdb_client.models.business_rule_evaluation_winning_rule_id import BusinessRuleEvaluationWinningRuleId as BusinessRuleEvaluationWinningRuleId
@@ -401,6 +406,7 @@ from agentdb_client.models.create_task_request import CreateTaskRequest as Creat
 from agentdb_client.models.create_tenant_request import CreateTenantRequest as CreateTenantRequest
 from agentdb_client.models.create_version_request import CreateVersionRequest as CreateVersionRequest
 from agentdb_client.models.create_wait_request import CreateWaitRequest as CreateWaitRequest
+from agentdb_client.models.decide_business_rule_change_request import DecideBusinessRuleChangeRequest as DecideBusinessRuleChangeRequest
 from agentdb_client.models.definition_resource import DefinitionResource as DefinitionResource
 from agentdb_client.models.deployment_resource import DeploymentResource as DeploymentResource
 from agentdb_client.models.evaluate_business_rules_request import EvaluateBusinessRulesRequest as EvaluateBusinessRulesRequest

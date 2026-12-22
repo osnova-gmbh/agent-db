@@ -53,11 +53,11 @@ BEGIN
     SELECT * INTO v FROM core.business_rule_versions WHERE version_id = b.version_id;
   ELSE SELECT * INTO v FROM core.business_rule_versions WHERE version_id = (p ->> 'versionId')::uuid FOR UPDATE; END IF;
   IF v.version_id IS NULL THEN PERFORM core.fail_closed('not_found', 'rule change'); END IF;
-  IF CASE WHEN v.tenant_id IS NULL THEN core.current_scope() IS DISTINCT FROM 'platform'
+  IF (CASE WHEN v.tenant_id IS NULL THEN core.current_scope() IS DISTINCT FROM 'platform'
      ELSE v.tenant_id IS DISTINCT FROM core.current_tenant_id() OR NOT EXISTS (SELECT 1 FROM core.capability_grants g
        JOIN core.principals x ON x.principal_id = g.principal_id AND x.status = 'active'
        WHERE g.tenant_id = v.tenant_id AND g.principal_id = v_me AND g.capability = 'governance.approve'
-         AND g.revoked_at IS NULL) END THEN PERFORM core.fail_closed('permission_denied', 'governance.approve required'); END IF;
+         AND g.revoked_at IS NULL) END) THEN PERFORM core.fail_closed('permission_denied', 'governance.approve required'); END IF;
   IF COALESCE(b.approval, v.status) <> 'pending_approval' THEN
     PERFORM core.fail_closed('invalid_transition', 'the change is not pending_approval'); END IF;
   IF (CASE WHEN b.binding_id IS NULL THEN v.published_by ELSE b.bound_by END) IS NOT DISTINCT FROM v_me

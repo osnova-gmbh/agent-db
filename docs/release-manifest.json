@@ -29,10 +29,10 @@
   },
   "components": {
     "product": "0.1.0",
-    "schema": "20261223000100__review_medium_fixes",
+    "schema": "20261223000400__business_rule_second_approver",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "894d9f8d2d4148135547f2a2a41c6496a660eea4303f3480ed3ab37c295fe196",
+    "openapi": "e7f5069b591e57ce943e6d62e97376c7f694b2141674adf35ff3f880fd5cbec3",
     "sdk": "1/0.1.12"
   },
   "api": {
@@ -91,7 +91,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "1a983ed9e5cda8cfb7ad999fb9aa38110924252c8e70706547a1ae7631aa7081",
-    "python": "846fb07d9227386e0f1ad043676ec0117affe57841faf6608e351bd66f8f52f8"
+    "typescript": "a0863ece8cb0dc2eb84b9b8fc449c079026021ead1e03786292689e97bd656a7",
+    "python": "6b01c6da6ef1a1fc3cfba84e9217d969413f2fcbe9c171c78f95641611f4800f"
   }
 }

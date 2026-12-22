@@ -33,16 +33,24 @@ class BusinessRuleBindingResource(BaseModel):
     version: Annotated[int, Field(strict=True, ge=1)]
     version_id: UUID = Field(alias="versionId")
     scope_level: StrictStr = Field(alias="scopeLevel")
+    approval: StrictStr
     superseded_binding_ids: Optional[Annotated[List[UUID], Field(max_length=64)]] = Field(default=None, alias="supersededBindingIds")
     created: StrictBool
     additional_properties: Dict[str, Any] = {}
-    __properties: ClassVar[List[str]] = ["bindingId", "setKey", "version", "versionId", "scopeLevel", "supersededBindingIds", "created"]
+    __properties: ClassVar[List[str]] = ["bindingId", "setKey", "version", "versionId", "scopeLevel", "approval", "supersededBindingIds", "created"]
 
     @field_validator('scope_level')
     def scope_level_validate_enum(cls, value):
         """Validates the enum"""
         if value not in set(['system', 'tenant', 'agent_group', 'agent', 'agent_user']):
             raise ValueError("must be one of enum values ('system', 'tenant', 'agent_group', 'agent', 'agent_user')")
+        return value
+
+    @field_validator('approval')
+    def approval_validate_enum(cls, value):
+        """Validates the enum"""
+        if value not in set(['pending_approval', 'approved']):
+            raise ValueError("must be one of enum values ('pending_approval', 'approved')")
         return value
 
     model_config = ConfigDict(
@@ -108,6 +116,7 @@ class BusinessRuleBindingResource(BaseModel):
             "version": obj.get("version"),
             "versionId": obj.get("versionId"),
             "scopeLevel": obj.get("scopeLevel"),
+            "approval": obj.get("approval"),
             "supersededBindingIds": obj.get("supersededBindingIds"),
             "created": obj.get("created")
         })

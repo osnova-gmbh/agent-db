@@ -145,6 +145,7 @@ describe('PG universal policy in the four planes (two unrelated domains)', () =>
         const groupReviewer = randomUUID(); // deploy reviewer through the group
         const delegate = randomUUID(); // deploy reviewer through a delegated capability
         const reviewGroup = randomUUID();
+        const ruleChecker = randomUUID(); // four-eyes: approves what the publisher proposes
         const pub: Ctx = { scope: 'tenant', tenantId: tenant, principalId: publisher };
         const as = (principalId: string, groupIds: string[] = []): Ctx => ({
           scope: 'tenant',
@@ -168,6 +169,7 @@ describe('PG universal policy in the four planes (two unrelated domains)', () =>
             [reviewer, 'user'],
             [groupReviewer, 'user'],
             [delegate, 'user'],
+            [ruleChecker, 'user'],
           ] as const)
             await c.query(
               `INSERT INTO core.principals (principal_id, kind, display_name) VALUES ($1, $2, 'P')`,
@@ -175,8 +177,8 @@ describe('PG universal policy in the four planes (two unrelated domains)', () =>
             );
           await c.query(
             `INSERT INTO core.capability_grants (tenant_id, principal_id, capability)
-             VALUES ($1, $2, 'governance.publish')`,
-            [tenant, publisher],
+             VALUES ($1, $2, 'governance.publish'), ($1, $3, 'governance.approve')`,
+            [tenant, publisher, ruleChecker],
           );
           await c.query(
             `INSERT INTO core.agent_groups (tenant_id, group_id, slug, display_name)
@@ -259,6 +261,12 @@ describe('PG universal policy in the four planes (two unrelated domains)', () =>
               r['status'] ?? 'active',
             ],
           );
+        // A proposed version or binding is effective once the checker approves it.
+        const approveChange = async (change: Record<string, string>): Promise<void> => {
+          await q(as(ruleChecker), 'SELECT core.decide_business_rule_change($1::jsonb) AS r', [
+            JSON.stringify({ ...change, decision: 'approve' }),
+          ]);
+        };
         const publishVersion = async (
           ctx: Ctx,
           v: {
@@ -284,7 +292,7 @@ describe('PG universal policy in the four planes (two unrelated domains)', () =>
             v.point ?? null,
             v.obligations ?? {},
           ]);
-          return (
+          const versionId = (
             await q<{ version_id: string }>(
               ctx,
               `WITH s AS (
@@ -311,9 +319,11 @@ describe('PG universal policy in the four planes (two unrelated domains)', () =>
               ],
             )
           )[0]!.version_id;
+          await approveChange({ versionId });
+          return versionId;
         };
-        const bind = async (ctx: Ctx, versionId: string, scope = 'tenant', agentId?: string) =>
-          (
+        const bind = async (ctx: Ctx, versionId: string, scope = 'tenant', agentId?: string) => {
+          const bindingId = (
             await q<{ binding_id: string }>(
               ctx,
               `INSERT INTO core.business_rule_bindings
@@ -323,6 +333,9 @@ describe('PG universal policy in the four planes (two unrelated domains)', () =>
               [versionId, scope, agentId ?? null],
             )
           )[0]!.binding_id;
+          await approveChange({ bindingId });
+          return bindingId;
+        };
         const signalTypes = (r: HookResult) => r.signals.map((s) => s.typeKey).sort();
 
         // ---- Row 3: generic enforcement points, facts typed by facts_schema. ----------------
