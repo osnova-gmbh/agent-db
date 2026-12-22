@@ -306,7 +306,8 @@ describe('bootstrap and queue install contracts', () => {
       '20261223001001__messaging_host_commands',
       '20261223001100__runtime_role_authority_writes',
       '20261223001200__action_approval_governance_gate',
-      '20261223001300__action_queue_delivery',
+      '20261223001300__human_decision_redrive_guard',
+      '20261223001310__action_queue_delivery',
     ]);
   });
 
