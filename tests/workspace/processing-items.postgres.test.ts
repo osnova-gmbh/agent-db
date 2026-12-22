@@ -182,7 +182,7 @@ describe('intake on core.queue (PostgreSQL 17)', () => {
         [from[0]],
       );
       await admin(
-        `UPDATE core.agent_installations SET lifecycle = 'retained' WHERE installation_id = $1`,
+        `UPDATE core.agent_installations SET lifecycle = 'retired' WHERE installation_id = $1`,
         [from[1]],
       );
       await admin(
