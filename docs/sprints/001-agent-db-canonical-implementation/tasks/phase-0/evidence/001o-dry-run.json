@@ -8,7 +8,7 @@
   "capture": {
     "testedDefaultBranchCommit": "5ed8421b7bc76fb154acf988ee4a0aec849e6d20",
     "completedAt": "2026-08-27T00:16:06Z",
-    "operator": "dhosno (Cursor agent session)",
+    "operator": "the owner (agent session)",
     "mode": "live-scheduler-dry-run",
     "schedulerRun": {
       "id": 33026252165,

@@ -35,7 +35,7 @@ harness wiring and evidence publication in this repo where noted).
 
 **Write boundary:** Harness definitions, proof scripts, and release evidence may
 live in `agent-db` (`infra/`, `scripts/`, `docs/sprints/015-*/evidence/`).
-Cutover code changes land in `C:\cogit\cogit-core`. Do not edit Cogit or other
+Cutover code changes land in `cogit-core`. Do not edit Cogit or other
 files outside the two Sprint 015 planning documents unless explicitly assigned
 to a WS8 implementation task.
 
