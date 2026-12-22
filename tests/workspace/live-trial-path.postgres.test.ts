@@ -325,7 +325,7 @@ describe('PG17 live trial path (T1444)', () => {
         expect(claim.context.snapshot.delivery).toEqual({
           inlineUtf8: '{"contextVersion":1,"items":[]}',
         });
-        expect(claim.release.schemaSurface).toBe('20261221000100__runtime_role_authority_writes');
+        expect(claim.release.schemaSurface).toBe('20261221000200__installation_grant_carry_once');
         expect(claim.delivery).toMatchObject({ jobId: job['id'], deliveryGeneration: 0 });
 
         // The worker can drive the claimed attempt to completion.

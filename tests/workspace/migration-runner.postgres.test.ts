@@ -51,6 +51,7 @@ const BASELINE_IDENTITIES = [
   '20261220000400__recover_expired_delivery',
   '20261220000500__approved_module_dispatch',
   '20261221000100__runtime_role_authority_writes',
+  '20261221000200__installation_grant_carry_once',
 ];
 
 afterEach(async () => {
@@ -184,7 +185,7 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       });
       expect(ready).toMatchObject({
         compatible: true,
-        currentVersion: '20261221000100',
+        currentVersion: '20261221000200',
         minRequiredVersion: RELEASE_MANIFEST.core.minRequiredVersion,
       });
 

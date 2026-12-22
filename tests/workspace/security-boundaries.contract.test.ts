@@ -292,6 +292,7 @@ describe('bootstrap and queue install contracts', () => {
       '20261220000400__recover_expired_delivery',
       '20261220000500__approved_module_dispatch',
       '20261221000100__runtime_role_authority_writes',
+      '20261221000200__installation_grant_carry_once',
     ]);
   });
 
