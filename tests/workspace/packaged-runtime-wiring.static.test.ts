@@ -92,7 +92,7 @@ describe('packaged runtime wiring', () => {
   });
 
   it('restore workflow loads a dump into an isolated empty installation', async () => {
-    const source = await readSource('tests/workspace/recovery-freeze-backup.postgres.test.ts');
+    const source = await readSource('tests/workspace/backup-restore.postgres.test.ts');
     expect(source).toMatch(/restoreDump|restoreIntoEmpty|startRestoredStack/i);
   });
 });

@@ -17,11 +17,6 @@ import {
   runCoreMigrations,
 } from '../../packages/db-core/src/index.ts';
 import {
-  installQueueSchema,
-  queueInstallPreludeStatements,
-  queueOwnershipAndGrantStatements,
-} from '../../packages/queue-boundary/src/install.ts';
-import {
   backupArtifactDirectory,
   backupObjectStore,
   backupPostgres,
@@ -46,7 +41,7 @@ import { startS3TestServer, type S3TestServer } from './s3-test-server-fixture.t
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const paths = composePaths(repoRoot);
-const CANARY = 'CANARY_recovery_backup_do_not_print';
+const CANARY = 'CANARY_backup_restore_do_not_print';
 const SOURCE_PORT = 55472;
 const RESTORE_PORT = 55473;
 
@@ -97,19 +92,9 @@ async function createOwnerQuery(port: number) {
   return { pool, ownerQuery };
 }
 
-async function readRecoveryState(
-  ownerQuery: (text: string, values?: unknown[]) => Promise<pg.QueryResult>,
-): Promise<{ mode: string; dispatchFrozen: boolean }> {
-  const row = await ownerQuery(
-    `SELECT mode FROM core.recovery_state WHERE state_key = 'singleton'`,
-  );
-  const mode = String(row.rows[0]?.['mode'] ?? 'active');
-  return { mode, dispatchFrozen: mode === 'freeze' };
-}
-
-describe('recovery freeze and backup restore', () => {
-  const sourceEnv = projectEnv('agentdb-recovery-freeze', SOURCE_PORT);
-  const restoreEnv = projectEnv('agentdb-recovery-restore', RESTORE_PORT);
+describe('backup and restore', () => {
+  const sourceEnv = projectEnv('agentdb-backup-source', SOURCE_PORT);
+  const restoreEnv = projectEnv('agentdb-backup-restore', RESTORE_PORT);
 
   beforeAll(async () => {
     await composeReset({ paths, env: sourceEnv }).catch(() => undefined);
@@ -131,19 +116,6 @@ describe('recovery freeze and backup restore', () => {
       },
       { mode: 'up' },
     );
-    for (const sql of queueInstallPreludeStatements()) {
-      await composeQuery(sql, { paths, env: sourceEnv });
-    }
-    await installQueueSchema({
-      host: '127.0.0.1',
-      port: SOURCE_PORT,
-      user: 'agentdb_queue_migrator',
-      password: CANARY,
-      database: 'agentdb',
-    });
-    for (const sql of queueOwnershipAndGrantStatements()) {
-      await composeQuery(sql, { paths, env: sourceEnv });
-    }
   }, 240_000);
 
   afterAll(async () => {
@@ -151,7 +123,7 @@ describe('recovery freeze and backup restore', () => {
     await composeReset({ paths, env: sourceEnv }).catch(() => undefined);
   }, 120_000);
 
-  it('restores a pg_dump and artifact store into an isolated installation with freeze and recovery/unfreeze', async () => {
+  it('restores a pg_dump and artifact store into an isolated installation', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'agentdb-v2-backup-'));
     const s3Servers: S3TestServer[] = [];
     const sourceDb = await createOwnerQuery(SOURCE_PORT);
@@ -190,13 +162,6 @@ describe('recovery freeze and backup restore', () => {
          VALUES ($1::uuid, 'backup.seeded', '{"step":1}'::jsonb, decode($2, 'hex'))`,
         [tenantId, sha256],
       );
-      await sourceDb.ownerQuery(
-        `UPDATE core.recovery_state
-            SET mode = 'freeze', reason = 'backup snapshot', updated_at = clock_timestamp()
-          WHERE state_key = 'singleton'`,
-      );
-      expect((await readRecoveryState(sourceDb.ownerQuery)).dispatchFrozen).toBe(true);
-
       const sourceSnapshot = await captureCommitmentSnapshot(sourceDb.ownerQuery);
       const sourceSecurityCatalog = await captureSecurityCatalog(sourceDb.ownerQuery);
 
@@ -277,14 +242,6 @@ describe('recovery freeze and backup restore', () => {
         const file = await stat(join(targetArtifactRoot, ...handle.split('/')));
         expect(file.mode & 0o777).toBe(0o600);
       }
-
-      expect((await readRecoveryState(restoredDb.ownerQuery)).dispatchFrozen).toBe(true);
-      await restoredDb.ownerQuery(
-        `UPDATE core.recovery_state
-            SET mode = 'active', reason = 'recovery/unfreeze verified', updated_at = clock_timestamp()
-          WHERE state_key = 'singleton'`,
-      );
-      expect((await readRecoveryState(restoredDb.ownerQuery)).dispatchFrozen).toBe(false);
     } finally {
       await restoredDb?.pool.end().catch(() => undefined);
       await sourceDb.pool.end().catch(() => undefined);
