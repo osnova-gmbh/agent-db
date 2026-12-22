@@ -5,13 +5,12 @@
 // and psql inside the stack's own PostgreSQL container. Run it from a checkout that has been built
 // (`pnpm build`); `--stack` names the checkout whose infra/compose holds the stack environment file.
 //
-// Re-baseline rule: the upgrade step starts from the v2 12-file migration set
-// (20261218000100 .. 20261218020000, including 20261218000450). Upgrades from c85e4bd2 or any
-// older release are not supported. The previous release (workflow input `from_ref`) defaults to
-// the `reconcile/v2` tip at run time; while that ref does not carry exactly the 12 files, the
-// workflow installs the candidate tree as the previous release, so the run is a fresh-install
-// proof followed by a same-tree upgrade, restart, backup and restore. v2 removed the recovery-mode,
-// tenant-purge and queue-cutover steps, so none of them exist here.
+// Re-baseline rule: the upgrade step starts from a release on migration epoch v2
+// (migrations/HISTORY_EPOCH). Upgrades from c85e4bd2 or any older release are not supported.
+// The previous release (workflow input `from_ref`) defaults to `main`; while that ref is not on
+// epoch v2, the workflow installs the candidate tree as the previous release, so the run is a
+// fresh-install proof followed by a same-tree upgrade, restart, backup and restore. v2 removed
+// the recovery-mode, tenant-purge and queue-cutover steps, so none of them exist here.
 //
 // usage: node scripts/operator-lifecycle.mjs <command> [--stack DIR] [--state DIR] [options]
 import { createHash, randomUUID } from 'node:crypto';
