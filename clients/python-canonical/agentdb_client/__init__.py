@@ -158,6 +158,8 @@ __all__ = [
     "GovernanceDecisionRequestPredictedAnswer",
     "GovernanceDecisionResource",
     "GovernanceDecisionResourceAuditMiss",
+    "GovernanceDecisionResourceHumanResolution",
+    "GovernanceDecisionResourceHumanResolutionOneOf",
     "GovernanceDecisionResourceSignalsInner",
     "GovernanceHookRequest",
     "GovernanceHookRequestUsage",
@@ -424,6 +426,8 @@ from agentdb_client.models.governance_decision_request_human_resolution_answer i
 from agentdb_client.models.governance_decision_request_predicted_answer import GovernanceDecisionRequestPredictedAnswer as GovernanceDecisionRequestPredictedAnswer
 from agentdb_client.models.governance_decision_resource import GovernanceDecisionResource as GovernanceDecisionResource
 from agentdb_client.models.governance_decision_resource_audit_miss import GovernanceDecisionResourceAuditMiss as GovernanceDecisionResourceAuditMiss
+from agentdb_client.models.governance_decision_resource_human_resolution import GovernanceDecisionResourceHumanResolution as GovernanceDecisionResourceHumanResolution
+from agentdb_client.models.governance_decision_resource_human_resolution_one_of import GovernanceDecisionResourceHumanResolutionOneOf as GovernanceDecisionResourceHumanResolutionOneOf
 from agentdb_client.models.governance_decision_resource_signals_inner import GovernanceDecisionResourceSignalsInner as GovernanceDecisionResourceSignalsInner
 from agentdb_client.models.governance_hook_request import GovernanceHookRequest as GovernanceHookRequest
 from agentdb_client.models.governance_hook_request_usage import GovernanceHookRequestUsage as GovernanceHookRequestUsage

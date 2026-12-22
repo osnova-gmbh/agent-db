@@ -100,6 +100,9 @@ export interface GovernanceDecisionCommandResult {
   readonly waitSatisfied: boolean;
   readonly signals: readonly GovernanceSignalEmission[];
   readonly sampleRatePpm: number;
+  /** The stored human resolution once resolved (null while pending). */
+  readonly humanResolution: { readonly answer: unknown; readonly note?: string } | null;
+  readonly resolvedAt: string | null;
 }
 
 export interface GovernanceRuleInput {
