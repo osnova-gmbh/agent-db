@@ -211,6 +211,7 @@ export async function startQueryWaitStack(options: {
     | 'coordinatorPool'
     | 'queuePool'
     | 'messagePool'
+    | 'messageCorePool'
     | 'inspect';
   const runtimeCleanup: Partial<Record<RuntimeResource, () => Promise<void>>> = {};
   let coldStarted = false;
@@ -225,6 +226,7 @@ export async function startQueryWaitStack(options: {
       'coordinatorPool',
       'queuePool',
       'messagePool',
+      'messageCorePool',
       'inspect',
     ] as const) {
       await runtimeCleanup[resource]?.().catch(() => undefined);
@@ -267,7 +269,8 @@ export async function startQueryWaitStack(options: {
       max: 8,
     });
     runtimeCleanup.queuePool = () => queuePool.end();
-    // The message host requires a bounded connection wait on its queue API pool.
+    // The message host requires a bounded connection wait on its queue API pool and on the
+    // core API pool its shared outbox writes through, as the runtime pools have.
     const messagePool = options.messaging
       ? new pg.Pool({
           host: '127.0.0.1',
@@ -280,6 +283,18 @@ export async function startQueryWaitStack(options: {
         })
       : undefined;
     if (messagePool) runtimeCleanup.messagePool = () => messagePool.end();
+    const messageCorePool = options.messaging
+      ? new pg.Pool({
+          host: '127.0.0.1',
+          port: options.port,
+          user: 'agentdb_api',
+          password: canary,
+          database,
+          max: 4,
+          connectionTimeoutMillis: 10_000,
+        })
+      : undefined;
+    if (messageCorePool) runtimeCleanup.messageCorePool = () => messageCorePool.end();
     const inspect = new pg.Pool({
       host: '127.0.0.1',
       port: options.port,
@@ -341,8 +356,8 @@ export async function startQueryWaitStack(options: {
             mailboxQueue: createApiMailboxQueue(queuePool, transactionalQueue),
           }
         : {}),
-      ...(messagePool && options.messaging
-        ? { messaging: options.messaging(messagePool, transactionalQueue, pool) }
+      ...(messagePool && messageCorePool && options.messaging
+        ? { messaging: options.messaging(messagePool, transactionalQueue, messageCorePool) }
         : {}),
       auth: {
         ...auth,

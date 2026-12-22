@@ -15,6 +15,7 @@ overrides:
   vite@>=7.0.0 <7.3.8: 7.3.8
   semver@>=7.0.0 <7.8.6: 7.8.6
   cross-spawn@>=7.0.0 <7.1.1: 7.1.1
+  cron-parser@<5.10.1: 5.10.7
 
 importers:
 
@@ -1106,8 +1107,8 @@ packages:
   convert-source-map@2.0.0:
     resolution: {integrity: sha512-Kvp459HrV2FEJ1CAsi1Ku+MY3kasH19TFykTz2xWmMeq6bk2NU3XXvfJ+Q61m0xktWwt+1HSYf3JZsTms3aRJg==}
 
-  cron-parser@5.10.0:
-    resolution: {integrity: sha512-izNAxJyRWUP8ljBoDSub5WyrVOUlT4SLGShswE7eoRBpp6QUsSycYxLBMJlbshgPBMcPT/nrfgjNY2918ayv2A==}
+  cron-parser@5.10.7:
+    resolution: {integrity: sha512-ST6Y7vq40qyah/5sGTKpj2DpABiRL9khy8xC+amICUXbwAWXzzzWs11wxyV/hG+SVQHMLyUKRxBZpqElsJo8+Q==}
     engines: {node: '>=18'}
 
   cross-spawn@7.1.1:
@@ -2675,7 +2676,7 @@ snapshots:
 
   convert-source-map@2.0.0: {}
 
-  cron-parser@5.10.0:
+  cron-parser@5.10.7:
     dependencies:
       luxon: 3.7.2
 
@@ -3033,7 +3034,7 @@ snapshots:
 
   pg-boss@12.27.0:
     dependencies:
-      cron-parser: 5.10.0
+      cron-parser: 5.10.7
       pg: 8.23.0
       serialize-error: 13.0.1
     transitivePeerDependencies:

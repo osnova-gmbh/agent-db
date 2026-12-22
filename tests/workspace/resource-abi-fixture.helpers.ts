@@ -1,4 +1,7 @@
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import {
   generateModuleContractBundle,
   manifestDigest,
@@ -12,19 +15,81 @@ export const resourceObject = (
   required: string[] = Object.keys(properties),
 ): AssertionSchema => ({ type: 'object', properties, required, additionalProperties: false });
 
-export async function freeResourcePort(): Promise<number> {
+// Dynamic fixture ports come from 55700-55779: inside the 55432-55799 block that CI
+// removes from ephemeral allocation (ci.yml database-integration) and clear of every
+// statically assigned fixture port. An ephemeral port from listen(0) is released
+// before Docker or the fixture API binds it, so a parallel file's client socket
+// could take it in between (EADDRINUSE). Cross-process lock files keep parallel
+// fixture workers from handing out the same reserved port.
+export const DYNAMIC_FIXTURE_PORTS = { first: 55700, last: 55779 } as const;
+const portLockDir = join(tmpdir(), 'agentdb-fixture-ports');
+const heldPortLocks = new Set<string>();
+let releaseOnExit = false;
+
+function lockHolderAlive(lock: string): boolean {
+  let pid: number;
+  try {
+    pid = Number(readFileSync(lock, 'utf8'));
+  } catch {
+    return true; // Being written or just released: treat as held and move on.
+  }
+  if (!Number.isInteger(pid) || pid <= 0) return false;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
+function claimPortLock(port: number): boolean {
+  const lock = join(portLockDir, `${port}.lock`);
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      writeFileSync(lock, String(process.pid), { flag: 'wx' });
+      heldPortLocks.add(lock);
+      return true;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+      if (lockHolderAlive(lock)) return false;
+      rmSync(lock, { force: true }); // Left behind by a process that no longer exists.
+    }
+  }
+  return false;
+}
+
+async function bindable(port: number): Promise<boolean> {
   const server = createServer();
   try {
     await new Promise<void>((resolve, reject) => {
       server.once('error', reject);
-      server.listen(0, '127.0.0.1', resolve);
+      server.listen(port, '127.0.0.1', resolve);
     });
-    const address = server.address();
-    if (!address || typeof address === 'string') throw new Error('fixture port');
-    return address.port;
+    return true;
+  } catch {
+    return false;
   } finally {
-    await new Promise<void>((resolve) => server.close(() => resolve()));
+    if (server.listening) await new Promise<void>((resolve) => server.close(() => resolve()));
   }
+}
+
+export async function freeResourcePort(): Promise<number> {
+  mkdirSync(portLockDir, { recursive: true });
+  if (!releaseOnExit) {
+    releaseOnExit = true;
+    process.once('exit', () => {
+      for (const lock of heldPortLocks) rmSync(lock, { force: true });
+    });
+  }
+  const { first, last } = DYNAMIC_FIXTURE_PORTS;
+  const size = last - first + 1;
+  const start = process.pid % size;
+  for (let offset = 0; offset < size; offset++) {
+    const port = first + ((start + offset) % size);
+    if (!claimPortLock(port)) continue;
+    if (await bindable(port)) return port;
+  }
+  throw new Error(`No free fixture port in ${first}-${last}`);
 }
 
 export function projectedResourceListSchema(manifest: ModuleManifest): AssertionSchema {

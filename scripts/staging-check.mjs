@@ -137,8 +137,20 @@ async function main() {
   if (
     process.env.GITHUB_ACTIONS === 'true' &&
     tests.some((p) => /\.(postgres|stack)\.test\.ts$/.test(p))
-  )
+  ) {
+    // As in ci.yml database-integration: keep client sockets' ephemeral source ports
+    // off the fixture block, or a connection can take a port a fixture is about to bind.
+    const reserved = execFileSync('sysctl', ['-n', 'net.ipv4.ip_local_reserved_ports'], {
+      encoding: 'utf8',
+    }).trim();
+    run(
+      'sudo',
+      'sysctl',
+      '-w',
+      `net.ipv4.ip_local_reserved_ports=${reserved ? reserved + ',' : ''}55432-55799`,
+    );
     run('docker', 'build', '-t', 'agentdb-postgres:17', 'infra/postgres');
+  }
   if (
     process.env.GITHUB_ACTIONS === 'true' &&
     tests.some((p) => p.endsWith('/artifact-store-filesystem.object-store.test.ts'))
