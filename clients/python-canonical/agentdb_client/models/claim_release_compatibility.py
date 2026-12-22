@@ -51,8 +51,8 @@ class ClaimReleaseCompatibility(BaseModel):
     @field_validator('schema_surface')
     def schema_surface_validate_enum(cls, value):
         """Validates the enum"""
-        if value not in set(['20261223001500__shared_outbox_queue_commands']):
-            raise ValueError("must be one of enum values ('20261223001500__shared_outbox_queue_commands')")
+        if value not in set(['20261223001300__human_decision_redrive_guard']):
+            raise ValueError("must be one of enum values ('20261223001300__human_decision_redrive_guard')")
         return value
 
     @field_validator('queue_surface')
