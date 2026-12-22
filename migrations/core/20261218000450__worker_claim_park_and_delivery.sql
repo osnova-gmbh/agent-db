@@ -139,6 +139,8 @@ $$;
 ALTER FUNCTION core.pool_accepts_worker(uuid, uuid) OWNER TO agentdb_owner;
 REVOKE ALL ON FUNCTION core.pool_accepts_worker(uuid, uuid) FROM PUBLIC;
 
+-- Resolves a bearer digest to its worker. The worker must be active, in an active pool of an
+-- active tenant, and the pool must actively deploy an active installation.
 CREATE FUNCTION core.resolve_worker_credential(p_digest bytea)
 RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER
@@ -201,6 +203,51 @@ REVOKE ALL ON FUNCTION core.worker_installation_ready(uuid, uuid) FROM PUBLIC;
 ------------------------------------------------------------------------------
 -- 2. Live attempt and execution fences
 ------------------------------------------------------------------------------
+
+-- Binds a worker request that carries an attempt to that attempt's tenant: the attempt token
+-- must match an active, unexpired attempt leased to this request's worker principal. Any
+-- other credential fails closed as authentication_required (HTTP 401).
+CREATE FUNCTION core.bind_worker_attempt(p_attempt_id uuid, p_attempt_token text)
+RETURNS void
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog
+AS $$
+DECLARE
+  v_principal uuid := core.current_principal_id();
+  v_tenant uuid;
+BEGIN
+  IF core.current_scope() IS DISTINCT FROM 'worker' OR v_principal IS NULL THEN
+    PERFORM core.fail_closed('permission_denied', 'worker context required');
+  END IF;
+  IF p_attempt_id IS NULL OR p_attempt_token IS NULL OR btrim(p_attempt_token) = '' THEN
+    PERFORM core.fail_closed('authentication_required', 'attempt credential');
+  END IF;
+  -- Attempts are tenant rows: read them with platform visibility, then narrow to the tenant.
+  PERFORM set_config('agentdb.scope', 'platform', true);
+  SELECT wa.tenant_id INTO v_tenant
+    FROM core.work_attempts wa
+    LEFT JOIN core.pool_workers pw
+      ON pw.tenant_id = wa.tenant_id AND pw.worker_id = wa.worker_id
+   WHERE wa.attempt_id = p_attempt_id
+     AND wa.attempt_token_sha256 = sha256(convert_to(btrim(p_attempt_token), 'UTF8'))
+     AND wa.lifecycle = 'active'
+     AND wa.lease_expires_at > clock_timestamp()
+     AND (
+       wa.worker_id IS NULL
+       OR (pw.principal_id = v_principal AND pw.revoked_at IS NULL AND pw.status <> 'revoked')
+     );
+  PERFORM set_config('agentdb.scope', 'worker', true);
+  IF v_tenant IS NULL THEN
+    PERFORM core.fail_closed('authentication_required', 'attempt credential');
+  END IF;
+  PERFORM set_config('agentdb.tenant_id', v_tenant::text, true);
+  PERFORM set_config('agentdb.attempt_id', p_attempt_id::text, true);
+END;
+$$;
+ALTER FUNCTION core.bind_worker_attempt(uuid, text) OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.bind_worker_attempt(uuid, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION core.bind_worker_attempt(uuid, text) TO agentdb_api, agentdb_coordinator;
 
 CREATE FUNCTION core.live_worker_attempt(p_attempt uuid, p_generation integer)
 RETURNS core.work_attempts
@@ -267,232 +314,6 @@ ALTER FUNCTION core.attempt_receipt(uuid, text, text, bytea) OWNER TO agentdb_ow
 REVOKE ALL ON FUNCTION core.attempt_receipt(uuid, text, text, bytea) FROM PUBLIC;
 
 ------------------------------------------------------------------------------
--- 3. Admission of query work (POST /v1/queries)
-------------------------------------------------------------------------------
-
--- One run and one root `work` row for the installation's active deployment, with the input
--- committed as a finalized artifact and the compiled context delivered as the canonical
--- empty snapshot: the complete claim payload a ClaimResource requires.
-CREATE FUNCTION core.cmd_accept_query(
-  p_run_id uuid,
-  p_work_item_id uuid,
-  p_input_artifact_id uuid,
-  p_context_manifest_id uuid,
-  p_input_sha256 text,
-  p_input_text text,
-  p_installation_id uuid,
-  p_idempotency_key text,
-  p_request_hash bytea,
-  p_case_id uuid,
-  p_task_id uuid,
-  p_input_attachments jsonb,
-  p_model_spend jsonb
-)
-RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER
-SET search_path = pg_catalog
-AS $$
-DECLARE
-  t uuid := core.current_tenant_id();
-  actor uuid := core.current_principal_id();
-  replay jsonb;
-  result jsonb;
-  inst core.agent_installations;
-  installations integer;
-  input_bytes bytea;
-  input_sha bytea;
-  input_media text;
-  input_commitment jsonb;
-  uploaded core.artifacts;
-  snapshot_id uuid := gen_random_uuid();
-  snapshot_artifact uuid := gen_random_uuid();
-  snapshot_text text := '{"contextVersion":1,"items":[]}';
-  snapshot_bytes bytea := convert_to('{"contextVersion":1,"items":[]}', 'UTF8');
-  context jsonb;
-BEGIN
-  PERFORM core.require_scope('tenant');
-  PERFORM core.require_active_tenant(t);
-  PERFORM core.queue_require_recovery_active();
-  -- Serialize the first submission of a key as well as its retries.
-  PERFORM pg_advisory_xact_lock(hashtextextended(t::text || actor::text || 'queries.accept:'
-    || coalesce(p_idempotency_key, ''), 190));
-  replay := core.claim_idempotency(t, actor, 'queries.accept', p_idempotency_key, p_request_hash);
-  IF replay IS NOT NULL THEN
-    RETURN replay;
-  END IF;
-  IF (p_case_id IS NULL) <> (p_task_id IS NULL) THEN
-    PERFORM core.fail_closed('validation_failed', 'case and task must be supplied together');
-  END IF;
-  IF p_case_id IS NOT NULL THEN
-    -- Case writers: an active member or tenant admin of the tenant's default workspace.
-    IF NOT EXISTS (SELECT FROM core.memberships m JOIN core.workspaces w USING (tenant_id)
-        WHERE m.tenant_id = t AND m.principal_id = actor AND m.role_name IN ('member', 'tenant_admin')
-          AND w.is_default AND w.lifecycle = 'active'
-          AND (m.workspace_id IS NULL OR m.workspace_id = w.workspace_id)
-          AND m.revoked_at IS NULL AND m.valid_from <= clock_timestamp()
-          AND (m.valid_until IS NULL OR m.valid_until > clock_timestamp())) THEN
-      PERFORM core.fail_closed('permission_denied', 'case writer');
-    END IF;
-    IF NOT EXISTS (SELECT FROM core.cases c JOIN core.tasks k USING (tenant_id, case_id)
-        WHERE c.tenant_id = t AND c.case_id = p_case_id AND c.lifecycle IN ('open', 'in_progress')
-          AND k.task_id = p_task_id AND k.lifecycle = 'ready') THEN
-      PERFORM core.fail_closed('not_found', 'ready case task');
-    END IF;
-  END IF;
-  IF p_model_spend IS NOT NULL THEN
-    PERFORM core.fail_closed('validation_failed', 'modelSpend admission is not supported');
-  END IF;
-  IF p_input_attachments IS NOT NULL AND jsonb_typeof(p_input_attachments) = 'array'
-     AND jsonb_array_length(p_input_attachments) > 0 THEN
-    PERFORM core.fail_closed('validation_failed', 'inputAttachments are not supported yet');
-  END IF;
-
-  -- Route: the named active installation, or the tenant's only active one, actively deployed.
-  IF p_installation_id IS NULL THEN
-    SELECT count(*) INTO installations FROM core.agent_installations
-     WHERE tenant_id = t AND lifecycle = 'active';
-    IF installations <> 1 THEN
-      PERFORM core.fail_closed('validation_failed', 'installationId required');
-    END IF;
-    SELECT * INTO inst FROM core.agent_installations WHERE tenant_id = t AND lifecycle = 'active';
-  ELSE
-    SELECT * INTO inst FROM core.agent_installations
-     WHERE tenant_id = t AND installation_id = p_installation_id AND lifecycle = 'active';
-  END IF;
-  IF inst.installation_id IS NULL THEN
-    PERFORM core.fail_closed('not_found', 'active installation');
-  END IF;
-  IF NOT EXISTS (SELECT FROM core.agent_deployments WHERE tenant_id = t
-      AND installation_id = inst.installation_id AND definition_id = inst.definition_id
-      AND lifecycle = 'active') THEN
-    PERFORM core.fail_closed('not_found', 'active deployment');
-  END IF;
-
-  INSERT INTO core.runs (tenant_id, run_id, case_id, task_id, installation_id, definition_id, version_id,
-                         request_id, config_fingerprint, lifecycle)
-  VALUES (t, p_run_id, p_case_id, p_task_id, inst.installation_id, inst.definition_id, inst.version_id,
-          left(p_idempotency_key, 128), inst.config_fingerprint, 'queued');
-  INSERT INTO core.queue (tenant_id, item_id, definition_id, installation_id, kind, case_id, task_id,
-                          run_id, root_item_id, state)
-  VALUES (t, p_work_item_id, inst.definition_id, inst.installation_id, 'work', p_case_id, p_task_id,
-          p_run_id, p_work_item_id, 'ready');
-
-  -- Input commitment.
-  IF p_input_text IS NOT NULL THEN
-    input_bytes := convert_to(p_input_text, 'UTF8');
-    IF octet_length(input_bytes) > 65536 THEN
-      PERFORM core.fail_closed('validation_failed', 'input exceeds 65536 UTF-8 bytes');
-    END IF;
-    input_sha := sha256(input_bytes);
-    IF p_input_sha256 IS NOT NULL AND lower(p_input_sha256) <> encode(input_sha, 'hex') THEN
-      PERFORM core.fail_closed('validation_failed', 'input sha256 does not match text');
-    END IF;
-    BEGIN
-      input_media := CASE WHEN jsonb_typeof(p_input_text::jsonb) = 'object'
-                          THEN 'application/json' ELSE 'text/plain' END;
-    EXCEPTION WHEN invalid_text_representation THEN
-      input_media := 'text/plain';
-    END;
-    INSERT INTO core.artifacts (tenant_id, artifact_id, run_id, work_item_id, content_sha256,
-                                byte_size, media_type, storage_backend, storage_handle,
-                                classification, status, metadata, created_by_principal_id,
-                                finalized_at)
-    VALUES (t, p_input_artifact_id, p_run_id, p_work_item_id, input_sha,
-            octet_length(input_bytes), input_media, 'inline', 'inline:' || p_input_artifact_id,
-            'internal', 'finalized',
-            jsonb_build_object('purpose', 'query_input', 'inlineUtf8', p_input_text),
-            actor, clock_timestamp());
-    input_commitment := jsonb_build_object(
-      'artifactId', p_input_artifact_id, 'sha256', encode(input_sha, 'hex'),
-      'byteLength', octet_length(input_bytes), 'mediaType', input_media,
-      'classification', 'internal', 'classificationRegistryVersion', 1,
-      'delivery', jsonb_build_object('inlineUtf8', p_input_text));
-  ELSE
-    PERFORM core.require_sha256(p_input_sha256);
-    SELECT * INTO uploaded FROM core.artifacts
-     WHERE tenant_id = t AND content_sha256 = decode(lower(p_input_sha256), 'hex')
-       AND status = 'finalized' AND run_id IS NULL AND work_item_id IS NULL
-     ORDER BY finalized_at DESC LIMIT 1
-     FOR UPDATE;
-    IF uploaded.artifact_id IS NULL THEN
-      PERFORM core.fail_closed('not_found', 'finalized input artifact');
-    END IF;
-    UPDATE core.artifacts SET run_id = p_run_id, work_item_id = p_work_item_id
-     WHERE tenant_id = t AND artifact_id = uploaded.artifact_id;
-    input_commitment := jsonb_build_object(
-      'artifactId', uploaded.artifact_id, 'sha256', encode(uploaded.content_sha256, 'hex'),
-      'byteLength', uploaded.byte_size, 'mediaType', uploaded.media_type,
-      'classification', uploaded.classification, 'classificationRegistryVersion', 1,
-      'delivery', jsonb_build_object('fetch', jsonb_build_object(
-        'artifactId', uploaded.artifact_id, 'sha256', encode(uploaded.content_sha256, 'hex'),
-        'byteLength', uploaded.byte_size, 'mediaType', uploaded.media_type,
-        'classification', uploaded.classification, 'classificationRegistryVersion', 1,
-        'operationId', 'getClaimArtifactContent', 'authorization', 'attempt',
-        'pathTemplate', '/v1/worker/attempts/{attemptId}/artifacts/{artifactId}/content')));
-  END IF;
-
-  -- Compiled context: no items yet, delivered as the canonical empty snapshot.
-  INSERT INTO core.artifacts (tenant_id, artifact_id, run_id, work_item_id, content_sha256,
-                              byte_size, media_type, storage_backend, storage_handle,
-                              classification, status, metadata, created_by_principal_id,
-                              finalized_at)
-  VALUES (t, snapshot_artifact, p_run_id, p_work_item_id, sha256(snapshot_bytes),
-          octet_length(snapshot_bytes), 'application/json', 'inline',
-          'inline:' || snapshot_artifact, 'internal', 'finalized',
-          jsonb_build_object('purpose', 'context_snapshot', 'inlineUtf8', snapshot_text,
-                             'manifestId', p_context_manifest_id, 'snapshotId', snapshot_id),
-          actor, clock_timestamp());
-  context := jsonb_build_object(
-    'manifest', jsonb_build_object(
-      'manifestId', p_context_manifest_id, 'maxClassification', 'internal',
-      'classificationRegistryVersion', 1, 'itemCount', 0, 'byteLength', 0,
-      'items', '[]'::jsonb),
-    'snapshot', jsonb_build_object(
-      'artifactId', snapshot_artifact, 'sha256', encode(sha256(snapshot_bytes), 'hex'),
-      'byteLength', octet_length(snapshot_bytes), 'mediaType', 'application/json',
-      'classification', 'internal', 'classificationRegistryVersion', 1,
-      'snapshotId', snapshot_id, 'manifestId', p_context_manifest_id,
-      'provenance', jsonb_build_object(
-        'compilerVersion', 1,
-        'configurationDigest', encode(sha256(convert_to(inst.config_fingerprint::text, 'UTF8')), 'hex'),
-        'redactionPolicyVersion', 1),
-      'delivery', jsonb_build_object('inlineUtf8', snapshot_text),
-      'itemVersions', '[]'::jsonb));
-
-  UPDATE core.runs SET input = jsonb_build_object(
-      'artifactId', input_commitment->'artifactId', 'sha256', input_commitment->'sha256',
-      'byteLength', input_commitment->'byteLength', 'mediaType', input_commitment->'mediaType')
-   WHERE tenant_id = t AND run_id = p_run_id;
-  UPDATE core.queue SET payload = jsonb_build_object(
-      'input', input_commitment,
-      'context', context,
-      'release', core.claim_release_compatibility())
-   WHERE tenant_id = t AND item_id = p_work_item_id;
-  PERFORM core.record_tenant_event(t, 'run.accepted', jsonb_build_object(
-    'runId', p_run_id, 'workItemId', p_work_item_id, 'installationId', inst.installation_id));
-
-  result := jsonb_build_object(
-    'runId', p_run_id, 'status', 'queued', 'version', 1,
-    'parentShape', CASE WHEN p_task_id IS NULL THEN 'run' ELSE 'run_plus_task' END,
-    'workItemId', p_work_item_id, 'dispatchId', p_work_item_id,
-    'rootWorkItemId', p_work_item_id,
-    'links', jsonb_build_object(
-      'self', '/v1/runs/' || p_run_id,
-      'events', '/v1/runs/' || p_run_id || '/events',
-      'result', '/v1/runs/' || p_run_id || '/result'));
-  PERFORM core.finish_idempotency(t, actor, 'queries.accept', p_idempotency_key, 202, result,
-                                  'run', p_run_id);
-  RETURN result;
-END;
-$$;
-ALTER FUNCTION core.cmd_accept_query(uuid, uuid, uuid, uuid, text, text, uuid, text, bytea, uuid, uuid, jsonb, jsonb)
-  OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.cmd_accept_query(uuid, uuid, uuid, uuid, text, text, uuid, text, bytea, uuid, uuid, jsonb, jsonb)
-  FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION core.cmd_accept_query(uuid, uuid, uuid, uuid, text, text, uuid, text, bytea, uuid, uuid, jsonb, jsonb)
-  TO agentdb_api;
-
-------------------------------------------------------------------------------
 -- 4. Claim (POST /v1/worker/claims)
 ------------------------------------------------------------------------------
 
@@ -519,7 +340,6 @@ DECLARE
   deadline timestamptz := clock_timestamp() + core.queue_lease_interval();
 BEGIN
   PERFORM core.require_scope('worker');
-  PERFORM core.queue_require_recovery_active();
   SELECT * INTO w FROM core.pool_workers
    WHERE tenant_id = t AND worker_id = worker AND principal_id = actor
      AND status = 'active' AND revoked_at IS NULL;
@@ -988,7 +808,6 @@ DECLARE
 BEGIN
   IF result IS NOT NULL THEN RETURN result; END IF;
   a := core.live_worker_attempt(p_attempt, p_generation);
-  PERFORM core.queue_require_recovery_active();
   IF p_key IS NOT NULL THEN
     result := core.claim_idempotency(a.tenant_id, core.current_principal_id(), 'attempt.parked', p_key, p_hash);
     IF result IS NOT NULL THEN RETURN result; END IF;
@@ -1210,7 +1029,7 @@ GRANT EXECUTE ON FUNCTION core.cmd_get_execution_artifact_upload(uuid, uuid, tex
 -- Due timer waits settle and release their parked row as exactly one continuation. Each wait
 -- is locked with SKIP LOCKED, so concurrent coordinators never fire the same timer twice.
 CREATE FUNCTION core.sweep_due_timer_waits(p_limit integer DEFAULT 100)
-RETURNS jsonb
+RETURNS integer
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog
 AS $$
@@ -1218,9 +1037,8 @@ DECLARE
   prior text := current_setting('agentdb.scope', true);
   w core.waits;
   successor uuid;
-  fired jsonb := '[]'::jsonb;
+  fired integer := 0;
 BEGIN
-  PERFORM core.queue_require_recovery_active();
   PERFORM set_config('agentdb.scope', 'platform', true);
   FOR w IN SELECT * FROM core.waits
       WHERE status = 'waiting' AND wait_kind = 'timer' AND wake_at IS NOT NULL
@@ -1239,8 +1057,7 @@ BEGIN
       UPDATE core.cases SET lifecycle = 'open', version = version + 1, updated_at = clock_timestamp()
        WHERE tenant_id = w.tenant_id AND case_id = w.case_id AND lifecycle = 'waiting';
     END IF;
-    fired := fired || jsonb_build_array(jsonb_strip_nulls(jsonb_build_object('tenantId', w.tenant_id,
-      'waitId', w.wait_id, 'continuationItemId', successor)));
+    fired := fired + 1;
   END LOOP;
   PERFORM set_config('agentdb.scope', coalesce(prior, ''), true);
   RETURN fired;
@@ -1254,7 +1071,7 @@ GRANT EXECUTE ON FUNCTION core.sweep_due_timer_waits(integer) TO agentdb_coordin
 -- next generation with the verified crash checkpoint, or goes to `dead` when the attempts are
 -- exhausted or the checkpoint cannot be verified (poison).
 CREATE FUNCTION core.sweep_expired_leases(p_limit integer DEFAULT 100)
-RETURNS jsonb
+RETURNS integer
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog
 AS $$
@@ -1264,9 +1081,8 @@ DECLARE
   q core.queue;
   resume jsonb;
   poison text;
-  swept jsonb := '[]'::jsonb;
+  swept integer := 0;
 BEGIN
-  PERFORM core.queue_require_recovery_active();
   PERFORM set_config('agentdb.scope', 'platform', true);
   FOR a IN SELECT * FROM core.work_attempts
       WHERE lifecycle = 'active' AND lease_expires_at <= clock_timestamp()
@@ -1306,8 +1122,7 @@ BEGIN
     PERFORM core.record_tenant_event(a.tenant_id, 'attempt.expired', jsonb_strip_nulls(jsonb_build_object(
       'attemptId', a.attempt_id, 'workItemId', a.work_item_id, 'generation', a.generation,
       'resumed', resume IS NOT NULL, 'poison', poison)));
-    swept := swept || jsonb_build_array(jsonb_build_object('tenantId', a.tenant_id,
-      'attemptId', a.attempt_id, 'itemId', a.work_item_id));
+    swept := swept + 1;
     q := NULL;
   END LOOP;
   PERFORM set_config('agentdb.scope', coalesce(prior, ''), true);
@@ -1318,12 +1133,12 @@ ALTER FUNCTION core.sweep_expired_leases(integer) OWNER TO agentdb_owner;
 REVOKE ALL ON FUNCTION core.sweep_expired_leases(integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION core.sweep_expired_leases(integer) TO agentdb_coordinator;
 
--- Retention: `done` rows and discarded `dead` rows (dead_reason 'discarded') older than the
+-- Retention: `done` rows and discarded `dead` rows (discarded_at set) older than the
 -- window are deleted in small SKIP LOCKED batches with their attempts and executions.
 -- Undiscarded dead rows are never deleted. Rows still referenced by checkpoints, artifacts,
 -- actions, waits or a surviving lineage row stay until those go.
-CREATE FUNCTION core.sweep_queue_retention(p_window interval DEFAULT interval '7 days',
-  p_limit integer DEFAULT 500)
+CREATE FUNCTION core.sweep_queue_retention(p_limit integer DEFAULT 500,
+  p_window interval DEFAULT interval '7 days')
 RETURNS integer
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog
@@ -1342,7 +1157,7 @@ BEGIN
   INSERT INTO queue_retention_batch
     SELECT q.tenant_id, q.item_id FROM core.queue q
      WHERE ((q.state = 'done' AND q.updated_at < cutoff)
-         OR (q.state = 'dead' AND q.dead_reason = 'discarded' AND q.dead_at < cutoff))
+         OR (q.state = 'dead' AND q.discarded_at IS NOT NULL AND q.discarded_at < cutoff))
        AND NOT EXISTS (SELECT FROM core.checkpoints c WHERE c.tenant_id = q.tenant_id AND c.work_item_id = q.item_id)
        AND NOT EXISTS (SELECT FROM core.artifacts r WHERE r.tenant_id = q.tenant_id AND r.work_item_id = q.item_id)
        AND NOT EXISTS (SELECT FROM core.actions x WHERE x.tenant_id = q.tenant_id AND x.work_item_id = q.item_id)
@@ -1368,50 +1183,12 @@ BEGIN
   RETURN deleted;
 END;
 $$;
-ALTER FUNCTION core.sweep_queue_retention(interval, integer) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.sweep_queue_retention(interval, integer) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION core.sweep_queue_retention(interval, integer) TO agentdb_coordinator;
+ALTER FUNCTION core.sweep_queue_retention(integer, interval) OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.sweep_queue_retention(integer, interval) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION core.sweep_queue_retention(integer, interval) TO agentdb_coordinator;
 
--- Attempt credential binding for the worker request path (begin-request, runtime audit, attempt credential).
-CREATE OR REPLACE FUNCTION core.bind_worker_attempt(p_attempt_id uuid, p_attempt_token text)
-RETURNS void
-LANGUAGE plpgsql
-SECURITY DEFINER
-SET search_path = pg_catalog
-AS $$
-DECLARE
-  v_principal uuid := core.current_principal_id();
-  v_tenant uuid;
-BEGIN
-  IF core.current_scope() IS DISTINCT FROM 'worker' OR v_principal IS NULL THEN
-    PERFORM core.fail_closed('permission_denied', 'worker context required');
-  END IF;
-  IF p_attempt_id IS NULL OR p_attempt_token IS NULL OR btrim(p_attempt_token) = '' THEN
-    PERFORM core.fail_closed('authentication_required', 'attempt credential');
-  END IF;
-  -- Attempts are tenant rows: read them with platform visibility, then narrow to the tenant.
-  PERFORM set_config('agentdb.scope', 'platform', true);
-  SELECT wa.tenant_id INTO v_tenant
-    FROM core.work_attempts wa
-    LEFT JOIN core.pool_workers pw
-      ON pw.tenant_id = wa.tenant_id AND pw.worker_id = wa.worker_id
-   WHERE wa.attempt_id = p_attempt_id
-     AND wa.attempt_token_sha256 = sha256(convert_to(btrim(p_attempt_token), 'UTF8'))
-     AND wa.lifecycle = 'active'
-     AND wa.lease_expires_at > clock_timestamp()
-     AND (
-       wa.worker_id IS NULL
-       OR (pw.principal_id = v_principal AND pw.revoked_at IS NULL AND pw.status <> 'revoked')
-     );
-  PERFORM set_config('agentdb.scope', 'worker', true);
-  IF v_tenant IS NULL THEN
-    PERFORM core.fail_closed('authentication_required', 'attempt credential');
-  END IF;
-  PERFORM set_config('agentdb.tenant_id', v_tenant::text, true);
-  PERFORM set_config('agentdb.attempt_id', p_attempt_id::text, true);
-END;
-$$;
-CREATE OR REPLACE FUNCTION core.verify_worker_attempt(
+-- Attempt credential check for the worker request path (attempt-credential.ts).
+CREATE FUNCTION core.verify_worker_attempt(
   p_attempt_id uuid,
   p_attempt_token_sha256 bytea,
   p_worker_principal_id uuid,
@@ -1470,8 +1247,7 @@ BEGIN
   RETURN NEXT;
 END;
 $$;
-REVOKE ALL ON FUNCTION core.bind_worker_attempt(uuid, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION core.bind_worker_attempt(uuid, text) TO agentdb_api, agentdb_coordinator;
+ALTER FUNCTION core.verify_worker_attempt(uuid, bytea, uuid, boolean) OWNER TO agentdb_owner;
 REVOKE ALL ON FUNCTION core.verify_worker_attempt(uuid, bytea, uuid, boolean) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION core.verify_worker_attempt(uuid, bytea, uuid, boolean)
   TO agentdb_api, agentdb_coordinator;

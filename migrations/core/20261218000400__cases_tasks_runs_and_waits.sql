@@ -1369,7 +1369,8 @@ BEGIN
       'artifactId', input_commitment->'artifactId', 'sha256', input_commitment->'sha256',
       'byteLength', input_commitment->'byteLength', 'mediaType', input_commitment->'mediaType')
    WHERE tenant_id = t AND run_id = p_run_id;
-  UPDATE core.queue SET payload = jsonb_build_object('input', input_commitment, 'context', context)
+  UPDATE core.queue SET payload = jsonb_build_object('input', input_commitment, 'context', context,
+      'release', core.claim_release_compatibility())
    WHERE tenant_id = t AND item_id = p_item_id;
   PERFORM core.record_work_event(t, 'run.accepted', jsonb_build_object(
     'runId', p_run_id, 'itemId', p_item_id, 'installationId', inst.installation_id),

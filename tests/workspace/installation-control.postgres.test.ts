@@ -275,9 +275,17 @@ describe('PG17 definitions, installations, pools and succession (spec 3)', () =>
           const states = ['ready', 'held', 'claimed', 'parked', 'done'];
           for (let i = 0; i < items.length; i += 1)
             await c.query(
-              `INSERT INTO core.queue (tenant_id, item_id, definition_id, installation_id, kind, external_key, state)
-               VALUES ($1,$2,$3,$4,'work',$5,$6)`,
-              [tenant, items[i], definition, instOld, `k-${i}`, states[i]],
+              `INSERT INTO core.queue (tenant_id, item_id, definition_id, installation_id, kind, external_key, state, hold_reason)
+               VALUES ($1,$2,$3,$4,'work',$5,$6,$7)`,
+              [
+                tenant,
+                items[i],
+                definition,
+                instOld,
+                `k-${i}`,
+                states[i],
+                states[i] === 'held' ? 'fixture hold' : null,
+              ],
             );
         });
 
