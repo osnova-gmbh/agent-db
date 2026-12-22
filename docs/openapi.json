@@ -19278,7 +19278,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "20261223000200__worker_wait_and_successor_evidence"
+            "const": "20261223000300__query_admission_upload_owner"
           },
           "queueSurface": {
             "type": "string",
@@ -21819,7 +21819,9 @@
             "oneOf": [
               {
                 "enum": [
-                  "budget_exceeded"
+                  "budget_exceeded",
+                  "cost_unbounded",
+                  "coverage_gap"
                 ]
               },
               {
@@ -26560,7 +26562,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "20261223000200__worker_wait_and_successor_evidence"
+            "const": "20261223000300__query_admission_upload_owner"
           },
           "api": {
             "type": "string",

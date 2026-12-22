@@ -695,6 +695,35 @@ describe('PG lifecycle governance hooks', () => {
         const tiers = (r: Awaited<ReturnType<typeof llm>>) =>
           r.signals.filter((s) => s.typeKey === 'budget.pacing_tight').length;
 
+        // A reserve without a cost bound is denied under the tenant's and the agent's cost caps,
+        // before any counter moves (Runtime proof r10); the system cap limits tokens only.
+        const ledger = () =>
+          inA((c) =>
+            c.query(`SELECT counter_id, tokens_reserved::text, cost_reserved_micros::text
+                       FROM core.usage_budget_counters ORDER BY counter_id`),
+          );
+        const untouched = (await ledger()).rows;
+        const unpriced = await hook('pre-llm', {
+          requestId: 'u1',
+          agentId: agent,
+          groupIds: [group],
+          usage: { currency: 'EUR', tokens: 600 },
+        });
+        expect(unpriced).toMatchObject({
+          outcome: 'deny',
+          reason: 'cost_unbounded',
+          winningRuleId: 'cost_unbounded',
+          winningScope: 'tenant',
+        });
+        expect((await ledger()).rows).toEqual(untouched);
+        // In tenant B no cost cap applies (the system counter limits tokens only).
+        const unpricedB = await hook(
+          'pre-llm',
+          { requestId: 'u1b', agentId: agent4, usage: { currency: 'EUR', tokens: 1 } },
+          ctxB,
+        );
+        expect(unpricedB).toMatchObject({ outcome: 'allow', reason: null });
+
         expect((await llm('b1', agent, 600)).outcome).toBe('allow'); // 60%
         const b2 = await llm('b2', agent, 150); // 75% -> tier 70
         expect(b2.outcome).toBe('allow');

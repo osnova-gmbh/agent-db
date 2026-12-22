@@ -531,6 +531,102 @@ it('lets a worker call governance hooks and decisions with its attempt credentia
       agent: { reserved: 225, used: 130 },
       agent_group: { reserved: 220, used: 130 },
     });
+
+    // ---- An unpriced model cannot bypass a cost-only budget (Runtime proof r10). ----
+    // A reserve without usage.costMicros is denied under a cost budget of its currency, for
+    // attempt and client callers alike, and no counter moves. Before the cost budget exists the
+    // same reserves pass (the token-only reserves above), and priced reserves pass under it.
+    const ledger = async () =>
+      (
+        await stack.ownerQuery(
+          `SELECT scope_type, tokens_reserved::int AS tokens, cost_reserved_micros::int AS cost
+             FROM core.usage_budget_counters WHERE tenant_id = $1::uuid ORDER BY scope_type`,
+          [tenantA],
+        )
+      ).rows;
+    const unpricedReserve = (requestId: string, usage: Body = { tokens: 10 }) =>
+      asAttempt(c, hookPath('pre-llm'), {
+        requestId,
+        enforcementPoint: 'llm.call',
+        subjectId: c.executionId,
+        usage,
+      });
+    const unpricedClient = (requestId: string, usage: Body = { tokens: 10 }) =>
+      asAda(hookPath('pre-llm'), { requestId, agentId: installationId, usage });
+    const allowedBefore = await unpricedReserve('model-spend:unpriced-before');
+    expect(allowedBefore.body, JSON.stringify(allowedBefore.body)).toMatchObject({
+      outcome: 'allow',
+    });
+    await stack.ownerQuery(
+      `INSERT INTO core.usage_budget_counters
+         (scope_type, tenant_id, window_kind, window_start, window_end, currency, cost_limit_micros)
+       VALUES ('tenant', $1::uuid, 'window', clock_timestamp() - interval '1 hour',
+               clock_timestamp() + interval '1 day', 'EUR', 1000000)`,
+      [tenantA],
+    );
+    const costBudgetOnly = await ledger();
+    const denied = {
+      outcome: 'deny',
+      reason: 'cost_unbounded',
+      winningRuleId: 'cost_unbounded',
+      winningScope: 'tenant',
+    };
+    for (const answer of [
+      await unpricedReserve('model-spend:unpriced'),
+      await unpricedReserve('model-spend:unmetered', {}),
+      await unpricedClient('client-unpriced'),
+      await asAda(hookPath('pre-llm'), { requestId: 'client-no-usage', agentId: installationId }),
+    ]) {
+      expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+      expect(answer.body).toMatchObject(denied);
+    }
+    expect(await ledger()).toEqual(costBudgetOnly);
+    // A denied reserve holds nothing, so there is nothing for a settle to release.
+    const orphan = await asAttempt(c, hookPath('post-llm'), {
+      requestId: 'model-spend:unpriced:settle',
+      reservationRequestId: 'model-spend:unpriced',
+      enforcementPoint: 'llm.call',
+      subjectId: c.executionId,
+      usage: { tokens: 10, actualTokens: 10 },
+    });
+    expect(orphan.status).toBe(404);
+    expect(await ledger()).toEqual(costBudgetOnly);
+    // Another currency's cost budget does not apply.
+    const usd = await unpricedReserve('model-spend:unpriced-usd', { currency: 'USD', tokens: 10 });
+    expect(usd.body).toMatchObject({ outcome: 'allow' });
+    // Priced reserves pass and reserve their cost; costMicros 0 is a bound of 0.
+    for (const answer of [
+      await unpricedReserve('model-spend:priced', { tokens: 10, costMicros: 200_000 }),
+      await unpricedReserve('model-spend:free', { tokens: 10, costMicros: 0 }),
+      await unpricedClient('client-priced', { tokens: 5, costMicros: 100_000 }),
+    ]) {
+      expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+      expect(answer.body).toMatchObject({ outcome: 'allow' });
+    }
+    expect(await ledger()).toEqual([
+      { scope_type: 'agent', tokens: 225 + 10 + 25, cost: 300_000 },
+      { scope_type: 'agent_group', tokens: 220 + 10 + 20, cost: 200_000 },
+      { scope_type: 'tenant', tokens: 25, cost: 300_000 },
+    ]);
+    // A priced reserve over the cost budget is still denied as exceeded.
+    const over = await unpricedReserve('model-spend:over', { tokens: 1, costMicros: 800_000 });
+    expect(over.body).toMatchObject({
+      outcome: 'deny',
+      reason: 'budget_exceeded',
+      winningScope: 'tenant',
+    });
+    // Without the cost budget the unpriced reserve passes again.
+    await stack.ownerQuery(
+      `UPDATE core.usage_budget_counters SET cost_limit_micros = NULL
+        WHERE tenant_id = $1::uuid AND scope_type = 'tenant'`,
+      [tenantA],
+    );
+    expect((await unpricedReserve('model-spend:unpriced-after')).body).toMatchObject({
+      outcome: 'allow',
+    });
+    expect((await unpricedClient('client-unpriced-after')).body).toMatchObject({
+      outcome: 'allow',
+    });
   } finally {
     await stack.stop();
   }
