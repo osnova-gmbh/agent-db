@@ -51,8 +51,8 @@ class ClaimReleaseCompatibility(BaseModel):
     @field_validator('schema_surface')
     def schema_surface_validate_enum(cls, value):
         """Validates the enum"""
-        if value not in set(['20261220000500__approved_module_dispatch']):
-            raise ValueError("must be one of enum values ('20261220000500__approved_module_dispatch')")
+        if value not in set(['20261221000100__runtime_role_authority_writes']):
+            raise ValueError("must be one of enum values ('20261221000100__runtime_role_authority_writes')")
         return value
 
     @field_validator('queue_surface')
