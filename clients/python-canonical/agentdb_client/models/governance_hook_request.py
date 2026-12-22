@@ -17,7 +17,7 @@ import pprint
 import re  # noqa: F401
 import json
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from typing import Any, ClassVar, Dict, List, Optional
 from typing_extensions import Annotated
 from uuid import UUID
@@ -31,13 +31,26 @@ class GovernanceHookRequest(BaseModel):
     GovernanceHookRequest
     """ # noqa: E501
     request_id: Annotated[str, Field(min_length=1, strict=True, max_length=128)] = Field(alias="requestId")
+    enforcement_point: Optional[Annotated[str, Field(min_length=1, strict=True, max_length=160)]] = Field(default=None, alias="enforcementPoint")
+    subject_id: Optional[UUID] = Field(default=None, alias="subjectId")
     agent_id: Optional[UUID] = Field(default=None, alias="agentId")
     user_id: Optional[UUID] = Field(default=None, alias="userId")
     group_ids: Optional[Annotated[List[UUID], Field(max_length=64)]] = Field(default=None, alias="groupIds")
     facts: Optional[Dict[str, Any]] = None
     fingerprint: Optional[EvaluateBusinessRulesRequestFingerprint] = None
     usage: Optional[GovernanceHookRequestUsage] = None
-    __properties: ClassVar[List[str]] = ["requestId", "agentId", "userId", "groupIds", "facts", "fingerprint", "usage"]
+    __properties: ClassVar[List[str]] = ["requestId", "enforcementPoint", "subjectId", "agentId", "userId", "groupIds", "facts", "fingerprint", "usage"]
+
+    @field_validator('enforcement_point', mode='before')
+    def enforcement_point_validate_regular_expression(cls, value):
+        """Validates the regular expression"""
+        if value is None:
+            return value
+
+        candidate = value
+        if not isinstance(candidate, str) or not re.match(r"^(?:action\.[a-z0-9][a-z0-9_-]*\.[a-z0-9][a-z0-9_.-]*|tool\.[a-z0-9][a-z0-9_.-]*|llm\.call|agent\.run|checkpoint(?:\.[a-z0-9][a-z0-9_.-]*)?)$", candidate):
+            raise ValueError(r"must validate the regular expression /^(?:action\.[a-z0-9][a-z0-9_-]*\.[a-z0-9][a-z0-9_.-]*|tool\.[a-z0-9][a-z0-9_.-]*|llm\.call|agent\.run|checkpoint(?:\.[a-z0-9][a-z0-9_.-]*)?)$/")
+        return value
 
     model_config = ConfigDict(
         populate_by_name=True,
@@ -100,6 +113,8 @@ class GovernanceHookRequest(BaseModel):
 
         _obj = cls.model_validate({
             "requestId": obj.get("requestId"),
+            "enforcementPoint": obj.get("enforcementPoint"),
+            "subjectId": obj.get("subjectId"),
             "agentId": obj.get("agentId"),
             "userId": obj.get("userId"),
             "groupIds": obj.get("groupIds"),

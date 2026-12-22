@@ -82,6 +82,81 @@ describe('dispatchWave2Http', () => {
     );
   });
 
+  it('passes the verified attempt credential to governance commands of an attempt caller', async () => {
+    const h = harness();
+    const worker = {
+      scope: 'worker',
+      tenantId: TENANT,
+      principalId: PRINCIPAL,
+      attemptId: '66666666-6666-4666-8666-666666666666',
+      attemptToken: 'e'.repeat(64),
+      requestId: identity.requestId,
+      correlationId: identity.correlationId,
+    } as RequestIdentity;
+    await call(h, 'POST', '/v1/governance/hooks/pre-llm', { requestId: 'r' }, { id: worker });
+    await call(
+      h,
+      'POST',
+      '/v1/governance/decisions',
+      { requestId: 'r', ruleId: 'rule-1', predictedAnswer: true },
+      { id: worker },
+    );
+    const attempt = {
+      attemptId: worker.attemptId,
+      attemptToken: worker.attemptToken,
+      workerPrincipalId: PRINCIPAL,
+    };
+    expect(h.calls.map((c) => c.input['attempt'])).toEqual([attempt, attempt]);
+    // A client caller never carries an attempt, and a body cannot supply one.
+    await call(h, 'POST', '/v1/governance/hooks/pre-llm', { requestId: 'r' });
+    expect(h.calls[2]!.input).not.toHaveProperty('attempt');
+    expect(() =>
+      call(h, 'POST', '/v1/governance/hooks/pre-llm', { requestId: 'r', attempt }),
+    ).toThrow('validation_failed');
+    // A worker without a verified attempt is refused as before.
+    const { attemptId: _a, attemptToken: _t, ...bare } = worker;
+    void _a;
+    void _t;
+    expect(() =>
+      call(
+        h,
+        'POST',
+        '/v1/governance/hooks/pre-llm',
+        { requestId: 'r' },
+        {
+          id: bare as RequestIdentity,
+        },
+      ),
+    ).toThrow('tenant scope required');
+  });
+
+  it('accepts enforcementPoint and subjectId on hooks and decisions', async () => {
+    const h = harness();
+    const subjectId = '77777777-7777-4777-8777-777777777777';
+    await call(h, 'POST', '/v1/governance/hooks/pre-llm', {
+      requestId: 'model-spend:c1',
+      enforcementPoint: 'llm.call',
+      subjectId,
+      usage: { tokens: 10 },
+    });
+    expect(h.calls[0]!.input).toMatchObject({ enforcementPoint: 'llm.call', subjectId });
+    for (const enforcementPoint of ['LLM.CALL', 'model.call', '', 'x'.repeat(161)])
+      expect(() =>
+        call(h, 'POST', '/v1/governance/hooks/pre-llm', { requestId: 'r', enforcementPoint }),
+      ).toThrow('validation_failed');
+    expect(() =>
+      call(h, 'POST', '/v1/governance/hooks/pre-llm', { requestId: 'r', subjectId: 'run-1' }),
+    ).toThrow('validation_failed');
+    await call(h, 'POST', '/v1/governance/decisions', {
+      requestId: 'r',
+      ruleId: 'rule-1',
+      predictedAnswer: true,
+      enforcementPoint: 'tool.search',
+      subjectId,
+    });
+    expect(h.calls[1]!.input).toMatchObject({ enforcementPoint: 'tool.search', subjectId });
+  });
+
   it('routes admin control-plane commands with path ids', async () => {
     const h = harness();
     await call(h, 'POST', `/v1/admin/tenants/${TENANT}/modules/apply`, {
