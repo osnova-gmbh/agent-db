@@ -476,10 +476,23 @@ ALTER FUNCTION core.cmd_create_deployment(uuid, uuid, uuid, uuid, text, bytea) O
 REVOKE ALL ON FUNCTION core.cmd_create_deployment(uuid, uuid, uuid, uuid, text, bytea) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION core.cmd_create_deployment(uuid, uuid, uuid, uuid, text, bytea) TO agentdb_api;
 
+-- A deployment serves workers while it and its installation are active (no cohort state).
+CREATE FUNCTION core.deployment_accepts_work(p_tenant uuid, p_deployment uuid)
+RETURNS boolean LANGUAGE sql STABLE SET search_path = pg_catalog AS $$
+  SELECT EXISTS (
+    SELECT FROM core.agent_deployments d
+      JOIN core.agent_installations i ON i.tenant_id = d.tenant_id
+       AND i.installation_id = d.installation_id AND i.definition_id = d.definition_id
+     WHERE d.tenant_id = p_tenant AND d.deployment_id = p_deployment
+       AND d.lifecycle = 'active' AND i.lifecycle = 'active');
+$$;
+ALTER FUNCTION core.deployment_accepts_work(uuid, uuid) OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.deployment_accepts_work(uuid, uuid) FROM PUBLIC;
+
 -- Pool worker credentials ----------------------------------------------------------------------
 
 -- Resolves a bearer digest to its worker. The worker must be active, in an active pool of an
--- active tenant, and the pool must hold an active deployment.
+-- active tenant, and the pool must hold a deployment that accepts work.
 CREATE FUNCTION core.resolve_worker_credential(p_digest bytea)
 RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER
@@ -496,7 +509,8 @@ BEGIN
     WHERE w.token_sha256=p_digest AND w.status='active' AND w.revoked_at IS NULL
       AND a.status='active' AND p.lifecycle='active' AND t.lifecycle='active'
       AND EXISTS (SELECT FROM core.agent_deployments d WHERE d.tenant_id=w.tenant_id
-                  AND d.pool_id=w.pool_id AND d.lifecycle='active'));
+                  AND d.pool_id=w.pool_id AND d.lifecycle='active'
+                  AND core.deployment_accepts_work(d.tenant_id, d.deployment_id)));
   PERFORM set_config('agentdb.scope',coalesce(prior_scope,''),true);
   RETURN result;
 END;

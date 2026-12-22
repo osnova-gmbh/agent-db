@@ -673,6 +673,29 @@ describe('PG17 definitions, installations, pools and succession (spec 3)', () =>
           workerId,
           poolId,
         });
+        const accepts = async () =>
+          (
+            await seedPool.query(
+              `SELECT core.deployment_accepts_work($1, deployment_id) AS ok
+                 FROM core.agent_deployments WHERE tenant_id = $1 ORDER BY created_at`,
+              [tenantId],
+            )
+          ).rows.map((r) => r['ok']);
+        expect(await accepts()).toEqual([false, true]);
+        // An active deployment of a retired installation accepts no work.
+        await seedPool.query(
+          `UPDATE core.agent_installations SET lifecycle = 'retired'
+            WHERE tenant_id = $1 AND installation_id = $2`,
+          [tenantId, successor['installationId']],
+        );
+        expect(await accepts()).toEqual([false, false]);
+        expect(await resolve(token)).toBeNull();
+        await seedPool.query(
+          `UPDATE core.agent_installations SET lifecycle = 'active'
+            WHERE tenant_id = $1 AND installation_id = $2`,
+          [tenantId, successor['installationId']],
+        );
+        expect(await resolve(token)).not.toBeNull();
         // Without an active deployment on its pool the worker does not authenticate.
         await seedPool.query(
           `UPDATE core.agent_deployments SET lifecycle = 'retired' WHERE tenant_id = $1`,
