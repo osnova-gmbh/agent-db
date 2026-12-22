@@ -242,6 +242,27 @@ it('restores actions, context manifests and provider dispatch on the timestamp b
       expect(refused.status, JSON.stringify(refused.body)).toBe(409);
       expect(refused.body['code']).toBe('invalid_transition');
     }
+    // Once a delivery exhausts its budget the action is in operator review, and only a
+    // tenant administrator may resolve it.
+    const stuck = await prepare('notify');
+    await stack.ownerQuery(
+      `SELECT core.queue_project_action_review($1, $2, 'queue_defer_exhausted')`,
+      [tenantA, stuck.body['actionId']],
+    );
+    const member = await stack.post(
+      actionPath(stuck.body, 'request-reconciliation'),
+      { expectedVersion: 2 },
+      stack.ada(randomUUID()),
+    );
+    expect(member.status, JSON.stringify(member.body)).toBe(403);
+    expect(member.body['code']).toBe('permission_denied');
+    const resolved = await stack.post(
+      actionPath(stuck.body, 'request-reconciliation'),
+      { expectedVersion: 2 },
+      stack.mailboxAdmin(randomUUID()),
+    );
+    expect(resolved.status, JSON.stringify(resolved.body)).toBe(200);
+    expect(resolved.body).toMatchObject({ lifecycle: 'reconciliation_required', version: 3 });
     const events = await stack.ownerQuery(
       `SELECT event_type, count(*)::int AS n FROM core.events WHERE tenant_id=$1
         AND event_type LIKE ANY (ARRAY['action.%','context.%']) GROUP BY event_type ORDER BY 1`,
@@ -250,8 +271,10 @@ it('restores actions, context manifests and provider dispatch on the timestamp b
     expect(Object.fromEntries(events.rows.map((r) => [r.event_type, r.n]))).toEqual({
       'action.approved': 1,
       'action.cancelled': 1,
-      'action.prepared': 4,
+      'action.prepared': 5,
+      'action.reconciliation_required': 1,
       'action.rejected': 1,
+      'action.review_required': 1,
       'context.item.created': 2,
       'context.manifest.created': 1,
       'context.snapshot.compiled': 1,
