@@ -214,8 +214,8 @@ describe('PG17 core.signals, asymmetric views, evolution walls, Merkle sealer, a
             [tenantA, publisherA],
           );
           await client.query(
-            `INSERT INTO core.agent_definitions (tenant_id, definition_id, publisher_id, slug, display_name, queue_name)
-             VALUES ($1, $2, $3, 'sig-worker', 'Signal Worker', 'svc.signal.worker')`,
+            `INSERT INTO core.agent_definitions (tenant_id, definition_id, publisher_id, slug, display_name)
+             VALUES ($1, $2, $3, 'sig-worker', 'Signal Worker')`,
             [tenantA, defA, publisherA],
           );
           await client.query(
@@ -661,10 +661,10 @@ describe('PG17 core.signals, asymmetric views, evolution walls, Merkle sealer, a
             [tenantA, runNotify, instA, defA, verA],
           );
           await client.query(
-            `INSERT INTO core.work_items
-               (tenant_id, work_item_id, run_id, definition_id, queue_name, generation, lifecycle, payload)
-             VALUES ($1, $2, $3, $4, 'svc.signal.worker', 1, 'parked', '{"step":"await-gate"}'::jsonb)`,
-            [tenantA, workNotify, runNotify, defA],
+            `INSERT INTO core.queue
+               (tenant_id, item_id, definition_id, installation_id, kind, run_id, generation, state, payload)
+             VALUES ($1, $2, $3, $4, 'work', $5, 1, 'parked', '{"step":"await-gate"}'::jsonb)`,
+            [tenantA, workNotify, defA, instA, runNotify],
           );
           await client.query(
             `INSERT INTO core.waits
@@ -713,7 +713,7 @@ describe('PG17 core.signals, asymmetric views, evolution walls, Merkle sealer, a
               { scope: 'platform' },
               async (client) => {
                 const r = await client.query<{ n: number }>(
-                  `SELECT count(*)::int AS n FROM core.work_items WHERE tenant_id = $1 AND parent_work_item_id = $2`,
+                  `SELECT count(*)::int AS n FROM core.queue WHERE tenant_id = $1 AND parent_item_id = $2`,
                   [tenantA, workNotify],
                 );
                 return r.rows[0]?.n ?? 0;
@@ -723,29 +723,40 @@ describe('PG17 core.signals, asymmetric views, evolution walls, Merkle sealer, a
           });
 
           await withTenantGucTransaction(coordPool, { scope: 'platform' }, async (client) => {
-            const pred = await client.query<{ lifecycle: string; settlement_kind: string }>(
-              `SELECT lifecycle, settlement_kind FROM core.work_items WHERE tenant_id = $1 AND work_item_id = $2`,
+            // The parked predecessor is settled; its successor records that it was continued.
+            const pred = await client.query<{ state: string }>(
+              `SELECT state FROM core.queue WHERE tenant_id = $1 AND item_id = $2`,
               [tenantA, workNotify],
             );
-            expect(pred.rows[0]).toEqual({ lifecycle: 'settled', settlement_kind: 'continued' });
+            expect(pred.rows[0]).toEqual({ state: 'done' });
 
             const succ = await client.query<{
               work_item_id: string;
               generation: number;
-              lifecycle: string;
-              root_work_item_id: string;
+              state: string;
+              root_item_id: string;
               payload: Record<string, unknown>;
             }>(
-              `SELECT work_item_id, generation, lifecycle, root_work_item_id, payload
-                 FROM core.work_items
-                WHERE tenant_id = $1 AND parent_work_item_id = $2`,
+              `SELECT item_id AS work_item_id, generation, state, root_item_id, payload
+                 FROM core.queue
+                WHERE tenant_id = $1 AND parent_item_id = $2`,
               [tenantA, workNotify],
             );
             expect(succ.rows).toHaveLength(1);
             expect(succ.rows[0]).toMatchObject({
               generation: 2,
-              lifecycle: 'queued',
-              root_work_item_id: workNotify,
+              state: 'ready',
+              root_item_id: workNotify,
+              payload: {
+                step: 'await-gate',
+                continuation: {
+                  waitId: waitNotify,
+                  continuationKey: WAIT_CONTINUATION_KEY,
+                  triggerKind: 'signal',
+                  predecessorWorkItemId: workNotify,
+                  predecessorGeneration: 1,
+                },
+              },
             });
 
             const settledWait = await client.query<{
@@ -791,10 +802,10 @@ describe('PG17 core.signals, asymmetric views, evolution walls, Merkle sealer, a
             [tenantA, runRace, instA, defA, verA],
           );
           await client.query(
-            `INSERT INTO core.work_items
-               (tenant_id, work_item_id, run_id, definition_id, queue_name, generation, lifecycle, payload)
-             VALUES ($1, $2, $3, $4, 'svc.signal.worker', 1, 'parked', '{"step":"race"}'::jsonb)`,
-            [tenantA, workRace, runRace, defA],
+            `INSERT INTO core.queue
+               (tenant_id, item_id, definition_id, installation_id, kind, run_id, generation, state, payload)
+             VALUES ($1, $2, $3, $4, 'work', $5, 1, 'parked', '{"step":"race"}'::jsonb)`,
+            [tenantA, workRace, defA, instA, runRace],
           );
           // Composite wait with BOTH due wake_at AND matching signal predicate.
           await client.query(
@@ -859,21 +870,32 @@ describe('PG17 core.signals, asymmetric views, evolution walls, Merkle sealer, a
           const successors = await client.query<{
             work_item_id: string;
             generation: number;
-            lifecycle: string;
+            state: string;
+            payload: Record<string, unknown>;
           }>(
-            `SELECT work_item_id, generation, lifecycle
-               FROM core.work_items
-              WHERE tenant_id = $1 AND parent_work_item_id = $2`,
+            `SELECT item_id AS work_item_id, generation, state, payload
+               FROM core.queue
+              WHERE tenant_id = $1 AND parent_item_id = $2`,
             [tenantA, workRace],
           );
           expect(successors.rows).toHaveLength(1);
-          expect(successors.rows[0]).toMatchObject({ generation: 2, lifecycle: 'queued' });
+          expect(successors.rows[0]).toMatchObject({
+            generation: 2,
+            state: 'ready',
+            payload: {
+              continuation: {
+                continuationKey: WAIT_CONTINUATION_KEY,
+                predecessorWorkItemId: workRace,
+                predecessorGeneration: 1,
+              },
+            },
+          });
 
-          const pred = await client.query<{ lifecycle: string; settlement_kind: string }>(
-            `SELECT lifecycle, settlement_kind FROM core.work_items WHERE tenant_id = $1 AND work_item_id = $2`,
+          const pred = await client.query<{ state: string }>(
+            `SELECT state FROM core.queue WHERE tenant_id = $1 AND item_id = $2`,
             [tenantA, workRace],
           );
-          expect(pred.rows[0]).toEqual({ lifecycle: 'settled', settlement_kind: 'continued' });
+          expect(pred.rows[0]).toEqual({ state: 'done' });
 
           const waitsAfter = await client.query<{
             wait_id: string;
