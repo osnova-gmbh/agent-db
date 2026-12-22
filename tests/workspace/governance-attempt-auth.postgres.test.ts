@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { expect, it } from 'vitest';
 import { parseClaimResource } from '../../packages/contracts/src/claim-resource-parse.ts';
@@ -627,6 +627,132 @@ it('lets a worker call governance hooks and decisions with its attempt credentia
     expect((await unpricedClient('client-unpriced-after')).body).toMatchObject({
       outcome: 'allow',
     });
+
+    // ---- An attempt's reservations are released when it ends, from the counters they hold
+    // (#552 re-check residual): on failure, completion and the lease sweep. ----
+    const reserveAs = (a: Attempt, requestId: string, usage: Body) =>
+      asAttempt(a, hookPath('pre-llm'), {
+        requestId,
+        enforcementPoint: 'llm.call',
+        subjectId: a.executionId,
+        usage,
+      });
+    const settleAs = (a: Attempt, requestId: string, reservationRequestId: string, usage: Body) =>
+      asAttempt(a, hookPath('post-llm'), {
+        requestId,
+        reservationRequestId,
+        enforcementPoint: 'llm.call',
+        subjectId: a.executionId,
+        usage,
+      });
+    const held = async (requestId: string) =>
+      (
+        await stack.ownerQuery(
+          `SELECT reserved_counters AS counters, reservation_attempt_id::text AS attempt,
+                  reservation_released_at IS NOT NULL AS released
+             FROM core.governance_outcomes WHERE tenant_id = $1::uuid AND request_id = $2`,
+          [tenantA, requestId],
+        )
+      ).rows[0];
+    const shifted = (rows: Body[], tokens: number) =>
+      rows.map((r) => ({ ...r, tokens: Number(r['tokens']) + tokens }));
+    // A call the attempt itself makes, as the attempt path would make it, straight to SQL: the
+    // edge refuses an ended attempt before this, so this shows the database's own refusal.
+    const sqlHook = (hook: string, input: Body) =>
+      stack.ownerQuery(
+        `SELECT core.evaluate_governance_hook($3, $4::jsonb) AS r
+           FROM (SELECT set_config('agentdb.scope', 'tenant', true),
+                        set_config('agentdb.tenant_id', $1, true),
+                        set_config('agentdb.principal_id', $2, true)) context`,
+        [tenantA, worker1, hook, JSON.stringify(input)],
+      );
+    const beforeEnd = await ledger();
+    const ending = await start(await admit('ending spend'));
+    for (const [requestId, tokens] of [
+      ['model-spend:end-1', 30],
+      ['model-spend:end-2', 20],
+    ] as const)
+      expect((await reserveAs(ending, requestId, { tokens })).body).toMatchObject({
+        outcome: 'allow',
+      });
+    expect(await held('model-spend:end-1')).toMatchObject({
+      attempt: ending.attemptId,
+      released: false,
+    });
+    expect(
+      ((await held('model-spend:end-1'))!['counters'] as Body[]).map((c) => c['tokens']),
+    ).toEqual([30, 30, 30]);
+    // A partial settle keeps the rest held until the attempt ends.
+    const partial = await settleAs(ending, 'model-spend:end-2:settle', 'model-spend:end-2', {
+      tokens: 5,
+      actualTokens: 5,
+    });
+    expect(partial.status, JSON.stringify(partial.body)).toBe(200);
+    expect(await ledger()).toEqual(shifted(beforeEnd, 30 + 20 - 5));
+    const failed = await asAttempt(ending, `/v1/worker/attempts/${ending.attemptId}/fail`, {
+      generation: ending.generation,
+      retryable: false,
+    });
+    expect(failed.status, JSON.stringify(failed.body)).toBe(200);
+    expect(await ledger()).toEqual(beforeEnd);
+    for (const requestId of ['model-spend:end-1', 'model-spend:end-2'])
+      expect(await held(requestId)).toMatchObject({ counters: [], released: true });
+    // The ended attempt neither settles nor reserves any more: not at the edge, and not in SQL,
+    // where a late settle of a released reservation is an invalid transition.
+    const lateEdge = await settleAs(ending, 'model-spend:end-1:settle', 'model-spend:end-1', {
+      tokens: 30,
+      actualTokens: 0,
+    });
+    expect([401, 409]).toContain(lateEdge.status);
+    const asEnding = {
+      enforcementPoint: 'llm.call',
+      subjectId: ending.executionId,
+      agentId: installationId,
+      groupIds: [groupId],
+      attemptId: ending.attemptId,
+      actorId: worker1,
+    };
+    await expect(
+      sqlHook('post-llm', {
+        ...asEnding,
+        requestId: 'model-spend:end-1:late',
+        reservationRequestId: 'model-spend:end-1',
+        usage: { tokens: 30, actualTokens: 0 },
+      }),
+    ).rejects.toThrow(/invalid_transition/);
+    await expect(
+      sqlHook('pre-llm', {
+        ...asEnding,
+        requestId: 'model-spend:after-end',
+        usage: { tokens: 10 },
+      }),
+    ).rejects.toThrow(/stale_attempt/);
+    expect(await ledger()).toEqual(beforeEnd);
+    // Completion releases as well.
+    const finishing = await start(await admit('finishing spend'));
+    expect((await reserveAs(finishing, 'model-spend:finish', { tokens: 25 })).body).toMatchObject({
+      outcome: 'allow',
+    });
+    expect(await ledger()).toEqual(shifted(beforeEnd, 25));
+    const completed = await asAttempt(
+      finishing,
+      `/v1/worker/attempts/${finishing.attemptId}/complete`,
+      {
+        generation: finishing.generation,
+        resultSha256: createHash('sha256').update('done').digest('hex'),
+      },
+    );
+    expect(completed.status, JSON.stringify(completed.body)).toBe(200);
+    expect(await ledger()).toEqual(beforeEnd);
+    // So does the lease sweep for an attempt whose lease lapsed.
+    const lapsing = await start(await admit('lapsing spend'));
+    expect((await reserveAs(lapsing, 'model-spend:lapse', { tokens: 40 })).body).toMatchObject({
+      outcome: 'allow',
+    });
+    expect(await ledger()).toEqual(shifted(beforeEnd, 40));
+    await stack.expireFixtureAttempt(lapsing.attemptId);
+    expect(await ledger()).toEqual(beforeEnd);
+    expect(await held('model-spend:lapse')).toMatchObject({ counters: [], released: true });
   } finally {
     await stack.stop();
   }
