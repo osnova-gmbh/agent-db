@@ -36,7 +36,10 @@ import {
   queueOwnershipAndGrantStatements,
 } from '../../packages/queue-boundary/src/install.ts';
 import { createCoordinator } from '../../services/coordinator/src/main.ts';
-import type { ApiArtifactTransferPort } from '../../packages/application/src/index.ts';
+import type {
+  ApiArtifactTransferPort,
+  ApiMessagingPort,
+} from '../../packages/application/src/index.ts';
 import { createAdminHttpServer } from '../../services/api/src/main.ts';
 import { authenticationRequired } from '@agentdb/deployment/auth';
 import { createIntegrationTestAuthPorts } from './test-auth-helpers.ts';
@@ -93,6 +96,12 @@ export async function startQueryWaitStack(options: {
   isolatedDatabase?: string;
   historicalMigrationCeiling?: 167 | 199 | 200;
   legacyDefaultPoolId?: () => string | undefined;
+  /** Serves the message routes through the host factory (queue pool, queue, core read pool). */
+  messaging?: (
+    queuePool: pg.Pool,
+    queue: ReturnType<ReturnType<typeof createPgBossAdapters>['createTransactionalApiQueue']>,
+    readPool: pg.Pool,
+  ) => ApiMessagingPort;
 }): Promise<{
   ids: Record<string, string>;
   apiConnection: pg.ClientConfig;
@@ -201,6 +210,7 @@ export async function startQueryWaitStack(options: {
     | 'pool'
     | 'coordinatorPool'
     | 'queuePool'
+    | 'messagePool'
     | 'inspect';
   const runtimeCleanup: Partial<Record<RuntimeResource, () => Promise<void>>> = {};
   let coldStarted = false;
@@ -214,6 +224,7 @@ export async function startQueryWaitStack(options: {
       'pool',
       'coordinatorPool',
       'queuePool',
+      'messagePool',
       'inspect',
     ] as const) {
       await runtimeCleanup[resource]?.().catch(() => undefined);
@@ -256,6 +267,19 @@ export async function startQueryWaitStack(options: {
       max: 8,
     });
     runtimeCleanup.queuePool = () => queuePool.end();
+    // The message host requires a bounded connection wait on its queue API pool.
+    const messagePool = options.messaging
+      ? new pg.Pool({
+          host: '127.0.0.1',
+          port: options.port,
+          user: 'agentdb_queue_api',
+          password: canary,
+          database,
+          max: 4,
+          connectionTimeoutMillis: 10_000,
+        })
+      : undefined;
+    if (messagePool) runtimeCleanup.messagePool = () => messagePool.end();
     const inspect = new pg.Pool({
       host: '127.0.0.1',
       port: options.port,
@@ -316,6 +340,9 @@ export async function startQueryWaitStack(options: {
             actionReview: createApiActionReview(queuePool, transactionalQueue),
             mailboxQueue: createApiMailboxQueue(queuePool, transactionalQueue),
           }
+        : {}),
+      ...(messagePool && options.messaging
+        ? { messaging: options.messaging(messagePool, transactionalQueue, pool) }
         : {}),
       auth: {
         ...auth,
