@@ -23,6 +23,7 @@ export const RELEASE_MANIFEST = {
       '20261222230000__governance_decision_read_parties',
       '20261222235000__tenant_purge_guards_and_module_exports',
       '20261223000000__budget_only_model_call_coverage',
+      '20261223000100__review_medium_fixes',
       '20261223000200__worker_wait_and_successor_evidence',
     ],
   },
@@ -31,7 +32,7 @@ export const RELEASE_MANIFEST = {
     schema: '20261223000200__worker_wait_and_successor_evidence',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: 'ecf85dd25c2d05671fd6aba5ed888fefc57d8e2ec7483957c1ca6b333c8d4a59',
+    openapi: '1a59965c92904928a827ceb0032dc1db728e4694fdc2c1684d307a5f2fb5a888',
     sdk: '1/0.1.12',
   },
   api: {
@@ -90,7 +91,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: 'e9893d24fd79460251267c0890f2c4b15395744d15338acd9b28459d23d7b12d',
-    python: '0012366f231b181df06cadda3f009af04e672a916fbcebf23754874d504f4ef9',
+    typescript: '117c6fab58663989a10551ed5fda11150eb294091715a978cef31b1217c34c3c',
+    python: '0449f6ba8fed2589acf8f5e8e41132be5878295b1f9cc3a681b2809abce9ab73',
   },
 } as const;

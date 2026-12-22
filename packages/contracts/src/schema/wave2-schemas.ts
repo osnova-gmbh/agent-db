@@ -67,6 +67,7 @@ const HOOK_REQUEST_PROPERTIES: Record<string, JsonSchema> = {
   groupIds: ID_LIST,
   facts: OPEN_OBJECT,
   fingerprint: HOOK_FINGERPRINT,
+  reservationRequestId: NON_EMPTY_STRING(128),
   usage: {
     type: 'object',
     additionalProperties: false,

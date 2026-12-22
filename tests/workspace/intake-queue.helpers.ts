@@ -160,7 +160,10 @@ export const tenantCtx = (principal: string, tenant = ids.tenant): Gucs => ({
 export const asAdmin = tenantCtx(ids.admin);
 export const asMember = tenantCtx(ids.member);
 
-export async function artifact(content: string): Promise<{ artifactId: string; sha256: string }> {
+export async function artifact(
+  content: string,
+  createdBy: string = ids.admin,
+): Promise<{ artifactId: string; sha256: string }> {
   const artifactId = randomUUID();
   const client = new pg.Client(superConfig());
   await client.connect();
@@ -175,7 +178,7 @@ export async function artifact(content: string): Promise<{ artifactId: string; s
       storage_handle: `inline:${artifactId}`,
       classification: 'internal',
       status: 'finalized',
-      created_by_principal_id: ids.admin,
+      created_by_principal_id: createdBy,
       finalized_at: new Date(),
     });
   } finally {

@@ -787,6 +787,7 @@ class GovernanceHookRequest:
     groupIds: list[str] | None = None
     facts: dict[str, Any] | None = None
     fingerprint: dict[str, Any] | None = None
+    reservationRequestId: str | None = None
     usage: dict[str, Any] | None = None
 
 

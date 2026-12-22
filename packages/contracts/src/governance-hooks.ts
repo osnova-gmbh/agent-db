@@ -74,6 +74,12 @@ export interface GovernanceHookRequest {
     readonly modelId?: string;
     readonly promptDigest?: string;
   };
+  /**
+   * PostLLM only: the requestId of the PreLLM reservation this call settles. A settle that
+   * releases or charges budget must name it, with the reservation's enforcementPoint, subjectId
+   * and budget subjects; a reservation settles once and releases at most what it reserved.
+   */
+  readonly reservationRequestId?: string;
   /** PreLLM: `tokens`/`costMicros` reserve. PostLLM: `tokens`/`costMicros` release, `actual*` settle. */
   readonly usage?: {
     readonly currency?: 'EUR' | 'USD';
@@ -181,6 +187,7 @@ export function parseGovernanceHookRequest(
     'groupIds',
     'facts',
     'fingerprint',
+    'reservationRequestId',
     'usage',
   ]);
   const requestId = r['requestId'];
@@ -201,6 +208,12 @@ export function parseGovernanceHookRequest(
     assertExactKeys(f, ['agentVersionId', 'modelId', 'promptDigest']);
     for (const v of Object.values(f)) if (typeof v !== 'string' || v.length > 256) fail();
     out['fingerprint'] = f;
+  }
+  if (r['reservationRequestId'] !== undefined) {
+    const reservation = r['reservationRequestId'];
+    if (hook !== 'post-llm' || typeof reservation !== 'string') fail();
+    if (reservation.length < 1 || reservation.length > 128) fail();
+    out['reservationRequestId'] = reservation;
   }
   if (r['usage'] !== undefined) {
     const u = asRecord(r['usage']);
