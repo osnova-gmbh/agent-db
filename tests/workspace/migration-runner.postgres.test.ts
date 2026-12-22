@@ -47,6 +47,9 @@ const SPEC_IDENTITIES = [
   '20261218010000__module_control_plane',
   '20261218020000__governance_hooks_and_business_rules',
 ];
+// Append-only follow-ups after the v2 epoch reached staging. Each one fixes the released
+// chain without editing a released file (scripts/check-migration-history.mjs).
+const FOLLOW_UP_IDENTITIES = ['20261222180000__queue_role_schema_usage'];
 // The hot-path split file lands with the worker claim slice; until then it may be absent.
 // CONTEXT 3.1 forbidden list, enforced on the reconciled corpus.
 const FORBIDDEN_SQL =
@@ -54,7 +57,7 @@ const FORBIDDEN_SQL =
 const SPLIT_IDENTITY = '20261218000450__worker_claim_park_and_delivery';
 
 // Post-baseline files that the reconcile slices fold and delete. The set may only shrink;
-// once it is empty the corpus is exactly SPEC_IDENTITIES.
+// once it is empty the corpus is exactly SPEC_IDENTITIES plus FOLLOW_UP_IDENTITIES.
 const LEGACY_IDENTITIES = [
   '20261219000000__identity_and_artifact_commands',
   '20261220000100__publication_commands',
@@ -160,11 +163,14 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       const discovered = discoverCoreMigrations(repoRoot);
       const identities = discovered.map((row) => row.identity);
       const specPresent = identities.filter((id) => SPEC_IDENTITIES.includes(id));
-      const legacyPresent = identities.filter((id) => !SPEC_IDENTITIES.includes(id));
+      const followUpPresent = identities.filter((id) => FOLLOW_UP_IDENTITIES.includes(id));
+      const legacyPresent = identities.filter(
+        (id) => !SPEC_IDENTITIES.includes(id) && !FOLLOW_UP_IDENTITIES.includes(id),
+      );
       expect(specPresent).toEqual(
         SPEC_IDENTITIES.filter((id) => id !== SPLIT_IDENTITY || identities.includes(id)),
       );
-      expect(identities).toEqual([...specPresent, ...legacyPresent].sort());
+      expect(identities).toEqual([...specPresent, ...followUpPresent, ...legacyPresent].sort());
       for (const id of legacyPresent) expect(LEGACY_IDENTITIES).toContain(id);
       const BASELINE_IDENTITIES = identities;
 
@@ -175,14 +181,15 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
         totalLoc += sql.split(/\r?\n/).length;
         expect(sql).not.toMatch(/pg_catalog\.(nullif|coalesce)\s*\(/i);
         expect(sql).not.toMatch(/\brl_signals\b/i);
-        if (SPEC_IDENTITIES.includes(migration.identity) && legacyFree)
+        if (!LEGACY_IDENTITIES.includes(migration.identity) && legacyFree)
           expect(sql.replace(/\/\*[\s\S]*?\*\//g, '').replace(/--[^\n]*/g, '')).not.toMatch(
             FORBIDDEN_SQL,
           );
       }
-      // The reconciled corpus is the twelve spec files in under 8,000 lines.
+      // The reconciled corpus is the twelve spec files plus the append-only follow-ups,
+      // in under 8,000 lines.
       if (legacyFree) {
-        expect(identities).toEqual(SPEC_IDENTITIES);
+        expect(identities).toEqual([...SPEC_IDENTITIES, ...FOLLOW_UP_IDENTITIES]);
         expect(totalLoc).toBeLessThan(8_000);
       }
 
