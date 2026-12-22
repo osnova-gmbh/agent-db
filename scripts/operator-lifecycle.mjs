@@ -549,15 +549,6 @@ async function restore() {
   );
 }
 
-function functionInstalled(name) {
-  const [schema, proc] = name.split('.');
-  return (
-    psql(
-      `SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = '${schema}' AND p.proname = '${proc}'`,
-    ) !== '0'
-  );
-}
-
 async function main() {
   switch (command) {
     case 'seed':
