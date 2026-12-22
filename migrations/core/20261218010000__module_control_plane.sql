@@ -46,7 +46,7 @@ CREATE TABLE core.tenant_module_installations (
   CONSTRAINT tenant_module_installations_revision_check CHECK (revision >= 1));
 ALTER TABLE core.tenant_module_installations OWNER TO agentdb_owner;
 REVOKE ALL ON TABLE core.tenant_module_installations FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE ON TABLE core.tenant_module_installations TO agentdb_api, agentdb_coordinator;
+GRANT SELECT ON TABLE core.tenant_module_installations TO agentdb_api, agentdb_coordinator;
 SELECT core.apply_forced_rls('core.tenant_module_installations');
 CREATE POLICY tenant_module_installations_isolation ON core.tenant_module_installations
   USING (core.tenant_visible(tenant_id)) WITH CHECK (core.tenant_visible(tenant_id));
@@ -59,7 +59,7 @@ CREATE TABLE core.agent_installation_modules (
   FOREIGN KEY (tenant_id, module_key) REFERENCES core.tenant_module_installations (tenant_id, module_key));
 ALTER TABLE core.agent_installation_modules OWNER TO agentdb_owner;
 REVOKE ALL ON TABLE core.agent_installation_modules FROM PUBLIC;
-GRANT SELECT, INSERT, DELETE ON TABLE core.agent_installation_modules TO agentdb_api, agentdb_coordinator;
+GRANT SELECT ON TABLE core.agent_installation_modules TO agentdb_api, agentdb_coordinator;
 SELECT core.apply_forced_rls('core.agent_installation_modules');
 CREATE POLICY agent_installation_modules_isolation ON core.agent_installation_modules
   USING (core.tenant_visible(tenant_id)) WITH CHECK (core.tenant_visible(tenant_id));
@@ -75,7 +75,7 @@ CREATE INDEX tenant_provisioner_grants_principal_idx ON core.tenant_provisioner_
   WHERE revoked_at IS NULL;
 ALTER TABLE core.tenant_provisioner_grants OWNER TO agentdb_owner;
 REVOKE ALL ON TABLE core.tenant_provisioner_grants FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE ON TABLE core.tenant_provisioner_grants TO agentdb_api, agentdb_coordinator;
+GRANT SELECT ON TABLE core.tenant_provisioner_grants TO agentdb_api, agentdb_coordinator;
 SELECT core.apply_forced_rls('core.tenant_provisioner_grants');
 CREATE POLICY tenant_provisioner_grants_isolation ON core.tenant_provisioner_grants
   USING (core.tenant_visible(tenant_id)) WITH CHECK (core.tenant_visible(tenant_id));

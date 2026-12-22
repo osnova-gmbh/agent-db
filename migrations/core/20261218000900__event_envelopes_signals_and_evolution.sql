@@ -96,7 +96,7 @@ CREATE TABLE core.signal_type_versions (
 ALTER TABLE core.signal_types OWNER TO agentdb_owner;
 ALTER TABLE core.signal_type_versions OWNER TO agentdb_owner;
 REVOKE ALL ON TABLE core.signal_types, core.signal_type_versions FROM PUBLIC;
-GRANT SELECT, INSERT ON TABLE core.signal_types, core.signal_type_versions TO agentdb_api, agentdb_coordinator;
+GRANT SELECT ON TABLE core.signal_types, core.signal_type_versions TO agentdb_api, agentdb_coordinator;
 CREATE TRIGGER signal_type_versions_immutable BEFORE UPDATE OR DELETE ON core.signal_type_versions
   FOR EACH ROW EXECUTE FUNCTION core.reject_immutable_mutation();
 INSERT INTO core.signal_types (type_key, display_name) VALUES

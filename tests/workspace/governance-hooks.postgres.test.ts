@@ -168,6 +168,10 @@ describe('PG lifecycle governance hooks', () => {
         const platform = { scope: 'platform' as const };
         const inA = <T>(fn: (c: pg.PoolClient) => Promise<T>) =>
           withTenantGucTransaction(pool, ctxA, fn);
+        // Human resolutions come from a principal outside the decision's actors (H2).
+        const reviewer = randomUUID();
+        const inReviewer = <T>(fn: (c: pg.PoolClient) => Promise<T>) =>
+          withTenantGucTransaction(pool, { ...ctxA, principalId: reviewer }, fn);
         const hook = (
           h: string,
           input: GovernanceHookCommandInput,
@@ -198,8 +202,8 @@ describe('PG lifecycle governance hooks', () => {
           // Publishing in either plane needs governance.publish (CONTEXT 3.3).
           await c.query(
             `INSERT INTO core.principals (principal_id, kind, display_name)
-             VALUES ($1, 'agent', 'Publisher')`,
-            [agent],
+             VALUES ($1, 'agent', 'Publisher'), ($2, 'user', 'Reviewer')`,
+            [agent, reviewer],
           );
           await c.query(
             `INSERT INTO core.capability_grants (tenant_id, principal_id, capability)
@@ -413,7 +417,7 @@ describe('PG lifecycle governance hooks', () => {
           effect: 'decide_and_report',
           rationale: 'silent decision',
         });
-        await inA((c) =>
+        await withTenantGucTransaction(seedPool, ctxA, (c) =>
           c.query(
             `INSERT INTO core.governance_audit_state (tenant_id, rule_id, sample_rate_ppm, min_rate_ppm)
              VALUES ($1, 'tenant.silent', 0, 0)`,
@@ -423,7 +427,7 @@ describe('PG lifecycle governance hooks', () => {
         const quiet = await hook('post-agent', { requestId: 'aud-0', facts: { kind: 'silent' } });
         expect(quiet.decisions[0]?.auditSampled).toBe(false);
         expect(quiet.signals.some((s) => s.typeKey === 'decision.audit_sample')).toBe(false);
-        await inA((c) =>
+        await withTenantGucTransaction(seedPool, ctxA, (c) =>
           c.query(
             `UPDATE core.governance_audit_state SET sample_rate_ppm = 600000 WHERE rule_id = 'tenant.silent'`,
           ),
@@ -444,7 +448,7 @@ describe('PG lifecycle governance hooks', () => {
         expect(sampledIds.length).toBeGreaterThanOrEqual(12);
         expect(skipped).toBeGreaterThan(0);
         // Audit miss: predicted approve, human reject -> rate doubles (capped at 100%).
-        const miss = await inA((c) =>
+        const miss = await inReviewer((c) =>
           recordGovernanceDecision(c, {
             requestId: sampledIds[0]!,
             ruleId: 'tenant.silent',
@@ -465,7 +469,7 @@ describe('PG lifecycle governance hooks', () => {
           const id = `clean-${i}`;
           const res = await hook('post-agent', { requestId: id, facts: { kind: 'silent' } });
           expect(res.decisions[0]?.auditSampled).toBe(true);
-          const done = await inA((c) =>
+          const done = await inReviewer((c) =>
             recordGovernanceDecision(c, {
               requestId: id,
               ruleId: 'tenant.silent',
@@ -623,7 +627,7 @@ describe('PG lifecycle governance hooks', () => {
           start = winStart,
           end = `${winStart} + interval '1 day'`,
         ) =>
-          withTenantGucTransaction(pool, ctx, (c) =>
+          withTenantGucTransaction(seedPool, ctx, (c) =>
             c.query(
               `INSERT INTO core.usage_budget_counters
                  (scope_type, tenant_id, scope_id, window_kind, window_start, window_end, currency,
@@ -707,7 +711,7 @@ describe('PG lifecycle governance hooks', () => {
         expect(sysCut.outcome).toBe('deny');
         expect(sysCut.winningScope).toBe('system');
         // EUR cost cap on the agent counter (1 EUR = 1,000,000 micros).
-        await inA((c) =>
+        await withTenantGucTransaction(seedPool, ctxA, (c) =>
           c.query(
             `UPDATE core.usage_budget_counters SET token_limit = NULL WHERE scope_type = 'agent'`,
           ),
@@ -737,12 +741,12 @@ describe('PG lifecycle governance hooks', () => {
         expect(settled.rows[0]).toMatchObject({ u: 450, cu: 420_000, cr: 0 });
 
         // Reset-forecast overshoot and pre-reset slack (raise shared caps first).
-        await inA((c) =>
+        await withTenantGucTransaction(seedPool, ctxA, (c) =>
           c.query(
             `UPDATE core.usage_budget_counters SET token_limit = 1000000 WHERE scope_type IN ('tenant', 'agent_group')`,
           ),
         );
-        await withTenantGucTransaction(pool, platform, (c) =>
+        await withTenantGucTransaction(seedPool, platform, (c) =>
           c.query(
             `UPDATE core.usage_budget_counters SET token_limit = 1000000 WHERE scope_type = 'system'`,
           ),
