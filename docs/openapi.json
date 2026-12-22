@@ -19264,7 +19264,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "20261223000000__budget_only_model_call_coverage"
+            "const": "20261223000100__review_medium_fixes"
           },
           "queueSurface": {
             "type": "string",
@@ -21698,6 +21698,11 @@
                 "maxLength": 256
               }
             }
+          },
+          "reservationRequestId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
           },
           "usage": {
             "type": "object",
@@ -26541,7 +26546,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "20261223000000__budget_only_model_call_coverage"
+            "const": "20261223000100__review_medium_fixes"
           },
           "api": {
             "type": "string",

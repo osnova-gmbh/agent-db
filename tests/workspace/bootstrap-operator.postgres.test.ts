@@ -1026,4 +1026,105 @@ describe('operator bootstrap script on PG17', () => {
       await admin.end();
     }
   });
+
+  it('counts every tenant link of a principal when it revokes principals of a deleted tenant (#545 M3-2)', async () => {
+    const admin = new pg.Client(roleConfig(SUPERUSER.user, SUPERUSER.password));
+    const api = new pg.Client(roleConfig('agentdb_api'));
+    await admin.connect();
+    await api.connect();
+    try {
+      const [doomed, kept] = [randomUUID(), randomUUID()];
+      // twoTenants: an agent installed in both tenants, granted capabilities in the doomed one
+      // only (module apply grants them to installation principals). doomedOnly: an agent
+      // installed in the doomed tenant only. provisioner: a member of the doomed tenant whose
+      // only link to the kept tenant is a provisioner grant.
+      const [twoTenants, doomedOnly, provisioner] = [randomUUID(), randomUUID(), randomUUID()];
+      await admin.query(
+        `INSERT INTO core.tenants(tenant_id,slug,display_name,lifecycle)
+         VALUES($1,'links-doomed','D','active'),($2,'links-kept','K','active')`,
+        [doomed, kept],
+      );
+      await admin.query(
+        `INSERT INTO core.principals(principal_id,kind,display_name)
+         VALUES($1,'agent','A2'),($2,'agent','A1'),($3,'user','P')`,
+        [twoTenants, doomedOnly, provisioner],
+      );
+      for (const principal of [twoTenants, doomedOnly, provisioner])
+        await admin.query(
+          `INSERT INTO core.principal_identities(principal_id,issuer,subject,key_id,key_algorithm)
+           VALUES($1,'https://idp.example.test',$2,$3,'ML-DSA-65')`,
+          [principal, `links-${principal}`, `kid-links-${principal}`],
+        );
+      // The installations' definitions and versions are not needed for this deletion case.
+      await admin.query('BEGIN');
+      await admin.query('SET LOCAL session_replication_role = replica');
+      for (const [tenant, principal] of [
+        [doomed, twoTenants],
+        [kept, twoTenants],
+        [doomed, doomedOnly],
+      ] as const)
+        await admin.query(
+          `INSERT INTO core.agent_installations(tenant_id,definition_id,version_id,principal_id)
+           VALUES($1,gen_random_uuid(),gen_random_uuid(),$2)`,
+          [tenant, principal],
+        );
+      await admin.query('COMMIT');
+      await admin.query(
+        `INSERT INTO core.capability_grants(tenant_id,principal_id,capability,scope)
+         VALUES($1,$2,'messages.read','{"recipientId":"x"}')`,
+        [doomed, twoTenants],
+      );
+      await admin.query(
+        "INSERT INTO core.memberships(tenant_id,principal_id,role_name) VALUES($1,$2,'member')",
+        [doomed, provisioner],
+      );
+      await admin.query(
+        `INSERT INTO core.tenant_provisioner_grants(tenant_id,principal_id,module_key_pattern)
+         VALUES($1,$2,'*')`,
+        [kept, provisioner],
+      );
+      await admin.query("UPDATE core.tenants SET lifecycle='suspended' WHERE tenant_id=$1", [
+        doomed,
+      ]);
+      await api.query('BEGIN');
+      let result: Record<string, unknown>;
+      try {
+        await api.query(
+          "SELECT core.begin_request('platform',NULL,$1,gen_random_uuid(),gen_random_uuid())",
+          [OPERATOR],
+        );
+        result = (await api.query('SELECT core.cmd_delete_tenant($1) AS r', [doomed])).rows[0].r;
+        await api.query('COMMIT');
+      } catch (error) {
+        await api.query('ROLLBACK');
+        throw error;
+      }
+      expect(result).toMatchObject({ lifecycle: 'deleted', complete: true, revokedPrincipals: 1 });
+      const people = await admin.query(
+        `SELECT x.principal_id, x.status,
+                (SELECT count(*)::int FROM core.principal_identities i
+                  WHERE i.principal_id = x.principal_id) AS identities
+           FROM core.principals x WHERE x.principal_id = ANY($1::uuid[])`,
+        [[twoTenants, doomedOnly, provisioner]],
+      );
+      expect(people.rows).toEqual(
+        expect.arrayContaining([
+          // Linked to the deleted tenant only by its installation: revoked, its access ends.
+          { principal_id: doomedOnly, status: 'revoked', identities: 0 },
+          // Still installed in, or still granted by, the live tenant: kept.
+          { principal_id: twoTenants, status: 'active', identities: 1 },
+          { principal_id: provisioner, status: 'active', identities: 1 },
+        ]),
+      );
+      const keptLinks = await admin.query(
+        `SELECT (SELECT count(*)::int FROM core.agent_installations WHERE tenant_id=$1) AS installations,
+                (SELECT count(*)::int FROM core.tenant_provisioner_grants WHERE tenant_id=$1) AS grants`,
+        [kept],
+      );
+      expect(keptLinks.rows[0]).toEqual({ installations: 1, grants: 1 });
+    } finally {
+      await api.end();
+      await admin.end();
+    }
+  });
 });

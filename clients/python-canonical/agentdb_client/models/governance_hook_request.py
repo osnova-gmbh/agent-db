@@ -38,8 +38,9 @@ class GovernanceHookRequest(BaseModel):
     group_ids: Optional[Annotated[List[UUID], Field(max_length=64)]] = Field(default=None, alias="groupIds")
     facts: Optional[Dict[str, Any]] = None
     fingerprint: Optional[EvaluateBusinessRulesRequestFingerprint] = None
+    reservation_request_id: Optional[Annotated[str, Field(min_length=1, strict=True, max_length=128)]] = Field(default=None, alias="reservationRequestId")
     usage: Optional[GovernanceHookRequestUsage] = None
-    __properties: ClassVar[List[str]] = ["requestId", "enforcementPoint", "subjectId", "agentId", "userId", "groupIds", "facts", "fingerprint", "usage"]
+    __properties: ClassVar[List[str]] = ["requestId", "enforcementPoint", "subjectId", "agentId", "userId", "groupIds", "facts", "fingerprint", "reservationRequestId", "usage"]
 
     @field_validator('enforcement_point', mode='before')
     def enforcement_point_validate_regular_expression(cls, value):
@@ -120,6 +121,7 @@ class GovernanceHookRequest(BaseModel):
             "groupIds": obj.get("groupIds"),
             "facts": obj.get("facts"),
             "fingerprint": EvaluateBusinessRulesRequestFingerprint.from_dict(obj["fingerprint"]) if obj.get("fingerprint") is not None else None,
+            "reservationRequestId": obj.get("reservationRequestId"),
             "usage": GovernanceHookRequestUsage.from_dict(obj["usage"]) if obj.get("usage") is not None else None
         })
         return _obj

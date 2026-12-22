@@ -27,6 +27,7 @@ import { providerTlsOptions } from '../../services/coordinator/src/http-provider
 import {
   assertModuleSocketPlatform,
   assertPrivateModuleSocketDirectory,
+  MODULE_SOCKET_WINDOWS_REFUSAL,
   moduleControlRuntime,
   serveModuleControl,
 } from '../../services/agentdb/src/wiring/module-control.ts';
@@ -181,6 +182,58 @@ describe('M6: module-control socket is private to the service user', () => {
   // checked; on Windows (named pipes, no file modes) the socket is refused, fail closed.
   const POSIX = process.platform !== 'win32';
   const windowsRefusal = /not supported on Windows/;
+  const moduleInput = {
+    tenantId: TENANT,
+    actorPrincipalId: ITEM,
+    moduleKey: 'fixture.module',
+    version: '1.0.0',
+    sql: 'SELECT 1',
+  };
+  /** Stands in for the in-process migrator runner and records whether the API used it. */
+  function runnerSpy() {
+    const withMigrator = vi.fn(async () => {
+      throw new Error('in-process migrator runner');
+    });
+    const runner = vi.fn(() => ({ withMigrator, config: {} }));
+    return {
+      runner: runner as unknown as Parameters<typeof moduleControlRuntime>[3],
+      withMigrator,
+    };
+  }
+  const withoutSocket = (socket: string): NodeJS.ProcessEnv => {
+    const { AGENTDB_MODULE_SOCKET: _socket, ...rest } = env(socket);
+    void _socket;
+    return rest;
+  };
+
+  it('refuses every module apply on win32 and never reads the migrator login', async () => {
+    const socket = join(tmpdir(), `agentdb-modsock-absent-${process.pid}`, 'apply.sock');
+    expect(MODULE_SOCKET_WINDOWS_REFUSAL).toMatch(/Linux service image/);
+    expect(MODULE_SOCKET_WINDOWS_REFUSAL).not.toMatch(/API process|leave AGENTDB_MODULE_SOCKET/);
+    const spy = runnerSpy();
+    // Without a socket: the API starts, and each apply is refused with the typed error.
+    for (const environment of [withoutSocket(socket), {}]) {
+      const runtime = moduleControlRuntime(config, environment, 'win32', spy.runner);
+      await expect(runtime.apply(moduleInput)).rejects.toMatchObject({
+        code: 'module_control_unavailable',
+        detail: MODULE_SOCKET_WINDOWS_REFUSAL,
+      });
+    }
+    // With a socket: the API refuses to start, before any filesystem access.
+    expect(() => moduleControlRuntime(config, env(socket), 'win32', spy.runner)).toThrow(
+      windowsRefusal,
+    );
+    expect(spy.runner).not.toHaveBeenCalled();
+    expect(spy.withMigrator).not.toHaveBeenCalled();
+  });
+
+  it('keeps the POSIX in-process path when no socket is configured', async () => {
+    const spy = runnerSpy();
+    const runtime = moduleControlRuntime(config, withoutSocket('unused'), 'linux', spy.runner);
+    await expect(runtime.apply(moduleInput)).rejects.toThrow('in-process migrator runner');
+    expect(spy.runner).toHaveBeenCalledTimes(1);
+    expect(spy.withMigrator).toHaveBeenCalledTimes(1);
+  });
 
   it('refuses the socket for win32 on every platform, before touching the filesystem', async () => {
     expect(() => assertModuleSocketPlatform('win32')).toThrow(windowsRefusal);
@@ -218,6 +271,20 @@ describe('M6: module-control socket is private to the service user', () => {
       );
       await expect(stat(exposed)).rejects.toMatchObject({ code: 'ENOENT' });
     });
+
+    it('never falls back to the in-process runner when a configured socket fails its checks', async () => {
+      const spy = runnerSpy();
+      const exposed = join(await privateDir(0o777), 'apply.sock');
+      await expect(
+        moduleControlRuntime(config, env(exposed), 'linux', spy.runner).apply(moduleInput),
+      ).rejects.toThrow(/group or world writable/);
+      const absent = join(await privateDir(0o700), 'apply.sock');
+      await expect(
+        moduleControlRuntime(config, env(absent), 'linux', spy.runner).apply(moduleInput),
+      ).rejects.toMatchObject({ code: 'ENOENT' });
+      expect(spy.runner).not.toHaveBeenCalled();
+      expect(spy.withMigrator).not.toHaveBeenCalled();
+    });
   } else {
     it('refuses a socket directory on Windows, even an owner-only one', async () => {
       for (const mode of [0o700, 0o777]) {
@@ -231,11 +298,11 @@ describe('M6: module-control socket is private to the service user', () => {
       const socket = join(await privateDir(0o700), 'apply.sock');
       await expect(serveModuleControl(config, env(socket))).rejects.toThrow(windowsRefusal);
       await expect(stat(socket)).rejects.toMatchObject({ code: 'ENOENT' });
-      // An API configured with the socket refuses to start; without it, it applies in-process.
+      // An API configured with the socket refuses to start; without it, it refuses each apply.
       expect(() => moduleControlRuntime(config, env(socket))).toThrow(windowsRefusal);
-      const { AGENTDB_MODULE_SOCKET: _socket, ...inProcess } = env(socket);
-      void _socket;
-      expect(moduleControlRuntime(config, inProcess)).toHaveProperty('apply');
+      await expect(
+        moduleControlRuntime(config, withoutSocket(socket)).apply(moduleInput),
+      ).rejects.toMatchObject({ code: 'module_control_unavailable' });
     });
   }
 });
