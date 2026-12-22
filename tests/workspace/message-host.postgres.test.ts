@@ -16,11 +16,11 @@ import { startQueryWaitStack, type QueryWaitStack } from './query-wait-stack.hel
 import { freeResourcePort } from './resource-abi-fixture.helpers.ts';
 
 /**
- * Drives the restored message host commands (migration 20261223001001) through the real
+ * Drives the restored message host commands (migration 20261218000800) through the real
  * /v1/messages routes of the API, backed by the message host's createApiMessaging on the
  * queue API role, against a migrated PostgreSQL 17 database. Recipient grants come from
- * the admin capability-grant route; the recipient binding and spend budget come from their
- * own SQL commands, which no route serves.
+ * the admin capability-grant route; the recipient binding comes from its
+ * own SQL command, which no route serves.
  */
 const LOCAL_ADMIN_PRINCIPAL_ID = '11111111-1111-4111-8111-111111111111';
 const sha = (text: string) => createHash('sha256').update(text, 'utf8').digest('hex');
@@ -121,17 +121,6 @@ const asPlatform = <T>(work: (client: pg.PoolClient) => Promise<T>) =>
     { scope: 'platform', principalId: LOCAL_ADMIN_PRINCIPAL_ID },
     work,
   );
-const asTenantAdmin = <T>(work: (client: pg.PoolClient) => Promise<T>) =>
-  withTenantGucTransaction(
-    apiPool,
-    {
-      scope: 'tenant',
-      tenantId: stack.ids['tenantA']!,
-      principalId: stack.ids['a2-mailbox-admin']!,
-    },
-    work,
-  );
-
 const intent = (messageId: string, expiresInMs = 120_000) => ({
   recipientId: 'research',
   messageId,
@@ -151,19 +140,6 @@ const grantRecipient = async (principalId: string) => {
     expect(granted.status).toBe(201);
   }
 };
-const putBudget = (principalId: string, period: string, spike: [string, number] | null = null) =>
-  asTenantAdmin(
-    async (c) =>
-      (
-        await c.query("SELECT core.put_message_spend_budget($1,$2,'USD','100',$3,$4) AS budget", [
-          principalId,
-          period,
-          spike?.[0] ?? null,
-          spike?.[1] ?? null,
-        ])
-      ).rows[0].budget,
-  );
-
 describe('message host on the timestamp baseline', () => {
   it('sends, lists, gets and cancels a message through the routes', async () => {
     const tenantA = stack.ids['tenantA']!;
@@ -187,23 +163,6 @@ describe('message host on the timestamp baseline', () => {
         admitter,
       ]),
     );
-    // A caller without a spend budget can spend nothing.
-    expect(await send(intent('m-unbudgeted'))).toMatchObject({
-      status: 429,
-      body: { code: 'budget_exhausted' },
-    });
-    // Only a tenant administrator sets budgets.
-    await expect(
-      withTenantGucTransaction(
-        apiPool,
-        { scope: 'tenant', tenantId: tenantA, principalId: ada },
-        (c) =>
-          c.query("SELECT core.put_message_spend_budget($1,'month','USD','100',NULL,NULL)", [ada]),
-      ),
-    ).rejects.toMatchObject({ message: 'permission_denied' });
-    const budget = await putBudget(ada, 'month');
-    expect(budget).toMatchObject({ principalId: ada, period: 'month', revision: 1 });
-
     const first = intent('m-1');
     const accepted = await send(first, 'send-1');
     expect(accepted).toMatchObject({
@@ -267,27 +226,20 @@ describe('message host on the timestamp baseline', () => {
       [tenantA],
     );
     expect(events.rows.map((r) => r.event_type)).toEqual([
-      'message.budget_changed',
       'message.accepted',
       'message.cancel_requested',
     ]);
-    expect(events.rows[1]).toMatchObject({
+    expect(events.rows[0]).toMatchObject({
       run_id: task.nativeWorkId,
       actor_principal_id: ada,
       payload: { recipientId: 'research', messageId: 'm-1', admissionPrincipalId: admitter },
     });
-    const reservation = await stack.ownerQuery(
-      'SELECT principal_id,settled FROM core.message_spend_reservations WHERE tenant_id=$1 AND run_id=$2',
-      [tenantA, task.nativeWorkId],
-    );
-    expect(reservation.rows).toEqual([{ principal_id: ada, settled: '0.000000000000' }]);
   });
 
   it('keeps message identities per sending principal', async () => {
     const tenantA = stack.ids['tenantA']!;
     const scanner = stack.ids['a2-scanner']!;
     await grantRecipient(scanner);
-    await putBudget(scanner, 'month');
     // The same message id from another principal of the tenant is a separate message.
     const other = await stack.post(
       '/v1/messages',
@@ -323,46 +275,6 @@ describe('message host on the timestamp baseline', () => {
       ),
     ).rejects.toThrow();
     expect(tenantA).toBeTruthy();
-  });
-
-  it('suspends a caller for a spend spike until a platform administrator lifts it', async () => {
-    const tenantA = stack.ids['tenantA']!;
-    const ada = stack.ids['ada']!;
-    const spike = await putBudget(ada, 'day', ['5', 3600]);
-    const suspension = await withQueueTransaction(
-      queuePool,
-      tenantIdentity(ada),
-      async ({ client }) =>
-        (
-          await client.query('SELECT core.record_message_spend_suspension($1::uuid) AS s', [
-            spike.budgetId,
-          ])
-        ).rows[0].s,
-    );
-    expect(suspension).toMatchObject({ suspended: true, suspensionId: expect.any(String) });
-    expect(await send(intent('m-suspended'))).toMatchObject({
-      status: 403,
-      body: { code: 'caller_suspended' },
-    });
-    // Lifting needs a platform administrator.
-    await expect(
-      asTenantAdmin((c) =>
-        c.query("SELECT core.lift_message_spend_suspension($1,$2,'reviewed')", [tenantA, ada]),
-      ),
-    ).rejects.toMatchObject({ message: 'permission_denied' });
-    await asPlatform((c) =>
-      c.query("SELECT core.lift_message_spend_suspension($1,$2,'reviewed')", [tenantA, ada]),
-    );
-    expect((await send(intent('m-after-lift'))).status).toBe(202);
-    const events = await stack.ownerQuery(
-      `SELECT event_type FROM core.events WHERE tenant_id=$1
-        AND event_type IN ('message.caller_suspended','message.suspension_lifted') ORDER BY seq`,
-      [tenantA],
-    );
-    expect(events.rows.map((r) => r.event_type)).toEqual([
-      'message.caller_suspended',
-      'message.suspension_lifted',
-    ]);
   });
 
   it('purges expired identities of finished work after an admission', async () => {
