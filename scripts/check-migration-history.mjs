@@ -17,6 +17,29 @@ const git = (...args) =>
 
 class InvalidHistory extends Error {}
 
+// The v2 schema re-baselines the history once: the twelve v2 files replace the v1
+// chain and upgrades from it are not supported. migrations/HISTORY_EPOCH names the
+// history a tree belongs to. A candidate may move from no epoch to REBASELINE_EPOCH
+// exactly once (reported as migration_epoch_reset); any other epoch change fails, and
+// inside one epoch every released migration is compared append-only as before.
+const EPOCH_FILE = 'migrations/HISTORY_EPOCH';
+const REBASELINE_EPOCH = 'v2';
+
+function epochAt(commit) {
+  const entry = git('ls-tree', commit, '--', EPOCH_FILE).toString().trim();
+  if (entry === '') return null;
+  return git('cat-file', 'blob', `${commit}:${EPOCH_FILE}`).toString().trim();
+}
+
+// Core migrations use UTC timestamps. Module streams keep their own zero-padded
+// sequence (NNNNNN__slug.sql); each stream is compared only against itself.
+function migrationVersion(stream, filename) {
+  if (stream === 'migrations/core') return parseMigrationFilename(filename).version;
+  const match = /^(\d{6})__[a-z][a-z0-9]*(?:_[a-z0-9]+)*\.sql$/.exec(filename);
+  if (!match) throw new InvalidHistory('migration_invalid_filename');
+  return match[1];
+}
+
 function inventory(commit) {
   const streams = new Map();
   const tree = git('ls-tree', '-rz', commit, '--', 'migrations/core', 'modules');
@@ -34,7 +57,7 @@ function inventory(commit) {
     }
     let version;
     try {
-      version = parseMigrationFilename(filename).version;
+      version = migrationVersion(stream, filename);
     } catch {
       throw new InvalidHistory('migration_invalid_filename');
     }
@@ -103,6 +126,15 @@ function check(base) {
   try {
     const head = git('rev-parse', 'HEAD').toString().trim();
     if (head === base) return ['unknown', 'migration_base_is_candidate'];
+    const baseEpoch = epochAt(base);
+    const headEpoch = epochAt(head);
+    if (baseEpoch !== headEpoch) {
+      if (baseEpoch !== null || headEpoch !== REBASELINE_EPOCH) {
+        return ['fail', 'migration_epoch_changed'];
+      }
+      inventory(head);
+      return ['pass', 'migration_epoch_reset'];
+    }
     compare(released, inventory(head));
     return ['pass'];
   } catch (error) {

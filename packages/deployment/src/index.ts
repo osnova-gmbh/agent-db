@@ -4,7 +4,6 @@ export {
   type ComposeApiInput,
   type ConfiguredApiComposition,
 } from './api.js';
-export { initializeApplication, type ApplicationBinding } from './modules/initialize.js';
 export {
   planModule,
   applyModule,
@@ -52,7 +51,6 @@ export {
   type DeploymentConfigScope,
   type DeploymentMode,
   type LoadedDeploymentConfig,
-  type RecoveryMode,
 } from './config/load.js';
 export {
   artifactStoreSettingsFromConfig,

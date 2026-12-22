@@ -8,7 +8,6 @@ import {
   HTTP_OPERATIONS,
   parseAcceptCaseIntakeRequest,
   parseCreateCaseStartTemplateRequest,
-  parseQuarantineCaseIntakeRequest,
   parseRecordResolutionCandidateRequest,
   parseResolveCaseIntakeRequest,
 } from '../../packages/contracts/src/index.ts';
@@ -63,10 +62,7 @@ describe('WS2 intake and graph contracts', () => {
     ).toThrow('validation_failed');
   });
 
-  it('enforces quarantine, candidate, and resolution invariants', () => {
-    expect(() => parseQuarantineCaseIntakeRequest({ expectedVersion: 1 })).toThrow(
-      'validation_failed',
-    );
+  it('enforces candidate and resolution invariants', () => {
     expect(() =>
       parseRecordResolutionCandidateRequest({
         expectedVersion: 1,
@@ -117,20 +113,16 @@ describe('WS2 intake and graph contracts', () => {
 
   it('registers every intake and graph route as client-authenticated', () => {
     const operationIds = new Set(HTTP_OPERATIONS.map((operation) => operation.operationId));
-    for (const operationId of [
-      'acceptCaseIntake',
-      'rejectCaseIntake',
-      'quarantineCaseIntake',
-      'admitCaseIntakeTriage',
-      'recordResolutionCandidate',
-      'resolveCaseIntake',
-      'createCaseStartTemplate',
-      'getCaseGraph',
-    ]) {
+    for (const operationId of ['acceptCaseIntake', 'getCaseGraph']) {
       expect(operationIds.has(operationId)).toBe(true);
     }
+    // Intake reject and quarantine are not part of the v2 case intakes (accept and lookup).
+    for (const operationId of ['rejectCaseIntake', 'quarantineCaseIntake']) {
+      expect(operationIds.has(operationId)).toBe(false);
+    }
     expect(resolveHttpAuthClass('POST', '/v1/case-intakes')).toBe('client');
-    expect(resolveHttpAuthClass('POST', '/v1/case-start-templates')).toBe('client');
+    // Case start templates are v1 surface the spec removes.
+    expect(resolveHttpAuthClass('POST', '/v1/case-start-templates')).toBeUndefined();
     expect(resolveHttpAuthClass('GET', `/v1/cases/${randomUUID()}/graph`)).toBe('client');
   });
 

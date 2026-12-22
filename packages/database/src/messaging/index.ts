@@ -4,7 +4,10 @@ import {
   requireTenant,
   asPrincipal,
   authorize,
+  authorizeRead,
+  readTaskBinding,
   find,
+  nativeRun,
   taskBinding,
   project as projectNative,
   type Binding,
@@ -22,16 +25,9 @@ import {
   type MessageIntent,
   type MessageRequestContext,
 } from '@agentdb/application';
-import { createQueryPort } from '../commands/dispatch.js';
 import { CommandError, queryOne, type SqlClient } from '../sql.js';
+import { readOnlyUnitOfWork } from '../unit-of-work.js';
 import { admitQueueWorkInTransaction } from '../queue-delivery/admission.js';
-import {
-  notifySpend,
-  recordMessageSpendSuspension,
-  reserveMessageSpend,
-  SpendRefusal,
-  type SpendObserver,
-} from './spend.js';
 import { cancelQueueRun } from '../queue-delivery/cancel.js';
 import { DEFAULT_RETENTION_PURGE_INTERVAL_MS, RETENTION_PURGE_BATCH } from './retention.js';
 
@@ -61,7 +57,8 @@ export function createApiMessaging(
   recipients: readonly MessageRecipient[],
   limits: MessagingLimits,
   options: {
-    spendObserver?: SpendObserver;
+    /** Core API pool for tenant reads. Queue mutations retain their separate role. */
+    readPool?: Pool;
     /** Minimum time between admission-triggered retention purges per tenant (default 1 hour). */
     retentionPurgeIntervalMs?: number;
   } = {},
@@ -105,6 +102,22 @@ export function createApiMessaging(
   const read = <T>(identity: RequestIdentity, work: (db: SqlClient) => Promise<T>) => {
     requireTenant(identity);
     return transact(identity, (tx) => work(tx.client));
+  };
+  const readTasks = <T>(
+    identity: RequestIdentity,
+    recipientId: string,
+    work: (db: SqlClient) => Promise<T>,
+  ) => {
+    requireTenant(identity);
+    return readOnlyUnitOfWork(
+      options.readPool ?? pool,
+      identity,
+      async ({ client }) => {
+        await authorizeRead(client, recipientId);
+        return work(client);
+      },
+      { statementTimeoutMs: limits.admissionTimeoutMs },
+    );
   };
   const api = boundAdmissions(
     {
@@ -230,23 +243,10 @@ export function createApiMessaging(
           if (!delegated?.principal)
             throw new CommandError('permission_denied', 'recipient admission principal');
           const native = (await asPrincipal(db, identity, delegated.principal, () =>
-            admitQueueWorkInTransaction(queue, tx, prepared.command, nativeInput, key),
+            admitQueueWorkInTransaction(tx, prepared.command, nativeInput, key),
           )) as Record<string, unknown>;
           const runId = String(native['runId'] ?? '');
           if (!runId) throw new CommandError('invalid_transition', 'native run missing');
-          // Cost before work: reserve the run's worst case against every budget of the caller.
-          const reservation = await reserveMessageSpend(db, runId);
-          notifySpend(options.spendObserver, {
-            event: 'reserved',
-            tenantId: identity.tenantId!,
-            principalId: identity.principalId,
-            recipientId: intent.recipientId,
-            messageId: intent.messageId,
-            ...(intent.contextId ? { contextId: intent.contextId } : {}),
-            runId,
-            amount: reservation.amount,
-            currency: reservation.currency,
-          });
           const root = intent.taskId ?? runId;
           const context =
             intent.contextId ??
@@ -283,29 +283,33 @@ export function createApiMessaging(
         });
       },
       get: (identity, recipientId, taskId, context) =>
-        read(identity, async (db) => {
-          await authorize(db, recipientId, 'read');
+        readTasks(identity, recipientId, async (db) => {
           return project(
             db,
-            noteTrace(await taskBinding(db, recipientId, taskId), context),
+            noteTrace(await readTaskBinding(db, recipientId, taskId), context),
             identity,
           );
         }),
       list: (identity, recipientId, limit, after) =>
-        read(identity, async (db) => {
-          await authorize(db, recipientId, 'read');
+        readTasks(identity, recipientId, async (db) => {
           if (!Number.isSafeInteger(limit) || limit < 1 || limit > limits.maxPageSize)
             throw new CommandError('validation_failed', 'message page');
           const rows = await db.query<{ task_id: string }>(
-            'SELECT DISTINCT task_id FROM core.message_bindings WHERE recipient_id=$1 AND ($2::uuid IS NULL OR task_id>$2::uuid) ORDER BY task_id LIMIT $3',
+            `SELECT DISTINCT task_id FROM core.message_bindings WHERE tenant_id=core.current_tenant_id()
+              AND principal_id=core.current_principal_id() AND recipient_id=$1
+              AND ($2::uuid IS NULL OR task_id>$2::uuid) ORDER BY task_id LIMIT $3`,
             [recipientId, after ?? null, limit + 1],
           );
           const tasks = [];
           for (const r of rows.rows.slice(0, limit))
-            tasks.push(await project(db, await taskBinding(db, recipientId, r.task_id), identity));
+            tasks.push(
+              await project(db, await readTaskBinding(db, recipientId, r.task_id), identity),
+            );
           const total = await queryOne<{ count: string }>(
             db,
-            'SELECT count(DISTINCT task_id)::text AS count FROM core.message_bindings WHERE recipient_id=$1',
+            `SELECT count(DISTINCT task_id)::text AS count FROM core.message_bindings
+              WHERE tenant_id=core.current_tenant_id() AND principal_id=core.current_principal_id()
+              AND recipient_id=$1`,
             [recipientId],
           );
           return {
@@ -319,9 +323,9 @@ export function createApiMessaging(
           await authorize(db, recipientId, 'cancel');
           await authorize(db, recipientId, 'read');
           const row = await taskBinding(db, recipientId, taskId);
-          const native = (await asPrincipal(db, identity, row.admission_principal_id, () =>
-            createQueryPort(db).execute({ name: 'runs.get', input: { runId: row.run_id } }),
-          )) as Record<string, unknown>;
+          const native = await asPrincipal(db, identity, row.admission_principal_id, () =>
+            nativeRun(db, row.run_id),
+          );
           return {
             row,
             task: await project(db, row, identity),
@@ -335,7 +339,6 @@ export function createApiMessaging(
         const effectIdentity = { ...identity, principalId: current.row.admission_principal_id };
         await cancelQueueRun(
           pool,
-          queue,
           effectIdentity,
           current.row.run_id,
           current.nativeVersion,
@@ -398,35 +401,7 @@ export function createApiMessaging(
   };
   const accept = api.accept.bind(api);
   api.accept = async (identity, raw, messageContext) => {
-    let result: Awaited<ReturnType<typeof accept>>;
-    try {
-      result = await accept(identity, raw, messageContext);
-    } catch (error) {
-      if (error instanceof SpendRefusal) {
-        const intent = raw as MessageIntent;
-        notifySpend(options.spendObserver, {
-          event: error.code as 'budget_exhausted' | 'caller_suspended',
-          tenantId: identity.tenantId ?? '',
-          principalId: identity.principalId,
-          recipientId: String(intent.recipientId ?? ''),
-          messageId: String(intent.messageId ?? ''),
-          ...(intent.contextId ? { contextId: intent.contextId } : {}),
-        });
-        if (error.suspendBudgetId) {
-          await transact(identity, (tx) =>
-            recordMessageSpendSuspension(tx.client, error.suspendBudgetId!),
-          );
-          notifySpend(options.spendObserver, {
-            event: 'suspension_recorded',
-            tenantId: identity.tenantId ?? '',
-            principalId: identity.principalId,
-            recipientId: String(intent.recipientId ?? ''),
-            messageId: String(intent.messageId ?? ''),
-          });
-        }
-      }
-      throw error;
-    }
+    const result = await accept(identity, raw, messageContext);
     if (purgeDue(identity.tenantId ?? ''))
       await transact(identity, (tx) =>
         queryOne(tx.client, 'SELECT core.purge_tenant_message_retention($1)', [

@@ -42,18 +42,6 @@ export async function prepareAction(
   return row?.cmd_prepare_action ?? {};
 }
 
-export async function getAction(
-  client: SqlClient,
-  actionId: string,
-): Promise<Record<string, unknown>> {
-  const row = await queryOne<{ cmd_get_action: Record<string, unknown> }>(
-    client,
-    `SELECT core.cmd_get_action($1::uuid)`,
-    [actionId],
-  );
-  return row?.cmd_get_action ?? {};
-}
-
 export async function transitionAction(
   client: SqlClient,
   input: {
@@ -127,16 +115,4 @@ export async function providerCallback(
     ],
   );
   return row?.cmd_provider_callback ?? {};
-}
-
-export async function recoveryUnfreeze(
-  client: SqlClient,
-  input: { idempotencyKey: string; requestHash: Buffer },
-): Promise<Record<string, unknown>> {
-  const row = await queryOne<{ cmd_recovery_unfreeze: Record<string, unknown> }>(
-    client,
-    `SELECT core.cmd_recovery_unfreeze($1, $2)`,
-    [input.idempotencyKey, input.requestHash],
-  );
-  return row?.cmd_recovery_unfreeze ?? {};
 }

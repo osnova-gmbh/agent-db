@@ -24,13 +24,13 @@
     "test:postgres": "node scripts/suite-failure-fixture.mjs postgres && pnpm build && node scripts/s3-test-server-image.mjs && vitest run --project postgres --project postgres-reuse",
     "test:postgres:reuse": "pnpm build && vitest run --config vitest.postgres-reuse.config.ts",
     "test:postgres:pilot": "pnpm build && vitest run --config vitest.fixture-pilot.config.ts",
-    "test:queue-profile": "pnpm build && vitest run --config vitest.queue-profile.config.ts",
     "type-check:postgres:pilot": "pnpm build && tsc -p tests/tsconfig.fixture-pilot.json",
     "test:object-store": "node scripts/suite-failure-fixture.mjs object-store && pnpm build && node scripts/s3-test-server-image.mjs && vitest run --project object-store",
     "test:stack": "node scripts/suite-failure-fixture.mjs stack && pnpm build && vitest run --project stack",
     "test:runtime": "pnpm build && vitest run --config tests/runtime.config.ts",
     "test:suite-failures": "node scripts/validate-suite-failures.mjs",
     "pre-pr": "node scripts/pre-pr-check.mjs",
+    "check:staging": "node scripts/staging-check.mjs",
     "import-smoke": "pnpm --filter @agentdb/workspace-tests exec node import-smoke.mjs",
     "verify:clean-build": "node scripts/verify-clean-build.mjs",
     "check:spec-provenance": "node scripts/check-normative-spec.mjs",
@@ -86,7 +86,8 @@
       "dompurify@<3.5.0": "3.5.0",
       "vite@>=7.0.0 <7.3.8": "7.3.8",
       "semver@>=7.0.0 <7.8.6": "7.8.6",
-      "cross-spawn@>=7.0.0 <7.1.1": "7.1.1"
+      "cross-spawn@>=7.0.0 <7.1.1": "7.1.1",
+      "cron-parser@<5.10.1": "5.10.7"
     }
   }
 }

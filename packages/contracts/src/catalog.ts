@@ -26,5 +26,5 @@ export const API_VERSION = '0.1.0';
 export const SDK_MAJOR = 1;
 export const SDK_PACKAGE_VERSION = '0.1.12';
 export const SDK_SURFACE = '1/0.1.12';
-export const SCHEMA_SURFACE = '20261221000100__runtime_role_authority_writes';
+export const SCHEMA_SURFACE = '20261222210000__worker_protected_action_commands';
 export const QUEUE_SURFACE = '12.27.0/37';

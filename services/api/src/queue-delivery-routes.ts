@@ -1,4 +1,4 @@
-import type { ApiQueueDeliveryPort } from '@agentdb/application';
+import type { ApiQueueDeliveryPort, ApiRequestUnitOfWorkPort } from '@agentdb/application';
 import {
   parseAcceptQueryRequest,
   parseAdmitProcessingIntakeRequest,
@@ -22,6 +22,7 @@ export async function dispatchQueueDeliveryHttp(
   idempotencyKey: string | undefined,
   body: unknown,
   port: ApiQueueDeliveryPort | undefined,
+  receipts?: Pick<ApiRequestUnitOfWorkPort, 'readCompletionReceipt' | 'readParkReceipt'>,
 ): Promise<Response | undefined> {
   if (method !== 'POST') return undefined;
   const admission = path === '/v1/queries' || path === '/v1/processing-items/admit';
@@ -84,20 +85,66 @@ export async function dispatchQueueDeliveryHttp(
   }
   const attemptId = attempt![1]!;
   const verb = attempt![2]!;
+  if (verb === 'complete') {
+    const input = parseCompleteAttemptRequest(body);
+    try {
+      return {
+        status: 200,
+        body: await port.mutate(identity, 'complete', attemptId, { ...input }, idempotencyKey),
+      };
+    } catch (error) {
+      // Only a failed live-attempt check can fall back to a committed receipt.
+      // Worker authentication already ran and the queue transaction has rolled back.
+      if (
+        error instanceof Error &&
+        'code' in error &&
+        (error.code === 'authentication_required' || error.code === 'stale_attempt')
+      ) {
+        const receipt = await receipts?.readCompletionReceipt?.(
+          identity,
+          attemptId,
+          input,
+          idempotencyKey,
+        );
+        if (receipt !== undefined) return { status: 200, body: receipt };
+      }
+      throw error;
+    }
+  }
+  if (verb === 'park') {
+    const input = parseParkAttemptRequest(body);
+    try {
+      return {
+        status: 200,
+        body: await port.mutate(identity, 'park', attemptId, { ...input }, idempotencyKey),
+      };
+    } catch (error) {
+      // A park consumes the live attempt. Only its own committed receipt answers a
+      // repeated request; a different body under the key fails idempotency_conflict.
+      if (
+        error instanceof Error &&
+        'code' in error &&
+        (error.code === 'authentication_required' || error.code === 'stale_attempt')
+      ) {
+        const receipt = await receipts?.readParkReceipt?.(
+          identity,
+          attemptId,
+          input,
+          idempotencyKey,
+        );
+        if (receipt !== undefined) return { status: 200, body: receipt };
+      }
+      throw error;
+    }
+  }
   const input =
-    verb === 'complete'
-      ? parseCompleteAttemptRequest(body)
-      : verb === 'park'
-        ? parseParkAttemptRequest(body)
-        : verb === 'processing-outcome'
-          ? parseSettleProcessingAttemptRequest(body)
-          : verb === 'fail'
-            ? parseFailAttemptRequest(body)
-            : parseWorkerAttemptRequest(body);
-  const action =
     verb === 'processing-outcome'
-      ? 'processing.outcome'
-      : (verb as 'heartbeat' | 'park' | 'complete' | 'fail');
+      ? parseSettleProcessingAttemptRequest(body)
+      : verb === 'fail'
+        ? parseFailAttemptRequest(body)
+        : parseWorkerAttemptRequest(body);
+  const action =
+    verb === 'processing-outcome' ? 'processing.outcome' : (verb as 'heartbeat' | 'fail');
   return {
     status: 200,
     body: await port.mutate(identity, action, attemptId, { ...input }, idempotencyKey),

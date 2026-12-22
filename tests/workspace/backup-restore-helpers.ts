@@ -241,11 +241,8 @@ export async function startRestoredStack(options: {
   });
   const transactionalQueue = adapters.createTransactionalApiQueue();
   const server = createAdminHttpServer({
-    unitOfWork: createApiRequestUnitOfWork(apiPool, {
-      queue: transactionalQueue,
-      fenceQueueAttempts: true,
-    }),
-    queueDelivery: createApiQueueDelivery(queuePool, transactionalQueue),
+    unitOfWork: createApiRequestUnitOfWork(apiPool, { fenceQueueAttempts: true }),
+    queueDelivery: createApiQueueDelivery(apiPool),
     actionReview: createApiActionReview(queuePool, transactionalQueue),
     mailboxQueue: createApiMailboxQueue(queuePool, transactionalQueue),
     auth: createIntegrationTestAuthPorts(apiPool),

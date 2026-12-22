@@ -1,4 +1,10 @@
-import type { AgentDbId, ArtifactDescriptor, RequestIdentity } from '@agentdb/contracts';
+import type {
+  AgentDbId,
+  ArtifactDescriptor,
+  CompleteAttemptRequest,
+  ParkAttemptRequest,
+  RequestIdentity,
+} from '@agentdb/contracts';
 
 export interface ApiCoreCommandPort {
   readonly capability: 'api-core-command';
@@ -92,74 +98,6 @@ export interface ApiQueueDeliveryPort {
     action: 'heartbeat' | 'park' | 'complete' | 'fail' | 'processing.outcome',
     attemptId: string,
     input: Readonly<Record<string, unknown>>,
-    idempotencyKey: string,
-  ): Promise<unknown>;
-}
-export interface ApiActionReviewPort {
-  readonly capability: 'api-action-review';
-  claim(identity: RequestIdentity, idempotencyKey: string): Promise<unknown | undefined>;
-  decide(
-    identity: RequestIdentity,
-    jobId: string,
-    deliveryGeneration: number,
-    decision: 'approve' | 'reject' | 'ignore',
-    idempotencyKey: string,
-  ): Promise<unknown>;
-}
-export interface ApiMailboxQueuePort {
-  readonly capability: 'api-mailbox-queue';
-  register(
-    identity: RequestIdentity,
-    input: {
-      source: string;
-      namespace: string;
-      checkpointKey: string;
-      scannerPrincipalId: string;
-    },
-    idempotencyKey: string,
-  ): Promise<unknown>;
-  claim(
-    identity: RequestIdentity,
-    sourceId: string,
-    kind: 'scan' | 'attachment',
-    idempotencyKey: string,
-  ): Promise<unknown | undefined>;
-  heartbeat(
-    identity: RequestIdentity,
-    sourceId: string,
-    kind: 'scan' | 'attachment',
-    jobId: string,
-    deliveryGeneration: number,
-  ): Promise<unknown>;
-  completeScan(
-    identity: RequestIdentity,
-    sourceId: string,
-    input: {
-      jobId: string;
-      deliveryGeneration: number;
-      expectedVersion: number;
-      state: Readonly<Record<string, unknown>>;
-      attachments: readonly {
-        eventId: string;
-        messageId: string;
-        attachmentRef: string;
-      }[];
-    },
-    idempotencyKey: string,
-  ): Promise<unknown>;
-  completeAttachment(
-    identity: RequestIdentity,
-    sourceId: string,
-    jobId: string,
-    deliveryGeneration: number,
-    idempotencyKey: string,
-  ): Promise<unknown>;
-  admitAttachment(
-    identity: RequestIdentity,
-    sourceId: string,
-    jobId: string,
-    deliveryGeneration: number,
-    admission: Readonly<Record<string, unknown>>,
     idempotencyKey: string,
   ): Promise<unknown>;
 }
@@ -288,5 +226,18 @@ export interface ApiRequestScope {
  */
 export interface ApiRequestUnitOfWorkPort {
   readonly capability: 'api-request-unit-of-work';
+  readCompletionReceipt?(
+    identity: RequestIdentity,
+    attemptId: string,
+    input: CompleteAttemptRequest,
+    idempotencyKey: string,
+  ): Promise<unknown>;
+  /** The committed receipt of a park whose response was lost; throws on a reused key. */
+  readParkReceipt?(
+    identity: RequestIdentity,
+    attemptId: string,
+    input: ParkAttemptRequest,
+    idempotencyKey: string,
+  ): Promise<unknown>;
   run<T>(identity: RequestIdentity, work: (scope: ApiRequestScope) => Promise<T>): Promise<T>;
 }

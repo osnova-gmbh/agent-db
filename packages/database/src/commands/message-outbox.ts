@@ -276,6 +276,14 @@ export async function admitSharedOutboxBatch(
   limits: { maxPending: number; maxTtlSeconds: number; retentionSeconds: number },
 ): Promise<SharedOutboxAdmissionRow[]> {
   if (entries.length === 0) return [];
+  // Every sender of the batch, replays included, must hold messages.send and messages.read
+  // for its recipient (core.outbox_require_senders); a refusal fails the batch, which the
+  // coalescer then retries entry by entry, so only the unauthorized sender is refused.
+  await queryRows(client, 'SELECT core.outbox_require_senders($1::uuid[],$2::uuid[],$3::text[])', [
+    entries.map((e) => e.tenantId),
+    entries.map((e) => e.principalId),
+    entries.map((e) => e.recipientId),
+  ]);
 
   const distinctCallers = new Map<string, { tenantId: string; principalId: string }>();
   const callerBatchCounts = new Map<string, number>();
@@ -441,66 +449,8 @@ export async function admitSharedOutboxBatch(
       traceparent: string | null;
     }>(
       client,
-      `INSERT INTO core.message_outbound (
-         partition_tier,
-         tenant_id,
-         principal_id,
-         recipient_id,
-         message_id,
-         destination_pin,
-         intent,
-         intent_sha256,
-         traceparent,
-         outcome,
-         expires_at,
-         retain_until
-       )
-       SELECT
-         'hot',
-         t.tenant_id,
-         t.principal_id,
-         t.recipient_id,
-         t.message_id,
-         t.destination_pin,
-         t.intent,
-         t.intent_sha256,
-         t.traceparent,
-         'pending',
-         t.expires_at,
-         t.retain_until
-       FROM unnest(
-         $1::uuid[],
-         $2::uuid[],
-         $3::text[],
-         $4::text[],
-         $5::text[],
-         $6::jsonb[],
-         $7::bytea[],
-         $8::text[],
-         $9::timestamptz[],
-         $10::timestamptz[]
-       ) AS t(
-         tenant_id,
-         principal_id,
-         recipient_id,
-         message_id,
-         destination_pin,
-         intent,
-         intent_sha256,
-         traceparent,
-         expires_at,
-         retain_until
-       )
-       ON CONFLICT DO NOTHING
-       RETURNING
-         tenant_id,
-         principal_id,
-         recipient_id,
-         message_id,
-         delivery_id,
-         outcome,
-         receipt,
-         traceparent`,
+      `SELECT * FROM core.outbox_admit_pending($1::uuid[],$2::uuid[],$3::text[],$4::text[],
+         $5::text[],$6::jsonb[],$7::bytea[],$8::text[],$9::timestamptz[],$10::timestamptz[])`,
       [
         sorted.map((item) => item.entry.tenantId),
         sorted.map((item) => item.entry.principalId),
@@ -609,72 +559,16 @@ export async function claimSharedOutboxBatch(
   if (!Number.isSafeInteger(options.limit) || options.limit < 1 || options.limit > 256) {
     throw new CommandError('validation_failed', 'claim batch size');
   }
-  const params: unknown[] = [options.limit, options.workerId, options.leaseSeconds];
-  const filters = [
-    "partition_tier = 'hot'",
-    "outcome = 'pending'",
-    'available_at <= clock_timestamp()',
-  ];
-  if (options.tenantId) {
-    params.push(options.tenantId);
-    filters.push(`tenant_id = $${params.length}::uuid`);
-  }
-  if (options.principalId) {
-    params.push(options.principalId);
-    filters.push(`principal_id = $${params.length}::uuid`);
-  }
-
   const rows = await queryRows<SharedOutboxClaimRow & Record<string, unknown>>(
     client,
-    `WITH candidate AS (
-       SELECT partition_tier, tenant_id, delivery_id
-       FROM core.message_outbound
-       WHERE ${filters.join(' AND ')}
-       ORDER BY available_at ASC, created_at ASC, delivery_id ASC
-       LIMIT $1::integer
-       FOR UPDATE SKIP LOCKED
-     )
-     UPDATE core.message_outbound m
-     SET
-       outcome = CASE
-         WHEN m.expires_at <= clock_timestamp() THEN
-           CASE WHEN m.attempt_count > 0 THEN 'uncertain' ELSE 'expired' END
-         ELSE 'claimed'
-       END,
-       claimed_by = CASE
-         WHEN m.expires_at <= clock_timestamp() THEN NULL
-         ELSE $2::text
-       END,
-       claimed_at = CASE
-         WHEN m.expires_at <= clock_timestamp() THEN m.claimed_at
-         ELSE clock_timestamp()
-       END,
-       lease_expires_at = CASE
-         WHEN m.expires_at <= clock_timestamp() THEN NULL
-         ELSE clock_timestamp() + make_interval(secs => $3::double precision)
-       END,
-       attempt_count = CASE
-         WHEN m.expires_at <= clock_timestamp() THEN m.attempt_count
-         ELSE m.attempt_count + 1
-       END
-     FROM candidate c
-     WHERE m.partition_tier = c.partition_tier
-       AND m.tenant_id = c.tenant_id
-       AND m.delivery_id = c.delivery_id
-     RETURNING
-       m.tenant_id,
-       m.principal_id,
-       m.delivery_id,
-       m.recipient_id,
-       m.message_id,
-       m.destination_pin,
-       m.intent,
-       m.receipt,
-       m.traceparent,
-       m.outcome,
-       m.attempt_count,
-       m.claimed_by`,
-    params,
+    'SELECT * FROM core.outbox_claim($1::integer,$2::text,$3::double precision,$4::uuid,$5::uuid)',
+    [
+      options.limit,
+      options.workerId,
+      options.leaseSeconds,
+      options.tenantId ?? null,
+      options.principalId ?? null,
+    ],
   );
 
   const claims: SharedOutboxClaimRow[] = [];
@@ -697,18 +591,7 @@ export async function claimSharedOutboxBatch(
   if (unpinned.length > 0) {
     await queryRows(
       client,
-      `UPDATE core.message_outbound m
-       SET
-         outcome = 'pending',
-         claimed_by = NULL,
-         lease_expires_at = NULL,
-         attempt_count = GREATEST(m.attempt_count - 1, 0),
-         available_at = clock_timestamp() + make_interval(secs => $3::double precision)
-       FROM unnest($1::uuid[], $2::uuid[]) AS u(tenant_id, delivery_id)
-       WHERE m.partition_tier = 'hot'
-         AND m.tenant_id = u.tenant_id
-         AND m.delivery_id = u.delivery_id
-         AND m.outcome = 'claimed'`,
+      'SELECT core.outbox_release_unpinned($1::uuid[],$2::uuid[],$3::double precision)',
       [
         unpinned.map((row) => row.tenant_id),
         unpinned.map((row) => row.delivery_id),
@@ -732,53 +615,8 @@ export async function settleSharedOutboxBatch(
   if (settlements.length === 0) return [];
   const rows = await queryRows<{ ord: number; status: string }>(
     client,
-    `WITH input AS (
-       SELECT *
-       FROM unnest(
-         $1::int[],
-         $2::uuid[],
-         $3::uuid[],
-         $4::integer[],
-         $5::text[],
-         $6::text[],
-         $7::jsonb[]
-       ) AS t(ord, tenant_id, delivery_id, attempt_count, claimed_by, target_outcome, receipt)
-     ),
-     updated AS (
-       UPDATE core.message_outbound m
-       SET
-         outcome = CASE
-           WHEN i.target_outcome IN ('retry', 'poll') THEN 'pending'
-           ELSE i.target_outcome
-         END,
-         receipt = CASE
-           WHEN i.receipt IS NOT NULL THEN i.receipt
-           ELSE m.receipt
-         END,
-         claimed_by = NULL,
-         lease_expires_at = NULL,
-         available_at = CASE
-           WHEN i.target_outcome IN ('retry', 'poll')
-             THEN clock_timestamp() + make_interval(secs => $8::double precision)
-           ELSE m.available_at
-         END
-       FROM input i
-       WHERE m.partition_tier = 'hot'
-         AND m.tenant_id = i.tenant_id
-         AND m.delivery_id = i.delivery_id
-         AND m.outcome = 'claimed'
-         AND m.attempt_count = i.attempt_count
-         AND (i.claimed_by IS NULL OR m.claimed_by = i.claimed_by)
-       RETURNING m.tenant_id, m.delivery_id
-     )
-     SELECT
-       i.ord,
-       CASE WHEN u.delivery_id IS NOT NULL THEN i.target_outcome ELSE 'stale' END AS status
-     FROM input i
-     LEFT JOIN updated u
-       ON u.tenant_id = i.tenant_id
-      AND u.delivery_id = i.delivery_id
-     ORDER BY i.ord`,
+    `SELECT * FROM core.outbox_settle($1::int[],$2::uuid[],$3::uuid[],$4::integer[],$5::text[],
+       $6::text[],$7::jsonb[],$8::double precision)`,
     [
       settlements.map((_, i) => i),
       settlements.map((s) => s.tenantId),
@@ -810,51 +648,51 @@ export async function reconcileSharedOutboxLeases(
   },
 ): Promise<number> {
   const limit = options.limit ?? 100;
-  const params: unknown[] = [limit, options.retryLimit];
-  const filters = [
-    "partition_tier = 'hot'",
-    "outcome = 'claimed'",
-    'lease_expires_at <= clock_timestamp()',
-  ];
-  if (options.tenantId) {
-    params.push(options.tenantId);
-    filters.push(`tenant_id = $${params.length}::uuid`);
-  }
-  if (options.principalId) {
-    params.push(options.principalId);
-    filters.push(`principal_id = $${params.length}::uuid`);
-  }
-  const rows = await queryRows<{ delivery_id: string }>(
+  const row = await queryOne<{ count: number }>(
     client,
-    `WITH stale AS (
-       SELECT partition_tier, tenant_id, delivery_id
-       FROM core.message_outbound
-       WHERE ${filters.join(' AND ')}
-       ORDER BY lease_expires_at ASC
-       LIMIT $1::integer
-       FOR UPDATE SKIP LOCKED
-     )
-     UPDATE core.message_outbound m
-     SET
-       outcome = CASE
-         WHEN m.expires_at <= clock_timestamp() OR m.attempt_count > $2::integer THEN
-           CASE WHEN m.attempt_count > 0 THEN 'uncertain' ELSE 'expired' END
-         ELSE 'pending'
-       END,
-       claimed_by = NULL,
-       lease_expires_at = NULL,
-       available_at = CASE
-         WHEN m.expires_at <= clock_timestamp() OR m.attempt_count > $2::integer THEN m.available_at
-         ELSE clock_timestamp()
-       END
-     FROM stale s
-     WHERE m.partition_tier = s.partition_tier
-       AND m.tenant_id = s.tenant_id
-       AND m.delivery_id = s.delivery_id
-     RETURNING m.delivery_id`,
-    params,
+    'SELECT core.outbox_reconcile($1::integer,$2::integer,$3::uuid,$4::uuid) AS count',
+    [limit, options.retryLimit, options.tenantId ?? null, options.principalId ?? null],
   );
-  return rows.length;
+  return Number(row?.count ?? 0);
+}
+
+// Outbound deliveries belong to their sending principal. Row security on
+// core.message_outbound is tenant-wide on the timestamp baseline, so caller reads match the
+// transaction's own principal, as the old owner-only row security did.
+const OWNED_DELIVERY = `principal_id=NULLIF(current_setting('agentdb.principal_id',true),'')::uuid`;
+
+/** The caller's own delivery, or undefined. */
+export async function readOwnedOutboxDelivery(
+  client: SqlClient,
+  deliveryId: string,
+): Promise<OutboxDeliveryRecord | undefined> {
+  return queryOne<OutboxDeliveryRecord>(
+    client,
+    `SELECT * FROM core.message_outbound WHERE delivery_id=$1::uuid AND ${OWNED_DELIVERY}`,
+    [deliveryId],
+  );
+}
+
+/** One page of the caller's own deliveries to a recipient, by delivery id. */
+export async function listOwnedOutboxDeliveries(
+  client: SqlClient,
+  recipientId: string,
+  after: string | null,
+  limit: number,
+): Promise<{ rows: OutboxDeliveryRecord[]; totalSize: number }> {
+  const total = await queryOne<{ count: string }>(
+    client,
+    `SELECT count(*)::text AS count FROM core.message_outbound
+      WHERE recipient_id=$1 AND ${OWNED_DELIVERY}`,
+    [recipientId],
+  );
+  const rows = await queryRows<OutboxDeliveryRecord>(
+    client,
+    `SELECT * FROM core.message_outbound WHERE recipient_id=$1 AND ${OWNED_DELIVERY}
+      AND ($2::uuid IS NULL OR delivery_id>$2::uuid) ORDER BY delivery_id LIMIT $3`,
+    [recipientId, after, limit],
+  );
+  return { rows, totalSize: Number(total?.count ?? 0) };
 }
 
 export async function readOutboxDelivery(

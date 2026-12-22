@@ -31,14 +31,10 @@ export {
   type ReadOnlyUnitOfWorkPort,
 } from './unit-of-work.js';
 export {
-  bindNewQueueDispatches,
-  bindNewQueueDispatchesIfNeeded,
-  countCreatedDispatches,
   createApiQueueDelivery,
   executeWorkerStep,
   withBatchTransaction,
   withQueueTransaction,
-  type QueueRuntimeRole,
   type QueueTransaction,
   type QueueTransactionOptions,
   type WorkerStepContext,
@@ -46,30 +42,9 @@ export {
   type WorkerStepOptions,
   type WorkerStepOutput,
 } from './queue-delivery/index.js';
-export { createCoordinatorActionQueue } from './action-queue.js';
-export { createCoordinatorTimerQueue } from './timer-queue.js';
-export { createQueueCutover, type CutoverInventory } from './commands/cutover/index.js';
-export { createApiActionReview } from './action-review.js';
-export { createApiMailboxQueue } from './mailbox-queue.js';
 export { beginRequest, switchRequestPrincipal } from './commands/begin-request.js';
-export {
-  createCommandPort,
-  createQueryPort,
-  lookupPrincipalIdentity,
-  requestHash,
-} from './commands/dispatch.js';
+export { createCommandPort, createQueryPort, requestHash } from './commands/dispatch.js';
 export { createCoordinatorCommandPort } from './commands/coordinator.js';
-export {
-  rebuildProjection,
-  recordProjectionRebuildFailure,
-  type ProjectionRebuildInput,
-} from './commands/projection-rebuild.js';
-export { claimQueueOutbox, finishQueueOutbox } from './commands/worker.js';
-export {
-  assertRecoveryActive,
-  enterRecoveryFreeze,
-  readRecoveryMode,
-} from './commands/recovery.js';
 export {
   AUTH_REVOCATION_CHANNEL,
   DEFAULT_AUTH_CACHE_MAX_ENTRIES,
@@ -93,26 +68,7 @@ export {
   type VerifiedAttemptRow,
   type VerifyAttemptTokenInput,
 } from './attempt-credential.js';
-export { appendEventAttributed } from './commands/events.js';
-export {
-  acceptCaseIntake,
-  admitCaseIntakeTriage,
-  createCaseStartTemplate,
-  quarantineCaseIntake,
-  recordResolutionCandidate,
-  rejectCaseIntake,
-  resolveCaseIntake,
-  type CommandIdentity,
-} from './commands/intakes.js';
-export type {
-  AppendEventAttributedResult,
-  EventClassificationInput,
-  EventObjectLinkInput,
-  EventPayloadArtifactInput,
-  EventRetentionInput,
-  EventStreamMembershipInput,
-} from './commands/events.js';
-export { recordCompiledContext } from './commands/compiled-context-exact.js';
+export { acceptCaseIntake, type CommandIdentity } from './commands/intakes.js';
 export {
   CommandError,
   SET_TRANSACTION_CONTEXT_SQL,
@@ -122,8 +78,6 @@ export {
   transactionContextParams,
 } from './sql.js';
 export type { PipelineTransactionOptions, SqlClient, TransactionContextIdentity } from './sql.js';
-
-export { createProviderDispatchCredentialVerifier } from './provider-dispatch-credential.js';
 
 export {
   createApiMessaging,
@@ -146,13 +100,7 @@ export {
   type DeliveryFailureCode,
   type DeliveryObserver,
 } from './messaging/delivery-observer.js';
-export {
-  readMessageObligations,
-  readMessageSpend,
-  type MessageObligationSnapshot,
-  type MessageSpendSnapshot,
-} from './messaging/metrics.js';
-export { SpendRefusal, type SpendEvent, type SpendObserver } from './messaging/spend.js';
+export { readMessageObligations, type MessageObligationSnapshot } from './messaging/metrics.js';
 
 export {
   createExternalMessageBackend,

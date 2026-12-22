@@ -20,6 +20,6 @@ packages/sdk/src/generated.ts
 packages/contracts/src/catalog-operations.ts
 scripts/tmp-*.mjs
 # Immutable approved test artifact; byte hashes are verified by the installer.
-tests/workspace/fixtures/invoice-package/bundle
-tests/workspace/fixtures/invoice-package-format2/bundle
 tests/workspace/fixtures/reference-module-v2
+# Python virtualenv created by scripts/staging-check.mjs for the canonical client tests.
+.venv-canonical

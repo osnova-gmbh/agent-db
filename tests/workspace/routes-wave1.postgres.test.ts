@@ -214,8 +214,8 @@ describe('PG17 Wave 1 HTTP routes through wave1-http.ts', () => {
             [tenantA, publisher],
           );
           await client.query(
-            `INSERT INTO core.agent_definitions (tenant_id, definition_id, publisher_id, slug, display_name, queue_name)
-             VALUES ($1, $2, $3, 'w1-worker', 'Wave1 Worker', 'svc.w1.worker')`,
+            `INSERT INTO core.agent_definitions (tenant_id, definition_id, publisher_id, slug, display_name)
+             VALUES ($1, $2, $3, 'w1-worker', 'Wave1 Worker')`,
             [tenantA, definition, publisher],
           );
           await client.query(
@@ -228,11 +228,13 @@ describe('PG17 Wave 1 HTTP routes through wave1-http.ts', () => {
              VALUES ($1, $2, $3, $4, $5)`,
             [tenantA, installation, definition, version, principal],
           );
+          // A processing item is an intake row of the single queue, routed by its definition
+          // and installation and admitted by the agent principal.
           await client.query(
-            `INSERT INTO core.processing_items
-               (tenant_id, processing_id, definition_id, installation_id, queue_name, external_key)
-             VALUES ($1, $2, $3, $4, 'svc.w1.worker', 'w1-item-1')`,
-            [tenantA, processingId, definition, installation],
+            `INSERT INTO core.queue
+               (tenant_id, item_id, definition_id, installation_id, kind, external_key, payload)
+             VALUES ($1, $2, $3, $4, 'intake', 'w1-item-1', jsonb_build_object('admittedBy', $5::text))`,
+            [tenantA, processingId, definition, installation, principal],
           );
         });
 
@@ -277,6 +279,87 @@ describe('PG17 Wave 1 HTTP routes through wave1-http.ts', () => {
         expect(itemsOf(ownerList.body).map((s) => s['signalId'])).toContain(signalId);
         const otherTenantSignals = await httpB('GET', '/v1/signals', undefined, { role: 'owner' });
         expect(itemsOf(otherTenantSignals.body)).toHaveLength(0);
+
+        // Compare the composite row with the ordinary filtered query, including
+        // bytea, timestamps, arrays and nested JSON for each projection.
+        for (const role of ['owner', 'orchestrator', 'worker', 'auditor']) {
+          const full = await httpA('GET', '/v1/signals', undefined, { role });
+          const filtered = await httpA('GET', '/v1/signals', undefined, {
+            role,
+            requestId: 'req-w1-1',
+          });
+          expect(full).toEqual(filtered);
+        }
+
+        // Saturate the pool and reuse each prepared plan across tenant boundaries.
+        await Promise.all(
+          Array.from({ length: 60 }, async (_, i) => {
+            const role = ['owner', 'worker', 'orchestrator'][i % 3]!;
+            const result = await (i % 2 ? httpA : httpB)('GET', '/v1/signals', undefined, { role });
+            expect(result.status).toBe(200);
+            const items = itemsOf(result.body);
+            if (i % 2 === 0) {
+              expect(items).toEqual([]);
+            } else {
+              expect(items).toMatchObject([{ signalId, viewRole: role }]);
+              if (role === 'worker') expect(items[0]).not.toHaveProperty('sourceIdentity');
+              else expect(items[0]).toHaveProperty('sourceIdentity');
+            }
+          }),
+        );
+
+        const ctx = {
+          scope: 'tenant' as const,
+          tenantId: tenantA,
+          principalId: principal,
+          groupIds: [randomUUID()],
+        };
+        let ran = false;
+        await expect(
+          withReadOnlyTenantGucTransaction(
+            apiPool,
+            { ...ctx, tenantId: 'bad\0value' },
+            async () => {
+              ran = true;
+            },
+          ),
+        ).rejects.toMatchObject({ code: '22021' });
+        expect(ran).toBe(false);
+        await expect(
+          withReadOnlyTenantGucTransaction(apiPool, ctx, (c) =>
+            c.query('UPDATE core.signals SET status = status WHERE false'),
+          ),
+        ).rejects.toMatchObject({ code: 'permission_denied' });
+        await expect(
+          withReadOnlyTenantGucTransaction(apiPool, ctx, async (c) => {
+            await c.query('SELECT 1/0').catch(() => undefined);
+          }),
+        ).rejects.toThrow('Read transaction did not commit');
+
+        await execAdminSql(containerName, 'REVOKE SELECT ON core.signals FROM agentdb_api');
+        try {
+          await expect(
+            httpA('GET', '/v1/signals', undefined, { role: 'owner' }),
+          ).rejects.toMatchObject({ code: 'internal_error' });
+        } finally {
+          await execAdminSql(containerName, 'GRANT SELECT ON core.signals TO agentdb_api');
+        }
+        expect(
+          itemsOf((await httpA('GET', '/v1/signals', undefined, { role: 'owner' })).body),
+        ).toMatchObject([{ signalId }]);
+
+        const sessions = await Promise.all(Array.from({ length: 4 }, () => apiPool.connect()));
+        try {
+          for (const client of sessions) {
+            expect(client.getTransactionStatus()).toBe('I');
+            const check =
+              await client.query(`SELECT nullif(current_setting('agentdb.' || key, true), '') AS value
+              FROM unnest(ARRAY['scope', 'tenant_id', 'principal_id', 'group_ids']) AS key`);
+            expect(check.rows.map((row) => row.value)).toEqual([null, null, null, null]);
+          }
+        } finally {
+          for (const client of sessions) client.release();
+        }
 
         // Evolution ledger: learnings and experiments create and list with typed filters.
         const learning = await httpA('POST', '/v1/evolution/learnings', {
@@ -330,7 +413,8 @@ describe('PG17 Wave 1 HTTP routes through wave1-http.ts', () => {
         const otherTenantLearnings = await httpB('GET', '/v1/evolution/learnings', undefined, {});
         expect(itemsOf(otherTenantLearnings.body)).toHaveLength(0);
 
-        // Per-item hold and release.
+        // Per-item hold and release. On the single queue `version` is the item's generation,
+        // which a hold or a release does not advance.
         const held = await httpA('POST', `/v1/processing-items/${processingId}/hold`, {
           reason: 'operator audit',
         });
@@ -338,11 +422,11 @@ describe('PG17 Wave 1 HTTP routes through wave1-http.ts', () => {
           status: 200,
           body: {
             processingId,
-            tenantId: tenantA,
             state: 'held',
             holdReason: 'operator audit',
             heldByPrincipalId: principal,
-            version: 2,
+            generation: 1,
+            version: 1,
           },
         });
 
@@ -355,11 +439,13 @@ describe('PG17 Wave 1 HTTP routes through wave1-http.ts', () => {
           status: 200,
           body: {
             processingId,
-            state: 'queued',
+            kind: 'intake',
+            state: 'ready',
+            definitionId: definition,
             installationId: installation,
-            queueName: 'svc.w1.worker',
             releasedByPrincipalId: principal,
-            version: 3,
+            generation: 1,
+            version: 1,
           },
         });
         await expect(
@@ -370,13 +456,13 @@ describe('PG17 Wave 1 HTTP routes through wave1-http.ts', () => {
           apiPool,
           { scope: 'tenant', tenantId: tenantA, principalId: principal },
           (client) =>
-            client.query<{ state: string; hold_reason: string | null }>(
-              `SELECT state, hold_reason FROM core.processing_items
-                WHERE tenant_id = $1 AND processing_id = $2`,
+            client.query<{ tenant_id: string; state: string; hold_reason: string | null }>(
+              `SELECT tenant_id, state, hold_reason FROM core.queue
+                WHERE tenant_id = $1 AND item_id = $2`,
               [tenantA, processingId],
             ),
         );
-        expect(row.rows[0]).toEqual({ state: 'queued', hold_reason: null });
+        expect(row.rows).toEqual([{ tenant_id: tenantA, state: 'ready', hold_reason: null }]);
       } finally {
         await seedPool.end();
         await apiPool.end();

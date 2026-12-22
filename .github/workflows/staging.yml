@@ -1,0 +1,85 @@
+# Light gate: format, lint, type check, unit tests, changed-file rules (no PostgreSQL),
+# append-only migrations and Python client freshness. Heavy suites run in ci.yml and
+# operator-lifecycle.yml for main only. Pull requests into a reconcile/** integration
+# branch get the same light gate; that branch re-baselines the migration history and
+# the release pins, so those two checks run on its own pull request into staging.
+name: staging
+
+on:
+  push:
+    branches: [staging]
+  pull_request:
+    branches: [staging, 'reconcile/**']
+    types: [opened, synchronize, reopened, edited]
+  merge_group:
+    types: [checks_requested]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  staging-checks:
+    # Consumers require a validate context on the exact staging commit they pin.
+    name: ${{ github.event_name == 'push' && 'validate' || 'staging-checks' }}
+    if: github.event_name != 'merge_group' || github.event.merge_group.base_ref == 'refs/heads/staging'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.23.0'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Check changed files and affected tests on the candidate merge
+        # A reconcile/** branch re-baselines the pinned contract tests this selects
+        # (migration inputs, core-function inventory); they run on its PR into staging.
+        if: ${{ !startsWith(github.base_ref, 'reconcile/') }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          STAGING_LIGHT: '1'
+        run: pnpm check:staging "$BASE_SHA"
+      - run: pnpm build
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test:unit
+        if: ${{ !startsWith(github.base_ref, 'reconcile/') }}
+      - name: Unit tests without the release pins (reconcile/** integration branch)
+        if: ${{ startsWith(github.base_ref, 'reconcile/') }}
+        run: >-
+          pnpm test:unit
+          --exclude tests/workspace/postgres-baseline.unit.test.ts
+          --exclude tests/workspace/messaging-migration-validation.unit.test.ts
+          --exclude tests/workspace/canonical-python-client.unit.test.ts
+          --exclude tests/workspace/ci-suite-wiring.meta.test.ts
+          --exclude tests/workspace/verification-gates.meta.test.ts
+      - name: Check the canonical Python client against docs/openapi.json
+        run: |
+          node --test scripts/check-python-client-fresh.test.mjs
+          node scripts/check-python-client-fresh.mjs
+      - name: Check append-only migrations against the base
+        if: ${{ !startsWith(github.base_ref, 'reconcile/') }}
+        env:
+          # PR: base commit. Merge queue: queue base. Push: the previous tip.
+          # A new branch or manual run has no usable "before" (empty or all
+          # zeros); fall back to the first parent of the checked-out commit.
+          # If none exists the script exits 2 (inconclusive) and the job fails
+          # rather than passing unchecked.
+          MIGRATION_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          if [ -z "$MIGRATION_BASE" ] || [[ "$MIGRATION_BASE" =~ ^0+$ ]]; then
+            MIGRATION_BASE="$(git rev-parse --verify HEAD^1)"
+          fi
+          node --test scripts/check-migration-history.test.mjs
+          node scripts/check-migration-history.mjs "$MIGRATION_BASE"

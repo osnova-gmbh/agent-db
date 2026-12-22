@@ -97,9 +97,6 @@ export function dispatchModuleHttp(
         resource[3] ? 200 : 201,
       );
   }
-  const settings = new RegExp(`^/v1/modules/(${KEY})/settings$`).exec(path);
-  if (method === 'POST' && settings)
-    return command('module.settings', { ...bodyRecord(body), moduleKey: settings[1] }, 200);
   return undefined;
 }
 export function parseModuleQuery(url: URL): Record<string, unknown> {

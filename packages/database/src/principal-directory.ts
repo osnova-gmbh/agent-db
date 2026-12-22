@@ -7,7 +7,6 @@ import { hasUnknownQueryOutcome, rollbackForReuse } from './connection-recovery.
 export const DEFAULT_AUTH_CACHE_TTL_MS = 3_000;
 export const DEFAULT_AUTH_CACHE_MAX_ENTRIES = 10_000;
 export const AUTH_REVOCATION_CHANNEL = 'agentdb_revocation';
-const UNDEFINED_FUNCTION = '42883';
 
 export interface DirectoryPrincipal extends Record<string, unknown> {
   readonly principalId: string;
@@ -104,14 +103,6 @@ function identityCacheKey(issuer: string, subject: string): string {
 
 function grantsCacheKey(principalId: string, tenantId?: string): string {
   return `${principalId}\0${tenantId ?? '*'}`;
-}
-
-function isUndefinedFunction(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    (error as { code?: unknown }).code === UNDEFINED_FUNCTION
-  );
 }
 
 function isTelemetryPort(value: unknown): value is TelemetryPort {
@@ -312,108 +303,6 @@ async function resolvePrincipalWithGrantsV2(
     memberships: Array.isArray(first.memberships) ? first.memberships : [],
     grants: Array.isArray(first.grants) ? first.grants : [],
     groupIds: Array.isArray(first.groupIds) ? first.groupIds : [],
-  };
-}
-
-async function lookupIdentityLegacyOrV2(
-  client: SqlClient,
-  issuer: string,
-  subject: string,
-  state: { useV2Tables: boolean },
-): Promise<DirectoryPrincipal | undefined> {
-  if (state.useV2Tables) {
-    return lookupIdentityV2(client, issuer, subject);
-  }
-  try {
-    return (
-      await client.query<DirectoryPrincipal>(
-        `SELECT principal_id AS "principalId", kind, status
-           FROM core.lookup_identity($1, $2)`,
-        [issuer, subject],
-      )
-    ).rows[0];
-  } catch (error) {
-    if (!isUndefinedFunction(error)) throwIfPostgres(error);
-    state.useV2Tables = true;
-    return lookupIdentityV2(client, issuer, subject);
-  }
-}
-
-async function listActiveMembershipsLegacyOrV2(
-  client: PoolClient,
-  principalId: string,
-  state: { useV2Tables: boolean },
-): Promise<readonly DirectoryMembership[]> {
-  if (state.useV2Tables) {
-    return listActiveMembershipsV2(client, principalId);
-  }
-  try {
-    return (
-      await client.query<DirectoryMembership>(
-        `SELECT tenant_id AS "tenantId"
-           FROM core.list_active_memberships($1::uuid)`,
-        [principalId],
-      )
-    ).rows;
-  } catch (error) {
-    if (!isUndefinedFunction(error)) throwIfPostgres(error);
-    state.useV2Tables = true;
-    return listActiveMembershipsV2(client, principalId);
-  }
-}
-
-async function resolvePrincipalLegacyOrV2(
-  client: PoolClient,
-  issuer: string,
-  subject: string,
-  state: { useV2Tables: boolean },
-): Promise<{
-  identity?: DirectoryPrincipal;
-  memberships: readonly DirectoryMembership[];
-  grants?: readonly DirectoryGrant[];
-  groupIds?: readonly string[];
-}> {
-  if (state.useV2Tables) {
-    return resolvePrincipalWithGrantsV2(client, issuer, subject);
-  }
-  let rows: (DirectoryPrincipal & { tenantId: string | null })[];
-  try {
-    rows = (
-      await client.query<DirectoryPrincipal & { tenantId: string | null }>(
-        `SELECT principal_id AS "principalId", kind, status, tenant_id AS "tenantId"
-           FROM core.resolve_request_principal($1, $2)`,
-        [issuer, subject],
-      )
-    ).rows;
-  } catch (error) {
-    if (!isUndefinedFunction(error)) throwIfPostgres(error);
-    try {
-      const identity = (
-        await client.query<DirectoryPrincipal>(
-          `SELECT principal_id AS "principalId", kind, status
-             FROM core.lookup_identity($1, $2)`,
-          [issuer, subject],
-        )
-      ).rows[0];
-      if (!identity) return { memberships: [] };
-      const memberships = await queryRows<DirectoryMembership>(
-        client,
-        `SELECT tenant_id AS "tenantId"
-           FROM core.list_active_memberships($1::uuid)`,
-        [identity.principalId],
-      );
-      return { identity, memberships };
-    } catch (fallbackError) {
-      if (!isUndefinedFunction(fallbackError)) throwIfPostgres(fallbackError);
-      state.useV2Tables = true;
-      return resolvePrincipalWithGrantsV2(client, issuer, subject);
-    }
-  }
-  const first = rows[0];
-  if (!first) return { memberships: [] };
-  return {
-    identity: { principalId: first.principalId, kind: first.kind, status: first.status },
-    memberships: rows.flatMap((row) => (row.tenantId ? [{ tenantId: row.tenantId }] : [])),
   };
 }
 
@@ -693,7 +582,6 @@ export function createPrincipalMembershipDirectory(
     options.maxCacheEntries ?? DEFAULT_AUTH_CACHE_MAX_ENTRIES,
     options.now ?? Date.now,
   );
-  const schemaState = { useV2Tables: false };
 
   let listenerClient: RevocationListenerClient | undefined;
   let listenerStartPromise: Promise<void> | undefined;
@@ -817,7 +705,7 @@ export function createPrincipalMembershipDirectory(
       const client = await checkoutTimed(pool, telemetry, 'identity');
       let discard = false;
       try {
-        const identity = await lookupIdentityLegacyOrV2(client, issuer, subject, schemaState);
+        const identity = await lookupIdentityV2(client, issuer, subject);
         if (identity) {
           cache.setIdentity(issuer, subject, identity);
         }
@@ -835,7 +723,7 @@ export function createPrincipalMembershipDirectory(
       const client = await checkoutTimed(pool, telemetry, 'memberships');
       let discard = false;
       try {
-        const memberships = await listActiveMembershipsLegacyOrV2(client, principalId, schemaState);
+        const memberships = await listActiveMembershipsV2(client, principalId);
         cache.setMemberships(principalId, memberships);
         return memberships;
       } catch (error) {
@@ -884,7 +772,7 @@ export function createPrincipalMembershipDirectory(
       const client = await checkoutTimed(pool, telemetry, 'identity');
       let discard = false;
       try {
-        const resolved = await resolvePrincipalLegacyOrV2(client, issuer, subject, schemaState);
+        const resolved = await resolvePrincipalWithGrantsV2(client, issuer, subject);
         if (resolved.identity) {
           if (resolved.grants !== undefined && resolved.groupIds !== undefined) {
             cache.setResolved(issuer, subject, {

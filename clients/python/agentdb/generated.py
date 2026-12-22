@@ -50,7 +50,6 @@ class AcceptCaseIntakeRequest:
     artifactId: str
     artifact: dict[str, Any]
     sourceType: str
-    inboxId: str | None = None
     sourceMetadata: dict[str, Any] | None = None
     fingerprint: str | None = None
 
@@ -85,26 +84,6 @@ class ActionResource:
 
 
 @dataclass(frozen=True)
-class ActionReviewClaimRequest:
-    pass
-
-
-@dataclass(frozen=True)
-class ActionReviewClaimResource:
-    tenantId: str
-    actionId: str
-    transitionVersion: int
-    jobId: str
-    deliveryGeneration: int
-
-
-@dataclass(frozen=True)
-class ActionReviewDecisionRequest:
-    deliveryGeneration: int
-    decision: Literal['approve', 'reject', 'ignore']
-
-
-@dataclass(frozen=True)
 class ActivateTenantRequest:
     expectedVersion: int
 
@@ -123,18 +102,6 @@ class AddTaskDependencyRequest:
 
 
 @dataclass(frozen=True)
-class AdmitCaseIntakeTriageRequest:
-    installationId: str | None = None
-    inputAttachments: list[InputAttachment] | None = None
-
-
-@dataclass(frozen=True)
-class AdmitMailboxAttachmentRequest:
-    deliveryGeneration: int
-    admission: AdmitProcessingIntakeRequest
-
-
-@dataclass(frozen=True)
 class AdmitProcessingIntakeRequest:
     namespace: str
     sourceArtifactId: str
@@ -146,47 +113,6 @@ class AdmitProcessingIntakeRequest:
     installationId: str | None = None
     maxAttempts: int | None = None
     retryDelaySeconds: int | None = None
-
-
-@dataclass(frozen=True)
-class AgentSettingsResource:
-    tenantId: str
-    installationId: str
-    settingsKey: str
-    schemaKey: str
-    settingsVersionId: str
-    version: int
-    values: dict[str, Any]
-    contentSha256: str
-    actorPrincipalId: str | None = None
-    createdAt: str | None = None
-
-
-@dataclass(frozen=True)
-class AgentSpecializationCatalogResource:
-    specialization: AgentSpecializationResource
-    moduleContract: dict[str, Any]
-    tables: list[dict[str, Any]]
-
-
-@dataclass(frozen=True)
-class AgentSpecializationContract:
-    schemaVersion: Literal[1]
-    moduleKey: str
-    specializationKey: str
-    extensionFields: list[SpecializationExtensionField]
-
-
-@dataclass(frozen=True)
-class AgentSpecializationResource:
-    installationId: str
-    specializationVersionId: str
-    version: int
-    schemaName: str
-    contentSha256: str
-    contract: AgentSpecializationContract
-    specializationKey: str | None = None
-    moduleKey: str | None = None
 
 
 @dataclass(frozen=True)
@@ -294,26 +220,6 @@ class BindBusinessRuleRequest:
     scopeGroupId: str | None = None
     scopeAgentId: str | None = None
     scopeUserId: str | None = None
-
-
-@dataclass(frozen=True)
-class BindPolicyRequest:
-    installationId: str
-    policyVersionId: str
-    expectedVersion: int
-    required: bool
-    active: bool
-
-
-@dataclass(frozen=True)
-class BindUniversalPolicyRequest:
-    contractVersion: Literal['universal-policy.v1']
-    scope: Literal['platform', 'organization', 'agent', 'agent_user']
-    policyVersionId: str
-    agentId: Any
-    representedUserPrincipalId: Any
-    expectedVersion: int
-    active: bool
 
 
 @dataclass(frozen=True)
@@ -430,24 +336,6 @@ class CaseResource:
 
 
 @dataclass(frozen=True)
-class CaseStartedWorkResource:
-    taskId: str
-    runId: str
-    workItemId: str
-    dispatchId: str
-    rootWorkItemId: str
-
-
-@dataclass(frozen=True)
-class CaseStartTemplateResource:
-    templateKey: str
-    templateVersion: int
-    tasks: list[dict[str, Any]]
-    createdAt: str
-    installationId: str | None = None
-
-
-@dataclass(frozen=True)
 class CheckpointResource:
     checkpointId: str
     executionId: str
@@ -524,24 +412,10 @@ class ClaimInputCommitment:
 
 
 @dataclass(frozen=True)
-class ClaimModelSpend:
-    runId: str
-    installationId: str
-    settingsVersionId: Any
-    settingsSha256: Any
-    priceVersion: Any
-    currency: Any
-    cap: str
-    spent: str
-    outstanding: str
-    available: str
-
-
-@dataclass(frozen=True)
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['20261221000100__runtime_role_authority_writes']
+    schemaSurface: Literal['20261222210000__worker_protected_action_commands']
     queueSurface: Literal['12.27.0/37']
     sdkSurface: Literal['1/0.1.12']
     claimPayloadVersion: Literal[2]
@@ -570,7 +444,6 @@ class ClaimResource:
     resume: ClaimResumeState | None = None
     processing: ProcessingClaim | None = None
     runId: str | None = None
-    modelSpend: ClaimModelSpend | None = None
 
 
 @dataclass(frozen=True)
@@ -593,19 +466,6 @@ class ClaimWorkRequest:
 
 
 @dataclass(frozen=True)
-class CohortTransitionRequest:
-    tenantId: str
-    deploymentId: str
-
-
-@dataclass(frozen=True)
-class CohortTransitionResource:
-    installationId: str
-    deploymentId: str
-    status: Literal['retained', 'disabled']
-
-
-@dataclass(frozen=True)
 class CompensateActionRequest:
     expectedVersion: int
     inputSha256: str
@@ -618,90 +478,14 @@ class CompleteAttemptRequest:
 
 
 @dataclass(frozen=True)
-class CompleteMailboxAttachmentRequest:
-    deliveryGeneration: int
-
-
-@dataclass(frozen=True)
-class CompleteMailboxScanRequest:
-    jobId: str
-    deliveryGeneration: int
-    expectedVersion: int
-    state: dict[str, Any]
-    attachments: list[MailboxAttachmentTarget]
-
-
-@dataclass(frozen=True)
-class ContextItemResource:
-    itemId: str
-    itemVersion: int
-    authorityClass: Literal['typed_state', 'command_guards', 'user_request', 'evidence', 'preferences', 'summaries']
-    classification: Literal['public', 'internal', 'confidential', 'restricted']
-    sha256: str
-    byteLength: int
-    classificationRegistryVersion: int | None = None
-
-
-@dataclass(frozen=True)
-class ContextManifestResource:
-    manifestId: str
-    maxClassification: Literal['public', 'internal', 'confidential', 'restricted']
-    itemCount: int
-    byteLength: int
-    classificationRegistryVersion: int | None = None
-    items: list[dict[str, Any]] | None = None
-
-
-@dataclass(frozen=True)
-class ContextSnapshot:
-    snapshotId: str
-    manifestId: str
-    sha256: str
-    byteLength: int
-    canonicalUtf8: str | None = None
-    itemVersions: list[dict[str, Any]] | None = None
-
-
-@dataclass(frozen=True)
 class CreateCaseRequest:
     title: str
-
-
-@dataclass(frozen=True)
-class CreateCaseStartTemplateRequest:
-    templateKey: str
-    templateVersion: int
-    tasks: list[dict[str, Any]]
-    installationId: str | None = None
 
 
 @dataclass(frozen=True)
 class CreateCheckpointRequest:
     generation: int
     payload: dict[str, Any]
-
-
-@dataclass(frozen=True)
-class CreateContextItemRequest:
-    authorityClass: Literal['typed_state', 'command_guards', 'user_request', 'evidence', 'preferences', 'summaries']
-    provenance: str
-    classification: Literal['public', 'internal', 'confidential', 'restricted']
-    purpose: str | None = None
-    slot: str | None = None
-    content: str | None = None
-    artifactId: str | None = None
-    itemId: str | None = None
-
-
-@dataclass(frozen=True)
-class CreateContextManifestRequest:
-    maxClassification: Literal['public', 'internal', 'confidential', 'restricted']
-    caseId: str | None = None
-    purpose: str | None = None
-    budgetBytes: int | None = None
-    budgetItems: int | None = None
-    budgetTokens: int | None = None
-    itemIds: list[str] | None = None
 
 
 @dataclass(frozen=True)
@@ -731,13 +515,6 @@ class CreateExperimentRequest:
     predictionInterval: dict[str, Any] | Literal[None] | None = None
     startedAt: str | Literal[None] | None = None
     finishedAt: str | Literal[None] | None = None
-
-
-@dataclass(frozen=True)
-class CreateGovernanceSnapshotRequest:
-    installationId: str
-    settingsKey: str
-    expectedSettingsVersion: int
 
 
 @dataclass(frozen=True)
@@ -820,21 +597,6 @@ class CreateWaitRequest:
 
 
 @dataclass(frozen=True)
-class DeadLetterPage:
-    items: list[QueueItemResource]
-    after: str | None = None
-
-
-@dataclass(frozen=True)
-class DecideHumanRequest:
-    decision: Literal['approve', 'reject']
-    operationId: str
-    payloadSha256: str
-    agentVersionId: str
-    packagePinsSha256: str
-
-
-@dataclass(frozen=True)
 class DefinitionResource:
     definitionId: str
     publisherId: str
@@ -854,14 +616,6 @@ class DeploymentResource:
 
 
 @dataclass(frozen=True)
-class DiscoveryCheckpointResource:
-    namespace: str
-    key: str
-    version: int
-    state: dict[str, Any]
-
-
-@dataclass(frozen=True)
 class EvaluateBusinessRulesRequest:
     requestId: str
     facts: dict[str, Any]
@@ -870,23 +624,6 @@ class EvaluateBusinessRulesRequest:
     userId: str | None = None
     groupIds: list[str] | None = None
     fingerprint: dict[str, Any] | None = None
-
-
-@dataclass(frozen=True)
-class EvaluateGovernanceRequest:
-    generation: int
-    enforcementPoint: str
-    inputArtifactId: str
-    inputSha256: str
-    evidenceArtifactId: str
-    evidenceSha256: str
-    facts: dict[str, Any]
-
-
-@dataclass(frozen=True)
-class EvaluateUniversalPolicyRequest:
-    contractVersion: Literal['universal-policy.v1']
-    actionId: str
 
 
 EventBoundedPayloadValue = Any
@@ -1010,26 +747,6 @@ class FinishExecutionRequest:
 
 
 @dataclass(frozen=True)
-class GovernanceCoverageRequest:
-    generation: int
-    enforcementPoint: str
-    inputSha256: str
-
-
-@dataclass(frozen=True)
-class GovernanceCoverageResource:
-    snapshotId: str
-    enforcementPoint: str
-    inputSha256: str
-    complete: bool
-    allowed: bool
-    missingBindingIds: list[str]
-    deniedBindingIds: list[str]
-    unknownBindingIds: list[str]
-    policies: list[dict[str, Any]]
-
-
-@dataclass(frozen=True)
 class GovernanceDecisionRequest:
     decisionId: str | None = None
     requestId: str | None = None
@@ -1054,14 +771,6 @@ class GovernanceDecisionResource:
     waitSatisfied: bool | None = None
     signals: list[dict[str, Any]] | None = None
     sampleRatePpm: int | None = None
-
-
-@dataclass(frozen=True)
-class GovernanceEvaluationResource:
-    snapshotId: str
-    enforcementPoint: str
-    inputSha256: str
-    evaluations: list[dict[str, Any]]
 
 
 @dataclass(frozen=True)
@@ -1091,22 +800,6 @@ class GovernanceHookResult:
 
 
 @dataclass(frozen=True)
-class GovernanceSnapshotResource:
-    snapshotId: str
-    settings: AgentSettingsResource
-    policies: list[dict[str, Any]]
-    contentSha256: str
-    createdAt: str | None = None
-    governed: bool | None = None
-
-
-@dataclass(frozen=True)
-class GrantRunAccessRequest:
-    principalId: str
-    permissions: list[Literal['run.read', 'run.events', 'run.result', 'run.cancel', 'run.grant']]
-
-
-@dataclass(frozen=True)
 class HealthResponse:
     status: Literal['alive']
     service: Literal['api', 'coordinator']
@@ -1115,31 +808,6 @@ class HealthResponse:
 @dataclass(frozen=True)
 class HoldProcessingItemRequest:
     reason: str
-
-
-@dataclass(frozen=True)
-class HumanDecisionResource:
-    requestId: str
-    workItemId: str
-    attemptId: str
-    generation: int
-    operationId: str
-    payloadSha256: str
-    authorizedDeciderId: str
-    expiresAt: str
-    agentVersionId: str
-    packagePinsSha256: str
-    waitId: str
-    attentionId: str
-    state: Literal['pending', 'approved', 'rejected', 'expired', 'cancelled', 'continued']
-    runId: str | None = None
-    caseId: str | None = None
-    taskId: str | None = None
-    agentManifestSha256: str | None = None
-    packagePins: list[dict[str, Any]] | None = None
-    successorWorkItemId: str | None = None
-    successorDispatchId: str | None = None
-    decision: Literal['approve', 'reject'] | None = None
 
 
 @dataclass(frozen=True)
@@ -1255,26 +923,9 @@ class ListTenantModulesResponse:
 
 
 @dataclass(frozen=True)
-class LookupAgentSettingsRequest:
-    installationId: str
-    settingsKey: str
-
-
-@dataclass(frozen=True)
-class LookupAgentSpecializationRequest:
-    installationId: str
-
-
-@dataclass(frozen=True)
 class LookupCaseIntakeRequest:
     source: str
     externalEventId: str
-
-
-@dataclass(frozen=True)
-class LookupDiscoveryCheckpointRequest:
-    namespace: str
-    key: str
 
 
 @dataclass(frozen=True)
@@ -1289,86 +940,6 @@ class LookupWorkerActionRequest:
     credentialAccount: str
     operation: str
     idempotencyKey: str
-
-
-@dataclass(frozen=True)
-class MailboxAttachmentClaim:
-    tenantId: str
-    sourceId: str
-    source: str
-    namespace: str
-    kind: Literal['attachment']
-    jobId: str
-    deliveryGeneration: int
-    eventId: str
-    messageId: str
-    attachmentRef: str
-
-
-@dataclass(frozen=True)
-class MailboxAttachmentResult:
-    sourceId: str
-    eventId: str
-    intakeId: str
-    processingId: str
-
-
-@dataclass(frozen=True)
-class MailboxAttachmentTarget:
-    eventId: str
-    messageId: str
-    attachmentRef: str
-
-
-@dataclass(frozen=True)
-class MailboxClaimRequest:
-    pass
-
-
-@dataclass(frozen=True)
-class MailboxHeartbeatRequest:
-    deliveryGeneration: int
-
-
-@dataclass(frozen=True)
-class MailboxHeartbeatResult:
-    jobId: str
-    deliveryGeneration: int
-
-
-@dataclass(frozen=True)
-class MailboxScanClaim:
-    tenantId: str
-    sourceId: str
-    source: str
-    namespace: str
-    checkpointKey: str
-    kind: Literal['scan']
-    jobId: str
-    deliveryGeneration: int
-    checkpointVersion: int
-    checkpointState: dict[str, Any]
-
-
-@dataclass(frozen=True)
-class MailboxScanResult:
-    sourceId: str
-    checkpointVersion: int
-    attachmentJobsQueued: int
-
-
-@dataclass(frozen=True)
-class MailboxSourceResource:
-    sourceId: str
-    source: str
-    namespace: str
-    checkpointKey: str
-
-
-@dataclass(frozen=True)
-class MarkModelSpendUncertainRequest:
-    generation: int
-    reasonSha256: str
 
 
 @dataclass(frozen=True)
@@ -1407,49 +978,6 @@ class MessageTask:
     nativeWorkId: str | None = None
     result: dict[str, Any] | None = None
     reason: str | None = None
-
-
-@dataclass(frozen=True)
-class ModelSpendBalanceResource:
-    runId: str
-    currency: str
-    priceVersion: str
-    cap: str
-    spent: str
-    outstanding: str
-    available: str
-    settingsVersionId: str
-
-
-@dataclass(frozen=True)
-class ModelSpendReconciliationResource:
-    callId: str
-    outcome: Literal['charged', 'not_charged']
-    actualCost: str
-    balance: ModelSpendBalanceResource
-
-
-@dataclass(frozen=True)
-class ModelSpendReservationResource:
-    callId: str
-    reservedCost: str
-    currency: str
-    priceVersion: str
-    balance: ModelSpendBalanceResource
-
-
-@dataclass(frozen=True)
-class ModelSpendSettlementResource:
-    callId: str
-    actualCost: str
-    balance: ModelSpendBalanceResource
-
-
-@dataclass(frozen=True)
-class ModelSpendUncertaintyResource:
-    callId: str
-    state: Literal['uncertain']
-    balance: ModelSpendBalanceResource
 
 
 @dataclass(frozen=True)
@@ -1497,20 +1025,6 @@ class ModuleReadiness:
 ModuleResult = dict[str, Any]
 
 @dataclass(frozen=True)
-class ModuleSettingsRequest:
-    expectedRevision: int
-    values: dict[str, Any]
-    installationId: str | None = None
-
-
-@dataclass(frozen=True)
-class MutateParticipantRequest:
-    principalId: str
-    role: Literal['owner', 'member', 'completer'] | None = None
-    remove: bool | None = None
-
-
-@dataclass(frozen=True)
 class ParkAttemptRequest:
     generation: int
     checkpointId: str
@@ -1524,38 +1038,6 @@ class ParkAttemptResource:
     priorExecutionId: str
     waiting: bool
     successorDispatchId: str | None = None
-
-
-@dataclass(frozen=True)
-class ParticipantResource:
-    caseId: str
-    principalId: str
-    participantId: str | None = None
-    role: Literal['owner', 'member', 'completer'] | None = None
-    removed: bool | None = None
-
-
-@dataclass(frozen=True)
-class PolicyBindingResource:
-    installationId: str
-    bindingId: str
-    policyVersionId: str
-    version: int
-    required: bool
-    active: bool
-
-
-@dataclass(frozen=True)
-class PolicyVersionResource:
-    policyId: str
-    policyKey: str
-    policyVersionId: str
-    version: int
-    evaluatorKey: str
-    evaluatorVersion: int
-    enforcementPoint: str
-    parameters: dict[str, Any]
-    contentSha256: str
 
 
 @dataclass(frozen=True)
@@ -1715,35 +1197,6 @@ class ProviderCallbackRequest:
 
 
 @dataclass(frozen=True)
-class ProviderConsumeResource:
-    consumed: bool
-    receiptId: str
-
-
-@dataclass(frozen=True)
-class ProviderDispatchRequest:
-    generation: int
-    inputSha256: str
-
-
-ProviderDispatchResource = Any
-
-@dataclass(frozen=True)
-class ProviderEvidenceRequest:
-    generation: int
-    mediaType: Literal['application/json']
-    sha256: str
-    content: str
-
-
-@dataclass(frozen=True)
-class ProviderValidationResource:
-    valid: bool
-    consumed: bool
-    receiptId: str
-
-
-@dataclass(frozen=True)
 class PublishBusinessRuleRequest:
     setKey: str
     factsSchema: dict[str, Any]
@@ -1783,57 +1236,6 @@ class PublishModelPriceResponse:
 
 
 @dataclass(frozen=True)
-class PublishPolicyRequest:
-    installationId: str
-    policyKey: str
-    evaluatorKey: str
-    evaluatorVersion: int
-    enforcementPoint: str
-    parameters: dict[str, Any]
-
-
-@dataclass(frozen=True)
-class PublishUniversalPolicyRequest:
-    contractVersion: Literal['universal-policy.v1']
-    scope: Literal['platform', 'organization']
-    policyKey: str
-    evaluatorKey: Literal['deny.v1', 'required_capability.v1', 'required_review.v1', 'semantic.v1']
-    parameters: dict[str, Any]
-
-
-@dataclass(frozen=True)
-class PutAgentSettingsRequest:
-    installationId: str
-    settingsKey: str
-    schemaKey: str
-    expectedVersion: int
-    values: dict[str, Any]
-
-
-@dataclass(frozen=True)
-class PutAgentSpecializationRequest:
-    installationId: str
-    specializationKey: str
-    moduleKey: str
-    expectedVersion: int
-    extensionFields: list[SpecializationExtensionField]
-
-
-@dataclass(frozen=True)
-class PutDiscoveryCheckpointRequest:
-    namespace: str
-    key: str
-    expectedVersion: int
-    state: dict[str, Any]
-
-
-@dataclass(frozen=True)
-class QuarantineCaseIntakeRequest:
-    expectedVersion: int
-    reasonCode: str
-
-
-@dataclass(frozen=True)
 class QueryAccepted:
     runId: str
     status: Literal['queued']
@@ -1856,49 +1258,9 @@ class QueueDeliveryClaim:
 
 
 @dataclass(frozen=True)
-class QueueItemPage:
-    items: list[QueueItemResource]
-    after: str | None = None
-
-
-@dataclass(frozen=True)
-class QueueItemResource:
-    workItemId: str
-    rootWorkItemId: str
-    parentShape: Literal['run', 'task', 'run_plus_task']
-    lifecycle: Literal['ready', 'queued', 'claimed', 'parked', 'settled', 'dead']
-    generation: int
-    dispatchId: str
-    dispatchLifecycle: Literal['pending', 'published', 'obsolete', 'settled']
-    updatedAt: str
-    supersedesWorkItemId: str | None = None
-    runId: str | None = None
-    caseId: str | None = None
-    taskId: str | None = None
-    intakeId: str | None = None
-    triageRunId: str | None = None
-    startedWork: dict[str, Any] | None = None
-    settlementKind: Literal['succeeded', 'failed', 'cancelled', 'superseded', 'continued'] | None = None
-    attemptId: str | None = None
-    leaseExpiresAt: str | None = None
-
-
-@dataclass(frozen=True)
 class ReadyResponse:
     status: Literal['ready', 'unavailable']
     dispatchFrozen: bool
-
-
-@dataclass(frozen=True)
-class ReconcileModelSpendRequest:
-    attemptId: str
-    generation: int
-    expectedReasonSha256: str
-    outcome: Literal['charged', 'not_charged']
-    actualInputTokens: int
-    actualOutputTokens: int
-    evidenceArtifactId: str
-    evidenceSha256: str
 
 
 @dataclass(frozen=True)
@@ -1920,30 +1282,6 @@ class RecordRuntimeAuditRequest:
     phase: Literal['started', 'completed', 'failed', 'parked', 'requested', 'succeeded', 'uncertain', 'observed', 'expired']
     details: dict[str, Any] | None = None
     payloadArtifact: dict[str, Any] | None = None
-
-
-@dataclass(frozen=True)
-class RecoveryResource:
-    mode: Literal['active', 'freeze']
-
-
-@dataclass(frozen=True)
-class RedriveWorkResult:
-    workItemId: str
-    dispatchId: str
-    rootWorkItemId: str
-    supersedesWorkItemId: str
-    generation: int
-    lifecycle: Literal['queued']
-    taskReopened: bool | None = None
-
-
-@dataclass(frozen=True)
-class RegisterMailboxSourceRequest:
-    source: str
-    namespace: str
-    checkpointKey: str
-    scannerPrincipalId: str
 
 
 @dataclass(frozen=True)
@@ -2038,67 +1376,14 @@ class RegistrationWorker:
 
 
 @dataclass(frozen=True)
-class RejectCaseIntakeRequest:
-    expectedVersion: int
-    reasonCode: str | None = None
-
-
-@dataclass(frozen=True)
 class RequestAttentionRequest:
     reason: str
-
-
-@dataclass(frozen=True)
-class RequestHumanDecisionRequest:
-    generation: int
-    operationId: str
-    payloadSha256: str
-    authorizedDeciderId: str
-    expiresAt: str
 
 
 @dataclass(frozen=True)
 class RequeueProcessingItemRequest:
     expectedVersion: int
     reasonCode: str
-
-
-@dataclass(frozen=True)
-class ReserveModelSpendRequest:
-    generation: int
-    callId: str
-    requestId: str
-    requestSha256: str
-    modelKey: str
-    priceVersion: str
-    currency: str
-    maxInputTokens: int
-    maxOutputTokens: int
-
-
-@dataclass(frozen=True)
-class ResolutionCandidateResource:
-    candidateId: str
-    intakeId: str
-    sequence: int
-    disposition: Literal['attach', 'create', 'reject', 'unresolved']
-    resolverVersion: str
-    evidenceRefs: list[str]
-    requiresAttention: bool
-    createdAt: str
-    candidateCaseId: str | None = None
-    confidence: float | None = None
-
-
-@dataclass(frozen=True)
-class ResolveCaseIntakeResult:
-    intake: CaseIntakeResource
-    decisionId: str
-    resolutionEventId: str
-    startedWork: list[CaseStartedWorkResource]
-    case: CaseResource | None = None
-    startTemplateKey: str | None = None
-    startTemplateVersion: int | None = None
 
 
 @dataclass(frozen=True)
@@ -2132,14 +1417,6 @@ class RevokeCapabilityRequest:
 
 
 @dataclass(frozen=True)
-class RunGrantResource:
-    grantId: str
-    principalId: str | None = None
-    permissions: list[Literal['run.read', 'run.events', 'run.result', 'run.cancel', 'run.grant']] | None = None
-    revoked: bool | None = None
-
-
-@dataclass(frozen=True)
 class RunResource:
     runId: str
     lifecycle: Literal['accepted', 'queued', 'running', 'succeeded', 'failed', 'cancelled']
@@ -2164,14 +1441,6 @@ class RuntimeAuditReceipt:
     kind: Literal['lifecycle', 'model', 'tool', 'decision']
     phase: Literal['started', 'completed', 'failed', 'parked', 'requested', 'succeeded', 'uncertain', 'observed', 'expired']
     replayed: bool
-
-
-@dataclass(frozen=True)
-class SettleModelSpendRequest:
-    generation: int
-    actualInputTokens: int
-    actualOutputTokens: int
-    evidenceSha256: str
 
 
 @dataclass(frozen=True)
@@ -2235,14 +1504,6 @@ class TenantModuleSummary:
 
 
 @dataclass(frozen=True)
-class TenantPurgeResource:
-    tenantId: str
-    lifecycle: Literal['provisioning', 'active', 'suspended', 'archived', 'deleting', 'deleted']
-    purge: dict[str, Any]
-    version: int | None = None
-
-
-@dataclass(frozen=True)
 class TenantResource:
     tenantId: str
     lifecycle: Literal['provisioning', 'active', 'suspended', 'archived']
@@ -2262,136 +1523,6 @@ class TransitionCaseRequest:
 class TransitionTaskRequest:
     expectedVersion: int
     lifecycle: Literal['blocked', 'ready', 'in_progress', 'waiting', 'completed', 'failed', 'cancelled']
-
-
-@dataclass(frozen=True)
-class TriageAdmissionResource:
-    intakeId: str
-    runId: str
-    workItemId: str
-    dispatchId: str
-    rootWorkItemId: str
-    parentShape: Literal['run']
-
-
-@dataclass(frozen=True)
-class UniversalPolicyBindingResource:
-    contractVersion: Literal['universal-policy.v1']
-    bindingId: str
-    policyVersionId: str
-    version: int
-    scope: Literal['platform', 'organization', 'agent', 'agent_user']
-    active: bool
-
-
-@dataclass(frozen=True)
-class UniversalPolicyDecision:
-    contractVersion: Literal['universal-policy.v1']
-    operationId: str
-    decisionId: str
-    outcome: Literal['allow', 'deny', 'review', 'unavailable']
-    applicability: Literal['policies', 'no_applicable_policy']
-    subject: dict[str, Any]
-    policySet: dict[str, Any]
-    factsRevision: str
-    evaluations: list[dict[str, Any]]
-    reviews: list[dict[str, Any]]
-    evaluatedAt: str
-    expiresAt: Any
-
-
-@dataclass(frozen=True)
-class UniversalPolicyDelegationRequest:
-    contractVersion: Literal['universal-policy.v1']
-    executionId: str
-    representedUserPrincipalId: str
-    expiresAt: str
-    active: bool
-    expectedVersion: int
-
-
-@dataclass(frozen=True)
-class UniversalPolicyDelegationResource:
-    contractVersion: Literal['universal-policy.v1']
-    executionId: str
-    representedUserPrincipalId: str
-    agentId: str
-    version: int
-    active: bool
-    expiresAt: str
-
-
-@dataclass(frozen=True)
-class UniversalPolicyEvidenceRequest:
-    contractVersion: Literal['universal-policy.v1']
-    actionId: str
-    policyVersionId: str
-    criteriaSha256: str
-    modelId: str
-    modelVersion: str
-    inputSha256: str
-    factsRevision: str
-    labels: list[str]
-    probabilities: list[float]
-    confidence: Any
-    observedAt: str
-    expiresAt: str
-
-
-@dataclass(frozen=True)
-class UniversalPolicyEvidenceResource:
-    contractVersion: Literal['universal-policy.v1']
-    evidenceId: str
-    actionId: str
-    policyVersionId: str
-    observedAt: str
-    expiresAt: str
-
-
-@dataclass(frozen=True)
-class UniversalPolicyReviewRequest:
-    contractVersion: Literal['universal-policy.v1']
-    actionId: str
-    requirementKey: str
-    decision: Literal['approve', 'reject']
-
-
-@dataclass(frozen=True)
-class UniversalPolicyReviewResource:
-    contractVersion: Literal['universal-policy.v1']
-    actionId: str
-    requirementKey: str
-    decision: Literal['approve', 'reject']
-    decidedAt: str
-
-
-@dataclass(frozen=True)
-class UniversalPolicyTargetRequest:
-    contractVersion: Literal['universal-policy.v1']
-    actionId: str
-    businessKey: str
-    targetVersion: str
-    payloadSha256: str
-
-
-@dataclass(frozen=True)
-class UniversalPolicyTargetResource:
-    contractVersion: Literal['universal-policy.v1']
-    actionId: str
-    operationKey: str
-    targetVersion: str
-    payloadSha256: str
-
-
-@dataclass(frozen=True)
-class UniversalPolicyVersionResource:
-    contractVersion: Literal['universal-policy.v1']
-    policyId: str
-    policyVersionId: str
-    policyKey: str
-    version: int
-    evaluatorKey: Literal['deny.v1', 'required_capability.v1', 'required_review.v1', 'semantic.v1']
-    contentSha256: str
 
 
 @dataclass(frozen=True)
@@ -2415,7 +1546,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['20261221000100__runtime_role_authority_writes']
+    schema: Literal['20261222210000__worker_protected_action_commands']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str
@@ -2462,35 +1593,18 @@ class WorkerPrepareActionRequest:
     governanceFacts: dict[str, Any] | None = None
 
 
-ActionGovernanceSnapshotResource = GovernanceSnapshotResource | dict[str, Any]
-
 ClaimWorkParents = dict[str, Any]
 
 GrantCapabilityRequest = dict[str, Any]
-
-RecordResolutionCandidateRequest = dict[str, Any]
-
-ResolveCaseIntakeRequest = dict[str, Any]
-
-SpecializationExtensionField = dict[str, Any]
 
 _DATACLASS_BY_NAME: dict[str, type] = {
     'AcceptCaseIntakeRequest': AcceptCaseIntakeRequest,
     'AcceptQueryRequest': AcceptQueryRequest,
     'ActionResource': ActionResource,
-    'ActionReviewClaimRequest': ActionReviewClaimRequest,
-    'ActionReviewClaimResource': ActionReviewClaimResource,
-    'ActionReviewDecisionRequest': ActionReviewDecisionRequest,
     'ActivateTenantRequest': ActivateTenantRequest,
     'ActiveBusinessRules': ActiveBusinessRules,
     'AddTaskDependencyRequest': AddTaskDependencyRequest,
-    'AdmitCaseIntakeTriageRequest': AdmitCaseIntakeTriageRequest,
-    'AdmitMailboxAttachmentRequest': AdmitMailboxAttachmentRequest,
     'AdmitProcessingIntakeRequest': AdmitProcessingIntakeRequest,
-    'AgentSettingsResource': AgentSettingsResource,
-    'AgentSpecializationCatalogResource': AgentSpecializationCatalogResource,
-    'AgentSpecializationContract': AgentSpecializationContract,
-    'AgentSpecializationResource': AgentSpecializationResource,
     'AllocateArtifactUploadRequest': AllocateArtifactUploadRequest,
     'AllocateExecutionArtifactUploadRequest': AllocateExecutionArtifactUploadRequest,
     'ApplyTenantModuleRequest': ApplyTenantModuleRequest,
@@ -2502,8 +1616,6 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'AttemptResource': AttemptResource,
     'AttentionResource': AttentionResource,
     'BindBusinessRuleRequest': BindBusinessRuleRequest,
-    'BindPolicyRequest': BindPolicyRequest,
-    'BindUniversalPolicyRequest': BindUniversalPolicyRequest,
     'BusinessRuleBindingResource': BusinessRuleBindingResource,
     'BusinessRuleEvaluation': BusinessRuleEvaluation,
     'BusinessRuleVersionResource': BusinessRuleVersionResource,
@@ -2514,8 +1626,6 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'CaseGraphPage': CaseGraphPage,
     'CaseIntakeResource': CaseIntakeResource,
     'CaseResource': CaseResource,
-    'CaseStartTemplateResource': CaseStartTemplateResource,
-    'CaseStartedWorkResource': CaseStartedWorkResource,
     'CheckpointResource': CheckpointResource,
     'ClaimContextDelivery': ClaimContextDelivery,
     'ClaimContextManifest': ClaimContextManifest,
@@ -2524,29 +1634,17 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'ClaimEffectiveCapability': ClaimEffectiveCapability,
     'ClaimImmutableRoute': ClaimImmutableRoute,
     'ClaimInputCommitment': ClaimInputCommitment,
-    'ClaimModelSpend': ClaimModelSpend,
     'ClaimReleaseCompatibility': ClaimReleaseCompatibility,
     'ClaimResource': ClaimResource,
     'ClaimResumeState': ClaimResumeState,
     'ClaimWorkRequest': ClaimWorkRequest,
-    'CohortTransitionRequest': CohortTransitionRequest,
-    'CohortTransitionResource': CohortTransitionResource,
     'CompensateActionRequest': CompensateActionRequest,
     'CompleteAttemptRequest': CompleteAttemptRequest,
-    'CompleteMailboxAttachmentRequest': CompleteMailboxAttachmentRequest,
-    'CompleteMailboxScanRequest': CompleteMailboxScanRequest,
-    'ContextItemResource': ContextItemResource,
-    'ContextManifestResource': ContextManifestResource,
-    'ContextSnapshot': ContextSnapshot,
     'CreateCaseRequest': CreateCaseRequest,
-    'CreateCaseStartTemplateRequest': CreateCaseStartTemplateRequest,
     'CreateCheckpointRequest': CreateCheckpointRequest,
-    'CreateContextItemRequest': CreateContextItemRequest,
-    'CreateContextManifestRequest': CreateContextManifestRequest,
     'CreateDefinitionRequest': CreateDefinitionRequest,
     'CreateDeploymentRequest': CreateDeploymentRequest,
     'CreateExperimentRequest': CreateExperimentRequest,
-    'CreateGovernanceSnapshotRequest': CreateGovernanceSnapshotRequest,
     'CreateInstallationRequest': CreateInstallationRequest,
     'CreateLearningRequest': CreateLearningRequest,
     'CreateMembershipRequest': CreateMembershipRequest,
@@ -2557,14 +1655,9 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'CreateTenantRequest': CreateTenantRequest,
     'CreateVersionRequest': CreateVersionRequest,
     'CreateWaitRequest': CreateWaitRequest,
-    'DeadLetterPage': DeadLetterPage,
-    'DecideHumanRequest': DecideHumanRequest,
     'DefinitionResource': DefinitionResource,
     'DeploymentResource': DeploymentResource,
-    'DiscoveryCheckpointResource': DiscoveryCheckpointResource,
     'EvaluateBusinessRulesRequest': EvaluateBusinessRulesRequest,
-    'EvaluateGovernanceRequest': EvaluateGovernanceRequest,
-    'EvaluateUniversalPolicyRequest': EvaluateUniversalPolicyRequest,
     'EventObjectLink': EventObjectLink,
     'EventPage': EventPage,
     'EventPayloadArtifactRef': EventPayloadArtifactRef,
@@ -2580,18 +1673,12 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'FinalizeArtifactUploadRequest': FinalizeArtifactUploadRequest,
     'FinalizeExecutionArtifactUploadRequest': FinalizeExecutionArtifactUploadRequest,
     'FinishExecutionRequest': FinishExecutionRequest,
-    'GovernanceCoverageRequest': GovernanceCoverageRequest,
-    'GovernanceCoverageResource': GovernanceCoverageResource,
     'GovernanceDecisionRequest': GovernanceDecisionRequest,
     'GovernanceDecisionResource': GovernanceDecisionResource,
-    'GovernanceEvaluationResource': GovernanceEvaluationResource,
     'GovernanceHookRequest': GovernanceHookRequest,
     'GovernanceHookResult': GovernanceHookResult,
-    'GovernanceSnapshotResource': GovernanceSnapshotResource,
-    'GrantRunAccessRequest': GrantRunAccessRequest,
     'HealthResponse': HealthResponse,
     'HoldProcessingItemRequest': HoldProcessingItemRequest,
-    'HumanDecisionResource': HumanDecisionResource,
     'ImportProcessingItemRequest': ImportProcessingItemRequest,
     'IngestSignalRequest': IngestSignalRequest,
     'IngestSignalResponse': IngestSignalResponse,
@@ -2602,42 +1689,19 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'LearningPage': LearningPage,
     'LearningResource': LearningResource,
     'ListTenantModulesResponse': ListTenantModulesResponse,
-    'LookupAgentSettingsRequest': LookupAgentSettingsRequest,
-    'LookupAgentSpecializationRequest': LookupAgentSpecializationRequest,
     'LookupCaseIntakeRequest': LookupCaseIntakeRequest,
-    'LookupDiscoveryCheckpointRequest': LookupDiscoveryCheckpointRequest,
     'LookupProcessingItemRequest': LookupProcessingItemRequest,
     'LookupWorkerActionRequest': LookupWorkerActionRequest,
-    'MailboxAttachmentClaim': MailboxAttachmentClaim,
-    'MailboxAttachmentResult': MailboxAttachmentResult,
-    'MailboxAttachmentTarget': MailboxAttachmentTarget,
-    'MailboxClaimRequest': MailboxClaimRequest,
-    'MailboxHeartbeatRequest': MailboxHeartbeatRequest,
-    'MailboxHeartbeatResult': MailboxHeartbeatResult,
-    'MailboxScanClaim': MailboxScanClaim,
-    'MailboxScanResult': MailboxScanResult,
-    'MailboxSourceResource': MailboxSourceResource,
-    'MarkModelSpendUncertainRequest': MarkModelSpendUncertainRequest,
     'MembershipResource': MembershipResource,
     'MessageIntent': MessageIntent,
     'MessagePage': MessagePage,
     'MessageTask': MessageTask,
-    'ModelSpendBalanceResource': ModelSpendBalanceResource,
-    'ModelSpendReconciliationResource': ModelSpendReconciliationResource,
-    'ModelSpendReservationResource': ModelSpendReservationResource,
-    'ModelSpendSettlementResource': ModelSpendSettlementResource,
-    'ModelSpendUncertaintyResource': ModelSpendUncertaintyResource,
     'ModuleCatalog': ModuleCatalog,
     'ModuleDependencies': ModuleDependencies,
     'ModuleEnvelopeRequest': ModuleEnvelopeRequest,
     'ModuleReadiness': ModuleReadiness,
-    'ModuleSettingsRequest': ModuleSettingsRequest,
-    'MutateParticipantRequest': MutateParticipantRequest,
     'ParkAttemptRequest': ParkAttemptRequest,
     'ParkAttemptResource': ParkAttemptResource,
-    'ParticipantResource': ParticipantResource,
-    'PolicyBindingResource': PolicyBindingResource,
-    'PolicyVersionResource': PolicyVersionResource,
     'PoolResource': PoolResource,
     'PoolWorkerResource': PoolWorkerResource,
     'PrepareActionRequest': PrepareActionRequest,
@@ -2654,31 +1718,15 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'ProjectedSignalPage': ProjectedSignalPage,
     'ProjectedSignalResource': ProjectedSignalResource,
     'ProviderCallbackRequest': ProviderCallbackRequest,
-    'ProviderConsumeResource': ProviderConsumeResource,
-    'ProviderDispatchRequest': ProviderDispatchRequest,
-    'ProviderEvidenceRequest': ProviderEvidenceRequest,
-    'ProviderValidationResource': ProviderValidationResource,
     'PublishBusinessRuleRequest': PublishBusinessRuleRequest,
     'PublishModelPriceRequest': PublishModelPriceRequest,
     'PublishModelPriceResponse': PublishModelPriceResponse,
-    'PublishPolicyRequest': PublishPolicyRequest,
-    'PublishUniversalPolicyRequest': PublishUniversalPolicyRequest,
     'PublisherResource': PublisherResource,
-    'PutAgentSettingsRequest': PutAgentSettingsRequest,
-    'PutAgentSpecializationRequest': PutAgentSpecializationRequest,
-    'PutDiscoveryCheckpointRequest': PutDiscoveryCheckpointRequest,
-    'QuarantineCaseIntakeRequest': QuarantineCaseIntakeRequest,
     'QueryAccepted': QueryAccepted,
     'QueueDeliveryClaim': QueueDeliveryClaim,
-    'QueueItemPage': QueueItemPage,
-    'QueueItemResource': QueueItemResource,
     'ReadyResponse': ReadyResponse,
-    'ReconcileModelSpendRequest': ReconcileModelSpendRequest,
     'RecordProcessingEventRequest': RecordProcessingEventRequest,
     'RecordRuntimeAuditRequest': RecordRuntimeAuditRequest,
-    'RecoveryResource': RecoveryResource,
-    'RedriveWorkResult': RedriveWorkResult,
-    'RegisterMailboxSourceRequest': RegisterMailboxSourceRequest,
     'RegistrationAuthority': RegistrationAuthority,
     'RegistrationDefinition': RegistrationDefinition,
     'RegistrationDeployment': RegistrationDeployment,
@@ -2689,43 +1737,23 @@ _DATACLASS_BY_NAME: dict[str, type] = {
     'RegistrationReadbackRequest': RegistrationReadbackRequest,
     'RegistrationVersion': RegistrationVersion,
     'RegistrationWorker': RegistrationWorker,
-    'RejectCaseIntakeRequest': RejectCaseIntakeRequest,
     'RequestAttentionRequest': RequestAttentionRequest,
-    'RequestHumanDecisionRequest': RequestHumanDecisionRequest,
     'RequeueProcessingItemRequest': RequeueProcessingItemRequest,
-    'ReserveModelSpendRequest': ReserveModelSpendRequest,
-    'ResolutionCandidateResource': ResolutionCandidateResource,
-    'ResolveCaseIntakeResult': ResolveCaseIntakeResult,
     'ResolvePrincipalRequest': ResolvePrincipalRequest,
     'ResumedTaskResource': ResumedTaskResource,
     'RevokeCapabilityRequest': RevokeCapabilityRequest,
-    'RunGrantResource': RunGrantResource,
     'RunResource': RunResource,
     'RunResult': RunResult,
     'RuntimeAuditReceipt': RuntimeAuditReceipt,
-    'SettleModelSpendRequest': SettleModelSpendRequest,
     'SettleProcessingAttemptRequest': SettleProcessingAttemptRequest,
     'StoreExecutionArtifactRequest': StoreExecutionArtifactRequest,
     'SucceedInstallationRequest': SucceedInstallationRequest,
     'TaskResource': TaskResource,
     'TenantModuleQueryRequest': TenantModuleQueryRequest,
     'TenantModuleSummary': TenantModuleSummary,
-    'TenantPurgeResource': TenantPurgeResource,
     'TenantResource': TenantResource,
     'TransitionCaseRequest': TransitionCaseRequest,
     'TransitionTaskRequest': TransitionTaskRequest,
-    'TriageAdmissionResource': TriageAdmissionResource,
-    'UniversalPolicyBindingResource': UniversalPolicyBindingResource,
-    'UniversalPolicyDecision': UniversalPolicyDecision,
-    'UniversalPolicyDelegationRequest': UniversalPolicyDelegationRequest,
-    'UniversalPolicyDelegationResource': UniversalPolicyDelegationResource,
-    'UniversalPolicyEvidenceRequest': UniversalPolicyEvidenceRequest,
-    'UniversalPolicyEvidenceResource': UniversalPolicyEvidenceResource,
-    'UniversalPolicyReviewRequest': UniversalPolicyReviewRequest,
-    'UniversalPolicyReviewResource': UniversalPolicyReviewResource,
-    'UniversalPolicyTargetRequest': UniversalPolicyTargetRequest,
-    'UniversalPolicyTargetResource': UniversalPolicyTargetResource,
-    'UniversalPolicyVersionResource': UniversalPolicyVersionResource,
     'UploadResource': UploadResource,
     'VersionResource': VersionResource,
     'VersionResponse': VersionResponse,
@@ -2888,33 +1916,6 @@ class AgentDbClient:
                 {},
             ) from None
 
-    def decideUniversalPolicyReview(self, body: UniversalPolicyReviewRequest, options: AgentDbRequestOptions | None = None) -> UniversalPolicyReviewResource:
-        return _decode(self._request('POST', "/v1/universal-policy/reviews", body, 'client', options), 'UniversalPolicyReviewResource')
-
-    def evaluateUniversalPolicy(self, body: EvaluateUniversalPolicyRequest, options: AgentDbRequestOptions | None = None) -> UniversalPolicyDecision:
-        return _decode(self._request('POST', "/v1/universal-policy/evaluations", body, 'client', options), 'UniversalPolicyDecision')
-
-    def publishUniversalPolicy(self, body: PublishUniversalPolicyRequest, options: AgentDbRequestOptions | None = None) -> UniversalPolicyVersionResource:
-        return _decode(self._request('POST', "/v1/universal-policy/versions", body, 'client', options), 'UniversalPolicyVersionResource')
-
-    def bindUniversalPolicy(self, body: BindUniversalPolicyRequest, options: AgentDbRequestOptions | None = None) -> UniversalPolicyBindingResource:
-        return _decode(self._request('POST', "/v1/universal-policy/bindings", body, 'client', options), 'UniversalPolicyBindingResource')
-
-    def recordUniversalPolicyEvidence(self, body: UniversalPolicyEvidenceRequest, options: AgentDbRequestOptions | None = None) -> UniversalPolicyEvidenceResource:
-        return _decode(self._request('POST', "/v1/universal-policy/evidence", body, 'client', options), 'UniversalPolicyEvidenceResource')
-
-    def putUniversalPolicyDelegation(self, body: UniversalPolicyDelegationRequest, options: AgentDbRequestOptions | None = None) -> UniversalPolicyDelegationResource:
-        return _decode(self._request('POST', "/v1/universal-policy/delegations", body, 'client', options), 'UniversalPolicyDelegationResource')
-
-    def registerUniversalPolicyTarget(self, body: UniversalPolicyTargetRequest, options: AgentDbRequestOptions | None = None) -> UniversalPolicyTargetResource:
-        return _decode(self._request('POST', "/v1/universal-policy/targets", body, 'client', options), 'UniversalPolicyTargetResource')
-
-    def publishPlatformUniversalPolicy(self, body: PublishUniversalPolicyRequest, options: AgentDbRequestOptions | None = None) -> UniversalPolicyVersionResource:
-        return _decode(self._request('POST', "/v1/admin/universal-policy/versions", body, 'platformAdmin', options), 'UniversalPolicyVersionResource')
-
-    def bindPlatformUniversalPolicy(self, body: BindUniversalPolicyRequest, options: AgentDbRequestOptions | None = None) -> UniversalPolicyBindingResource:
-        return _decode(self._request('POST', "/v1/admin/universal-policy/bindings", body, 'platformAdmin', options), 'UniversalPolicyBindingResource')
-
     def getProcessingBatch(self, body: ProcessingBatchRequest, tenantId: str, options: AgentDbRequestOptions | None = None) -> ProcessingBatchResponse:
         return _decode(self._request('POST', self._path("/v1/tenants/{tenantId}/processing-items/queries/batch", tenantId=tenantId), body, 'client', options), 'ProcessingBatchResponse')
 
@@ -2937,15 +1938,6 @@ class AgentDbClient:
     def getHealth(self) -> HealthResponse:
         return _decode(self._request('GET', "/health", None, 'public', None), 'HealthResponse')
 
-    def requestHumanDecision(self, body: RequestHumanDecisionRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> HumanDecisionResource:
-        return _decode(self._request('POST', self._path("/v1/worker/attempts/{attemptId}/human-decisions", attemptId=attemptId), body, 'attempt', options), 'HumanDecisionResource')
-
-    def decideHuman(self, body: DecideHumanRequest, requestId: str, options: AgentDbRequestOptions | None = None) -> HumanDecisionResource:
-        return _decode(self._request('POST', self._path("/v1/human-decisions/{requestId}/decide", requestId=requestId), body, 'client', options), 'HumanDecisionResource')
-
-    def wakeHumanDecision(self, requestId: str, options: AgentDbRequestOptions | None = None) -> HumanDecisionResource:
-        return _decode(self._request('POST', self._path("/v1/human-decisions/{requestId}/wake", requestId=requestId), None, 'client', options), 'HumanDecisionResource')
-
     def getReady(self) -> ReadyResponse:
         return _decode(self._request('GET', "/ready", None, 'public', None), 'ReadyResponse')
 
@@ -2960,12 +1952,6 @@ class AgentDbClient:
 
     def suspendTenant(self, body: ActivateTenantRequest, tenantId: str, options: AgentDbRequestOptions | None = None) -> TenantResource:
         return _decode(self._request('POST', self._path("/v1/admin/tenants/{tenantId}/suspend", tenantId=tenantId), body, 'platformAdmin', options), 'TenantResource')
-
-    def purgeTenant(self, body: ActivateTenantRequest, tenantId: str, options: AgentDbRequestOptions | None = None) -> TenantPurgeResource:
-        return _decode(self._request('POST', self._path("/v1/admin/tenants/{tenantId}/purge", tenantId=tenantId), body, 'platformAdmin', options), 'TenantPurgeResource')
-
-    def getTenantPurge(self, tenantId: str, options: AgentDbRequestOptions | None = None) -> TenantPurgeResource:
-        return _decode(self._request('GET', self._path("/v1/admin/tenants/{tenantId}/purge", tenantId=tenantId), None, 'platformAdmin', options), 'TenantPurgeResource')
 
     def resolvePrincipal(self, body: ResolvePrincipalRequest, options: AgentDbRequestOptions | None = None) -> PrincipalResource:
         return _decode(self._request('POST', "/v1/admin/principals/resolve", body, 'platformAdmin', options), 'PrincipalResource')
@@ -3027,12 +2013,6 @@ class AgentDbClient:
 
     def cancelRun(self, body: CancelRunRequest, runId: str, options: AgentDbRequestOptions | None = None) -> RunResource:
         return _decode(self._request('POST', self._path("/v1/runs/{runId}/cancel", runId=runId), body, 'client', options), 'RunResource')
-
-    def grantRunAccess(self, body: GrantRunAccessRequest, runId: str, options: AgentDbRequestOptions | None = None) -> RunGrantResource:
-        return _decode(self._request('POST', self._path("/v1/runs/{runId}/grants", runId=runId), body, 'client', options), 'RunGrantResource')
-
-    def revokeRunGrant(self, runId: str, grantId: str, options: AgentDbRequestOptions | None = None) -> RunGrantResource:
-        return _decode(self._request('POST', self._path("/v1/runs/{runId}/grants/{grantId}/revoke", runId=runId, grantId=grantId), None, 'client', options), 'RunGrantResource')
 
     def claimWork(self, body: ClaimWorkRequest, options: AgentDbRequestOptions | None = None) -> ClaimResource | None:
         result = self._request('POST', "/v1/worker/claims", body, 'poolWorker', options, empty_status=204)
@@ -3102,9 +2082,6 @@ class AgentDbClient:
     def reopenCase(self, body: ExpectedVersionRequest, caseId: str, options: AgentDbRequestOptions | None = None) -> CaseResource:
         return _decode(self._request('POST', self._path("/v1/cases/{caseId}/reopen", caseId=caseId), body, 'client', options), 'CaseResource')
 
-    def mutateParticipant(self, body: MutateParticipantRequest, caseId: str, options: AgentDbRequestOptions | None = None) -> ParticipantResource:
-        return _decode(self._request('POST', self._path("/v1/cases/{caseId}/participants", caseId=caseId), body, 'client', options), 'ParticipantResource')
-
     def createTask(self, body: CreateTaskRequest, caseId: str, options: AgentDbRequestOptions | None = None) -> TaskResource:
         return _decode(self._request('POST', self._path("/v1/cases/{caseId}/tasks", caseId=caseId), body, 'client', options), 'TaskResource')
 
@@ -3172,15 +2149,6 @@ class AgentDbClient:
     def getArtifactContent(self, artifactId: str, options: AgentDbRequestOptions | None = None) -> ArtifactContent:
         return _decode(self._request('GET', self._path("/v1/artifacts/{artifactId}/content", artifactId=artifactId), None, 'client', options), 'ArtifactContent')
 
-    def createContextItem(self, body: CreateContextItemRequest, options: AgentDbRequestOptions | None = None) -> ContextItemResource:
-        return _decode(self._request('POST', "/v1/context-items", body, 'client', options), 'ContextItemResource')
-
-    def createContextManifest(self, body: CreateContextManifestRequest, options: AgentDbRequestOptions | None = None) -> ContextManifestResource:
-        return _decode(self._request('POST', "/v1/context-manifests", body, 'client', options), 'ContextManifestResource')
-
-    def compileContextManifest(self, manifestId: str, options: AgentDbRequestOptions | None = None) -> ContextSnapshot:
-        return _decode(self._request('POST', self._path("/v1/context-manifests/{manifestId}/compile", manifestId=manifestId), None, 'client', options), 'ContextSnapshot')
-
     def prepareAction(self, body: PrepareActionRequest, options: AgentDbRequestOptions | None = None) -> ActionResource:
         return _decode(self._request('POST', "/v1/actions", body, 'client', options), 'ActionResource')
 
@@ -3189,39 +2157,6 @@ class AgentDbClient:
 
     def approveAction(self, body: ExpectedVersionRequest, actionId: str, options: AgentDbRequestOptions | None = None) -> ActionResource:
         return _decode(self._request('POST', self._path("/v1/actions/{actionId}/approve", actionId=actionId), body, 'client', options), 'ActionResource')
-
-    def claimActionReview(self, body: ActionReviewClaimRequest, options: AgentDbRequestOptions | None = None) -> ActionReviewClaimResource | None:
-        result = self._request('POST', "/v1/action-reviews/claims", body, 'client', options, empty_status=204)
-        return None if result is None else _decode(result, 'ActionReviewClaimResource')
-
-    def decideActionReview(self, body: ActionReviewDecisionRequest, jobId: str, options: AgentDbRequestOptions | None = None) -> ActionResource:
-        return _decode(self._request('POST', self._path("/v1/action-reviews/{jobId}/decision", jobId=jobId), body, 'client', options), 'ActionResource')
-
-    def registerMailboxSource(self, body: RegisterMailboxSourceRequest, options: AgentDbRequestOptions | None = None) -> MailboxSourceResource:
-        return _decode(self._request('POST', "/v1/mailbox-sources", body, 'client', options), 'MailboxSourceResource')
-
-    def claimMailboxScan(self, body: MailboxClaimRequest, sourceId: str, options: AgentDbRequestOptions | None = None) -> MailboxScanClaim | None:
-        result = self._request('POST', self._path("/v1/mailbox-sources/{sourceId}/scan-claims", sourceId=sourceId), body, 'client', options, empty_status=204)
-        return None if result is None else _decode(result, 'MailboxScanClaim')
-
-    def heartbeatMailboxScan(self, body: MailboxHeartbeatRequest, sourceId: str, jobId: str, options: AgentDbRequestOptions | None = None) -> MailboxHeartbeatResult:
-        return _decode(self._request('POST', self._path("/v1/mailbox-sources/{sourceId}/scans/{jobId}/heartbeat", sourceId=sourceId, jobId=jobId), body, 'client', options), 'MailboxHeartbeatResult')
-
-    def completeMailboxScan(self, body: CompleteMailboxScanRequest, sourceId: str, options: AgentDbRequestOptions | None = None) -> MailboxScanResult:
-        return _decode(self._request('POST', self._path("/v1/mailbox-sources/{sourceId}/scan-completions", sourceId=sourceId), body, 'client', options), 'MailboxScanResult')
-
-    def claimMailboxAttachment(self, body: MailboxClaimRequest, sourceId: str, options: AgentDbRequestOptions | None = None) -> MailboxAttachmentClaim | None:
-        result = self._request('POST', self._path("/v1/mailbox-sources/{sourceId}/attachment-claims", sourceId=sourceId), body, 'client', options, empty_status=204)
-        return None if result is None else _decode(result, 'MailboxAttachmentClaim')
-
-    def heartbeatMailboxAttachment(self, body: MailboxHeartbeatRequest, sourceId: str, jobId: str, options: AgentDbRequestOptions | None = None) -> MailboxHeartbeatResult:
-        return _decode(self._request('POST', self._path("/v1/mailbox-sources/{sourceId}/attachments/{jobId}/heartbeat", sourceId=sourceId, jobId=jobId), body, 'client', options), 'MailboxHeartbeatResult')
-
-    def admitMailboxAttachment(self, body: AdmitMailboxAttachmentRequest, sourceId: str, jobId: str, options: AgentDbRequestOptions | None = None) -> ProcessingItemResource:
-        return _decode(self._request('POST', self._path("/v1/mailbox-sources/{sourceId}/attachments/{jobId}/admit", sourceId=sourceId, jobId=jobId), body, 'client', options), 'ProcessingItemResource')
-
-    def completeMailboxAttachment(self, body: CompleteMailboxAttachmentRequest, sourceId: str, jobId: str, options: AgentDbRequestOptions | None = None) -> MailboxAttachmentResult:
-        return _decode(self._request('POST', self._path("/v1/mailbox-sources/{sourceId}/attachments/{jobId}/complete", sourceId=sourceId, jobId=jobId), body, 'client', options), 'MailboxAttachmentResult')
 
     def rejectAction(self, body: ExpectedVersionRequest, actionId: str, options: AgentDbRequestOptions | None = None) -> ActionResource:
         return _decode(self._request('POST', self._path("/v1/actions/{actionId}/reject", actionId=actionId), body, 'client', options), 'ActionResource')
@@ -3241,29 +2176,8 @@ class AgentDbClient:
     def workerPrepareAction(self, body: WorkerPrepareActionRequest, executionId: str, options: AgentDbRequestOptions | None = None) -> ActionResource:
         return _decode(self._request('POST', self._path("/v1/worker/executions/{executionId}/actions", executionId=executionId), body, 'attempt', options), 'ActionResource')
 
-    def unfreezeRecovery(self, options: AgentDbRequestOptions | None = None) -> RecoveryResource:
-        return _decode(self._request('POST', "/v1/admin/recovery/unfreeze", None, 'platformAdmin', options), 'RecoveryResource')
-
     def acceptCaseIntake(self, body: AcceptCaseIntakeRequest, options: AgentDbRequestOptions | None = None) -> CaseIntakeResource:
         return _decode(self._request('POST', "/v1/case-intakes", body, 'client', options), 'CaseIntakeResource')
-
-    def rejectCaseIntake(self, body: RejectCaseIntakeRequest, intakeId: str, options: AgentDbRequestOptions | None = None) -> CaseIntakeResource:
-        return _decode(self._request('POST', self._path("/v1/case-intakes/{intakeId}/reject", intakeId=intakeId), body, 'client', options), 'CaseIntakeResource')
-
-    def quarantineCaseIntake(self, body: QuarantineCaseIntakeRequest, intakeId: str, options: AgentDbRequestOptions | None = None) -> CaseIntakeResource:
-        return _decode(self._request('POST', self._path("/v1/case-intakes/{intakeId}/quarantine", intakeId=intakeId), body, 'client', options), 'CaseIntakeResource')
-
-    def admitCaseIntakeTriage(self, body: AdmitCaseIntakeTriageRequest, intakeId: str, options: AgentDbRequestOptions | None = None) -> TriageAdmissionResource:
-        return _decode(self._request('POST', self._path("/v1/case-intakes/{intakeId}/triage", intakeId=intakeId), body, 'client', options), 'TriageAdmissionResource')
-
-    def recordResolutionCandidate(self, body: RecordResolutionCandidateRequest, intakeId: str, options: AgentDbRequestOptions | None = None) -> ResolutionCandidateResource:
-        return _decode(self._request('POST', self._path("/v1/case-intakes/{intakeId}/resolution-candidates", intakeId=intakeId), body, 'client', options), 'ResolutionCandidateResource')
-
-    def resolveCaseIntake(self, body: ResolveCaseIntakeRequest, intakeId: str, options: AgentDbRequestOptions | None = None) -> ResolveCaseIntakeResult:
-        return _decode(self._request('POST', self._path("/v1/case-intakes/{intakeId}/resolve", intakeId=intakeId), body, 'client', options), 'ResolveCaseIntakeResult')
-
-    def createCaseStartTemplate(self, body: CreateCaseStartTemplateRequest, options: AgentDbRequestOptions | None = None) -> CaseStartTemplateResource:
-        return _decode(self._request('POST', "/v1/case-start-templates", body, 'client', options), 'CaseStartTemplateResource')
 
     def getCaseGraph(self, caseId: str, limit: int | None = None, after: str | None = None, edgeLimit: int | None = None, edgeAfter: str | None = None, purpose: str | None = None, options: AgentDbRequestOptions | None = None) -> CaseGraphPage:
         params: dict[str, str] = {}
@@ -3278,15 +2192,6 @@ class AgentDbClient:
         if purpose is not None:
             params['purpose'] = purpose
         return _decode(self._request('GET', self._path("/v1/cases/{caseId}/graph", caseId=caseId), None, 'client', options, params=params), 'CaseGraphPage')
-
-    def listQueueItems(self, options: AgentDbRequestOptions | None = None) -> QueueItemPage:
-        return _decode(self._request('GET', "/v1/queue/items", None, 'client', options), 'QueueItemPage')
-
-    def listDeadLetterWork(self, options: AgentDbRequestOptions | None = None) -> DeadLetterPage:
-        return _decode(self._request('GET', "/v1/queue/dead-letter", None, 'client', options), 'DeadLetterPage')
-
-    def redriveDeadLetterWork(self, workItemId: str, options: AgentDbRequestOptions | None = None) -> RedriveWorkResult:
-        return _decode(self._request('POST', self._path("/v1/queue/dead-letter/{workItemId}/redrive", workItemId=workItemId), None, 'client', options), 'RedriveWorkResult')
 
     def storeExecutionArtifact(self, body: StoreExecutionArtifactRequest, executionId: str, options: AgentDbRequestOptions | None = None) -> ArtifactResource:
         return _decode(self._request('POST', self._path("/v1/worker/executions/{executionId}/artifacts", executionId=executionId), body, 'attempt', options), 'ArtifactResource')
@@ -3330,12 +2235,6 @@ class AgentDbClient:
     def lookupCaseIntake(self, body: LookupCaseIntakeRequest, options: AgentDbRequestOptions | None = None) -> IntakeReceiptResource:
         return _decode(self._request('POST', "/v1/case-intakes/lookup", body, 'client', options), 'IntakeReceiptResource')
 
-    def lookupDiscoveryCheckpoint(self, body: LookupDiscoveryCheckpointRequest, options: AgentDbRequestOptions | None = None) -> DiscoveryCheckpointResource:
-        return _decode(self._request('POST', "/v1/discovery-checkpoints/lookup", body, 'client', options), 'DiscoveryCheckpointResource')
-
-    def putDiscoveryCheckpoint(self, body: PutDiscoveryCheckpointRequest, options: AgentDbRequestOptions | None = None) -> DiscoveryCheckpointResource:
-        return _decode(self._request('POST', "/v1/discovery-checkpoints", body, 'client', options), 'DiscoveryCheckpointResource')
-
     def importProcessingItem(self, body: ImportProcessingItemRequest, options: AgentDbRequestOptions | None = None) -> ProcessingItemResource:
         return _decode(self._request('POST', "/v1/processing-items/import", body, 'tenantAdmin', options), 'ProcessingItemResource')
 
@@ -3345,71 +2244,11 @@ class AgentDbClient:
     def lookupWorkerAction(self, body: LookupWorkerActionRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> ActionResource:
         return _decode(self._request('POST', self._path("/v1/worker/attempts/{attemptId}/actions/lookup", attemptId=attemptId), body, 'attempt', options), 'ActionResource')
 
-    def getProviderDispatch(self, attemptId: str, options: AgentDbRequestOptions | None = None) -> ProviderDispatchResource:
-        return _decode(self._request('GET', self._path("/v1/provider-dispatches/{attemptId}", attemptId=attemptId), None, 'providerDispatch', options), 'ProviderDispatchResource')
-
-    def getProviderArtifactBytes(self, attemptId: str, artifactId: str, options: AgentDbRequestOptions | None = None) -> bytes:
-        return self._request('GET', self._path("/v1/provider-dispatches/{attemptId}/artifacts/{artifactId}/bytes", attemptId=attemptId, artifactId=artifactId), None, 'providerDispatch', options, response_binary=True)
-
-    def validateProviderDispatch(self, body: ProviderDispatchRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> ProviderValidationResource:
-        return _decode(self._request('POST', self._path("/v1/provider-dispatches/{attemptId}/validate", attemptId=attemptId), body, 'providerDispatch', options), 'ProviderValidationResource')
-
-    def consumeProviderDispatch(self, body: ProviderDispatchRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> ProviderConsumeResource:
-        return _decode(self._request('POST', self._path("/v1/provider-dispatches/{attemptId}/consume", attemptId=attemptId), body, 'providerDispatch', options), 'ProviderConsumeResource')
-
-    def recordProviderEvidence(self, body: ProviderEvidenceRequest, attemptId: str, options: AgentDbRequestOptions | None = None) -> InputAttachment:
-        return _decode(self._request('POST', self._path("/v1/provider-dispatches/{attemptId}/evidence", attemptId=attemptId), body, 'providerDispatch', options), 'InputAttachment')
-
-    def putAgentSettings(self, body: PutAgentSettingsRequest, options: AgentDbRequestOptions | None = None) -> AgentSettingsResource:
-        return _decode(self._request('POST', "/v1/agent-settings", body, 'client', options), 'AgentSettingsResource')
-
-    def lookupAgentSettings(self, body: LookupAgentSettingsRequest, options: AgentDbRequestOptions | None = None) -> AgentSettingsResource:
-        return _decode(self._request('POST', "/v1/agent-settings/lookup", body, 'client', options), 'AgentSettingsResource')
-
-    def getAgentSettingsVersion(self, settingsVersionId: str, options: AgentDbRequestOptions | None = None) -> AgentSettingsResource:
-        return _decode(self._request('GET', self._path("/v1/agent-settings/versions/{settingsVersionId}", settingsVersionId=settingsVersionId), None, 'client', options), 'AgentSettingsResource')
-
-    def createGovernanceSnapshot(self, body: CreateGovernanceSnapshotRequest, options: AgentDbRequestOptions | None = None) -> GovernanceSnapshotResource:
-        return _decode(self._request('POST', "/v1/governance/snapshots", body, 'client', options), 'GovernanceSnapshotResource')
-
-    def getGovernanceSnapshot(self, snapshotId: str, options: AgentDbRequestOptions | None = None) -> GovernanceSnapshotResource:
-        return _decode(self._request('GET', self._path("/v1/governance/snapshots/{snapshotId}", snapshotId=snapshotId), None, 'client', options), 'GovernanceSnapshotResource')
-
-    def publishPolicy(self, body: PublishPolicyRequest, options: AgentDbRequestOptions | None = None) -> PolicyVersionResource:
-        return _decode(self._request('POST', "/v1/policy-versions", body, 'client', options), 'PolicyVersionResource')
-
-    def bindPolicy(self, body: BindPolicyRequest, options: AgentDbRequestOptions | None = None) -> PolicyBindingResource:
-        return _decode(self._request('POST', "/v1/policy-bindings", body, 'client', options), 'PolicyBindingResource')
-
-    def getWorkerGovernanceSnapshot(self, attemptId: str, options: AgentDbRequestOptions | None = None) -> GovernanceSnapshotResource:
-        return _decode(self._request('GET', self._path("/v1/worker/attempts/{attemptId}/governance-snapshot", attemptId=attemptId), None, 'attempt', options), 'GovernanceSnapshotResource')
-
-    def getActionGovernanceSnapshot(self, actionId: str, options: AgentDbRequestOptions | None = None) -> ActionGovernanceSnapshotResource:
-        return _decode(self._request('GET', self._path("/v1/actions/{actionId}/governance-snapshot", actionId=actionId), None, 'client', options), 'ActionGovernanceSnapshotResource')
-
-    def evaluateGovernance(self, body: EvaluateGovernanceRequest, executionId: str, options: AgentDbRequestOptions | None = None) -> GovernanceEvaluationResource:
-        return _decode(self._request('POST', self._path("/v1/worker/executions/{executionId}/governance/evaluations", executionId=executionId), body, 'attempt', options), 'GovernanceEvaluationResource')
-
-    def getGovernanceCoverage(self, body: GovernanceCoverageRequest, executionId: str, options: AgentDbRequestOptions | None = None) -> GovernanceCoverageResource:
-        return _decode(self._request('POST', self._path("/v1/worker/executions/{executionId}/governance/coverage", executionId=executionId), body, 'attempt', options), 'GovernanceCoverageResource')
-
-    def putAgentSpecialization(self, body: PutAgentSpecializationRequest, options: AgentDbRequestOptions | None = None) -> AgentSpecializationResource:
-        return _decode(self._request('POST', "/v1/agent-specializations", body, 'tenantAdmin', options), 'AgentSpecializationResource')
-
-    def lookupAgentSpecialization(self, body: LookupAgentSpecializationRequest, options: AgentDbRequestOptions | None = None) -> AgentSpecializationResource:
-        return _decode(self._request('POST', "/v1/agent-specializations/lookup", body, 'client', options), 'AgentSpecializationResource')
-
-    def getAgentSpecializationVersion(self, specializationVersionId: str, options: AgentDbRequestOptions | None = None) -> AgentSpecializationResource:
-        return _decode(self._request('GET', self._path("/v1/agent-specializations/versions/{specializationVersionId}", specializationVersionId=specializationVersionId), None, 'client', options), 'AgentSpecializationResource')
-
     def recordProcessingEvent(self, body: RecordProcessingEventRequest, executionId: str, options: AgentDbRequestOptions | None = None) -> ProcessingEventReceipt:
         return _decode(self._request('POST', self._path("/v1/worker/executions/{executionId}/processing-events", executionId=executionId), body, 'attempt', options), 'ProcessingEventReceipt')
 
     def recordRuntimeAudit(self, body: RecordRuntimeAuditRequest, executionId: str, options: AgentDbRequestOptions | None = None) -> RuntimeAuditReceipt:
         return _decode(self._request('POST', self._path("/v1/worker/executions/{executionId}/audit-events", executionId=executionId), body, 'attempt', options), 'RuntimeAuditReceipt')
-
-    def getAgentSpecializationCatalog(self, body: LookupAgentSpecializationRequest, options: AgentDbRequestOptions | None = None) -> AgentSpecializationCatalogResource:
-        return _decode(self._request('POST', "/v1/agent-specializations/catalog", body, 'client', options), 'AgentSpecializationCatalogResource')
 
     def getModuleCatalog(self, options: AgentDbRequestOptions | None = None) -> ModuleCatalog:
         return _decode(self._request('GET', "/v1/data/catalog", None, 'client', options), 'ModuleCatalog')
@@ -3440,27 +2279,6 @@ class AgentDbClient:
 
     def getWorkerModuleReadiness(self, installationId: str, options: AgentDbRequestOptions | None = None) -> ModuleReadiness:
         return _decode(self._request('GET', "/v1/worker/module-readiness", None, 'poolWorker', options, params={'installationId': installationId}), 'ModuleReadiness')
-
-    def putModuleSettings(self, body: ModuleSettingsRequest, moduleKey: str, options: AgentDbRequestOptions | None = None) -> ModuleResult:
-        return _decode(self._request('POST', self._path("/v1/modules/{moduleKey}/settings", moduleKey=moduleKey), body, 'client', options), 'ModuleResult')
-
-    def reserveModelSpend(self, body: ReserveModelSpendRequest, executionId: str, options: AgentDbRequestOptions | None = None) -> ModelSpendReservationResource:
-        return _decode(self._request('POST', self._path("/v1/worker/executions/{executionId}/model-spend/reservations", executionId=executionId), body, 'attempt', options), 'ModelSpendReservationResource')
-
-    def settleModelSpend(self, body: SettleModelSpendRequest, executionId: str, callId: str, options: AgentDbRequestOptions | None = None) -> ModelSpendSettlementResource:
-        return _decode(self._request('POST', self._path("/v1/worker/executions/{executionId}/model-spend/reservations/{callId}/settle", executionId=executionId, callId=callId), body, 'attempt', options), 'ModelSpendSettlementResource')
-
-    def markModelSpendUncertain(self, body: MarkModelSpendUncertainRequest, executionId: str, callId: str, options: AgentDbRequestOptions | None = None) -> ModelSpendUncertaintyResource:
-        return _decode(self._request('POST', self._path("/v1/worker/executions/{executionId}/model-spend/reservations/{callId}/uncertain", executionId=executionId, callId=callId), body, 'attempt', options), 'ModelSpendUncertaintyResource')
-
-    def reconcileModelSpend(self, body: ReconcileModelSpendRequest, runId: str, callId: str, options: AgentDbRequestOptions | None = None) -> ModelSpendReconciliationResource:
-        return _decode(self._request('POST', self._path("/v1/runs/{runId}/model-spend/reservations/{callId}/reconcile", runId=runId, callId=callId), body, 'client', options), 'ModelSpendReconciliationResource')
-
-    def retainAgentCohort(self, body: CohortTransitionRequest, installationId: str, options: AgentDbRequestOptions | None = None) -> CohortTransitionResource:
-        return _decode(self._request('POST', self._path("/v1/admin/installations/{installationId}/retain", installationId=installationId), body, 'platformAdmin', options), 'CohortTransitionResource')
-
-    def retireAgentCohort(self, body: CohortTransitionRequest, installationId: str, options: AgentDbRequestOptions | None = None) -> CohortTransitionResource:
-        return _decode(self._request('POST', self._path("/v1/admin/installations/{installationId}/retire", installationId=installationId), body, 'platformAdmin', options), 'CohortTransitionResource')
 
     def readRegistration(self, body: RegistrationReadbackRequest, options: AgentDbRequestOptions | None = None) -> RegistrationReadback:
         return _decode(self._request('POST', "/v1/admin/registration/readback", body, 'platformAdmin', options), 'RegistrationReadback')

@@ -2,12 +2,7 @@
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import type { RequestIdentity } from '@agentdb/application';
-import type {
-  BatchAttempt,
-  BatchClaim,
-  MessageObligationSnapshot,
-  MessageSpendSnapshot,
-} from '@agentdb/database';
+import type { BatchAttempt, BatchClaim, MessageObligationSnapshot } from '@agentdb/database';
 import {
   startBatchedMessageDeliveryHost,
   startMessageDeliveryHost,
@@ -40,8 +35,6 @@ export interface InstalledMessageHost {
   metricsPort?: number;
   /** Read-only obligation counts for one delivery principal, under its row-level security. */
   obligations?(identity: RequestIdentity): Promise<MessageObligationSnapshot>;
-  /** Read-only budget use and spend totals of one delivery principal's tenant. */
-  spend?(identity: RequestIdentity): Promise<MessageSpendSnapshot>;
   /** Receives the delivery host's wake(); call it when a new message commits. */
   setDeliveryWake?(wake: () => void): void;
   close(): Promise<void>;
@@ -64,20 +57,6 @@ function pollObligations(installed: InstalledMessageHost, signal: AbortSignal): 
       }
     }
     metrics.recordObligations(snapshots);
-    if (!installed.spend) return;
-    const spend: MessageSpendSnapshot[] = [];
-    const tenants = new Set<string>();
-    for (const registration of installed.registrations) {
-      const tenant = registration.identity.tenantId;
-      if (signal.aborted || !tenant || tenants.has(tenant)) continue;
-      tenants.add(tenant);
-      try {
-        spend.push(await installed.spend(registration.identity));
-      } catch (error) {
-        reportHostError(metrics, error, 'next_poll');
-      }
-    }
-    metrics.recordSpend(spend);
   };
   return (async () => {
     while (!signal.aborted) {

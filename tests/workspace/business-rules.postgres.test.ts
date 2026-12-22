@@ -154,6 +154,17 @@ describe('PG typed deterministic business rules', () => {
              VALUES ($1, 'biz-a', 'Biz A'), ($2, 'biz-b', 'Biz B')`,
             [tenantA, tenantB],
           );
+          // Publishing in either plane needs governance.publish (CONTEXT 3.3).
+          await c.query(
+            `INSERT INTO core.principals (principal_id, kind, display_name)
+             VALUES ($1, 'agent', 'Publisher')`,
+            [agent],
+          );
+          await c.query(
+            `INSERT INTO core.capability_grants (tenant_id, principal_id, capability)
+             VALUES ($1, $3, 'governance.publish'), ($2, $3, 'governance.publish')`,
+            [tenantA, tenantB, agent],
+          );
         });
         const publish = (input: Partial<Parameters<typeof publishBusinessRule>[1]> = {}) =>
           inA((c) =>

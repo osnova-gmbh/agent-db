@@ -101,9 +101,10 @@ export function parseExpectedVersionRequest(value: unknown): ExpectedVersionRequ
   return { expectedVersion: requireInteger(record, 'expectedVersion') };
 }
 
+// principalId names the target principal of these requests, not the caller.
 export function parseMutateParticipantRequest(value: unknown): MutateParticipantRequest {
   const record = asRecord(value);
-  rejectCallerIdentity(record);
+  if ('tenantId' in record) throw new Error('tenant_scope_violation');
   const request: MutateParticipantRequest = { principalId: requireString(record, 'principalId') };
   if (record['remove'] === true) request.remove = true;
   const role = optionalString(record, 'role');
@@ -135,7 +136,7 @@ export function parseTransitionTaskRequest(value: unknown): TransitionTaskReques
 
 export function parseAssignTaskRequest(value: unknown): AssignTaskRequest {
   const record = asRecord(value);
-  rejectCallerIdentity(record);
+  if ('tenantId' in record) throw new Error('tenant_scope_violation');
   return { principalId: requireString(record, 'principalId') };
 }
 

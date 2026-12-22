@@ -1,3 +1,4 @@
+import { prepareProtectedAction, readProtectedAction } from './protected-actions.js';
 import { getClaimArtifact, getExecutionArtifactUpload } from './worker-artifacts.js';
 import {
   allocateArtifactUpload,
@@ -5,15 +6,7 @@ import {
   getArtifact,
   getArtifactUpload,
 } from './artifacts.js';
-import { compileContextManifest, createContextItem, createContextManifest } from './context.js';
-import {
-  compensateAction,
-  getAction,
-  prepareAction,
-  providerCallback,
-  recoveryUnfreeze,
-  transitionAction,
-} from './actions.js';
+import { compensateAction, prepareAction, providerCallback, transitionAction } from './actions.js';
 import { queryOne, type SqlClient } from '../sql.js';
 
 function text(record: Record<string, unknown>, key: string): string {
@@ -62,77 +55,8 @@ export function dispatchM4Command(
         idempotencyKey,
         requestHash: hash,
       });
-    case 'context.items.create': {
-      const item: {
-        authorityClass: string;
-        provenance: string;
-        classification: string;
-        idempotencyKey: string;
-        requestHash: Buffer;
-        purpose?: string;
-        slot?: string;
-        content?: string;
-        artifactId?: string;
-        itemId?: string;
-      } = {
-        authorityClass: text(input, 'authorityClass'),
-        provenance: text(input, 'provenance'),
-        classification: text(input, 'classification'),
-        idempotencyKey,
-        requestHash: hash,
-      };
-      const purpose = optionalText(input, 'purpose');
-      const slot = optionalText(input, 'slot');
-      const content = optionalText(input, 'content');
-      const artifactId = optionalText(input, 'artifactId');
-      const itemId = optionalText(input, 'itemId');
-      if (purpose) item.purpose = purpose;
-      if (slot) item.slot = slot;
-      if (content) item.content = content;
-      if (artifactId) item.artifactId = artifactId;
-      if (itemId) item.itemId = itemId;
-      return createContextItem(client, item);
-    }
-    case 'context.manifests.create': {
-      const manifest: {
-        maxClassification: string;
-        idempotencyKey: string;
-        requestHash: Buffer;
-        caseId?: string;
-        purpose?: string;
-        budgetBytes?: number;
-        budgetItems?: number;
-        budgetTokens?: number;
-        itemIds?: string[];
-      } = {
-        maxClassification: text(input, 'maxClassification'),
-        idempotencyKey,
-        requestHash: hash,
-      };
-      const caseId = optionalText(input, 'caseId');
-      const purpose = optionalText(input, 'purpose');
-      if (caseId) manifest.caseId = caseId;
-      if (purpose) manifest.purpose = purpose;
-      if (typeof input['budgetBytes'] === 'number') manifest.budgetBytes = input['budgetBytes'];
-      if (typeof input['budgetItems'] === 'number') manifest.budgetItems = input['budgetItems'];
-      if (typeof input['budgetTokens'] === 'number') manifest.budgetTokens = input['budgetTokens'];
-      if (Array.isArray(input['itemIds'])) manifest.itemIds = input['itemIds'] as string[];
-      return createContextManifest(client, manifest);
-    }
-    case 'context.manifests.compile':
-      return compileContextManifest(client, {
-        manifestId: text(input, 'manifestId'),
-        idempotencyKey,
-        requestHash: hash,
-      });
     case 'actions.prepare': {
-      if (input['governanceSnapshotId'] !== undefined) {
-        return queryOne<{ result: unknown }>(
-          client,
-          'SELECT core.cmd_prepare_governed_action($1::jsonb,$2,$3) AS result',
-          [JSON.stringify(input), idempotencyKey, hash],
-        ).then((row) => row?.result);
-      }
+      if (input['executionId']) return prepareProtectedAction(client, input, idempotencyKey, hash);
       const action: {
         provider: string;
         credentialAccount: string;
@@ -201,8 +125,6 @@ export function dispatchM4Command(
         deliveryId: text(input, 'deliveryId'),
         result: text(input, 'result'),
       });
-    case 'admin.recovery.unfreeze':
-      return recoveryUnfreeze(client, { idempotencyKey, requestHash: hash });
     default:
       return undefined;
   }
@@ -217,7 +139,7 @@ export async function dispatchM4Query(
   if (name === 'worker.artifacts.upload.get') return getExecutionArtifactUpload(client, input);
   if (name === 'worker.artifacts.get') return getClaimArtifact(client, input);
   if (name === 'artifacts.upload.get') return getArtifactUpload(client, text(input, 'uploadId'));
-  if (name === 'actions.get') return getAction(client, text(input, 'actionId'));
+  if (name === 'actions.get') return readProtectedAction(client, text(input, 'actionId'));
   if (name === 'worker.actions.get') {
     const row = await queryOne<{ result: unknown }>(
       client,

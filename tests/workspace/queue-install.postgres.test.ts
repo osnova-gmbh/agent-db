@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { describe, expect, it } from 'vitest';
+import { RELEASE_MANIFEST } from '../../packages/platform-runtime/src/release-manifest.ts';
 import { composePaths, composeQuery, composeReset, composeUp } from '../../scripts/compose.mjs';
 import {
   ROLE_CANARY_ENV,
@@ -72,26 +73,7 @@ describe('production queue install and catalog audit', () => {
         },
         { mode: 'up' },
       );
-      expect(first.applied.map((row) => row.identity)).toEqual([
-        '20261218000100__extensions_roles_and_guc_context',
-        '20261218000200__identity_tenants_groups_and_pq_principals',
-        '20261218000300__single_queue_definitions_and_pool_tokens',
-        '20261218000400__cases_tasks_runs_and_waits',
-        '20261218000500__processing_active_handoff_and_holds',
-        '20261218000600__actions_artifacts_and_idempotency',
-        '20261218000700__hierarchical_token_and_spend_budgets',
-        '20261218000800__shared_outbox_messaging',
-        '20261218000900__event_envelopes_signals_and_evolution',
-        '20261218010000__module_control_plane',
-        '20261218020000__governance_hooks_and_business_rules',
-        '20261219000000__identity_and_artifact_commands',
-        '20261220000100__publication_commands',
-        '20261220000200__worker_and_module_control',
-        '20261220000300__query_admission_and_claim_payload',
-        '20261220000400__recover_expired_delivery',
-        '20261220000500__approved_module_dispatch',
-        '20261221000100__runtime_role_authority_writes',
-      ]);
+      expect(first.applied.map((row) => row.identity)).toEqual(RELEASE_MANIFEST.core.migrations);
       const second = await runCoreMigrations(
         repoRoot,
         {

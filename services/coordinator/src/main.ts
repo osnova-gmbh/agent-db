@@ -1,12 +1,7 @@
-import { hostname } from 'node:os';
-import { randomUUID } from 'node:crypto';
 import type {
   CoordinatorArtifactRetentionPort,
   CoordinatorActionQueuePort,
   CoordinatorCommandPort,
-  CoordinatorMaintenanceQueuePort,
-  CoordinatorQueuePort,
-  CoordinatorTimerQueuePort,
   TelemetryPort,
 } from '@agentdb/application';
 import {
@@ -18,93 +13,58 @@ import {
   runProcessShell,
   type RuntimeServiceKind,
 } from '@agentdb/platform-runtime';
-import { publishPendingOutbox } from './publish.js';
 import { dispatchPendingActions, reconcilePendingActions } from './actions.js';
-import { reconcileQueueDispatches } from './reconcile.js';
 import { createProviderRegistry, type ProviderRegistry } from './provider-registry.js';
-import {
-  createBoundedScheduler,
-  type BoundedScheduler,
-  type SchedulerFamily,
-} from './scheduler/index.js';
-import { runProjectionRebuild, type ProjectionRebuildRequest } from './rebuild.js';
-import {
-  purgeDeletingTenants,
-  type TenantPurgeReceiptSigner,
-  type TenantPurgeRunOptions,
-} from './tenant-purge.js';
 import type { AsyncMerkleSealer } from './merkle-sealer.js';
 import type { SignalContinuationController } from './signal-continuation.js';
+import {
+  createMaintenanceSweep,
+  type MaintenanceSweep,
+  type MaintenanceSweepBackend,
+  type MaintenanceSweepResult,
+} from './maintenance-sweep.js';
 
 export const COORDINATOR_SERVICE_KIND: RuntimeServiceKind = 'coordinator';
 export const COORDINATOR_RUNTIME_ROLES = [COORDINATOR_CORE_ROLE, COORDINATOR_QUEUE_ROLE] as const;
 
 export interface CoordinatorFactoryOptions {
   commands: CoordinatorCommandPort;
+  /** Provider dispatch of approved actions (kept until the action slice drops it). */
   actionQueue?: CoordinatorActionQueuePort;
-  timerQueue?: CoordinatorTimerQueuePort;
-  queue: CoordinatorQueuePort;
-  maintenance?: CoordinatorMaintenanceQueuePort;
+  /** The SQL maintenance sweep: timers, leases, queue and outbox retention. */
+  sweep: MaintenanceSweepBackend;
+  sweepIntervalMs?: number;
+  sweepBatchSize?: number;
   artifacts: CoordinatorArtifactRetentionPort;
   telemetry: TelemetryPort;
   providers?: ProviderRegistry;
-  instanceId?: string;
-  /**
-   * ML-DSA-65 signer for tenant deletion receipts. Without it the purge runner still
-   * clears queue jobs, rows and objects but leaves tenants in phase `finishing`.
-   */
-  tenantPurgeSigner?: TenantPurgeReceiptSigner;
+  /** Sealed by the maintenance sweep and, when started, on its own 100 ms loop. */
   merkleSealer?: AsyncMerkleSealer;
   signalContinuation?: SignalContinuationController;
 }
 export interface Coordinator {
   readonly kind: 'agentdb-coordinator';
   running: boolean;
-  publishPending(): Promise<number>;
   dispatchPending(): Promise<number>;
   reconcilePending(): Promise<number>;
-  reconcileQueue(): Promise<number>;
   cleanupOrphans(): Promise<number>;
-  /** Drive tenants in lifecycle `deleting` through the purge phases; returns how many finished. */
-  purgeDeletingTenants(options?: TenantPurgeRunOptions): Promise<number>;
-  rebuildProjection(request: ProjectionRebuildRequest): Promise<Record<string, unknown>>;
-  runSchedulerFamily(family: SchedulerFamily): Promise<number>;
+  /** One pass of the maintenance sweep (what the loop runs every interval). */
+  sweepOnce(): Promise<MaintenanceSweepResult>;
   start(): Promise<void>;
   stop(): Promise<void>;
 }
 
 export function createCoordinator(options: CoordinatorFactoryOptions): Coordinator {
   const providers = options.providers ?? createProviderRegistry();
-  const instanceId =
-    options.instanceId ?? `${hostname()}-${process.pid}-${randomUUID().slice(0, 8)}`;
-  let scheduler: BoundedScheduler | undefined;
-  const deleteJobs = options.maintenance?.deleteJobs?.bind(options.maintenance);
   const coordinator: Coordinator = {
     kind: 'agentdb-coordinator',
     running: false,
-    publishPending: () =>
-      options.maintenance
-        ? Promise.reject(new Error('legacy queue publication is disabled'))
-        : publishPendingOutbox(options.commands, options.queue, options.telemetry, instanceId),
     dispatchPending: () =>
       dispatchPendingActions(options.actionQueue, providers, options.telemetry),
     reconcilePending: () =>
       reconcilePendingActions(options.actionQueue, providers, options.telemetry),
-    reconcileQueue: () =>
-      options.maintenance
-        ? Promise.reject(new Error('legacy queue replacement is disabled'))
-        : reconcileQueueDispatches(options.commands, options.queue),
-    rebuildProjection: (request) => runProjectionRebuild(options.commands, instanceId, request),
-    runSchedulerFamily: (family) => scheduler?.runOnce(family) ?? Promise.resolve(0),
+    sweepOnce: () => sweep.sweepOnce(),
     async cleanupOrphans() {
-      if (
-        (await options.commands.execute({
-          name: 'coordinator.recovery.mode',
-          input: {},
-          fence: 'recovery',
-        })) === 'freeze'
-      )
-        return 0;
       const claimed = (await options.commands.execute({
         name: 'coordinator.artifacts.claim_orphans',
         input: { limit: 20 },
@@ -115,63 +75,15 @@ export function createCoordinator(options: CoordinatorFactoryOptions): Coordinat
       }
       return claimed.length;
     },
-    purgeDeletingTenants: (runOptions) =>
-      purgeDeletingTenants(
-        {
-          commands: options.commands,
-          artifacts: options.artifacts,
-          telemetry: options.telemetry,
-          jobs: deleteJobs ? { deleteJobs } : undefined,
-          signer: options.tenantPurgeSigner,
-          instanceId,
-        },
-        runOptions,
-      ),
     async start() {
-      if (options.maintenance && !options.actionQueue) {
-        throw new Error('pg-boss action queue is required for production coordinator');
-      }
-      if (options.maintenance && !options.timerQueue) {
-        throw new Error('pg-boss timer queue is required for production coordinator');
-      }
-      scheduler = createBoundedScheduler({
-        commands: options.commands,
-        ...(options.actionQueue ? { actionQueue: options.actionQueue } : {}),
-        ...(options.timerQueue ? { timerQueue: options.timerQueue } : {}),
-        queue: options.queue,
-        providers,
-        telemetry: options.telemetry,
-      });
-      await scheduler.start();
+      await sweep.start();
       try {
-        await options.maintenance?.startOrphanCleanup(async () => {
-          await coordinator.cleanupOrphans();
-        });
-        await options.maintenance?.startFailedWorkProjection(async () => {
-          await options.commands.execute({
-            name: 'coordinator.queue.project_failed',
-            input: { limit: 20 },
-            fence: 'queue',
-          });
-          // Close action attempts whose pg-boss delivery died, releasing their
-          // provider-resource locks (migration 270).
-          await options.commands.execute({
-            name: 'coordinator.actions.release_dead',
-            input: { limit: 20 },
-            fence: 'queue',
-          });
-        });
-        await options.maintenance?.startTenantPurge?.(async () => {
-          await coordinator.purgeDeletingTenants();
-        });
         await options.merkleSealer?.start();
         await options.signalContinuation?.start();
       } catch (error) {
         await options.signalContinuation?.stop().catch(() => undefined);
         await options.merkleSealer?.stop().catch(() => undefined);
-        await options.maintenance?.stop().catch(() => undefined);
-        await scheduler.stop();
-        scheduler = undefined;
+        await sweep.stop();
         throw error;
       }
       coordinator.running = true;
@@ -181,35 +93,36 @@ export function createCoordinator(options: CoordinatorFactoryOptions): Coordinat
       try {
         await options.signalContinuation?.stop();
         await options.merkleSealer?.stop();
-        await options.maintenance?.stop();
       } finally {
-        await scheduler?.stop();
+        await sweep.stop();
       }
-      scheduler = undefined;
     },
   };
+  const sweep: MaintenanceSweep = createMaintenanceSweep({
+    backend: options.sweep,
+    ...(options.merkleSealer ? { merkleSealer: options.merkleSealer } : {}),
+    orphanCleanup: () => coordinator.cleanupOrphans(),
+    telemetry: options.telemetry,
+    ...(options.sweepIntervalMs !== undefined ? { intervalMs: options.sweepIntervalMs } : {}),
+    ...(options.sweepBatchSize !== undefined ? { batchSize: options.sweepBatchSize } : {}),
+  });
   return coordinator;
 }
 
-export { publishPendingOutbox } from './publish.js';
+export {
+  createMaintenanceSweep,
+  DEFAULT_MAINTENANCE_SWEEP_BATCH_SIZE,
+  DEFAULT_MAINTENANCE_SWEEP_INTERVAL_MS,
+  MAINTENANCE_SWEEP_STEPS,
+  type MaintenanceSweep,
+  type MaintenanceSweepBackend,
+  type MaintenanceSweepOptions,
+  type MaintenanceSweepResult,
+  type MaintenanceSweepStats,
+  type MaintenanceSweepStep,
+} from './maintenance-sweep.js';
 export { createFakeProviderAdapter, type ActionProviderAdapter } from './provider.js';
 export { createProviderRegistry, type ProviderRegistry } from './provider-registry.js';
-export { runProjectionRebuild, type ProjectionRebuildRequest } from './rebuild.js';
-export {
-  purgeDeletingTenants,
-  TENANT_PURGE_TELEMETRY,
-  type TenantPurgeDependencies,
-  type TenantPurgeJobDeleter,
-  type TenantPurgePhase,
-  type TenantPurgeReceiptSigner,
-  type TenantPurgeRunOptions,
-  type TenantPurgeStep,
-} from './tenant-purge.js';
-export {
-  createBoundedScheduler,
-  DEFAULT_SCHEDULER_FAMILIES,
-  type SchedulerFamily,
-} from './scheduler/index.js';
 export {
   mapRecoverability,
   resolveRecoverabilityDisposition,

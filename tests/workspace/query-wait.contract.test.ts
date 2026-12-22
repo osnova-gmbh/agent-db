@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   parseAcceptQueryRequest,
+  parseAssignTaskRequest,
   parseCreateCaseRequest,
   parseCreateCheckpointRequest,
   parseCreateWaitRequest,
-  parseMutateParticipantRequest,
   parseParkAttemptRequest,
   parseTransitionCaseRequest,
 } from '../../packages/contracts/src/index.ts';
@@ -20,9 +20,13 @@ describe('query and wait contract schemas', () => {
     expect(() => parseCreateWaitRequest({ tenantId: 'x', kind: 'human' })).toThrow(
       /tenant_scope_violation/,
     );
-    expect(() => parseMutateParticipantRequest({ tenantId: 'x', principalId: 'p' })).toThrow(
+    expect(() => parseAssignTaskRequest({ tenantId: 'x', principalId: 'p' })).toThrow(
       /tenant_scope_violation/,
     );
+  });
+
+  it('accepts the target principal of assignment bodies', () => {
+    expect(parseAssignTaskRequest({ principalId: 'p' })).toEqual({ principalId: 'p' });
   });
 
   it('requires one exact v2 checkpoint ID for park', () => {

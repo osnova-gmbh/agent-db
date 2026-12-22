@@ -496,52 +496,8 @@ const PINNED_SITES: ReadonlyArray<Site & { families?: readonly string[] }> = [
     site: 'packages/artifact-store/src/s3-store.ts#client.send',
     payload: 'not-pgboss' as const,
   })),
-  {
-    site: 'packages/database/src/mailbox-queue.ts#queue.schedule',
-    payload: ['kind', 'sourceId', 'tenantId'],
-    families: ['discovery.scan'],
-  },
-  {
-    site: 'packages/database/src/mailbox-queue.ts#queue.send',
-    payload: ['kind', 'sourceId', 'tenantId'],
-    families: ['discovery.scan'],
-  },
-  {
-    site: 'packages/database/src/mailbox-queue.ts#queue.send',
-    payload: ['kind', 'sourceId', 'tenantId'],
-    families: ['discovery.scan'],
-  },
-  {
-    site: 'packages/database/src/mailbox-queue.ts#queue.send',
-    payload: ['attachmentRef', 'eventId', 'kind', 'messageId', 'sourceId', 'tenantId'],
-    families: ['discovery.attachment'],
-  },
-  {
-    site: 'packages/database/src/mailbox-queue.ts#queue.send',
-    payload: ['kind', 'sourceId', 'tenantId'],
-    families: ['discovery.scan'],
-  },
   // Outbound messaging writes directly to core.message_outbound (bypassing pg-boss).
-  {
-    site: 'packages/database/src/queue-delivery/admission.ts#queue.send',
-    payload: ['businessKey', 'dispatchId'],
-    families: ['work.dispatch'],
-  },
-  {
-    site: 'packages/database/src/queue-delivery/bind-new.ts#queue.send',
-    payload: ['businessKey', 'dispatchId'],
-    families: ['work.dispatch'],
-  },
-  {
-    site: 'packages/database/src/queue-delivery/bind-new.ts#queue.send',
-    payload: ['actionId', 'businessKey', 'kind', 'tenantId', 'transitionVersion'],
-    families: ['action.dispatch', 'action.reconcile', 'action.review'],
-  },
-  {
-    site: 'packages/database/src/queue-delivery/bind-new.ts#queue.send',
-    payload: ['tenantId', 'timerId', 'waitId'],
-    families: ['timer'],
-  },
+  // Work, action and timer dispatch no longer go through pg-boss: they are core.queue rows.
   {
     site: 'packages/queue-pgboss/src/internal/adapter.ts#boss.schedule',
     payload: ['kind'],
@@ -558,15 +514,10 @@ const PINNED_SITES: ReadonlyArray<Site & { families?: readonly string[] }> = [
     payload: 'pass-through',
   },
   { site: 'packages/queue-pgboss/src/internal/adapter.ts#boss.send', payload: 'pass-through' },
-  // Legacy outbox payload; enforced by the adapter's publish (work.legacy-publication).
-  { site: 'services/coordinator/src/publish.ts#queue.publish', payload: 'pass-through' },
 ];
 
 /** Pass-through payloads are only allowed where the adapter enforces the contract. */
-const PASS_THROUGH_FILES = new Set([
-  'packages/queue-pgboss/src/internal/adapter.ts',
-  'services/coordinator/src/publish.ts',
-]);
+const PASS_THROUGH_FILES = new Set(['packages/queue-pgboss/src/internal/adapter.ts']);
 
 describe('pg-boss write sites', () => {
   const sites = scanSites();

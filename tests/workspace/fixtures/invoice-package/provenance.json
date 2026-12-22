@@ -1,9 +1,0 @@
-{
-  "purpose": "Immutable test-only cross-repository release fixture; never installed by platform migrations or shipped as platform business logic",
-  "sourceRepository": "cogit-library",
-  "sourceCommit": "c46d094a4b3aff916945461f3a21e2c26e268171",
-  "sourcePath": "packages/cogit-agent-invoice-processor/src/cogit_agent_invoice_processor/database",
-  "moduleKey": "cogit.invoice",
-  "moduleVersion": "1.0.0",
-  "artifactSha256": "3d1e2e428dd9048110d47a11d13df81bd433d9ae588656831aae2c12cbb6c648"
-}

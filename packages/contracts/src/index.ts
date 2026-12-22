@@ -15,21 +15,6 @@ export {
 } from './binary-artifacts.js';
 export type { AgentDbId, IsoTimestamp, RequestIdentity, RequestScope } from './ids.js';
 export {
-  parseEvaluateUniversalPolicyRequest,
-  parsePublishUniversalPolicyRequest,
-  parseBindUniversalPolicyRequest,
-  parseUniversalPolicyEvidenceRequest,
-  parseUniversalPolicyDelegationRequest,
-  parseUniversalPolicyTargetRequest,
-  parseUniversalPolicyReviewRequest,
-} from './universal-policy.js';
-export {
-  parseRequestHumanDecisionRequest,
-  parseDecideHumanRequest,
-  type RequestHumanDecisionRequest,
-  type DecideHumanRequest,
-} from './human-decisions.js';
-export {
   QUEUE_DELIVERY_CONTRACT_VERSION,
   type QueueJobKind,
   type QueueDeliveryIdentity,
@@ -42,11 +27,6 @@ export {
   type StoreExecutionArtifactRequest,
 } from './worker-artifacts.js';
 export { ERROR_CODES, isErrorCode, type AgentDbError, type ErrorCode } from './errors.js';
-export {
-  parseCohortTransitionRequest,
-  type CohortTransitionRequest,
-  type CohortTransitionResource,
-} from './cohort-lifecycle.js';
 export {
   decimalMoneyFromFloat,
   parseModelSpendCap,
@@ -119,9 +99,7 @@ export {
   parseAcceptCaseIntakeRequest,
   parseAdmitCaseIntakeTriageRequest,
   parseCreateCaseStartTemplateRequest,
-  parseQuarantineCaseIntakeRequest,
   parseRecordResolutionCandidateRequest,
-  parseRejectCaseIntakeRequest,
   parseResolveCaseIntakeRequest,
   type AcceptCaseIntakeRequest,
   type AdmitCaseIntakeTriageRequest,
@@ -129,7 +107,6 @@ export {
   type CaseStartTemplateTask,
   type CreateCaseStartTemplateRequest,
   type IntakeClassification,
-  type IntakeTransitionRequest,
   type RecordResolutionCandidateRequest,
   type ResolutionDisposition,
   type ResolveCaseIntakeRequest,
@@ -240,14 +217,6 @@ export {
   parseNormalizedSignalInstanceInput,
   parseSignalSourceEvidenceRef,
 } from './signal-instance-parse.js';
-export {
-  COMPILED_CONTEXT_EXACT_CONTRACT_VERSION,
-  COMPILED_CONTEXT_EXACT_LIMITS,
-  type CompiledContextExactRecordInput,
-  type CompiledContextPolicyBindingVersion,
-  type CompiledContextRedactionResult,
-} from './compiled-context-exact-types.js';
-export { parseCompiledContextExactRecordInput } from './compiled-context-exact-parse.js';
 export {
   parseAcceptQueryRequest,
   parseCancelRunRequest,
@@ -396,10 +365,8 @@ export { VERSION_INT_MAX } from './event-parse-primitives.js';
 
 export * from './processing.js';
 export * from './processing-batch.js';
-export * from './specialization.js';
 export * from './processing-events.js';
 export * from './runtime-audit.js';
-export * from './governance.js';
 
 export {
   parseMessageIntent,
@@ -496,3 +463,18 @@ export {
   type BusinessRuleEvaluateRequest,
   type BusinessRulePublishRequest,
 } from './business-rules.js';
+export {
+  QUEUE_CLEANUP_HTTP_OPERATIONS,
+  MAX_QUEUE_CLEANUP_REASON,
+  MAX_QUEUE_CLEANUP_PAGE,
+  parseDeadQueueListQuery,
+  parseQueueStatsQuery,
+  parseDeadOutboundListQuery,
+  parseQueueCleanupRequest,
+  parseGovernanceCoverageQuery,
+  type DeadQueueListRequest,
+  type QueueStatsRequest,
+  type DeadOutboundListRequest,
+  type QueueCleanupRequest,
+  type GovernanceCoverageRequest,
+} from './queue-cleanup.js';

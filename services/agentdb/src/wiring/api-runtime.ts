@@ -9,11 +9,8 @@ import {
   createApiRequestUnitOfWork,
   createWorkerResolver,
   createApiQueueDelivery,
-  createApiActionReview,
-  createApiMailboxQueue,
   createPrincipalMembershipDirectory,
   createAttemptCredentialVerifier,
-  createProviderDispatchCredentialVerifier,
 } from '@agentdb/database';
 import { createApi } from '@agentdb/api';
 import { createPgBossAdapters } from '@agentdb/queue-pgboss';
@@ -35,7 +32,6 @@ import {
 } from './artifact-store-runtime.js';
 import { moduleControlRuntime } from './module-control.js';
 import { runtimeEnvFromConfig } from './env.js';
-import { applyStartupRecoveryMode, readDispatchFrozenFromDb } from './recovery-startup.js';
 import {
   buildServiceTelemetry,
   startServiceTelemetry,
@@ -78,7 +74,11 @@ function platformAdminBinding(env: NodeJS.ProcessEnv): PlatformAdminBinding | un
 export function buildApiRuntime(
   config: AgentDbDeploymentConfig,
   options: {
-    messagingFactory?: (pool: Pool, queue: ApiTransactionalQueuePort) => ApiMessagingPort;
+    messagingFactory?: (
+      pool: Pool,
+      queue: ApiTransactionalQueuePort,
+      readPool: Pool,
+    ) => ApiMessagingPort;
     messageTracer?: MessageTracer;
   } = {},
 ): ApiRuntimeHandle {
@@ -126,7 +126,6 @@ export function buildApiRuntime(
     requestAuthentication,
     poolWorkerCredential: productionAuth.poolWorkerCredential,
     attemptCredential: createAttemptCredentialVerifier(pools.core as Pool),
-    providerDispatchCredential: createProviderDispatchCredentialVerifier(pools.core as Pool),
     providerCallbackVerification: productionAuth.providerCallbackVerification,
     providerCallbackPrincipalId,
   };
@@ -148,7 +147,6 @@ export function buildApiRuntime(
         await bootstrapLocalTestAdmin(pools.core as Pool);
       }
       await queue.start();
-      await applyStartupRecoveryMode(pools.core as Pool, config.recoveryMode);
       await artifactStore.assertReady();
       probes = createProbeServer({
         service: 'api',
@@ -161,22 +159,19 @@ export function buildApiRuntime(
       apiServer = createApi({
         ...(tls ? { tls } : {}),
         ...(options.messagingFactory
-          ? { messaging: options.messagingFactory(pools.queue as Pool, queue) }
+          ? { messaging: options.messagingFactory(pools.queue as Pool, queue, pools.core as Pool) }
           : {}),
         ...(options.messageTracer ? { messageTracer: options.messageTracer } : {}),
         unitOfWork: createApiRequestUnitOfWork(pools.core as Pool, {
           fenceQueueAttempts: true,
           moduleControl: moduleControlRuntime(config, process.env),
-          queue,
           telemetry: telemetryRuntime.telemetry,
         }),
+        // The core commands that admit, claim and settle core.queue rows run as agentdb_api.
         queueDelivery: createApiQueueDelivery(
-          pools.queue as Pool,
-          queue,
+          pools.core as Pool,
           () => config.workerAuth.legacyDefaultPoolId,
         ),
-        actionReview: createApiActionReview(pools.queue as Pool, queue),
-        mailboxQueue: createApiMailboxQueue(pools.queue as Pool, queue),
         artifacts: artifacts.createApiTransfer(),
         telemetry: telemetryRuntime.telemetry,
         auth,
@@ -190,7 +185,8 @@ export function buildApiRuntime(
           }
           const probe = await artifactStore.probe.check();
           if (!probe.ready) throw new Error(probe.detail ?? 'artifact store unavailable');
-          return { dispatchFrozen: await readDispatchFrozenFromDb(pools.core as Pool) };
+          // v2 has no recovery freeze: dispatch is never frozen.
+          return { dispatchFrozen: false };
         },
       });
       await apiServer.listen();

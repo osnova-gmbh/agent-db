@@ -90,6 +90,9 @@ try {
     { ...base, user: 'agentdb_migrator', password: 'CANARY_t1523_local_roles' },
     { mode: 'up' },
   );
+  await admin.query(
+    "INSERT INTO core.principals(principal_id,kind,display_name) VALUES('11111111-1111-1111-1111-111111111111','platform_admin','Deployment proof actor')",
+  );
   const snapshot = MODULE_PLATFORM_CONTRACT_SNAPSHOTS.find((s) => s.major === 2 && s.minor === 0);
   assert(snapshot);
   assert.deepEqual(
@@ -135,7 +138,7 @@ try {
     [id.tenant, id.publisher],
   );
   await admin.query(
-    "INSERT INTO core.agent_definitions(tenant_id,definition_id,publisher_id,slug,display_name,queue_name) VALUES($1,$2,$3,'proof','Proof','proof.queue')",
+    "INSERT INTO core.agent_definitions(tenant_id,definition_id,publisher_id,slug,display_name) VALUES($1,$2,$3,'proof','Proof')",
     [id.tenant, id.definition, id.publisher],
   );
   await admin.query(
@@ -155,7 +158,7 @@ try {
     [id.tenant, id.worker, id.pool, id.workerPrincipal],
   );
   await admin.query(
-    "INSERT INTO core.agent_deployments(tenant_id,definition_id,installation_id,pool_id,queue_name) VALUES($1,$2,$3,$4,'proof.queue')",
+    'INSERT INTO core.agent_deployments(tenant_id,definition_id,installation_id,pool_id) VALUES($1,$2,$3,$4)',
     [id.tenant, id.definition, id.installation, id.pool],
   );
   const bundlePath = fileURLToPath(new URL('./reference-module-v2/', import.meta.url));
@@ -185,29 +188,67 @@ try {
   };
   const approvals = [{ moduleKey: manifest.moduleKey, artifactSha256: digest }];
   const migrator = { ...base, user: 'agentdb_migrator', password: 'CANARY_t1523_local_roles' };
-  assert.equal((await planModule(migrator, input, approvals)).status, 'ready');
-  await assert.rejects(applyModule(migrator, input, []), /permission_denied/);
-  const installed = await applyModule(migrator, input, approvals);
-  assert.equal(installed.reused, false);
-  const inspection = await inspectModules(migrator, {
-    tenantId: id.tenant,
-    moduleKey: manifest.moduleKey,
-    attemptId: installed.attemptId,
+  await assert.rejects(planModule(migrator, input, approvals), /authentication_required/);
+  await assert.rejects(
+    planModule(migrator, input, approvals, { principalId: id.actor }),
+    /permission_denied/,
+  );
+  assert.equal(
+    (
+      await planModule(migrator, input, approvals, {
+        principalId: '11111111-1111-1111-1111-111111111111',
+      })
+    ).status,
+    'ready',
+  );
+  await assert.rejects(
+    applyModule(migrator, input, [], { principalId: '11111111-1111-1111-1111-111111111111' }),
+    /permission_denied/,
+  );
+  const installed = await applyModule(migrator, input, approvals, {
+    principalId: '11111111-1111-1111-1111-111111111111',
   });
+  assert.equal(installed.reused, false);
+  assert.equal(
+    (
+      await admin.query(
+        'SELECT approved_by FROM core.module_versions WHERE module_key=$1 AND version=$2',
+        [manifest.moduleKey, manifest.version],
+      )
+    ).rows[0].approved_by,
+    '11111111-1111-1111-1111-111111111111',
+  );
+  const inspection = await inspectModules(
+    migrator,
+    {
+      tenantId: id.tenant,
+      moduleKey: manifest.moduleKey,
+      attemptId: installed.attemptId,
+    },
+    { principalId: '11111111-1111-1111-1111-111111111111' },
+  );
   assert.equal(inspection.modules[0].artifactSha256, digest);
   assert.equal(inspection.modules[0].status, 'installed');
   assert.equal(inspection.attempts[0].attemptId, installed.attemptId);
   assert.equal(inspection.attempts[0].targetVersion, manifest.version);
   console.log('PASS durable installation receipt and operator inspection');
-  assert.equal((await applyModule(migrator, input, approvals)).reused, true);
+  assert.equal(
+    (
+      await applyModule(migrator, input, approvals, {
+        principalId: '11111111-1111-1111-1111-111111111111',
+      })
+    ).reused,
+    true,
+  );
   console.log('PASS exact approval, installation and repeat installation');
   await admin.query(
     "INSERT INTO core.runs(tenant_id,run_id,installation_id,definition_id,version_id,lifecycle) VALUES($1,$2,$3,$4,$5,'running')",
     [id.tenant, id.run, id.installation, id.definition, id.version],
   );
+  // The claimed work row on the single queue, routed by definition and installation.
   await admin.query(
-    "INSERT INTO core.work_items(tenant_id,work_item_id,run_id,definition_id,queue_name,lifecycle) VALUES($1,$2,$3,$4,'proof.queue','claimed')",
-    [id.tenant, id.work, id.run, id.definition],
+    "INSERT INTO core.queue(tenant_id,item_id,definition_id,installation_id,kind,run_id,state,attempt_count) VALUES($1,$2,$3,$4,'work',$5,'claimed',1)",
+    [id.tenant, id.work, id.definition, id.installation, id.run],
   );
   await admin.query(
     "INSERT INTO core.work_attempts(tenant_id,attempt_id,work_item_id,run_id,worker_id,generation,attempt_token_sha256,lease_expires_at) VALUES($1,$2,$3,$4,$5,1,sha256('proof-attempt'),clock_timestamp()+interval '10 minutes')",
@@ -220,7 +261,7 @@ try {
 
   const api = new pg.Client({ ...base, user: 'agentdb_api', password: 'CANARY_t1523_local_roles' });
   await api.connect();
-  async function call(key, body, alter = {}) {
+  async function call(key, body, alter = {}, httpKey = 'proof-worker-key') {
     const ex = manifest.exports.find((e) => e.key === key);
     const envelope = {
       generation: 1,
@@ -238,6 +279,8 @@ try {
         "SELECT set_config('agentdb.scope','worker',true),set_config('agentdb.principal_id',$1,true),set_config('agentdb.worker_id',$2,true)",
         [id.workerPrincipal, id.worker],
       );
+      // HTTP binds the verified worker's tenant before module dispatch.
+      await api.query("SELECT set_config('agentdb.tenant_id',$1,true)", [id.tenant]);
       const path = `/v1/worker/attempts/${id.attempt}/modules/${manifest.moduleKey}/${ex.kind === 'command' ? 'commands' : 'queries'}/${key}`;
       const identity = {
         scope: 'worker',
@@ -253,7 +296,7 @@ try {
         identity,
         async (name, p, status) => ({
           status,
-          body: await dispatchModuleCommand(api, name, p, 'proof-worker-key'),
+          body: await dispatchModuleCommand(api, name, p, httpKey),
         }),
         async (name, p) => ({ status: 200, body: await dispatchModuleQuery(api, name, p) }),
       );
@@ -303,6 +346,38 @@ try {
         JSON.stringify({ dependencies, requirements }),
       );
     console.log('PASS runtime readiness and admitted export envelope');
+    // HTTP performs a metadata read before dispatch. It must not execute a
+    // command early, nor attempt the legacy four-argument overload on 2.0.
+    await api.query('BEGIN READ ONLY');
+    try {
+      for (const name of ['module.material', 'module.resource_material']) {
+        const metadata = await dispatchModuleQuery(api, name, {
+          moduleKey: manifest.moduleKey,
+          exportKey: 'requests.put',
+          kind: 'command',
+          resourceKey: 'reference-case-agent-requests',
+          operation: 'create',
+          idempotencyKey: 'proof-worker-key',
+        });
+        assert.deepEqual(metadata, { materials: [], maxBytes: 1048576 });
+      }
+    } finally {
+      await api.query('ROLLBACK');
+    }
+    await admin.query('BEGIN');
+    try {
+      await admin.query(
+        "INSERT INTO core.module_platform_contracts(major, minor, sha256) VALUES(2, 1, repeat('0',64))",
+      );
+      await admin.query('SET LOCAL ROLE agentdb_api');
+      await assert.rejects(
+        dispatchModuleQuery(admin, 'module.material', { idempotencyKey: 'unsupported-contract' }),
+        (error) => error.code === 'internal_error',
+      );
+    } finally {
+      await admin.query('ROLLBACK');
+    }
+    console.log('PASS read-only evidence preflight for approved commands and resources');
     const write = await call('requests.put', {
       requestId: 'fenced-proof',
       description: 'real fenced worker write',
@@ -341,6 +416,34 @@ try {
     assert.equal(catalog.resources[0].key, 'reference-case-agent-requests');
     await api.query('COMMIT');
     console.log('PASS resource facade projection and catalog');
+    const command = { requestId: 'retry-proof', description: 'one business operation' };
+    const logical = { workerRequestId: 'stable-worker-command' };
+    const original = await call('requests.put', command, logical, 'first-http-key');
+    const replay = await call(
+      'requests.put',
+      { description: command.description, requestId: command.requestId },
+      logical,
+      'next-http-key',
+    );
+    assert.deepEqual(replay, original);
+    await assert.rejects(
+      call('requests.put', { ...command, description: 'changed' }, logical, 'third-http-key'),
+      /idempotency_conflict/,
+    );
+    await assert.rejects(
+      call('requests.put', command, { workerRequestId: 'another-intent' }, 'first-http-key'),
+      /idempotency_conflict/,
+    );
+    await assert.rejects(
+      call('requests.put', command, { ...logical, executionId: randomUUID() }, 'stale-http-key'),
+      /stale_attempt/,
+    );
+    await assert.rejects(
+      call('requests.put', command, { workerRequestId: ' ' }, 'bad-request-id'),
+      /validation_failed/,
+    );
+    assert.deepEqual(await call('requests.put', command, logical, 'first-http-key'), original);
+    console.log('PASS worker business receipt rechecks authority and preserves HTTP key scope');
 
     const resolution = await call('resolutions.apply', {
       case_id: 'proof-case',
@@ -382,7 +485,9 @@ try {
       },
     ];
     await assert.rejects(
-      applyModule(migrator, { ...input, requirements: reducedRequirements }, approvals),
+      applyModule(migrator, { ...input, requirements: reducedRequirements }, approvals, {
+        principalId: '11111111-1111-1111-1111-111111111111',
+      }),
       (e) =>
         e.code === 'validation_failed' &&
         e.detail === 'module binding replacement requires drained runs',
@@ -497,7 +602,9 @@ try {
     );
     await assert.rejects(call('requests.get', { objectId: write.objectId }), /permission_denied/);
     console.log('PASS revoked capability rejected');
-    await applyModule(migrator, input, approvals);
+    await applyModule(migrator, input, approvals, {
+      principalId: '11111111-1111-1111-1111-111111111111',
+    });
     await assert.rejects(call('requests.get', { objectId: write.objectId }), /permission_denied/);
     console.log('PASS repeat installation preserves a revoked capability');
 
@@ -527,6 +634,7 @@ try {
       migrator,
       { tenantId: otherTenant, bundlePath, approvedArtifactSha256: digest },
       approvals,
+      { principalId: '11111111-1111-1111-1111-111111111111' },
     );
     await api.query('BEGIN');
     await api.query(
@@ -592,7 +700,10 @@ try {
       );
       const started = Date.now();
       await assert.rejects(
-        planModule(migrator, input, approvals, { timeoutMs: 100 }),
+        planModule(migrator, input, approvals, {
+          ...{ timeoutMs: 100 },
+          principalId: '11111111-1111-1111-1111-111111111111',
+        }),
         /deployment_busy/,
       );
       assert(Date.now() - started < 3000, 'bounded activation row wait');
@@ -618,6 +729,7 @@ try {
             requirements: [{ ...requirements[0], artifact_sha256: changedDigest }],
           },
           [{ moduleKey: changed.moduleKey, artifactSha256: changedDigest }],
+          { principalId: '11111111-1111-1111-1111-111111111111' },
         ),
         (e) => e.code === 'validation_failed' && e.detail === 'immutable module artifact',
       );
@@ -639,6 +751,7 @@ try {
             migrator,
             { tenantId: id.tenant, bundlePath: scratch, approvedArtifactSha256: collisionDigest },
             [{ moduleKey: collision.moduleKey, artifactSha256: collisionDigest }],
+            { principalId: '11111111-1111-1111-1111-111111111111' },
           ),
           (e) => e.code === 'validation_failed' && e.detail === 'module interface collision',
         );
@@ -678,7 +791,9 @@ try {
         { moduleKey: upgrade.moduleKey, artifactSha256: manifestDigest(upgrade) },
       ];
       await assert.rejects(
-        applyModule(migrator, candidateInput(), candidateApproval()),
+        applyModule(migrator, candidateInput(), candidateApproval(), {
+          principalId: '11111111-1111-1111-1111-111111111111',
+        }),
         (e) =>
           e.code === 'validation_failed' && e.detail === 'module replacement requires drained runs',
       );
@@ -690,16 +805,18 @@ try {
         "UPDATE core.work_attempts SET lifecycle='completed' WHERE tenant_id=$1 AND attempt_id=$2",
         [id.tenant, id.attempt],
       );
-      await admin.query(
-        "UPDATE core.work_items SET lifecycle='settled',settlement_kind='completed' WHERE tenant_id=$1 AND work_item_id=$2",
-        [id.tenant, id.work],
-      );
+      await admin.query("UPDATE core.queue SET state='done' WHERE tenant_id=$1 AND item_id=$2", [
+        id.tenant,
+        id.work,
+      ]);
       await admin.query(
         "UPDATE core.executions SET status='succeeded' WHERE tenant_id=$1 AND execution_id=$2",
         [id.tenant, id.execution],
       );
       await assert.rejects(
-        applyModule(migrator, candidateInput(), candidateApproval()),
+        applyModule(migrator, candidateInput(), candidateApproval(), {
+          principalId: '11111111-1111-1111-1111-111111111111',
+        }),
         (e) => e.code === 'validation_failed' && e.detail === 'module catalog table integrity',
       );
       assert.equal(
@@ -739,7 +856,10 @@ try {
         );
         await assert.rejects(
           applyModule(migrator, { ...input, requirements: reducedRequirements }, approvals, {
-            timeoutMs: 100,
+            ...{
+              timeoutMs: 100,
+            },
+            principalId: '11111111-1111-1111-1111-111111111111',
           }),
           /deployment_busy/,
         );
@@ -748,7 +868,9 @@ try {
         await admission.end();
       }
       await assert.rejects(
-        applyModule(migrator, { ...input, requirements: reducedRequirements }, approvals),
+        applyModule(migrator, { ...input, requirements: reducedRequirements }, approvals, {
+          principalId: '11111111-1111-1111-1111-111111111111',
+        }),
         (e) =>
           e.code === 'validation_failed' &&
           e.detail === 'module binding replacement requires drained runs',
@@ -777,7 +899,9 @@ try {
       first.sha256 = createHash('sha256').update(changedPrefix).digest('hex');
       writeFileSync(join(scratch, 'manifest.json'), JSON.stringify(upgrade));
       await assert.rejects(
-        applyModule(migrator, candidateInput(), candidateApproval()),
+        applyModule(migrator, candidateInput(), candidateApproval(), {
+          principalId: '11111111-1111-1111-1111-111111111111',
+        }),
         (e) => e.code === 'validation_failed' && e.detail === 'module migration prefix diverged',
       );
       writeFileSync(join(scratch, first.path), originalFirst);
@@ -787,7 +911,9 @@ try {
       upgrade.migrations.at(-1).sha256 = createHash('sha256').update(replacement).digest('hex');
       writeFileSync(join(scratch, 'manifest.json'), JSON.stringify(upgrade));
       await assert.rejects(
-        applyModule(migrator, candidateInput(), candidateApproval()),
+        applyModule(migrator, candidateInput(), candidateApproval(), {
+          principalId: '11111111-1111-1111-1111-111111111111',
+        }),
         (e) => e.code === 'validation_failed' && e.detail === 'retained module function changed',
       );
       assert.equal(
@@ -819,7 +945,11 @@ CREATE POLICY reference_extension_isolation ON {{tenantSchema}}.reference_extens
       upgrade.migrations.at(-1).sha256 = createHash('sha256').update(goodSql).digest('hex');
       writeFileSync(join(scratch, 'manifest.json'), JSON.stringify(upgrade));
       assert.equal(
-        (await applyModule(migrator, candidateInput(), candidateApproval())).revision,
+        (
+          await applyModule(migrator, candidateInput(), candidateApproval(), {
+            principalId: '11111111-1111-1111-1111-111111111111',
+          })
+        ).revision,
         2,
       );
       console.log('PASS additive Day-2 upgrade preserves approved interfaces');

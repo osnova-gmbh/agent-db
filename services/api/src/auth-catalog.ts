@@ -1,4 +1,8 @@
-import { HTTP_OPERATIONS, type HttpOperation } from '@agentdb/contracts';
+import {
+  HTTP_OPERATIONS,
+  QUEUE_CLEANUP_HTTP_OPERATIONS,
+  type HttpOperation,
+} from '@agentdb/contracts';
 
 const UUID = '[0-9a-f-]{36}';
 const PROVIDER = '[a-z][a-z0-9_-]{0,63}';
@@ -29,7 +33,7 @@ function patternFor(path: string): RegExp {
     .replace(/\{sourceId\}/g, UUID)
     .replace(/\{jobId\}/g, UUID)
     .replace(/\{objectId\}/g, UUID)
-    .replace(/\{(?:snapshotId|settingsVersionId|specializationVersionId|invoiceId)\}/g, UUID)
+    .replace(/\{(?:itemId|deliveryId|invoiceId)\}/g, UUID)
     .replace(/\{provider\}/g, PROVIDER);
   const keys = escaped.replace(
     /\{(?:moduleKey|resourceKey|commandKey|queryKey|actionKey)\}/g,
@@ -38,9 +42,50 @@ function patternFor(path: string): RegExp {
   return new RegExp(`^${keys}$`);
 }
 
-const CATALOG = HTTP_OPERATIONS.map((operation) => ({
+/**
+ * v1 operations the v2 spec removes. The generated catalog still lists them until INT
+ * regenerates it; the edge treats them as unknown routes so no deleted handler is reachable.
+ */
+const REMOVED_V1_PATHS: readonly RegExp[] = [
+  /^\/v1\/(?:admin\/)?universal-policy\//,
+  /^\/v1\/agent-settings/,
+  /^\/v1\/agent-specializations/,
+  /^\/v1\/governance\/snapshots/,
+  /^\/v1\/policy-(?:versions|bindings)$/,
+  /\/governance-snapshot$/,
+  /^\/v1\/worker\/executions\/\{executionId\}\/governance\/(?:evaluations|coverage)$/,
+  /^\/v1\/modules\/\{moduleKey\}\/settings$/,
+  /^\/v1\/worker\/attempts\/\{attemptId\}\/human-decisions$/,
+  /^\/v1\/human-decisions\//,
+  /^\/v1\/discovery-checkpoints/,
+  /^\/v1\/case-intakes\/\{intakeId\}\/(?:triage|resolution-candidates|resolve)$/,
+  /^\/v1\/mailbox-sources\//,
+  /^\/v1\/action-reviews\//,
+  /^\/v1\/admin\/recovery\/unfreeze$/,
+  /^\/v1\/admin\/tenants\/\{tenantId\}\/purge$/,
+  /^\/v1\/runs\/\{runId\}\/grants/,
+  /^\/v1\/cases\/\{caseId\}\/participants$/,
+  /^\/v1\/case-start-templates$/,
+  /^\/v1\/queue\/(?:items|dead-letter)/,
+  /^\/v1\/context-/,
+  /^\/v1\/provider-dispatches\//,
+  /\/model-spend\/reservations/,
+  /^\/v1\/admin\/installations\/\{installationId\}\/(?:retain|retire)$/,
+];
+
+export function isRemovedV1Operation(operation: Pick<HttpOperation, 'path'>): boolean {
+  return REMOVED_V1_PATHS.some((pattern) => pattern.test(operation.path));
+}
+
+/** The generated catalog minus the removed v1 families, plus the v2 cleanup routes. */
+export const ACTIVE_HTTP_OPERATIONS: readonly HttpOperation[] = [
+  ...HTTP_OPERATIONS.filter((operation) => !isRemovedV1Operation(operation)),
+  ...QUEUE_CLEANUP_HTTP_OPERATIONS,
+];
+
+const CATALOG = ACTIVE_HTTP_OPERATIONS.map((operation) => ({
   operation,
-  pattern: patternFor(operation.path),
+  pattern: patternFor(operation.path.replace(/\{(?:itemId|deliveryId)\}/g, '{workItemId}')),
 }));
 
 export function resolveHttpAuthClass(

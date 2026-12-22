@@ -59,6 +59,18 @@ export async function startActionArtifactStack(options: {
     },
   });
   const originalStop = stack.stop;
+  // v2 action authority: the agent installation's principal may prepare worker actions
+  // (action.execute bound to the installation's policy module, as the worker action route
+  // checks), and the separate approver releases them through its action.approve grant
+  // (query-wait stack) and the four-plane release check of the 000600 approval trigger.
+  // Neither credential receives tenant-wide worker or policy administration.
+  if (options.historicalMigrationCeiling === undefined)
+    await stack.ownerQuery(
+      `INSERT INTO core.capability_grants (tenant_id, grant_id, principal_id, capability, scope)
+       VALUES ($1::uuid, gen_random_uuid(), $2::uuid, 'action.execute',
+               '{"moduleKey":"cogit.universal-policy"}'::jsonb)`,
+      [stack.ids.tenantA, stack.ids.agent],
+    );
   await stack.ownerQuery(
     `INSERT INTO core.capability_grants (tenant_id, grant_id, principal_id, capability, scope)
      VALUES ($1::uuid, gen_random_uuid(), $2::uuid, 'action.execute', '{}'::jsonb)`,
