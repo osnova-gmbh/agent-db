@@ -28570,7 +28570,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "20261223000500__processing_intakes_and_human_decisions"
+            "const": "20261223000600__governance_policy_settings_and_specializations"
           },
           "queueSurface": {
             "type": "string",
@@ -40300,7 +40300,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "20261223000500__processing_intakes_and_human_decisions"
+            "const": "20261223000600__governance_policy_settings_and_specializations"
           },
           "api": {
             "type": "string",
