@@ -3,6 +3,8 @@
 -- with PostgreSQL NOTIFY agentdb_signals, and self-evolving learnings & experiments
 -- with strict is_wall boundary enforcement.
 
+SET LOCAL check_function_bodies = off;
+
 CREATE TABLE core.event_merkle_batches (
   batch_id bigserial PRIMARY KEY,
   tenant_id uuid REFERENCES core.tenants (tenant_id),
@@ -110,6 +112,35 @@ REVOKE ALL ON FUNCTION core.guard_events_append_only() FROM PUBLIC;
 CREATE TRIGGER events_append_only_guard
   BEFORE UPDATE OR DELETE ON core.events
   FOR EACH ROW EXECUTE FUNCTION core.guard_events_append_only();
+
+-- Direct event writes by the runtime roles are attributed to the caller and stay out of the
+-- event types that only owner commands (SECURITY DEFINER, current_user agentdb_owner) write.
+CREATE FUNCTION core.guard_runtime_event_insert()
+RETURNS trigger
+LANGUAGE plpgsql
+SET search_path = pg_catalog
+AS $$
+BEGIN
+  IF current_user NOT IN ('agentdb_api', 'agentdb_coordinator') THEN
+    RETURN NEW;
+  END IF;
+  IF NEW.event_type LIKE 'capability.%' OR NEW.event_type LIKE 'recovery.%'
+     OR NEW.event_type IN ('tenant.purge_requested', 'tenant.deleted') THEN
+    PERFORM core.fail_closed('permission_denied', 'reserved event type');
+  END IF;
+  IF current_user = 'agentdb_api' AND NEW.actor_principal_id IS NOT NULL
+     AND NEW.actor_principal_id IS DISTINCT FROM core.current_principal_id() THEN
+    PERFORM core.fail_closed('permission_denied', 'event actor');
+  END IF;
+  RETURN NEW;
+END;
+$$;
+ALTER FUNCTION core.guard_runtime_event_insert() OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.guard_runtime_event_insert() FROM PUBLIC;
+
+CREATE TRIGGER events_runtime_insert
+  BEFORE INSERT ON core.events
+  FOR EACH ROW EXECUTE FUNCTION core.guard_runtime_event_insert();
 
 -- First-class signal type registry and immutable signal-type versions.
 CREATE TABLE core.signal_types (
