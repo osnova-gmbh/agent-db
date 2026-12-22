@@ -19,8 +19,13 @@ CREATE TABLE core.message_bindings (
 CREATE INDEX message_bindings_task_idx ON core.message_bindings (tenant_id, principal_id, recipient_id, task_id, created_at);
 -- Message identities are retained; only expired identities may be deleted, and only by owner code.
 CREATE FUNCTION core.guard_message_binding_retention() RETURNS trigger
-LANGUAGE plpgsql SET search_path=pg_catalog AS $$
-DECLARE expired boolean:=false; BEGIN
+LANGUAGE plpgsql SET search_path=pg_catalog, pg_temp AS $$
+DECLARE expired boolean:=false;
+BEGIN
+ -- Tenant offboarding (core.cmd_delete_tenant) deletes the bindings of the tenant being deleted.
+ IF TG_OP='DELETE' AND current_user='agentdb_owner' AND core.tenant_purge_allows(OLD.tenant_id) THEN
+  RETURN OLD;
+ END IF;
  IF TG_OP='DELETE' AND current_user='agentdb_owner' THEN
   SELECT r.lifecycle IN('succeeded','failed','cancelled')
    AND r.updated_at+(OLD.retain_until-OLD.created_at)<clock_timestamp()

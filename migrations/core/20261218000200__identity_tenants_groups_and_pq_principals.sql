@@ -738,6 +738,34 @@ BEGIN
   VALUES ('11111111-1111-4111-8111-111111111111', 'agentdb.local', 'platform-admin',
     'local-test-admin', 'ML-DSA-65');
 END $$;
+-- Tenant offboarding allowance for guard triggers: true only inside core.cmd_delete_tenant
+-- (current_user agentdb_owner, the transaction-local agentdb.tenant_purge naming this tenant,
+-- and the tenant in 'deleting'). Guards consult it instead of being switched off.
+CREATE FUNCTION core.tenant_purge_allows(p_tenant_id uuid)
+RETURNS boolean
+LANGUAGE plpgsql
+STABLE
+SET search_path = pg_catalog, pg_temp
+AS $$
+BEGIN
+  IF p_tenant_id IS NULL OR current_user <> 'agentdb_owner'
+     OR NULLIF(current_setting('agentdb.tenant_purge', true), '') IS DISTINCT FROM p_tenant_id::text THEN
+    RETURN false;
+  END IF;
+  RETURN EXISTS (SELECT FROM core.tenants t WHERE t.tenant_id = p_tenant_id AND t.lifecycle = 'deleting');
+END $$;
+ALTER FUNCTION core.tenant_purge_allows(uuid) OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.tenant_purge_allows(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION core.tenant_purge_allows(uuid) TO agentdb_api, agentdb_coordinator;
+
+-- Tenant offboarding (data-protection deletion). Platform administrator only, and only for a
+-- suspended tenant. Deletes every row of every core table that carries tenant_id, children
+-- before parents (derived from the foreign keys, so tables of later files are covered
+-- without a list here). core.events rows stay as payload-free tombstones: payload_sha256
+-- and the Merkle batch link are kept, so sealed batches (core.event_merkle_batches, kept)
+-- stay verifiable. The tenant row stays as 'deleted' (its slug becomes free) and anchors the
+-- tombstones and the audit event. Guard triggers stay on: immutability and retention guards
+-- allow this tenant's rows through core.tenant_purge_allows, and no table is locked or altered.
 CREATE FUNCTION core.cmd_delete_tenant(p_tenant_id uuid)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
@@ -757,11 +785,13 @@ BEGIN
   END IF;
   UPDATE core.tenants SET lifecycle = 'deleting', version = version + 1, updated_at = clock_timestamp()
    WHERE tenant_id = p_tenant_id;
+  PERFORM set_config('agentdb.tenant_purge', p_tenant_id::text, true);
   SELECT array_agg(c.oid::regclass) INTO v_left
     FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
     JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped
    WHERE n.nspname = 'core' AND c.relkind IN ('r', 'p') AND NOT c.relispartition
-     AND c.oid NOT IN ('core.tenants'::regclass, 'core.events'::regclass);
+     AND c.oid NOT IN ('core.tenants'::regclass, 'core.events'::regclass,
+                       'core.event_merkle_batches'::regclass);
   WHILE cardinality(v_left) > 0 LOOP
     SELECT array_agg(t) INTO v_next FROM unnest(v_left) t WHERE NOT EXISTS (
       SELECT FROM pg_catalog.pg_constraint k WHERE k.contype = 'f' AND k.confrelid = t
@@ -775,9 +805,7 @@ BEGIN
            AND k.conrelid <> k.confrelid AND k.conparentid = 0 AND k.oid <> ALL (v_broken)
            AND a.attname <> 'tenant_id' GROUP BY k.oid, k.conrelid
         HAVING bool_and(NOT a.attnotnull) LOOP
-        EXECUTE format('ALTER TABLE %s DISABLE TRIGGER USER', v_fk.tbl);
         EXECUTE format('UPDATE %s SET %s WHERE tenant_id = $1', v_fk.tbl, v_fk.sets) USING p_tenant_id;
-        EXECUTE format('ALTER TABLE %s ENABLE TRIGGER USER', v_fk.tbl);
         v_broken := v_broken || v_fk.oid;
       END LOOP;
       IF NOT FOUND THEN
@@ -786,21 +814,18 @@ BEGIN
       CONTINUE;
     END IF;
     FOREACH v_t IN ARRAY v_next LOOP
-      EXECUTE format('ALTER TABLE %s DISABLE TRIGGER USER', v_t);
       EXECUTE format('DELETE FROM %s WHERE tenant_id = $1', v_t) USING p_tenant_id;
       GET DIAGNOSTICS v_n = ROW_COUNT;
       v_rows := v_rows + v_n;
-      EXECUTE format('ALTER TABLE %s ENABLE TRIGGER USER', v_t);
     END LOOP;
     v_left := ARRAY(SELECT t FROM unnest(v_left) t WHERE t <> ALL (v_next));
   END LOOP;
-  ALTER TABLE core.events DISABLE TRIGGER USER;
   UPDATE core.events SET payload = '{}'::jsonb, config_fingerprint = '{}'::jsonb,
          source_identity = NULL, request_id = NULL
    WHERE tenant_id = p_tenant_id AND (payload <> '{}'::jsonb OR config_fingerprint <> '{}'::jsonb
      OR source_identity IS NOT NULL OR request_id IS NOT NULL);
   GET DIAGNOSTICS v_events = ROW_COUNT;
-  ALTER TABLE core.events ENABLE TRIGGER USER;
+  PERFORM set_config('agentdb.tenant_purge', '', true);
   UPDATE core.tenants SET lifecycle = 'deleted', version = version + 1, updated_at = clock_timestamp()
    WHERE tenant_id = p_tenant_id;
   PERFORM core.record_tenant_event(p_tenant_id, 'tenant.deleted', '{}'::jsonb);

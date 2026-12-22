@@ -758,4 +758,119 @@ describe('operator bootstrap script on PG17', () => {
       await admin.end();
     }
   });
+
+  it('deletes immutable rows and sealed events of a tenant without switching guards off', async () => {
+    const admin = new pg.Client(roleConfig(SUPERUSER.user, SUPERUSER.password));
+    const api = new pg.Client(roleConfig('agentdb_api'));
+    await admin.connect();
+    await api.connect();
+    try {
+      const [doomed, kept] = [randomUUID(), randomUUID()];
+      await admin.query(
+        `INSERT INTO core.tenants(tenant_id,slug,display_name,lifecycle)
+         VALUES($1,'sealed-doomed','D','suspended'),($2,'sealed-kept','K','active')`,
+        [doomed, kept],
+      );
+      for (const tenant of [doomed, kept])
+        await admin.query(
+          `INSERT INTO core.events(tenant_id,event_type,payload,payload_sha256,request_id)
+           VALUES($1,'case.note','{"secret":"personal data"}',sha256('{"secret":"personal data"}'),'r1')`,
+          [tenant],
+        );
+      // Seal the doomed tenant's event into a Merkle batch.
+      const ev = await admin.query(
+        'SELECT seq, payload_sha256 FROM core.events WHERE tenant_id=$1',
+        [doomed],
+      );
+      const batch = await admin.query(
+        `INSERT INTO core.event_merkle_batches(tenant_id,first_seq,last_seq,event_count,merkle_root)
+         VALUES($1,$2,$2,1,sha256('root')) RETURNING batch_id`,
+        [doomed, ev.rows[0].seq],
+      );
+      const batchId = batch.rows[0].batch_id;
+      await admin.query('UPDATE core.events SET merkle_batch_id=$1 WHERE tenant_id=$2', [
+        batchId,
+        doomed,
+      ]);
+      // An immutable checkpoint row (its parents are not needed for this deletion case).
+      await admin.query('BEGIN');
+      await admin.query('SET LOCAL session_replication_role = replica');
+      for (const tenant of [doomed, kept])
+        await admin.query(
+          `INSERT INTO core.checkpoints(tenant_id,run_id,work_item_id,attempt_id,generation,state,state_sha256)
+           VALUES($1,gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),1,'{}',sha256('{}'))`,
+          [tenant],
+        );
+      await admin.query('COMMIT');
+
+      await api.query('BEGIN');
+      let locks: Array<{ relation: string; mode: string }> = [];
+      let result: Record<string, unknown> = {};
+      try {
+        await api.query('SELECT core.begin_request($1,$2,$3,gen_random_uuid(),gen_random_uuid())', [
+          'platform',
+          null,
+          OPERATOR,
+        ]);
+        result = (await api.query('SELECT core.cmd_delete_tenant($1) AS r', [doomed])).rows[0].r;
+        // No table was altered: no table-level SHARE ROW EXCLUSIVE or stronger lock is held.
+        locks = (
+          await api.query(
+            `SELECT l.relation::regclass::text AS relation, l.mode FROM pg_catalog.pg_locks l
+              WHERE l.pid = pg_backend_pid() AND l.locktype = 'relation'
+                AND l.mode IN ('ShareRowExclusiveLock', 'ExclusiveLock', 'AccessExclusiveLock')`,
+          )
+        ).rows;
+        // The allowance ends with the command.
+        expect(
+          (await api.query('SELECT core.tenant_purge_allows($1) AS a', [doomed])).rows[0].a,
+        ).toBe(false);
+        await api.query('COMMIT');
+      } catch (error) {
+        await api.query('ROLLBACK');
+        throw error;
+      }
+      expect(locks).toEqual([]);
+      expect(result).toMatchObject({ tenantId: doomed, lifecycle: 'deleted', tombstonedEvents: 1 });
+
+      // The sealed event keeps its digest and batch link; the batch stays; the checkpoint is gone.
+      const after = await admin.query(
+        `SELECT payload, payload_sha256, merkle_batch_id, request_id FROM core.events
+          WHERE tenant_id=$1 AND seq=$2`,
+        [doomed, ev.rows[0].seq],
+      );
+      expect(after.rows).toEqual([
+        {
+          payload: {},
+          payload_sha256: ev.rows[0].payload_sha256,
+          merkle_batch_id: batchId,
+          request_id: null,
+        },
+      ]);
+      const left = await admin.query(
+        `SELECT (SELECT count(*)::int FROM core.event_merkle_batches WHERE batch_id=$3) AS batches,
+                (SELECT count(*)::int FROM core.checkpoints WHERE tenant_id=$1) AS doomed_cp,
+                (SELECT count(*)::int FROM core.checkpoints WHERE tenant_id=$2) AS kept_cp`,
+        [doomed, kept, batchId],
+      );
+      expect(left.rows[0]).toEqual({ batches: 1, doomed_cp: 0, kept_cp: 1 });
+
+      // Guards stay in force for every other tenant, and a caller cannot claim the allowance.
+      await expect(
+        admin.query('DELETE FROM core.checkpoints WHERE tenant_id=$1', [kept]),
+      ).rejects.toThrow(/immutable_record/);
+      await api.query('BEGIN');
+      try {
+        await api.query("SELECT set_config('agentdb.tenant_purge', $1, true)", [kept]);
+        expect(
+          (await api.query('SELECT core.tenant_purge_allows($1) AS a', [kept])).rows[0].a,
+        ).toBe(false);
+      } finally {
+        await api.query('ROLLBACK');
+      }
+    } finally {
+      await api.end();
+      await admin.end();
+    }
+  });
 });

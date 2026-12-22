@@ -51,8 +51,18 @@ CREATE POLICY events_isolation ON core.events
   USING (core.tenant_visible(tenant_id)) WITH CHECK (core.tenant_visible(tenant_id));
 -- Events are append-only; only sealing merkle_batch_id from NULL to a batch is permitted.
 CREATE FUNCTION core.guard_events_append_only() RETURNS trigger
-LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
+  -- Tenant offboarding (core.cmd_delete_tenant) tombstones the tenant's events: only payload,
+  -- config_fingerprint, source_identity and request_id are cleared; payload_sha256, the Merkle
+  -- batch link and every other column stay.
+  IF TG_OP = 'UPDATE' AND current_user = 'agentdb_owner' AND core.tenant_purge_allows(OLD.tenant_id)
+     AND NEW.payload = '{}'::jsonb AND NEW.config_fingerprint = '{}'::jsonb
+     AND NEW.source_identity IS NULL AND NEW.request_id IS NULL
+     AND to_jsonb(NEW) - ARRAY['payload', 'config_fingerprint', 'source_identity', 'request_id']
+         = to_jsonb(OLD) - ARRAY['payload', 'config_fingerprint', 'source_identity', 'request_id'] THEN
+    RETURN NEW;
+  END IF;
   IF TG_OP = 'DELETE' THEN RAISE EXCEPTION 'core.events is append-only' USING ERRCODE = '55000'; END IF;
   IF OLD.merkle_batch_id IS NOT NULL OR NEW.merkle_batch_id IS NULL OR NEW.seq <> OLD.seq
      OR NEW.tenant_id <> OLD.tenant_id OR NEW.event_id <> OLD.event_id OR NEW.event_type <> OLD.event_type

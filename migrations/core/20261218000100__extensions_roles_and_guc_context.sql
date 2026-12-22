@@ -42,8 +42,13 @@ END $$;
 CREATE TRIGGER schema_migrations_immutable BEFORE UPDATE OR DELETE ON core.schema_migrations
   FOR EACH ROW EXECUTE FUNCTION core.reject_schema_migration_mutation();
 CREATE FUNCTION core.reject_immutable_mutation() RETURNS trigger
-LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
 BEGIN
+  -- Tenant offboarding (core.cmd_delete_tenant) deletes the rows of the tenant being deleted.
+  IF TG_OP = 'DELETE' AND current_user = 'agentdb_owner'
+     AND core.tenant_purge_allows(NULLIF(to_jsonb(OLD) ->> 'tenant_id', '')::uuid) THEN
+    RETURN OLD;
+  END IF;
   RAISE EXCEPTION 'immutable_record' USING ERRCODE = '55000',
           DETAIL = format('%I.%I rows are immutable', TG_TABLE_SCHEMA, TG_TABLE_NAME);
 END $$;
