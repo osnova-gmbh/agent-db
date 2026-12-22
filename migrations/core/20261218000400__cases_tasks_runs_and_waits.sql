@@ -1,3 +1,4 @@
+-- Cases, tasks, runs, the single core.queue, attempts, executions, waits and their commands.
 SET LOCAL check_function_bodies = off;
 CREATE TABLE core.cases (
   tenant_id uuid NOT NULL REFERENCES core.tenants (tenant_id),
@@ -299,8 +300,7 @@ CREATE TRIGGER checkpoints_immutable
 REVOKE ALL ON TABLE
   core.cases, core.case_intakes, core.tasks, core.task_assignments, core.task_dependencies,
   core.runs, core.queue, core.queue_stats, core.work_attempts, core.executions, core.waits,
-  core.attention_items, core.checkpoints
-  FROM PUBLIC;
+  core.attention_items, core.checkpoints FROM PUBLIC;
 GRANT SELECT, INSERT, UPDATE ON TABLE
   core.cases, core.case_intakes, core.tasks, core.runs, core.queue, core.work_attempts,
   core.executions, core.waits, core.attention_items
