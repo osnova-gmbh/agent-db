@@ -54,6 +54,7 @@ const BASELINE_IDENTITIES = [
   '20261220000700__worker_delivery',
   '20261220000800__crash_redelivery',
   '20261222000100__capability_grant_administration',
+  '20261223000100__cutover_gate_tenant_purge_and_recovery_freeze',
   '20261223000300__case_task_wait_run_queue_commands',
 ];
 
@@ -143,11 +144,12 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       let deliveryLoc = 0;
       let capabilityLoc = 0;
       let restoredCommandLoc = 0;
+      let caseCommandLoc = 0;
       for (const migration of discovered) {
         const sql = await readFile(migration.path, 'utf8');
         const lines = sql.split(/\r?\n/).length;
         if (migration.identity === '20261223000300__case_task_wait_run_queue_commands') {
-          restoredCommandLoc += lines;
+          caseCommandLoc += lines;
         } else if (migration.identity === '20261220000500__approved_module_dispatch') {
           approvedModuleLoc += lines;
         } else if (migration.identity === '20261220000600__parented_model_spend') {
@@ -160,6 +162,10 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
           deliveryLoc += lines;
         } else if (migration.identity === '20261222000100__capability_grant_administration') {
           capabilityLoc += lines;
+        } else if (
+          migration.identity === '20261223000100__cutover_gate_tenant_purge_and_recovery_freeze'
+        ) {
+          restoredCommandLoc += lines;
         } else {
           predecessorLoc += lines;
         }
@@ -173,8 +179,10 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       expect(predecessorLoc + approvedModuleLoc + spendLoc + deliveryLoc).toBeLessThanOrEqual(8000);
       // The restored capability administration is bounded on its own.
       expect(capabilityLoc).toBeLessThan(350);
+      // Commands restored from the numbered schema (start gate, tenant purge, recovery freeze).
+      expect(restoredCommandLoc).toBeLessThan(1_400);
       // The case, task, wait, run access and queue command restoration has its own bound.
-      expect(restoredCommandLoc).toBeLessThan(1_200);
+      expect(caseCommandLoc).toBeLessThan(1_200);
 
       // Apply migrations 1..7 first, then upgrade through 8..9.
       const partialFiles: Record<string, string> = {};

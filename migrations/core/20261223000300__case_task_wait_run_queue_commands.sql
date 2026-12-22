@@ -102,6 +102,21 @@ CREATE POLICY case_start_templates_isolation ON core.case_start_templates
   USING (core.tenant_visible(tenant_id)) WITH CHECK (core.tenant_visible(tenant_id));
 REVOKE ALL ON core.case_participants, core.task_assignments, core.task_dependencies,
   core.run_access_grants, core.case_start_templates FROM PUBLIC, agentdb_api, agentdb_coordinator;
+-- The tenant purge (20261223000100) reads and deletes every tenant table through its own
+-- owner policies and refuses to run while a tenant table lacks them.
+DO $$
+DECLARE r regclass;
+BEGIN
+  FOREACH r IN ARRAY ARRAY['core.case_participants','core.task_assignments','core.task_dependencies',
+      'core.run_access_grants','core.case_start_templates']::regclass[] LOOP
+    EXECUTE format('CREATE POLICY %I ON %s AS PERMISSIVE FOR SELECT TO agentdb_owner '
+      'USING (tenant_id = (SELECT core.tenant_purge_target()))',
+      core.tenant_purge_policy_name(split_part(r::text,'.',2),'read'), r);
+    EXECUTE format('CREATE POLICY %I ON %s AS PERMISSIVE FOR DELETE TO agentdb_owner '
+      'USING (tenant_id = (SELECT core.tenant_purge_target()))',
+      core.tenant_purge_policy_name(split_part(r::text,'.',2),'delete'), r);
+  END LOOP;
+END $$;
 
 -- API <-> baseline lifecycle vocabulary.
 CREATE FUNCTION core.task_api_lifecycle(s text) RETURNS text LANGUAGE sql IMMUTABLE

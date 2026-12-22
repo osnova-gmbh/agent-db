@@ -90,7 +90,7 @@ missing core.cmd_prepare_action
 missing core.cmd_prepare_governed_action
 defined core.cmd_provider_callback
 missing core.cmd_publish_policy
-missing core.cmd_purge_tenant
+defined core.cmd_purge_tenant
 defined core.cmd_put_agent_settings
 missing core.cmd_put_agent_specialization
 missing core.cmd_put_discovery_checkpoint
@@ -105,7 +105,7 @@ missing core.cmd_record_case_resolution_candidate
 missing core.cmd_record_compiled_context
 defined core.cmd_record_evidence
 missing core.cmd_record_projection_rebuild_failure
-missing core.cmd_recovery_unfreeze
+defined core.cmd_recovery_unfreeze
 missing core.cmd_redrive_dead_work
 missing core.cmd_reject_case_intake
 missing core.cmd_relate_objects
@@ -137,7 +137,7 @@ defined core.current_principal_id
 defined core.current_scope
 defined core.current_tenant_id
 defined core.emit_governance_signal
-missing core.enter_recovery_freeze
+defined core.enter_recovery_freeze
 defined core.evaluate_governance_hook
 missing core.get_action_governance_snapshot
 missing core.get_agent_settings
@@ -174,7 +174,6 @@ missing core.mailbox_replay_result
 missing core.mailbox_scan_cadence
 missing core.mailbox_schedule_next_scan
 missing core.message_admission_principal
-missing core.message_outbound
 missing core.message_pending_count
 missing core.message_task_version
 defined core.module_catalog
@@ -196,7 +195,7 @@ defined core.queue_bind_transaction_job
 missing core.queue_claim_action_delivery
 missing core.queue_claim_action_review
 defined core.queue_claim_delivery
-missing core.queue_cutover_readiness
+defined core.queue_cutover_readiness
 missing core.queue_decide_action_review
 defined core.queue_delivery_target
 defined core.queue_fail_attempt
@@ -216,7 +215,7 @@ missing core.queue_run_cancel_jobs
 missing core.queue_timer_transaction_targets
 defined core.queue_transaction_fair_priority
 missing core.queue_transaction_targets
-missing core.read_tenant_purge
+defined core.read_tenant_purge
 defined core.record_governance_decision
 missing core.record_message_admission
 missing core.record_message_cancellation
@@ -231,14 +230,14 @@ missing core.resolve_request_principal
 defined core.resolve_worker_credential
 defined core.scan_governance_ablation
 defined core.switch_request_principal
-missing core.tenant_purge_complete_phase
-missing core.tenant_purge_finish
-missing core.tenant_purge_inventory
-missing core.tenant_purge_job_batch
-missing core.tenant_purge_pending
-missing core.tenant_purge_receipt_fields
-missing core.tenant_purge_rows
-missing core.tenant_purge_status
+defined core.tenant_purge_complete_phase
+defined core.tenant_purge_finish
+defined core.tenant_purge_inventory
+defined core.tenant_purge_job_batch
+defined core.tenant_purge_pending
+defined core.tenant_purge_receipt_fields
+defined core.tenant_purge_rows
+defined core.tenant_purge_status
 defined core.tenant_visible
 defined core.verify_worker_attempt
 defined core.worker_queue_names
