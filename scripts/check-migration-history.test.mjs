@@ -81,6 +81,26 @@ describe('base comparison', () => {
     expect(run(dir, base), 0, 'pass', []);
   });
 
+  test('a hotfix released on a parallel line merges in unchanged against both bases', () => {
+    // main and staging share A; main releases B, staging releases C. Staging takes main's B
+    // byte-identically (older than its newest migration) and passes against either base.
+    const { dir, base: shared } = fixture({ [A]: 'select 1;\n' });
+    write(dir, B, 'select 2;\n');
+    const main = commit(dir, 'main hotfix');
+    git(dir, 'checkout', '-q', '-b', 'staging', shared);
+    write(dir, C, 'select 3;\n');
+    const staging = commit(dir, 'staging');
+    write(dir, B, 'select 2;\n');
+    commit(dir, 'take the main hotfix');
+    expect(run(dir, staging), 0, 'pass', []);
+    expect(run(dir, main), 0, 'pass', []);
+    // Taking it in any other form is an edit of main's released migration.
+    write(dir, B, 'select 22;\n');
+    commit(dir, 'edit the hotfix');
+    expect(run(dir, staging), 0, 'pass', []);
+    expect(run(dir, main), 1, 'fail', ['migration_changed']);
+  });
+
   test('editing an existing migration fails', () => {
     const { dir, base } = fixture({ [A]: 'select 1;\n', [B]: 'select 2;\n' });
     write(dir, A, 'select 999;\n');

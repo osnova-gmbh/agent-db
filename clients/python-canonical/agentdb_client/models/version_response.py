@@ -46,8 +46,8 @@ class VersionResponse(BaseModel):
     @field_validator('var_schema')
     def var_schema_validate_enum(cls, value):
         """Validates the enum"""
-        if value not in set(['20261223001500__shared_outbox_queue_commands']):
-            raise ValueError("must be one of enum values ('20261223001500__shared_outbox_queue_commands')")
+        if value not in set(['20261223002000__reconcile_runtime_role_authority_writes']):
+            raise ValueError("must be one of enum values ('20261223002000__reconcile_runtime_role_authority_writes')")
         return value
 
     @field_validator('api')

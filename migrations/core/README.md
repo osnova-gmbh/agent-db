@@ -60,3 +60,20 @@ A migration that changes an object listed in the module platform contract raises
 the contract version in the same migration; see
 [optional database modules](../../docs/db/optional-database-modules.md#module-platform-contract).
 Any other migration needs no module release.
+
+## Equivalent migrations on parallel release lines
+
+When a fix is released on one line (`main`) and a broader form of the same fix on
+another (`staging`), both files stay in the corpus unchanged. The pair is pinned by
+identity and checksum in `packages/db-core/src/migration/equivalent.ts`, together
+with a later reconciliation migration. An installation executes only one member:
+
+- fresh, or already on the preferred migration: the preferred one runs and the
+  released one is recorded in the ledger in the same transaction;
+- already on the released migration: the preferred one is recorded and the
+  reconciliation migration adds what it has beyond the released one.
+
+The runtime-role authority fix is the only such pair:
+`20261221000100` (main) and `20261223001100` (staging), reconciled by
+`20261223002000`. `tests/workspace/equivalent-migrations.postgres.test.ts` checks that
+all three paths end with the same core privileges, functions and triggers.

@@ -294,6 +294,7 @@ describe('bootstrap and queue install contracts', () => {
       '20261220000600__parented_model_spend',
       '20261220000700__worker_delivery',
       '20261220000800__crash_redelivery',
+      '20261221000100__runtime_role_authority_writes',
       '20261222000100__capability_grant_administration',
       '20261223000100__cutover_gate_tenant_purge_and_recovery_freeze',
       '20261223000300__case_task_wait_run_queue_commands',
@@ -308,6 +309,7 @@ describe('bootstrap and queue install contracts', () => {
       '20261223001200__action_approval_governance_gate',
       '20261223001300__human_decision_redrive_guard',
       '20261223001500__shared_outbox_queue_commands',
+      '20261223002000__reconcile_runtime_role_authority_writes',
     ]);
   });
 

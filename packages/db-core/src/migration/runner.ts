@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import pg from 'pg';
 import { discoverCoreMigrations, type DiscoveredMigration } from './discover.js';
+import { loadAppliedVersions, planEquivalentMigrations } from './equivalent.js';
 import { MigrationInputError } from './errors.js';
 import { acquireCoreMigrationLock, type LockSession } from './lock.js';
 
@@ -120,22 +121,33 @@ export function verifyAppliedSet(
 
 export const verifyAppliedPrefix = verifyAppliedSet;
 
+const RECORD_SQL = 'INSERT INTO core.schema_migrations (version, slug, sha256) VALUES ($1, $2, $3)';
+
+/**
+ * Applies the pending migrations in order, one transaction each. A pinned pair of
+ * equivalent migrations (equivalent.ts) executes once: the other member is recorded
+ * in the ledger without executing its SQL.
+ */
 export async function applyPending(
   client: pg.Client,
   pending: DiscoveredMigration[],
 ): Promise<DiscoveredMigration[]> {
+  const plan = planEquivalentMigrations(pending, await loadAppliedVersions(client));
   const applied: DiscoveredMigration[] = [];
   for (const migration of pending) {
-    const sql = readFileSync(migration.path, 'utf8');
+    const step = plan.get(migration.identity);
+    if (step?.kind === 'defer') continue;
+    const recorded = step?.kind === 'execute' ? step.alsoRecord : [];
     await client.query('BEGIN');
     try {
-      await client.query(sql);
-      await client.query(
-        'INSERT INTO core.schema_migrations (version, slug, sha256) VALUES ($1, $2, $3)',
-        [migration.version, migration.slug, migration.sha256],
-      );
+      if (step?.kind !== 'record') {
+        await client.query(readFileSync(migration.path, 'utf8'));
+      }
+      for (const row of [migration, ...recorded]) {
+        await client.query(RECORD_SQL, [row.version, row.slug, row.sha256]);
+      }
       await client.query('COMMIT');
-      applied.push(migration);
+      applied.push(migration, ...recorded);
     } catch (err) {
       await client.query('ROLLBACK');
       if (err instanceof MigrationInputError) {
@@ -150,7 +162,8 @@ export async function applyPending(
       );
     }
   }
-  return applied;
+  // A deferred equivalent is recorded with a later migration; report in version order.
+  return applied.sort((a, b) => a.version.localeCompare(b.version));
 }
 
 export async function runCoreMigrations(

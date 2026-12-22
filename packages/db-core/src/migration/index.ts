@@ -14,6 +14,12 @@ export {
   type MigrationErrorSafe,
 } from './errors.js';
 export {
+  EQUIVALENT_MIGRATIONS,
+  planEquivalentMigrations,
+  type EquivalentMigrations,
+  type EquivalentStep,
+} from './equivalent.js';
+export {
   CORE_MIGRATION_LOCK_KEYS,
   acquireCoreMigrationLock,
   waitForAdvisoryLock,

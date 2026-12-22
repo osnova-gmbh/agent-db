@@ -253,7 +253,9 @@ function readSnapshot(label) {
   return JSON.parse(readFileSync(join(stateDir, `snapshot-${label}.json`), 'utf8'));
 }
 
-// kind: 'same' — data identical; 'superset' — ledger may only grow (upgrade).
+// kind: 'same' — data identical; 'superset' — ledger may only grow (upgrade). The runner
+// verifies the ledger as a set: an upgrade may add versions older than the newest applied
+// one (a parallel release line), so every earlier row must survive unchanged, not as a prefix.
 function compareSnapshots(a, b, { ledger }) {
   const problems = [];
   for (const table of TABLES) {
@@ -275,8 +277,8 @@ function compareSnapshots(a, b, { ledger }) {
   if (ledger === 'same') {
     if (JSON.stringify(a.ledger) !== JSON.stringify(b.ledger))
       problems.push('migration ledger differs');
-  } else if (!a.ledger.every((entry, i) => b.ledger[i] === entry)) {
-    problems.push('migration ledger prefix changed');
+  } else if (!a.ledger.every((entry) => b.ledger.includes(entry))) {
+    problems.push('migration ledger lost or changed an applied migration');
   }
   if (a.artifactBytes && JSON.stringify(a.artifactBytes) !== JSON.stringify(b.artifactBytes)) {
     problems.push(

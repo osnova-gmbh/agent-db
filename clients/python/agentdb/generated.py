@@ -541,7 +541,7 @@ class ClaimModelSpend:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['20261223001500__shared_outbox_queue_commands']
+    schemaSurface: Literal['20261223002000__reconcile_runtime_role_authority_writes']
     queueSurface: Literal['12.27.0/37']
     sdkSurface: Literal['1/0.1.12']
     claimPayloadVersion: Literal[2]
@@ -2415,7 +2415,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['20261223001500__shared_outbox_queue_commands']
+    schema: Literal['20261223002000__reconcile_runtime_role_authority_writes']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str
