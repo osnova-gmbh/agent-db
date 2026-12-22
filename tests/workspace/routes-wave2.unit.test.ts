@@ -200,6 +200,77 @@ describe('dispatchWave2Http', () => {
     expect(cached.calls[0]!.input).toMatchObject({ ifNoneMatch: '"abc"' });
   });
 
+  it('routes the four-eyes approve and reject commands for exactly one change, tenant scope only', async () => {
+    const h = harness();
+    const versionId = '66666666-6666-4666-8666-666666666666';
+    await call(h, 'POST', '/v1/business-rules/approve', { versionId });
+    await call(h, 'POST', '/v1/business-rules/reject', { bindingId: versionId });
+    expect(h.calls).toMatchObject([
+      { kind: 'command', name: 'businessRules.approve', input: { versionId } },
+      { kind: 'command', name: 'businessRules.reject', input: { bindingId: versionId } },
+    ]);
+    for (const body of [{}, { versionId, bindingId: versionId }, { versionId: 'x' }, { other: 1 }])
+      expect(() => call(h, 'POST', '/v1/business-rules/approve', body)).toThrow(
+        'validation_failed',
+      );
+    const platform = { ...identity, scope: 'platform' } as unknown as RequestIdentity;
+    expect(() =>
+      call(h, 'POST', '/v1/business-rules/approve', { versionId }, { id: platform }),
+    ).toThrow('tenant scope required');
+    expect(h.calls).toHaveLength(2);
+  });
+
+  it('serves an attempt its effective rules with the verified attempt credential only', async () => {
+    const attemptId = '77777777-7777-4777-8777-777777777777';
+    const path = `/v1/worker/attempts/${attemptId}/business-rules`;
+    const worker = {
+      scope: 'worker',
+      tenantId: TENANT,
+      principalId: PRINCIPAL,
+      attemptId,
+      attemptToken: 'token-1',
+      requestId: identity.requestId,
+      correlationId: identity.correlationId,
+    } as RequestIdentity;
+    const h = harness({
+      notModified: false,
+      etag: '"e"',
+      attemptId,
+      runId: INSTALLATION,
+      rules: [],
+      ruleSets: [],
+    });
+    const ok = await call(h, 'GET', path, undefined, {
+      id: worker,
+      raw: { setKey: 'refund.limit' },
+    });
+    expect(ok).toMatchObject({ status: 200, body: { attemptId, runId: INSTALLATION, rules: [] } });
+    expect(h.calls[0]).toMatchObject({
+      kind: 'query',
+      name: 'businessRules.attempt',
+      input: {
+        setKey: 'refund.limit',
+        attempt: { attemptId, attemptToken: 'token-1', workerPrincipalId: PRINCIPAL },
+      },
+    });
+    // A client, a worker without its attempt token, or another attempt's path is refused.
+    for (const id of [
+      identity,
+      { ...worker, attemptToken: undefined } as unknown as RequestIdentity,
+      { ...worker, attemptId: INSTALLATION },
+    ])
+      expect(() => call(h, 'GET', path, undefined, { id })).toThrow(
+        expect.objectContaining({ code: 'authentication_required' }),
+      );
+    expect(() =>
+      call(h, 'GET', path, undefined, { id: worker, raw: { tenantId: TENANT } }),
+    ).toThrow('validation_failed');
+    const cached = harness({ notModified: true, etag: '"e"' });
+    expect(await call(cached, 'GET', path, undefined, { id: worker, inm: '"e"' })).toMatchObject({
+      status: 304,
+    });
+  });
+
   it('does not claim unrelated routes', () => {
     const h = harness();
     expect(call(h, 'GET', '/v1/signals', undefined)).toBeUndefined();
