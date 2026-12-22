@@ -15793,6 +15793,7 @@ class ClientApi:
         self,
         idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
         ingest_signal_request: IngestSignalRequest,
+        x_agent_db_attempt_token: Optional[Annotated[str, Field(min_length=64, strict=True, max_length=64)]] = None,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -15813,6 +15814,8 @@ class ClientApi:
         :type idempotency_key: str
         :param ingest_signal_request: (required)
         :type ingest_signal_request: IngestSignalRequest
+        :param x_agent_db_attempt_token:
+        :type x_agent_db_attempt_token: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -15838,6 +15841,7 @@ class ClientApi:
         _param = self._ingest_signal_serialize(
             idempotency_key=idempotency_key,
             ingest_signal_request=ingest_signal_request,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -15869,6 +15873,7 @@ class ClientApi:
         self,
         idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
         ingest_signal_request: IngestSignalRequest,
+        x_agent_db_attempt_token: Optional[Annotated[str, Field(min_length=64, strict=True, max_length=64)]] = None,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -15889,6 +15894,8 @@ class ClientApi:
         :type idempotency_key: str
         :param ingest_signal_request: (required)
         :type ingest_signal_request: IngestSignalRequest
+        :param x_agent_db_attempt_token:
+        :type x_agent_db_attempt_token: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -15914,6 +15921,7 @@ class ClientApi:
         _param = self._ingest_signal_serialize(
             idempotency_key=idempotency_key,
             ingest_signal_request=ingest_signal_request,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -15945,6 +15953,7 @@ class ClientApi:
         self,
         idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
         ingest_signal_request: IngestSignalRequest,
+        x_agent_db_attempt_token: Optional[Annotated[str, Field(min_length=64, strict=True, max_length=64)]] = None,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -15965,6 +15974,8 @@ class ClientApi:
         :type idempotency_key: str
         :param ingest_signal_request: (required)
         :type ingest_signal_request: IngestSignalRequest
+        :param x_agent_db_attempt_token:
+        :type x_agent_db_attempt_token: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -15990,6 +16001,7 @@ class ClientApi:
         _param = self._ingest_signal_serialize(
             idempotency_key=idempotency_key,
             ingest_signal_request=ingest_signal_request,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -16016,6 +16028,7 @@ class ClientApi:
         self,
         idempotency_key,
         ingest_signal_request,
+        x_agent_db_attempt_token,
         _request_auth,
         _content_type,
         _headers,
@@ -16041,6 +16054,8 @@ class ClientApi:
         # process the header parameters
         if idempotency_key is not None:
             _header_params['Idempotency-Key'] = idempotency_key
+        if x_agent_db_attempt_token is not None:
+            _header_params['X-AgentDb-Attempt-Token'] = x_agent_db_attempt_token
         # process the form parameters
         # process the body parameter
         if ingest_signal_request is not None:
@@ -16071,6 +16086,7 @@ class ClientApi:
 
         # authentication setting
         _auth_settings: List[str] = [
+            'attemptAuth',
             'oidcBearer'
         ]
 

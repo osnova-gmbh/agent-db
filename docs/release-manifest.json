@@ -31,7 +31,7 @@
     "schema": "20261223000100__review_medium_fixes",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "9d745a0102de85446e41a7273f055820ff23c35a26dfe4c0bf0281e5438dfbeb",
+    "openapi": "e2db8fd2a5415e896e61ba97137c712098c378e7e2a3d09d22af061e2dc38144",
     "sdk": "1/0.1.12"
   },
   "api": {
@@ -90,7 +90,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "95f925b58087be7c0690dab4b97b0880c2257c414dd94696b69ff2588297bef0",
-    "python": "5fa43405fcbc5016d0f6d0a5bdbd8244559083c9c217b820253264be1f4782d3"
+    "typescript": "4e04ac65d0a8842b3ec275d9ff0dc4bb7c2d9b7598621a75646d28b431c81ba4",
+    "python": "15fa03dc7748d350f4ae7d3436c48d013efa064c13b2a07547382a48fdace6e8"
   }
 }

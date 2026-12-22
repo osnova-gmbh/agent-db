@@ -105,7 +105,7 @@ export const HTTP_OPERATIONS: readonly HttpOperation[] = [
   {"method":"GET","path":"/v1/messages","operationId":"listMessages","response":"MessagePage","status":200,"auth":"client"},
   {"method":"GET","path":"/v1/messages/{taskId}","operationId":"getMessage","response":"MessageTask","status":200,"auth":"client"},
   {"method":"POST","path":"/v1/messages/{taskId}/cancel","operationId":"cancelMessage","request":"CancelMessageRequest","response":"MessageTask","status":200,"auth":"client"},
-  {"method":"POST","path":"/v1/signals","operationId":"ingestSignal","response":"IngestSignalResponse","status":201,"auth":"client","request":"IngestSignalRequest"},
+  {"method":"POST","path":"/v1/signals","operationId":"ingestSignal","response":"IngestSignalResponse","status":201,"auth":"clientOrAttempt","request":"IngestSignalRequest"},
   {"method":"GET","path":"/v1/signals","operationId":"listSignals","response":"ProjectedSignalPage","status":200,"auth":"client"},
   {"method":"POST","path":"/v1/evolution/learnings","operationId":"createLearning","response":"LearningResource","status":201,"auth":"client","request":"CreateLearningRequest"},
   {"method":"GET","path":"/v1/evolution/learnings","operationId":"listLearnings","response":"LearningPage","status":200,"auth":"client"},

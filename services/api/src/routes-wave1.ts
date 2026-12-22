@@ -34,6 +34,30 @@ function tenantOf(identity: RequestIdentity): string {
   return identity.tenantId;
 }
 
+/**
+ * `POST /v1/signals` admits a tenant client or a worker inside a verified attempt (auth class
+ * `clientOrAttempt`). The attempt caller's tenant is the attempt's; its credential travels to the
+ * command, which verifies the attempt again in the transaction and binds the signal to its run.
+ */
+function signalCaller(identity: RequestIdentity): Record<string, unknown> {
+  if (
+    identity.scope === 'worker' &&
+    identity.tenantId &&
+    identity.attemptId &&
+    identity.attemptToken
+  ) {
+    return {
+      tenantId: identity.tenantId,
+      attempt: {
+        attemptId: identity.attemptId,
+        attemptToken: identity.attemptToken,
+        workerPrincipalId: identity.principalId,
+      },
+    };
+  }
+  return { tenantId: tenantOf(identity) };
+}
+
 /** Wave 1 routes: signals, evolution ledger, per-item processing hold/release. */
 export function dispatchWave1Http(
   method: string,
@@ -50,7 +74,7 @@ export function dispatchWave1Http(
         'signals.ingest',
         {
           ...parseIngestSignalRequest(body),
-          tenantId: tenantOf(identity),
+          ...signalCaller(identity),
           actorPrincipalId: identity.principalId,
         },
         201,

@@ -259,7 +259,7 @@ export interface GovernanceAttemptCredential {
   readonly workerPrincipalId: string;
 }
 
-interface GovernanceAttemptContext extends Record<string, unknown> {
+export interface GovernanceAttemptContext extends Record<string, unknown> {
   readonly attemptId: string;
   readonly runId: string;
   readonly caseId: string | null;
@@ -297,7 +297,7 @@ const SUBJECT_OF_RUN_SQL = `SELECT ($1::uuid = $2::uuid OR EXISTS (
      WHERE e.tenant_id = core.current_tenant_id() AND e.execution_id = $1::uuid
        AND e.run_id = $2::uuid AND ($3::uuid IS NULL OR e.attempt_id = $3::uuid))) AS "owned"`;
 
-function attemptCredential(value: unknown): GovernanceAttemptCredential {
+export function attemptCredential(value: unknown): GovernanceAttemptCredential {
   const record = value as Partial<GovernanceAttemptCredential> | undefined;
   if (
     typeof record?.attemptId !== 'string' ||
@@ -309,7 +309,7 @@ function attemptCredential(value: unknown): GovernanceAttemptCredential {
   return record as GovernanceAttemptCredential;
 }
 
-async function attemptContext(
+export async function attemptContext(
   client: SqlClient,
   credential: GovernanceAttemptCredential,
 ): Promise<GovernanceAttemptContext> {
@@ -324,7 +324,7 @@ async function attemptContext(
   return row;
 }
 
-async function subjectOfRun(
+export async function subjectOfRun(
   client: SqlClient,
   context: GovernanceAttemptContext,
   subjectId: string,
