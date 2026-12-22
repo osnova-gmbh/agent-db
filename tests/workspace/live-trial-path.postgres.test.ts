@@ -4,6 +4,7 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { describe, expect, it } from 'vitest';
+import { RELEASE_MANIFEST } from '../../packages/platform-runtime/src/release-manifest.ts';
 import type { ApiTransactionalQueuePort } from '../../packages/application/src/index.ts';
 import { parseClaimResource } from '../../packages/contracts/src/claim-resource-parse.ts';
 import {
@@ -493,7 +494,7 @@ describe('PG17 live trial path (T1444)', () => {
         expect(claim.context.snapshot.delivery).toEqual({
           inlineUtf8: '{"contextVersion":1,"items":[]}',
         });
-        expect(claim.release.schemaSurface).toBe('20261223001500__shared_outbox_queue_commands');
+        expect(claim.release.schemaSurface).toBe(RELEASE_MANIFEST.components.schema);
         expect(claim.modelSpend).toMatchObject({
           settingsVersionId: null,
           priceVersion: null,
