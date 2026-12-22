@@ -904,6 +904,189 @@ BEGIN
   PERFORM core.finish_idempotency(t, actor, 'tasks.resume', k, 200, result, 'work', p_item);
   RETURN result;
 END $$;
+-- Admit a query: a run for the named (or only) active installation with an active
+-- deployment, and its root 'work' row on the queue carrying the input and context
+-- commitments. With a case, the caller must own it and the task must be ready.
+-- p_model_spend keeps the caller's signature; model spend is not admitted here (000700).
+CREATE FUNCTION core.cmd_accept_query(
+  p_run_id uuid,
+  p_item_id uuid,
+  p_input_artifact_id uuid,
+  p_context_manifest_id uuid,
+  p_input_sha256 text,
+  p_input_text text,
+  p_installation_id uuid,
+  p_idempotency_key text,
+  p_request_hash bytea,
+  p_case_id uuid,
+  p_task_id uuid,
+  p_input_attachments jsonb,
+  p_model_spend jsonb DEFAULT NULL
+)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+DECLARE
+  t uuid := core.current_tenant_id();
+  actor uuid := core.current_principal_id();
+  replay jsonb;
+  result jsonb;
+  inst core.agent_installations;
+  installations integer;
+  input_bytes bytea;
+  input_sha bytea;
+  input_media text;
+  input_commitment jsonb;
+  uploaded core.artifacts;
+  snapshot_id uuid := gen_random_uuid();
+  snapshot_artifact uuid := gen_random_uuid();
+  snapshot_text text := '{"contextVersion":1,"items":[]}';
+  snapshot_bytes bytea := convert_to('{"contextVersion":1,"items":[]}', 'UTF8');
+  context jsonb;
+BEGIN
+  PERFORM core.require_scope('tenant');
+  PERFORM core.require_active_tenant(t);
+  PERFORM core.lock_request_key(t, actor, 'queries.accept', p_idempotency_key);
+  replay := core.claim_idempotency(t, actor, 'queries.accept', p_idempotency_key, p_request_hash);
+  IF replay IS NOT NULL THEN RETURN replay; END IF;
+  IF (p_case_id IS NULL) <> (p_task_id IS NULL) THEN
+    PERFORM core.fail_closed('validation_failed', 'case and task must be supplied together');
+  END IF;
+  IF p_case_id IS NOT NULL THEN
+    PERFORM core.require_case_writer(t, actor, p_case_id);
+    PERFORM 1 FROM core.tasks WHERE tenant_id = t AND case_id = p_case_id AND task_id = p_task_id
+      AND lifecycle = 'ready' FOR NO KEY UPDATE;
+    IF NOT FOUND THEN PERFORM core.fail_closed('not_found', 'ready case task'); END IF;
+  END IF;
+  IF p_input_attachments IS NOT NULL AND jsonb_typeof(p_input_attachments) = 'array'
+     AND jsonb_array_length(p_input_attachments) > 0 THEN
+    PERFORM core.fail_closed('validation_failed', 'inputAttachments are not supported yet');
+  END IF;
+
+  -- Route: the named active installation, or the tenant's only active one.
+  IF p_installation_id IS NULL THEN
+    SELECT count(*) INTO installations FROM core.agent_installations
+     WHERE tenant_id = t AND lifecycle = 'active';
+    IF installations <> 1 THEN PERFORM core.fail_closed('validation_failed', 'installationId required'); END IF;
+    SELECT * INTO inst FROM core.agent_installations WHERE tenant_id = t AND lifecycle = 'active';
+  ELSE
+    SELECT * INTO inst FROM core.agent_installations
+     WHERE tenant_id = t AND installation_id = p_installation_id AND lifecycle = 'active';
+  END IF;
+  IF inst.installation_id IS NULL THEN PERFORM core.fail_closed('not_found', 'active installation'); END IF;
+  IF NOT EXISTS (SELECT FROM core.agent_deployments WHERE tenant_id = t
+      AND installation_id = inst.installation_id AND lifecycle = 'active') THEN
+    PERFORM core.fail_closed('not_found', 'active deployment');
+  END IF;
+
+  INSERT INTO core.runs (tenant_id, run_id, case_id, task_id, installation_id, definition_id, version_id,
+                         request_id, config_fingerprint, lifecycle)
+  VALUES (t, p_run_id, p_case_id, p_task_id, inst.installation_id, inst.definition_id, inst.version_id,
+          left(p_idempotency_key, 128), inst.config_fingerprint, 'queued');
+  INSERT INTO core.queue (tenant_id, item_id, definition_id, installation_id, kind, case_id, task_id,
+                          run_id, root_item_id)
+  VALUES (t, p_item_id, inst.definition_id, inst.installation_id, 'work', p_case_id, p_task_id,
+          p_run_id, p_item_id);
+
+  -- Input commitment.
+  IF p_input_text IS NOT NULL THEN
+    input_bytes := convert_to(p_input_text, 'UTF8');
+    IF octet_length(input_bytes) > 65536 THEN
+      PERFORM core.fail_closed('validation_failed', 'input exceeds 65536 UTF-8 bytes');
+    END IF;
+    input_sha := sha256(input_bytes);
+    IF p_input_sha256 IS NOT NULL AND lower(p_input_sha256) <> encode(input_sha, 'hex') THEN
+      PERFORM core.fail_closed('validation_failed', 'input sha256 does not match text');
+    END IF;
+    BEGIN
+      input_media := CASE WHEN jsonb_typeof(p_input_text::jsonb) = 'object'
+                          THEN 'application/json' ELSE 'text/plain' END;
+    EXCEPTION WHEN invalid_text_representation THEN
+      input_media := 'text/plain';
+    END;
+    INSERT INTO core.artifacts (tenant_id, artifact_id, run_id, work_item_id, content_sha256,
+                                byte_size, media_type, storage_backend, storage_handle,
+                                classification, status, metadata, created_by_principal_id,
+                                finalized_at)
+    VALUES (t, p_input_artifact_id, p_run_id, p_item_id, input_sha,
+            octet_length(input_bytes), input_media, 'inline', 'inline:' || p_input_artifact_id,
+            'internal', 'finalized',
+            jsonb_build_object('purpose', 'query_input', 'inlineUtf8', p_input_text),
+            actor, clock_timestamp());
+    input_commitment := jsonb_build_object(
+      'artifactId', p_input_artifact_id, 'sha256', encode(input_sha, 'hex'),
+      'byteLength', octet_length(input_bytes), 'mediaType', input_media,
+      'classification', 'internal', 'classificationRegistryVersion', 1,
+      'delivery', jsonb_build_object('inlineUtf8', p_input_text));
+  ELSE
+    PERFORM core.require_sha256(p_input_sha256);
+    SELECT * INTO uploaded FROM core.artifacts
+     WHERE tenant_id = t AND content_sha256 = decode(lower(p_input_sha256), 'hex')
+       AND status = 'finalized' AND run_id IS NULL AND work_item_id IS NULL
+     ORDER BY finalized_at DESC LIMIT 1
+     FOR UPDATE;
+    IF uploaded.artifact_id IS NULL THEN PERFORM core.fail_closed('not_found', 'finalized input artifact'); END IF;
+    UPDATE core.artifacts SET run_id = p_run_id, work_item_id = p_item_id
+     WHERE tenant_id = t AND artifact_id = uploaded.artifact_id;
+    input_commitment := jsonb_build_object(
+      'artifactId', uploaded.artifact_id, 'sha256', encode(uploaded.content_sha256, 'hex'),
+      'byteLength', uploaded.byte_size, 'mediaType', uploaded.media_type,
+      'classification', uploaded.classification, 'classificationRegistryVersion', 1,
+      'delivery', jsonb_build_object('fetch', jsonb_build_object(
+        'artifactId', uploaded.artifact_id, 'sha256', encode(uploaded.content_sha256, 'hex'),
+        'byteLength', uploaded.byte_size, 'mediaType', uploaded.media_type,
+        'classification', uploaded.classification, 'classificationRegistryVersion', 1,
+        'operationId', 'getClaimArtifactContent', 'authorization', 'attempt',
+        'pathTemplate', '/v1/worker/attempts/{attemptId}/artifacts/{artifactId}/content')));
+  END IF;
+
+  -- Compiled context: no items yet, delivered as the canonical empty snapshot.
+  INSERT INTO core.artifacts (tenant_id, artifact_id, run_id, work_item_id, content_sha256,
+                              byte_size, media_type, storage_backend, storage_handle,
+                              classification, status, metadata, created_by_principal_id,
+                              finalized_at)
+  VALUES (t, snapshot_artifact, p_run_id, p_item_id, sha256(snapshot_bytes),
+          octet_length(snapshot_bytes), 'application/json', 'inline',
+          'inline:' || snapshot_artifact, 'internal', 'finalized',
+          jsonb_build_object('purpose', 'context_snapshot', 'inlineUtf8', snapshot_text,
+                             'manifestId', p_context_manifest_id, 'snapshotId', snapshot_id),
+          actor, clock_timestamp());
+  context := jsonb_build_object(
+    'manifest', jsonb_build_object(
+      'manifestId', p_context_manifest_id, 'maxClassification', 'internal',
+      'classificationRegistryVersion', 1, 'itemCount', 0, 'byteLength', 0,
+      'items', '[]'::jsonb),
+    'snapshot', jsonb_build_object(
+      'artifactId', snapshot_artifact, 'sha256', encode(sha256(snapshot_bytes), 'hex'),
+      'byteLength', octet_length(snapshot_bytes), 'mediaType', 'application/json',
+      'classification', 'internal', 'classificationRegistryVersion', 1,
+      'snapshotId', snapshot_id, 'manifestId', p_context_manifest_id,
+      'provenance', jsonb_build_object(
+        'compilerVersion', 1,
+        'configurationDigest', encode(sha256(convert_to(inst.config_fingerprint::text, 'UTF8')), 'hex'),
+        'redactionPolicyVersion', 1),
+      'delivery', jsonb_build_object('inlineUtf8', snapshot_text),
+      'itemVersions', '[]'::jsonb));
+
+  UPDATE core.runs SET input = jsonb_build_object(
+      'artifactId', input_commitment->'artifactId', 'sha256', input_commitment->'sha256',
+      'byteLength', input_commitment->'byteLength', 'mediaType', input_commitment->'mediaType')
+   WHERE tenant_id = t AND run_id = p_run_id;
+  UPDATE core.queue SET payload = jsonb_build_object('input', input_commitment, 'context', context)
+   WHERE tenant_id = t AND item_id = p_item_id;
+  PERFORM core.record_work_event(t, 'run.accepted', jsonb_build_object(
+    'runId', p_run_id, 'itemId', p_item_id, 'installationId', inst.installation_id),
+    p_case_id, p_task_id, p_run_id, p_item_id);
+
+  result := jsonb_build_object(
+    'runId', p_run_id, 'status', 'queued', 'version', 1,
+    'parentShape', CASE WHEN p_task_id IS NULL THEN 'run' ELSE 'run_plus_task' END,
+    'itemId', p_item_id, 'rootItemId', p_item_id,
+    'links', jsonb_build_object(
+      'self', '/v1/runs/' || p_run_id,
+      'events', '/v1/runs/' || p_run_id || '/events',
+      'result', '/v1/runs/' || p_run_id || '/result'));
+  PERFORM core.finish_idempotency(t, actor, 'queries.accept', p_idempotency_key, 202, result, 'run', p_run_id);
+  RETURN result;
+END $$;
 CREATE FUNCTION core.cmd_cancel_run(p_run uuid, p_version bigint, k text, h bytea)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE t uuid := core.current_tenant_id(); actor uuid := core.current_principal_id(); r core.runs; result jsonb;
@@ -1172,6 +1355,7 @@ BEGIN
       'core.cmd_create_wait(uuid,uuid,uuid,text,timestamptz,boolean,text,bytea)',
       'core.cmd_finish_wait(uuid,text,text,bytea)', 'core.cmd_request_attention(uuid,uuid,text,text,bytea)',
       'core.cmd_resolve_attention(uuid,text,bytea)', 'core.cmd_resume_task(uuid,uuid,uuid,text,bytea)',
+      'core.cmd_accept_query(uuid,uuid,uuid,uuid,text,text,uuid,text,bytea,uuid,uuid,jsonb,jsonb)',
       'core.cmd_cancel_run(uuid,bigint,text,bytea)',
       'core.cmd_get_authorized_timeline(text,uuid,integer,text,text)',
       'core.cmd_get_case_graph(uuid,integer,text,integer,text,text)',
@@ -1192,6 +1376,7 @@ GRANT EXECUTE ON FUNCTION
   core.cmd_create_wait(uuid,uuid,uuid,text,timestamptz,boolean,text,bytea),
   core.cmd_finish_wait(uuid,text,text,bytea), core.cmd_request_attention(uuid,uuid,text,text,bytea),
   core.cmd_resolve_attention(uuid,text,bytea), core.cmd_resume_task(uuid,uuid,uuid,text,bytea),
+  core.cmd_accept_query(uuid,uuid,uuid,uuid,text,text,uuid,text,bytea,uuid,uuid,jsonb,jsonb),
   core.cmd_cancel_run(uuid,bigint,text,bytea),
   core.cmd_get_authorized_timeline(text,uuid,integer,text,text),
   core.cmd_get_case_graph(uuid,integer,text,integer,text,text),

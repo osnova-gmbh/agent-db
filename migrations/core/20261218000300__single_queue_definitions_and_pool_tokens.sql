@@ -297,8 +297,11 @@ RETURNS boolean LANGUAGE sql STABLE SET search_path = pg_catalog AS $$
      WHERE d.tenant_id = p_tenant AND d.deployment_id = p_deployment
        AND d.lifecycle = 'active' AND i.lifecycle = 'active');
 $$;
-CREATE FUNCTION core.resolve_worker_credential(p_digest bytea) RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+CREATE FUNCTION core.resolve_worker_credential(p_digest bytea)
+RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = pg_catalog
+AS $$
 DECLARE
   prior_scope text := core.current_scope();
   result jsonb;
@@ -314,22 +317,34 @@ BEGIN
                   AND core.deployment_accepts_work(d.tenant_id, d.deployment_id)));
   PERFORM set_config('agentdb.scope',coalesce(prior_scope,''),true);
   RETURN result;
-END $$;
+END;
+$$;
+ALTER FUNCTION core.resolve_worker_credential(bytea) OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.resolve_worker_credential(bytea) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION core.resolve_worker_credential(bytea) TO agentdb_api;
 CREATE OR REPLACE FUNCTION core.carry_installation_capability_grants(p_tenant uuid, p_successor uuid)
 RETURNS integer LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
 DECLARE v_new uuid; v_old uuid; v_count integer;
 BEGIN
-  SELECT s.principal_id, o.principal_id INTO v_new, v_old FROM core.agent_installations s
+  SELECT s.principal_id, o.principal_id INTO v_new, v_old
+    FROM core.agent_installations s
     JOIN core.agent_installations o ON o.tenant_id = s.tenant_id
      AND o.installation_id = s.successor_of_installation_id
    WHERE s.tenant_id = p_tenant AND s.installation_id = p_successor AND s.lifecycle = 'active'
      AND s.xmin = pg_current_xact_id()::xid;
-  IF v_new IS NULL THEN PERFORM core.fail_closed('not_found', 'successor installation'); END IF;
-  IF v_new = v_old THEN RETURN 0; END IF;
+  IF v_new IS NULL THEN
+    PERFORM core.fail_closed('not_found', 'successor installation');
+  END IF;
+  IF v_new = v_old THEN
+    RETURN 0;
+  END IF;
   INSERT INTO core.capability_grants (tenant_id, principal_id, capability, scope)
-  SELECT g.tenant_id, v_new, g.capability, g.scope FROM core.capability_grants g
-   WHERE g.tenant_id = p_tenant AND g.principal_id = v_old AND g.revoked_at IS NULL AND NOT EXISTS (
-       SELECT FROM core.capability_grants h WHERE h.tenant_id = p_tenant AND h.principal_id = v_new
+  SELECT g.tenant_id, v_new, g.capability, g.scope
+    FROM core.capability_grants g
+   WHERE g.tenant_id = p_tenant AND g.principal_id = v_old AND g.revoked_at IS NULL
+     AND NOT EXISTS (
+       SELECT FROM core.capability_grants h
+        WHERE h.tenant_id = p_tenant AND h.principal_id = v_new
           AND h.capability = g.capability AND h.scope = g.scope);
   GET DIAGNOSTICS v_count = ROW_COUNT;
   RETURN v_count;
@@ -477,7 +492,7 @@ DO $own$ DECLARE f regprocedure; BEGIN FOREACH f IN ARRAY ARRAY[
   'core.cmd_create_pool(uuid, uuid, uuid, text, text, bytea)',
   'core.cmd_create_pool_worker(uuid, uuid, uuid, text, bytea)',
   'core.cmd_create_deployment(uuid, uuid, uuid, uuid, text, bytea)',
-  'core.deployment_accepts_work(uuid, uuid)', 'core.resolve_worker_credential(bytea)',
+  'core.deployment_accepts_work(uuid, uuid)',
   'core.cmd_succeed_installation(uuid, uuid, jsonb, text, bytea)']::regprocedure[] LOOP
   EXECUTE format('ALTER FUNCTION %s OWNER TO agentdb_owner', f); END LOOP; END $own$;
 REVOKE ALL ON FUNCTION core.cmd_create_publisher(uuid, text, text, text, bytea),
@@ -487,7 +502,7 @@ REVOKE ALL ON FUNCTION core.cmd_create_publisher(uuid, text, text, text, bytea),
   core.cmd_create_pool(uuid, uuid, uuid, text, text, bytea),
   core.cmd_create_pool_worker(uuid, uuid, uuid, text, bytea),
   core.cmd_create_deployment(uuid, uuid, uuid, uuid, text, bytea),
-  core.deployment_accepts_work(uuid, uuid), core.resolve_worker_credential(bytea),
+  core.deployment_accepts_work(uuid, uuid),
   core.cmd_succeed_installation(uuid, uuid, jsonb, text, bytea) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION core.cmd_create_publisher(uuid, text, text, text, bytea),
   core.cmd_create_agent_definition(uuid, uuid, text, text, text, bytea),
@@ -496,7 +511,6 @@ GRANT EXECUTE ON FUNCTION core.cmd_create_publisher(uuid, text, text, text, byte
   core.cmd_create_pool(uuid, uuid, uuid, text, text, bytea),
   core.cmd_create_pool_worker(uuid, uuid, uuid, text, bytea),
   core.cmd_create_deployment(uuid, uuid, uuid, uuid, text, bytea),
-  core.resolve_worker_credential(bytea),
   core.cmd_succeed_installation(uuid, uuid, jsonb, text, bytea) TO agentdb_api;
 REVOKE ALL ON TABLE core.publishers, core.agent_definitions, core.agent_versions,
   core.agent_installations, core.deployment_pools, core.pool_workers,
