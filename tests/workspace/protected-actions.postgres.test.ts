@@ -53,7 +53,7 @@ it('keeps worker actions to their own attempt and refuses self-approval and held
       );
       expect(claimed.status, JSON.stringify(claimed.body)).toBe(201);
       const { generation, attemptId, token, workItemId } = parseClaimResource(claimed.body);
-      expect(workItemId).toBe(admitted.body['workItemId']);
+      expect(workItemId).toBe(admitted.body['itemId']);
       const post = (path: string, body: object, key: string = randomUUID()) =>
         stack.post('/v1/worker/' + path, { generation, ...body }, stack.workerAttempt(token, key));
       const started = await post('attempts/' + attemptId + '/executions', {});
