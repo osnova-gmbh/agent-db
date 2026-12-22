@@ -1,7 +1,7 @@
 {
   "core": {
     "schema": "core",
-    "minRequiredVersion": "20261223001500",
+    "minRequiredVersion": "20261223003400",
     "migrations": [
       "20261218000100__extensions_roles_and_guc_context",
       "20261218000200__identity_tenants_groups_and_pq_principals",
@@ -36,15 +36,16 @@
       "20261223001100__runtime_role_authority_writes",
       "20261223001200__action_approval_governance_gate",
       "20261223001300__human_decision_redrive_guard",
-      "20261223001500__shared_outbox_queue_commands"
+      "20261223001500__shared_outbox_queue_commands",
+      "20261223003400__recovery_freeze_share_lock"
     ]
   },
   "components": {
     "product": "0.1.0",
-    "schema": "20261223001500__shared_outbox_queue_commands",
+    "schema": "20261223003400__recovery_freeze_share_lock",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "4548e4f88bfca7a2fe9c2e4b0c7dbf7b6679a3aaa2ff04f0fe08c7a49b12a6ed",
+    "openapi": "84d1d9aa37038a7aff9d7b3a5bb14c172b27522a26a72abff5f56cbd1432e007",
     "sdk": "1/0.1.12"
   },
   "api": {
@@ -103,7 +104,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "7968d1e68e9ca1676de829390f10ac75cdb3b0b828309016b3478c25c88135c2",
-    "python": "a883c9eb0c682c73aae94e3d1feed154e9a2b38d02c20009fc9beb6f82a25c93"
+    "typescript": "2365732b25318124d8ab0946460f557dbd0517a869c8928a9e25c44d6fee4d92",
+    "python": "3a5737e929166bcebf119ce602c0c30786f00ff50d68b7c258f49552849e108d"
   }
 }

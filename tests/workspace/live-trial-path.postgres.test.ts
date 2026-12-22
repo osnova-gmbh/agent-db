@@ -493,7 +493,7 @@ describe('PG17 live trial path (T1444)', () => {
         expect(claim.context.snapshot.delivery).toEqual({
           inlineUtf8: '{"contextVersion":1,"items":[]}',
         });
-        expect(claim.release.schemaSurface).toBe('20261223001500__shared_outbox_queue_commands');
+        expect(claim.release.schemaSurface).toBe('20261223003400__recovery_freeze_share_lock');
         expect(claim.modelSpend).toMatchObject({
           settingsVersionId: null,
           priceVersion: null,

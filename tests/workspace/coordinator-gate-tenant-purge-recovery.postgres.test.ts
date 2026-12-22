@@ -262,6 +262,26 @@ describe('PG17 coordinator start gate, tenant purge and recovery freeze', () => 
     }
   });
 
+  it('makes a freeze wait for transactions that already passed the recovery fence', async () => {
+    const fenced = await queuePool.connect();
+    const freezer = await coordinatorPool.connect();
+    try {
+      await fenced.query('BEGIN');
+      await fenced.query('SELECT core.queue_require_recovery_active()');
+      await freezer.query('BEGIN');
+      await freezer.query("SET LOCAL lock_timeout = '500ms'");
+      await expect(freezer.query('SELECT core.enter_recovery_freeze()')).rejects.toMatchObject({
+        code: '55P03',
+      });
+      await freezer.query('ROLLBACK');
+    } finally {
+      await fenced.query('ROLLBACK').catch(() => undefined);
+      fenced.release();
+      freezer.release();
+    }
+    expect(await readDispatchFrozenFromDb(apiPool)).toBe(false);
+  });
+
   it('purges a suspended tenant through the admin routes and the coordinator runner', async () => {
     // --- Tenant with a member, a published agent and one admitted query (pg-boss job). ---
     const created = await http('POST', '/v1/admin/tenants', {

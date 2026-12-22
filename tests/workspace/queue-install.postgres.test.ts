@@ -107,6 +107,7 @@ describe('production queue install and catalog audit', () => {
         '20261223001200__action_approval_governance_gate',
         '20261223001300__human_decision_redrive_guard',
         '20261223001500__shared_outbox_queue_commands',
+        '20261223003400__recovery_freeze_share_lock',
       ]);
       const second = await runCoreMigrations(
         repoRoot,
