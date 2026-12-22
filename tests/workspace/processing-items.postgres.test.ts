@@ -175,14 +175,15 @@ describe('intake on core.queue (PostgreSQL 17)', () => {
     await expect(
       call(asAdmin, 'core.cmd_handoff_processing_item($1, $2, NULL, $3)', [ids.tenant, id, 7]),
     ).rejects.toThrow(/^version_conflict$/);
-    // The successor installation takes over the definition's active deployment.
+    // The successor installation takes over the definition's active deployment; the
+    // superseded one is retired (v2 has no 'retained' lifecycle).
     const successor = async (from: string[], to: string[]) => {
       await admin(
         `UPDATE core.agent_deployments SET lifecycle = 'retired' WHERE deployment_id = $1`,
         [from[0]],
       );
       await admin(
-        `UPDATE core.agent_installations SET lifecycle = 'retained' WHERE installation_id = $1`,
+        `UPDATE core.agent_installations SET lifecycle = 'retired' WHERE installation_id = $1`,
         [from[1]],
       );
       await admin(

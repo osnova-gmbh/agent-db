@@ -13,7 +13,7 @@ import { runCoreMigrations } from '../../packages/db-core/src/migration/index.ts
 /**
  * Fixture for the intake suites on core.queue (migration 20261218000500): a fresh
  * PostgreSQL 17 with the migrated chain, one tenant with an administrator, a member, two
- * definitions with active deployments, a retained successor installation and a pool worker.
+ * definitions with active deployments, a retired successor installation and a pool worker.
  * Set AGENTDB_EXTERNAL_PG=1 to use a running server.
  */
 const execFileAsync = promisify(execFile);
@@ -233,7 +233,7 @@ export async function claim(itemId: string): Promise<{ attemptId: string; genera
     await seed(client, 'work_attempts', {
       tenant_id: ids.tenant,
       attempt_id: attemptId,
-      item_id: itemId,
+      work_item_id: itemId,
       run_id: runId,
       worker_id: ids.workerRow,
       generation,
