@@ -1,5 +1,8 @@
 import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { cp, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
@@ -523,6 +526,120 @@ describe('PG typed deterministic business rules', () => {
         await pool.end();
       }
     } finally {
+      if (!external) await execFileAsync(dockerBin, ['rm', '-f', name]).catch(() => undefined);
+    }
+  }, 240_000);
+
+  it('keeps every rule effective across the four-eyes upgrade and gates only new changes', async () => {
+    const env = { ...process.env, [ROLE_CANARY_ENV]: CANARY };
+    const name = `agentdb-bizrules-up-${randomUUID().slice(0, 8)}`;
+    const before = await mkdtemp(join(tmpdir(), 'agentdb-four-eyes-'));
+    try {
+      if (!external) await startEphemeralPostgres(name);
+      for (const sql of provisionRoleStatements(env)) await admin(sql);
+      await admin('GRANT CREATE ON DATABASE agentdb TO agentdb_owner;');
+      // The corpus as it was before the four-eyes migration.
+      await cp(join(repoRoot, 'migrations'), join(before, 'migrations'), { recursive: true });
+      await rm(join(before, 'migrations/core/20261223000400__business_rule_second_approver.sql'));
+      await runCoreMigrations(before, roleConfig('agentdb_migrator'), { mode: 'up' });
+
+      const tenant = randomUUID();
+      const publisher = randomUUID();
+      const seed = new pg.Client(roleConfig('agentdb_local', 'replace-me-local-only'));
+      await seed.connect();
+      let versionId = '';
+      let bindingId = '';
+      try {
+        await seed.query(`SELECT set_config('agentdb.scope', 'platform', false)`);
+        await seed.query(
+          `INSERT INTO core.tenants (tenant_id, slug, display_name) VALUES ($1, 'up-a', 'Up A')`,
+          [tenant],
+        );
+        await seed.query(
+          `INSERT INTO core.principals (principal_id, kind, display_name) VALUES ($1, 'user', 'P')`,
+          [publisher],
+        );
+        await seed.query(
+          `INSERT INTO core.capability_grants (tenant_id, principal_id, capability)
+           VALUES ($1, $2, 'governance.publish')`,
+          [tenant, publisher],
+        );
+        // An installed tenant rule: published version, active binding, written the old way.
+        const set = await seed.query<{ set_id: string }>(
+          `INSERT INTO core.business_rule_sets (tenant_id, set_key, display_name)
+           VALUES ($1, 'order.limit', 'Order limit') RETURNING set_id`,
+          [tenant],
+        );
+        const version = await seed.query<{ version_id: string }>(
+          `INSERT INTO core.business_rule_versions (set_id, tenant_id, version, facts_schema, rule_ast,
+             effect, rationale, etag, content_sha256, published_by)
+           VALUES ($1, $2, 1, $3::jsonb, $4::jsonb, 'deny', 'installed before four-eyes',
+             repeat('a', 64), sha256('x'::bytea), $5) RETURNING version_id`,
+          [set.rows[0]!.set_id, tenant, JSON.stringify(SCHEMA), JSON.stringify(LIMIT), publisher],
+        );
+        versionId = version.rows[0]!.version_id;
+        const binding = await seed.query<{ binding_id: string }>(
+          `INSERT INTO core.business_rule_bindings (tenant_id, version_id, scope_level, bound_by)
+           VALUES ($1, $2, 'tenant', $3) RETURNING binding_id`,
+          [tenant, versionId, publisher],
+        );
+        bindingId = binding.rows[0]!.binding_id;
+      } finally {
+        await seed.end();
+      }
+
+      const upgrade = await runCoreMigrations(repoRoot, roleConfig('agentdb_migrator'), {
+        mode: 'up',
+      });
+      expect(upgrade.applied.map((row) => row.identity)).toEqual([
+        '20261223000400__business_rule_second_approver',
+      ]);
+
+      const pool = new pg.Pool({ ...roleConfig('agentdb_api'), max: 2 });
+      try {
+        const ctx = { scope: 'tenant' as const, tenantId: tenant, principalId: publisher };
+        const active = await withReadOnlyTenantGucTransaction(pool, ctx, (c) =>
+          getActiveBusinessRules(c, {}),
+        );
+        if (active.notModified) throw new Error('expected a body');
+        expect(active.rules.map((r) => [r.setKey, r.version, r.versionId, r.bindingId])).toEqual([
+          ['order.limit', 1, versionId, bindingId],
+        ]);
+        const rows = await withTenantGucTransaction(pool, ctx, (c) =>
+          c.query(
+            `SELECT v.status, v.decided_by, b.approval, b.active, b.decided_by AS binding_decided_by
+               FROM core.business_rule_bindings b JOIN core.business_rule_versions v USING (version_id)`,
+          ),
+        );
+        expect(rows.rows).toEqual([
+          {
+            status: 'published',
+            decided_by: null,
+            approval: 'approved',
+            active: true,
+            binding_decided_by: null,
+          },
+        ]);
+        // A change proposed after the upgrade waits for a checker; the installed rule stays.
+        const proposed = await withTenantGucTransaction(pool, ctx, (c) =>
+          publishBusinessRule(c, {
+            setKey: 'order.limit',
+            factsSchema: SCHEMA,
+            ruleAst: TABLE,
+            effect: 'allow',
+            rationale: 'proposed after the upgrade',
+          }),
+        );
+        expect(proposed).toMatchObject({ version: 2, status: 'pending_approval' });
+        const after = await withReadOnlyTenantGucTransaction(pool, ctx, (c) =>
+          getActiveBusinessRules(c, {}),
+        );
+        expect(after.etag).toBe(active.etag);
+      } finally {
+        await pool.end();
+      }
+    } finally {
+      await rm(before, { recursive: true, force: true });
       if (!external) await execFileAsync(dockerBin, ['rm', '-f', name]).catch(() => undefined);
     }
   }, 240_000);
