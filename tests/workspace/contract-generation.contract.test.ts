@@ -319,18 +319,14 @@ print(type(result).__name__, result.status, result.service)
 import sys
 
 sys.path.insert(0, 'clients/python')
-from agentdb.generated import AgentDbClient, CreateCaseStartTemplateRequest
+from agentdb.generated import AgentDbClient, CreateTaskRequest
 
-body = CreateCaseStartTemplateRequest(
-    templateKey='triage.start',
-    templateVersion=1,
-    tasks=[{'title': 'Review intake'}],
-)
+body = CreateTaskRequest(title='Review intake')
 serialized = json.loads(AgentDbClient._serialize(body).decode('utf-8'))
-print('installationId' in serialized, serialized['templateKey'])
+print('required' in serialized, serialized['title'])
 `,
     );
-    expect(omittedFieldsProbe.trim()).toBe('False triage.start');
+    expect(omittedFieldsProbe.trim()).toBe('False Review intake');
   });
 
   it('passes drift checks across OpenAPI, SDK, Python, and release manifest', async () => {
