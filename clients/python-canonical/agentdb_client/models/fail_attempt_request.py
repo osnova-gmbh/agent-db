@@ -28,7 +28,7 @@ class FailAttemptRequest(BaseModel):
     FailAttemptRequest
     """ # noqa: E501
     generation: Annotated[int, Field(strict=True, ge=1)]
-    retryable: Optional[StrictBool] = Field(default=None, description="False caps queue retries at two (three deliveries), preserving lower limits. Omitted or true preserves the queue policy.")
+    retryable: Optional[StrictBool] = Field(default=None, description="False ends the item at once: it is dead-lettered and its run fails. Omitted or true returns it to the queue with backoff until the queue's max_attempts is reached.")
     __properties: ClassVar[List[str]] = ["generation", "retryable"]
 
     model_config = ConfigDict(

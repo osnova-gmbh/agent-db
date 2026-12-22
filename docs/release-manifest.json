@@ -29,7 +29,7 @@
     "schema": "20261223000000__budget_only_model_call_coverage",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "1a1a31aa8f772e4ac02a2913d564f39cb2c5aaa9cd90732d2009dca0b0015881",
+    "openapi": "50ea7650eb5a8038858e70db04f488cbbadeaf8490b314d7af736230da4e8c13",
     "sdk": "1/0.1.12"
   },
   "api": {
