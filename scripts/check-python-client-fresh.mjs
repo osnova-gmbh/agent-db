@@ -32,7 +32,9 @@ export function checkPythonClientFresh(root) {
   ]) {
     const surfaces = [...new Set(read(path).toString('utf8').match(SURFACE) ?? [])].sort();
     if (surfaces.join(',') !== specSurfaces.join(',')) {
-      problems.push(`${path}: schema surfaces [${surfaces}] != docs/openapi.json [${specSurfaces}]`);
+      problems.push(
+        `${path}: schema surfaces [${surfaces}] != docs/openapi.json [${specSurfaces}]`,
+      );
     }
   }
   return problems;
