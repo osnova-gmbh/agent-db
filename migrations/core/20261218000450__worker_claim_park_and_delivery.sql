@@ -1002,7 +1002,7 @@ GRANT EXECUTE ON FUNCTION core.cmd_get_execution_artifact_upload(uuid, uuid, tex
 -- Due timer waits settle and release their parked row as exactly one continuation. Each wait
 -- is locked with SKIP LOCKED, so concurrent coordinators never fire the same timer twice.
 CREATE FUNCTION core.sweep_due_timer_waits(p_limit integer DEFAULT 100)
-RETURNS jsonb
+RETURNS integer
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog
 AS $$
@@ -1010,7 +1010,7 @@ DECLARE
   prior text := current_setting('agentdb.scope', true);
   w core.waits;
   successor uuid;
-  fired jsonb := '[]'::jsonb;
+  fired integer := 0;
 BEGIN
   PERFORM set_config('agentdb.scope', 'platform', true);
   FOR w IN SELECT * FROM core.waits
@@ -1030,8 +1030,7 @@ BEGIN
       UPDATE core.cases SET lifecycle = 'open', version = version + 1, updated_at = clock_timestamp()
        WHERE tenant_id = w.tenant_id AND case_id = w.case_id AND lifecycle = 'waiting';
     END IF;
-    fired := fired || jsonb_build_array(jsonb_strip_nulls(jsonb_build_object('tenantId', w.tenant_id,
-      'waitId', w.wait_id, 'continuationItemId', successor)));
+    fired := fired + 1;
   END LOOP;
   PERFORM set_config('agentdb.scope', coalesce(prior, ''), true);
   RETURN fired;
@@ -1045,7 +1044,7 @@ GRANT EXECUTE ON FUNCTION core.sweep_due_timer_waits(integer) TO agentdb_coordin
 -- next generation with the verified crash checkpoint, or goes to `dead` when the attempts are
 -- exhausted or the checkpoint cannot be verified (poison).
 CREATE FUNCTION core.sweep_expired_leases(p_limit integer DEFAULT 100)
-RETURNS jsonb
+RETURNS integer
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog
 AS $$
@@ -1055,7 +1054,7 @@ DECLARE
   q core.queue;
   resume jsonb;
   poison text;
-  swept jsonb := '[]'::jsonb;
+  swept integer := 0;
 BEGIN
   PERFORM set_config('agentdb.scope', 'platform', true);
   FOR a IN SELECT * FROM core.work_attempts
@@ -1096,8 +1095,7 @@ BEGIN
     PERFORM core.record_tenant_event(a.tenant_id, 'attempt.expired', jsonb_strip_nulls(jsonb_build_object(
       'attemptId', a.attempt_id, 'workItemId', a.work_item_id, 'generation', a.generation,
       'resumed', resume IS NOT NULL, 'poison', poison)));
-    swept := swept || jsonb_build_array(jsonb_build_object('tenantId', a.tenant_id,
-      'attemptId', a.attempt_id, 'itemId', a.work_item_id));
+    swept := swept + 1;
     q := NULL;
   END LOOP;
   PERFORM set_config('agentdb.scope', coalesce(prior, ''), true);
@@ -1112,8 +1110,8 @@ GRANT EXECUTE ON FUNCTION core.sweep_expired_leases(integer) TO agentdb_coordina
 -- window are deleted in small SKIP LOCKED batches with their attempts and executions.
 -- Undiscarded dead rows are never deleted. Rows still referenced by checkpoints, artifacts,
 -- actions, waits or a surviving lineage row stay until those go.
-CREATE FUNCTION core.sweep_queue_retention(p_window interval DEFAULT interval '7 days',
-  p_limit integer DEFAULT 500)
+CREATE FUNCTION core.sweep_queue_retention(p_limit integer DEFAULT 500,
+  p_window interval DEFAULT interval '7 days')
 RETURNS integer
 LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = pg_catalog
@@ -1158,6 +1156,6 @@ BEGIN
   RETURN deleted;
 END;
 $$;
-ALTER FUNCTION core.sweep_queue_retention(interval, integer) OWNER TO agentdb_owner;
-REVOKE ALL ON FUNCTION core.sweep_queue_retention(interval, integer) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION core.sweep_queue_retention(interval, integer) TO agentdb_coordinator;
+ALTER FUNCTION core.sweep_queue_retention(integer, interval) OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.sweep_queue_retention(integer, interval) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION core.sweep_queue_retention(integer, interval) TO agentdb_coordinator;
