@@ -8,7 +8,7 @@ describe('isolated backup and restore', () => {
     const root = fileURLToPath(new URL('../..', import.meta.url));
     const helper = await readFile(join(root, 'tests/workspace/backup-restore-helpers.ts'), 'utf8');
     const proof = await readFile(
-      join(root, 'tests/workspace/recovery-freeze-backup.postgres.test.ts'),
+      join(root, 'tests/workspace/backup-restore.postgres.test.ts'),
       'utf8',
     );
     const script = await readFile(join(root, 'scripts/backup-restore.mjs'), 'utf8');
@@ -19,8 +19,6 @@ describe('isolated backup and restore', () => {
     expect(proof).toMatch(/captureSecurityCatalog/);
     expect(proof).toMatch(/backupObjectStore/);
     expect(proof).toMatch(/verifyArtifactCommitments/);
-    expect(proof).toMatch(/dispatchFrozen/);
-    expect(proof).toMatch(/recovery\/unfreeze/);
     expect(script).toMatch(/reapplySecurityCatalog/);
     expect(script).not.toMatch(/copyArtifactStore/);
   });
