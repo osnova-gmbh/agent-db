@@ -34,13 +34,14 @@ copy `/root/gateway.json.production` back (the last command of step 3). Then run
 
 ## Set once per terminal
 
-The two `KEY`/`KH` paths are the only lines to edit. Everything after this block is
-copy-paste, except the values step 4 reads from the box.
+Export `PILOT_SSH_KEY`, `PILOT_KNOWN_HOSTS` and `PILOT_TARGET` (`user@host`) in your
+shell first, from your private configuration; the repository never holds them. Everything
+after this block is copy-paste, except the values step 4 reads from the box.
 
 ```sh
-KEY="$HOME/.cogit/<pilot ssh key file>"   # edit: the key file in C:\Users\denys\.cogit
-KH="$HOME/.cogit/<pilot known_hosts file>" # edit: the known_hosts file in C:\Users\denys\.cogit
-PILOT=root@178.104.137.202
+KEY="${PILOT_SSH_KEY:?set PILOT_SSH_KEY to the pilot ssh key file}"
+KH="${PILOT_KNOWN_HOSTS:?set PILOT_KNOWN_HOSTS to the pilot known_hosts file}"
+PILOT="${PILOT_TARGET:?set PILOT_TARGET to user@host of the pilot}"
 SSH="ssh -i $KEY -o UserKnownHostsFile=$KH -o StrictHostKeyChecking=yes $PILOT"
 RES=.message-load/pilot-$(date +%F); mkdir -p "$RES"
 # PostgreSQL in a container or installed on the host (the deployment README allows both).
