@@ -169,8 +169,8 @@ jobs:
             --env-file "$CAND/infra/compose/.env.standalone" up --no-start
           node "$CAND/scripts/operator-lifecycle.mjs" restore-prepare --stack "$CAND" --state "$LIFECYCLE"
           node "$CAND/scripts/operator-lifecycle.mjs" restore --dir "$RUNNER_TEMP/backup" --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
-          # Start frozen, as the backup runbook requires, then verify before unfreezing.
-          AGENTDB_RECOVERY_MODE=freeze node "$CAND/scripts/hndb.mjs" start --stable
+          # The restored database already records recovery mode freeze, so the services start frozen.
+          node "$CAND/scripts/hndb.mjs" start --stable
           node "$CAND/scripts/operator-lifecycle.mjs" ready --frozen --stack "$CAND" --state "$LIFECYCLE"
           node "$CAND/scripts/operator-lifecycle.mjs" snapshot --label 6-restored --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
           node "$CAND/scripts/operator-lifecycle.mjs" compare --a 5-frozen --b 6-restored --same-ledger --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
@@ -184,6 +184,13 @@ jobs:
           node "$CAND/scripts/hndb.mjs" verify --stable
           node "$CAND/scripts/operator-lifecycle.mjs" snapshot --label 7-live --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
           node "$CAND/scripts/operator-lifecycle.mjs" compare --a 6-restored --b 7-live --same-ledger --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
+
+      - name: 8. Database functions that service code calls (reported, mandatory with the dispatch input)
+        run: |
+          set -euo pipefail
+          for fn in core.cmd_grant_capability core.enter_recovery_freeze; do
+            node "$CAND/scripts/operator-lifecycle.mjs" probe-function --name "$fn" ${REQUIRE_GRANTS} --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
+          done
 
       - name: Summary
         if: always()

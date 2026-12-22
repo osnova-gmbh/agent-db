@@ -419,6 +419,24 @@ async function grant() {
   log(`messages.read grant ${state.capabilityGrant.grantId} created and listed`);
 }
 
+// Reports whether a core function that the service code calls is installed. A missing function is
+// a visible warning, and a failure when --require is given.
+function probeFunction() {
+  const name = option('name');
+  const [schema, proc] = name.split('.');
+  const present = psql(
+    `SELECT count(*) FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = '${schema}' AND p.proname = '${proc}'`,
+  );
+  if (present !== '0') {
+    log(`function ${name}: installed`);
+    return;
+  }
+  const message = `function ${name} is NOT installed in the migrated database, but service code calls it`;
+  process.stdout.write(`::warning title=missing database function::${message}\n`);
+  log(`MISSING ${message}`);
+  if (flag('require')) fail(message);
+}
+
 function freeze() {
   psql(
     `UPDATE core.recovery_state SET mode = 'freeze', reason = 'operator lifecycle backup', updated_at = clock_timestamp() WHERE state_key = 'singleton'`,
@@ -561,6 +579,8 @@ async function main() {
       return seedWork();
     case 'grant':
       return grant();
+    case 'probe-function':
+      return probeFunction();
     case 'freeze':
       return freeze();
     case 'ready':
