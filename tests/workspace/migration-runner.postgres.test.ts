@@ -49,7 +49,10 @@ const SPEC_IDENTITIES = [
 ];
 // Append-only follow-ups after the v2 epoch reached staging. Each one fixes the released
 // chain without editing a released file (scripts/check-migration-history.mjs).
-const FOLLOW_UP_IDENTITIES = ['20261222180000__queue_role_schema_usage'];
+const FOLLOW_UP_IDENTITIES = [
+  '20261222180000__queue_role_schema_usage',
+  '20261222190000__message_host_commands_and_release_pins',
+];
 // The hot-path split file lands with the worker claim slice; until then it may be absent.
 // CONTEXT 3.1 forbidden list, enforced on the reconciled corpus.
 const FORBIDDEN_SQL =
