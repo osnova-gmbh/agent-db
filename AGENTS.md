@@ -14,6 +14,13 @@ checks require their actual consumer environment. Record that evidence in the
 PR when those fixtures change. Do not claim cross-repository acceptance from
 the staging check.
 
+Hosted `staging-checks` is a light gate: format, lint, type check, unit tests,
+the changed-file rules of `pnpm check:staging` (unit, contract and architecture
+style tests only, `STAGING_LIGHT=1`), append-only migrations and Python client
+freshness. PostgreSQL, object-store, backup-restore, end-to-end and the
+operator-lifecycle proof run for pull requests into `main`, pushes to `main`,
+the merge queue and manual dispatch.
+
 ## Promote a batch to main
 
 Open one `staging` to `main` promotion PR. Hosted CI must pass all suites on

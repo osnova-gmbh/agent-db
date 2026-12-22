@@ -1,3 +1,6 @@
+# Light gate: format, lint, type check, unit tests, changed-file rules (no PostgreSQL),
+# append-only migrations and Python client freshness. Heavy suites run in ci.yml and
+# operator-lifecycle.yml for main only.
 name: staging
 
 on:
@@ -39,8 +42,13 @@ jobs:
       - name: Check changed files and affected tests on the candidate merge
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          STAGING_LIGHT: '1'
         run: pnpm check:staging "$BASE_SHA"
       - run: pnpm build
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test:unit
       - name: Check the canonical Python client against docs/openapi.json
         run: |
           node --test scripts/check-python-client-fresh.test.mjs
