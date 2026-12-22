@@ -26,7 +26,37 @@ const pgImage = process.env['AGENTDB_POSTGRES_IMAGE'] ?? 'agentdb-postgres:17';
 const RUNTIME_ROLES = ['agentdb_api', 'agentdb_coordinator'] as const;
 
 /** Authority tables: the runtime roles may read them and nothing else. */
-const AUTHORITY_TABLES = ['governance_decisions', 'usage_budget_counters'] as const;
+const AUTHORITY_TABLES = [
+  // identity and grants (000200)
+  'tenants',
+  'principals',
+  'principal_identities',
+  'memberships',
+  'operator_bootstrap',
+  'capability_grants',
+  // definitions, installations, pools and workers (000300)
+  'publishers',
+  'agent_definitions',
+  'agent_versions',
+  'agent_installations',
+  'deployment_pools',
+  'pool_workers',
+  'agent_deployments',
+  // prices and budgets (000700)
+  'model_price_versions',
+  'usage_budget_counters',
+  // signal type registry (000900)
+  'signal_types',
+  'signal_type_versions',
+  // module control plane (010000)
+  'tenant_module_installations',
+  'agent_installation_modules',
+  'tenant_provisioner_grants',
+  // decision plane (020000)
+  'governance_decisions',
+  'governance_outcomes',
+  'governance_audit_state',
+] as const;
 
 function roleConfig(user: string, password = CANARY): pg.ClientConfig {
   return {
@@ -140,6 +170,89 @@ describe('PG17 runtime role privileges on authority tables (CONTEXT 3.1)', () =>
           [tenant],
         );
         await refused(tenantCtx, `UPDATE core.governance_decisions SET status = 'resolved'`);
+
+        // --- installation plane: the platform commands write, direct writes are refused -------
+        const call = (fn: string, args: unknown[], ctx: Ctx = platform) =>
+          withTenantGucTransaction(api, ctx, async (c) => {
+            const params = [...args, randomUUID(), Buffer.alloc(32, 7)];
+            const list = params.map((_, i) => `$${i + 1}`).join(',');
+            return (
+              await c.query<{ r: Record<string, unknown> }>(
+                `SELECT core.${fn}(${list}) AS r`,
+                params,
+              )
+            ).rows[0]!.r;
+          });
+        const publisherId = randomUUID();
+        expect(await call('cmd_create_publisher', [publisherId, 'priv-pub', 'Pub'])).toMatchObject({
+          publisherId,
+        });
+        const definitionId = randomUUID();
+        expect(
+          await call('cmd_create_agent_definition', [definitionId, publisherId, 'priv-def', 'Def']),
+        ).toMatchObject({ definitionId });
+        await refused(
+          platform,
+          `INSERT INTO core.publishers (tenant_id, slug, display_name) VALUES ($1, 'forged', 'Forged')`,
+          [tenant],
+        );
+        await refused(platform, `UPDATE core.agent_definitions SET lifecycle = 'retired'`);
+        await refused(platform, `UPDATE core.pool_workers SET status = 'active'`);
+        await refused(platform, `UPDATE core.agent_installations SET lifecycle = 'active'`);
+        await refused(platform, 'DELETE FROM core.agent_installation_modules');
+        await refused(
+          tenantCtx,
+          `INSERT INTO core.tenant_provisioner_grants (tenant_id, principal_id, module_key_pattern)
+           VALUES ($1, $2, '*')`,
+          [tenant, admin],
+        );
+
+        // --- model prices: platform command only ---------------------------------------------
+        const price = (ctx: Ctx, version: string) =>
+          withTenantGucTransaction(api, ctx, (c) =>
+            c.query(`SELECT core.cmd_publish_model_price($1, 'EUR', '{"m":{"in":"1"}}', 'ops')`, [
+              version,
+            ]),
+          );
+        await price(platform, 'priv-1');
+        await expect(price(tenantCtx, 'priv-2')).rejects.toThrow(/permission_denied/);
+        await refused(
+          platform,
+          `INSERT INTO core.model_price_versions (price_version, currency, rates, content_sha256, reviewed_by)
+           VALUES ('forged', 'EUR', '{}', sha256('x'), 'ops')`,
+        );
+
+        // --- signal types: registered by migrations only, readable by the runtime roles ------
+        expect(
+          (
+            await withTenantGucTransaction(api, platform, (c) =>
+              c.query(`SELECT 1 FROM core.signal_types WHERE type_key = 'work.exhausted'`),
+            )
+          ).rowCount,
+        ).toBe(1);
+        await refused(
+          platform,
+          `INSERT INTO core.signal_types (type_key, display_name) VALUES ('forged.type', 'Forged')`,
+        );
+        await refused(
+          platform,
+          `INSERT INTO core.signal_type_versions (type_key, type_version, contract) VALUES ('work.exhausted', 9, '{}')`,
+        );
+
+        // --- decision plane: outcomes and audit sampling state -------------------------------
+        await refused(tenantCtx, `UPDATE core.governance_audit_state SET sample_rate_ppm = 0`);
+        await refused(
+          tenantCtx,
+          `INSERT INTO core.governance_audit_state (tenant_id, rule_id, sample_rate_ppm, min_rate_ppm)
+           VALUES ($1, 'r', 0, 0)`,
+          [tenant],
+        );
+        await refused(
+          tenantCtx,
+          `INSERT INTO core.governance_outcomes (tenant_id, request_id, enforcement_point, hook, outcome, policy_set_digest, result)
+           VALUES ($1, 'forged', 'x', 'pre-tool', 'allow', repeat('0', 64), '{}')`,
+          [tenant],
+        );
 
         // --- budgets: system rows only through the owner's reserve/settle/hook functions ----
         const [ws, we] = ['2026-12-01T00:00:00Z', '2027-01-01T00:00:00Z'];

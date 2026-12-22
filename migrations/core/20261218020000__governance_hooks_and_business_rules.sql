@@ -174,7 +174,7 @@ CREATE TABLE core.governance_audit_state (tenant_id uuid NOT NULL REFERENCES cor
   CONSTRAINT governance_audit_state_counts_check CHECK (clean_streak >= 0 AND miss_count >= 0));
 ALTER TABLE core.governance_audit_state OWNER TO agentdb_owner;
 REVOKE ALL ON TABLE core.governance_audit_state FROM PUBLIC;
-GRANT SELECT, INSERT, UPDATE ON TABLE core.governance_audit_state TO agentdb_api, agentdb_coordinator;
+GRANT SELECT ON TABLE core.governance_audit_state TO agentdb_api, agentdb_coordinator;
 SELECT core.apply_forced_rls('core.governance_audit_state');
 CREATE POLICY governance_audit_state_isolation ON core.governance_audit_state
   USING (core.tenant_visible(tenant_id)) WITH CHECK (core.tenant_visible(tenant_id));
@@ -617,7 +617,7 @@ CREATE INDEX governance_outcomes_subject_idx
   ON core.governance_outcomes (tenant_id, subject_id) WHERE subject_id IS NOT NULL;
 ALTER TABLE core.governance_outcomes OWNER TO agentdb_owner;
 REVOKE ALL ON TABLE core.governance_outcomes FROM PUBLIC;
-GRANT SELECT, INSERT ON TABLE core.governance_outcomes TO agentdb_api, agentdb_coordinator;
+GRANT SELECT ON TABLE core.governance_outcomes TO agentdb_api, agentdb_coordinator;
 SELECT core.apply_forced_rls('core.governance_outcomes');
 CREATE POLICY governance_outcomes_isolation ON core.governance_outcomes USING (core.tenant_visible(tenant_id))
   WITH CHECK (core.tenant_visible(tenant_id));

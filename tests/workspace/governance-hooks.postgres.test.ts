@@ -417,7 +417,7 @@ describe('PG lifecycle governance hooks', () => {
           effect: 'decide_and_report',
           rationale: 'silent decision',
         });
-        await inA((c) =>
+        await withTenantGucTransaction(seedPool, ctxA, (c) =>
           c.query(
             `INSERT INTO core.governance_audit_state (tenant_id, rule_id, sample_rate_ppm, min_rate_ppm)
              VALUES ($1, 'tenant.silent', 0, 0)`,
@@ -427,7 +427,7 @@ describe('PG lifecycle governance hooks', () => {
         const quiet = await hook('post-agent', { requestId: 'aud-0', facts: { kind: 'silent' } });
         expect(quiet.decisions[0]?.auditSampled).toBe(false);
         expect(quiet.signals.some((s) => s.typeKey === 'decision.audit_sample')).toBe(false);
-        await inA((c) =>
+        await withTenantGucTransaction(seedPool, ctxA, (c) =>
           c.query(
             `UPDATE core.governance_audit_state SET sample_rate_ppm = 600000 WHERE rule_id = 'tenant.silent'`,
           ),
