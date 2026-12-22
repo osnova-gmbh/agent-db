@@ -299,6 +299,7 @@ describe('bootstrap and queue install contracts', () => {
       '20261223000300__case_task_wait_run_queue_commands',
       '20261223000500__processing_intakes_and_human_decisions',
       '20261223000600__governance_policy_settings_and_specializations',
+      '20261223000700__mailbox_queue_delivery',
     ]);
   });
 
