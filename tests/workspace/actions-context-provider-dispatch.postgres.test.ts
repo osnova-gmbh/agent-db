@@ -322,16 +322,16 @@ it('restores actions, context manifests and provider dispatch on the timestamp b
 
     // Approval gate: an action held by the universal policy path cannot be approved
     // directly; only the policy review may release it.
-    const held = randomUUID();
+    // The action is prepared through the API so its review job is bound; the policy target
+    // is then recorded on it directly.
+    const heldAction = await prepare('send');
+    expect(heldAction.status, JSON.stringify(heldAction.body)).toBe(201);
+    const held = String(heldAction.body['actionId']);
     await stack.ownerQuery(
-      `INSERT INTO core.actions (tenant_id, action_id, action_type, idempotency_key, intent,
-         intent_sha256, lifecycle, policy_decision)
-       VALUES ($1::uuid, $2::uuid, 'provider.approve', $3,
-         jsonb_build_object('provider', 'acme', 'credentialAccount', 'ledger', 'operation', 'send',
-           'actorPrincipalId', $4::text, 'inputSha256', $5::text),
-         sha256(convert_to($3, 'UTF8')), 'review_required',
-         '{"target":{"contractVersion":"universal-policy.v1","targetVersion":"1"}}'::jsonb)`,
-      [tenantA, held, 'held-' + held, stack.ids.cam, sha256('held')],
+      `UPDATE core.actions SET policy_decision =
+         '{"target":{"contractVersion":"universal-policy.v1","targetVersion":"1"}}'::jsonb
+        WHERE action_id = $1::uuid`,
+      [held],
     );
     const heldApproval = await stack.post(
       `/v1/actions/${held}/approve`,
