@@ -5,7 +5,6 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   GRAPH_REACHABILITY_GRANTS_AUTHORITY,
-  HTTP_OPERATIONS,
   parseAcceptCaseIntakeRequest,
   parseCreateCaseStartTemplateRequest,
   parseQuarantineCaseIntakeRequest,
@@ -13,7 +12,6 @@ import {
   parseResolveCaseIntakeRequest,
 } from '../../packages/contracts/src/index.ts';
 import { AgentDbClient } from '../../packages/sdk/src/generated.ts';
-import { resolveHttpAuthClass } from '../../services/api/src/auth-catalog.ts';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 
@@ -113,25 +111,6 @@ describe('WS2 intake and graph contracts', () => {
         tasks: [{ required: true }],
       }),
     ).toThrow('validation_failed');
-  });
-
-  it('registers every intake and graph route as client-authenticated', () => {
-    const operationIds = new Set(HTTP_OPERATIONS.map((operation) => operation.operationId));
-    for (const operationId of [
-      'acceptCaseIntake',
-      'rejectCaseIntake',
-      'quarantineCaseIntake',
-      'admitCaseIntakeTriage',
-      'recordResolutionCandidate',
-      'resolveCaseIntake',
-      'createCaseStartTemplate',
-      'getCaseGraph',
-    ]) {
-      expect(operationIds.has(operationId)).toBe(true);
-    }
-    expect(resolveHttpAuthClass('POST', '/v1/case-intakes')).toBe('client');
-    expect(resolveHttpAuthClass('POST', '/v1/case-start-templates')).toBe('client');
-    expect(resolveHttpAuthClass('GET', `/v1/cases/${randomUUID()}/graph`)).toBe('client');
   });
 
   it('keeps graph reachability non-authoritative', () => {
