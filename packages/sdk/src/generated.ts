@@ -590,7 +590,7 @@ export class AgentDbClient {
   }
 
   async createWait(input: CreateWaitRequest, path: { caseId: string }, options?: AgentDbRequestOptions): Promise<WaitResource> {
-    return this.request('POST', `/v1/cases/${encodeURIComponent(path.caseId)}/waits`, input, 'client', options);
+    return this.request('POST', `/v1/cases/${encodeURIComponent(path.caseId)}/waits`, input, 'clientOrAttempt', options);
   }
 
   async satisfyWait(path: { waitId: string }, options?: AgentDbRequestOptions): Promise<WaitResource> {

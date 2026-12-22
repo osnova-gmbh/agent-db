@@ -24,6 +24,7 @@
       "20261222235000__tenant_purge_guards_and_module_exports",
       "20261223000000__budget_only_model_call_coverage",
       "20261223000100__review_medium_fixes",
+      "20261223000200__worker_wait_and_successor_evidence",
       "20261223000300__query_admission_upload_owner"
     ]
   },
@@ -32,7 +33,7 @@
     "schema": "20261223000300__query_admission_upload_owner",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "06bd4591a067f98a9f48c86a396f4d2245022f42d88c8b8f5be259293f6b608e",
+    "openapi": "c8cf260dc80c8b421185cca4168f2c91fd28f7dc224ee984551e0964599ecb5c",
     "sdk": "1/0.1.12"
   },
   "api": {
@@ -91,7 +92,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "74a646f9be0f08b70ea8562b17959b67f82087cb6c8e9c53c22d7a0fa9c7522a",
-    "python": "cf5d7402f327d1d02ccf60d8e63dbbe7cda5b82fd49f49533d7094c08a985d03"
+    "typescript": "523d90a559fe831f9b32d3658a0403a0bb767bcc0999ad9964095f9daf13d396",
+    "python": "1c3abf093ff7e9c1b692a3e04c1b54f6b8e5d6855656f77ea1db5498d0e69171"
   }
 }
