@@ -612,4 +612,68 @@ describe('restored intake, processing and human decision routes on PostgreSQL 17
         .status,
     ).toBe(403);
   });
+
+  it('refuses to redrive work that a rejected human decision stopped', async () => {
+    const query = await stack.post(
+      '/v1/queries',
+      { installationId: stack.ids.installationA, input: { text: 'reject then redrive' } },
+      stack.ada('reject-redrive-query'),
+    );
+    expect(query.status, JSON.stringify(query.body)).toBe(202);
+    const active = await startWork(String(query.body['dispatchId']));
+    const request = {
+      operationId: 'invoice.approve',
+      payloadSha256: sha('reject-redrive'),
+      authorizedDeciderId: stack.ids.approver,
+      expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+    };
+    const asked = await active.post(`attempts/${active.work.attemptId}/human-decisions`, request);
+    expect(asked.status, JSON.stringify(asked.body)).toBe(201);
+    const checkpoint = await active.post(`executions/${active.executionId}/checkpoints`, {
+      payload: {
+        format: 'agentdb.checkpoint.v2',
+        resumeFormat: 'agentdb.checkpoint.v2',
+        cursor: { kind: 'proof', value: 'reject-redrive' },
+        completedActions: [],
+        pendingWaits: [],
+        pendingActions: [],
+      },
+    });
+    expect(checkpoint.status, JSON.stringify(checkpoint.body)).toBe(201);
+    const parked = await active.post(`attempts/${active.work.attemptId}/park`, {
+      checkpointId: checkpoint.body['checkpointId'],
+    });
+    expect(parked.status, JSON.stringify(parked.body)).toBe(200);
+    const rejected = await stack.post(
+      `/v1/human-decisions/${String(asked.body['requestId'])}/decide`,
+      {
+        decision: 'reject',
+        operationId: request.operationId,
+        payloadSha256: request.payloadSha256,
+        agentVersionId: asked.body['agentVersionId'],
+        packagePinsSha256: asked.body['packagePinsSha256'],
+      },
+      stack.approver('reject-redrive-decide'),
+    );
+    expect(rejected.status, JSON.stringify(rejected.body)).toBe(200);
+    expect(rejected.body).toMatchObject({ state: 'rejected', decision: 'reject' });
+    const dead = await stack.ownerQuery(
+      `SELECT lifecycle FROM core.work_items WHERE work_item_id = $1::uuid`,
+      [active.work.workItemId],
+    );
+    expect(dead.rows).toEqual([{ lifecycle: 'dead' }]);
+
+    // The run admitter holds run.cancel, but cannot redrive past the decider's refusal.
+    const redrive = await stack.post(
+      `/v1/queue/dead-letter/${active.work.workItemId}/redrive`,
+      {},
+      stack.ada('reject-redrive'),
+    );
+    expect(redrive.status, JSON.stringify(redrive.body)).toBe(403);
+    const successors = await stack.ownerQuery(
+      `SELECT count(*)::int AS n FROM core.work_items WHERE parent_work_item_id = $1::uuid`,
+      [active.work.workItemId],
+    );
+    expect(successors.rows).toEqual([{ n: 0 }]);
+  });
 });
