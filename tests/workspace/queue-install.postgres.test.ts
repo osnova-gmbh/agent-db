@@ -93,6 +93,7 @@ describe('production queue install and catalog audit', () => {
         '20261220000600__parented_model_spend',
         '20261220000700__worker_delivery',
         '20261220000800__crash_redelivery',
+        '20261222000100__capability_grant_administration',
       ]);
       const second = await runCoreMigrations(
         repoRoot,

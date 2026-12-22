@@ -542,6 +542,12 @@ const PINNED_SITES: ReadonlyArray<Site & { families?: readonly string[] }> = [
     payload: ['tenantId', 'timerId', 'waitId'],
     families: ['timer'],
   },
+  // A parked attempt's successor is published in the settlement transaction.
+  {
+    site: 'packages/database/src/queue-delivery/mutate.ts#queue.send',
+    payload: ['businessKey', 'dispatchId'],
+    families: ['work.dispatch'],
+  },
   {
     site: 'packages/queue-pgboss/src/internal/adapter.ts#boss.schedule',
     payload: ['kind'],

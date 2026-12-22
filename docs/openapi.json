@@ -28570,7 +28570,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "20261220000800__crash_redelivery"
+            "const": "20261222000100__capability_grant_administration"
           },
           "queueSurface": {
             "type": "string",
@@ -40300,7 +40300,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "20261220000800__crash_redelivery"
+            "const": "20261222000100__capability_grant_administration"
           },
           "api": {
             "type": "string",
