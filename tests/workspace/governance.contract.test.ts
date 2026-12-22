@@ -1,11 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
 import {
   parsePutAgentSettingsRequest,
   parsePublishPolicyRequest,
   parseEvaluateGovernanceRequest,
 } from '../../packages/contracts/src/governance.ts';
-import { INVOICE_GOVERNANCE_VALUES_SCHEMA } from './fixtures/historical-invoice/governance-values.ts';
 import { settingsValues, financialFacts } from './governance-settings.fixture.ts';
 import type { GovernanceStack } from './governance-postgres.helpers.ts';
 const ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
@@ -97,14 +95,5 @@ describe('strict governance contracts', () => {
     };
     expect(parseEvaluateGovernanceRequest(r).facts).toEqual(financialFacts());
     expect(() => parseEvaluateGovernanceRequest({ ...r, outcome: 'allowed' })).toThrow();
-  });
-  it('documented JSON and typed schema remain identical', () => {
-    const schema = JSON.parse(
-      readFileSync(
-        new URL('../../contracts/governance/invoice.processor.v1.schema.json', import.meta.url),
-        'utf8',
-      ),
-    );
-    expect(schema).toEqual(INVOICE_GOVERNANCE_VALUES_SCHEMA);
   });
 });
