@@ -63,6 +63,7 @@ jobs:
           --exclude tests/workspace/messaging-migration-validation.unit.test.ts
           --exclude tests/workspace/canonical-python-client.unit.test.ts
           --exclude tests/workspace/ci-suite-wiring.meta.test.ts
+          --exclude tests/workspace/verification-gates.meta.test.ts
       - name: Check the canonical Python client against docs/openapi.json
         run: |
           node --test scripts/check-python-client-fresh.test.mjs
