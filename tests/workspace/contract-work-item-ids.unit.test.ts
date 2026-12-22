@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import type { JsonSchema } from '../../packages/contracts/src/schema/types.ts';
+import { asProcessingItemResource } from '../../packages/database/src/commands/processing.js';
 import { withContractWorkItemIds } from '../../packages/database/src/commands/work-item-ids.js';
 import { operationResponseViolations, schemaViolations } from './contract-response.helpers.ts';
 
@@ -191,5 +192,58 @@ describe('contract response validation', () => {
     expect(schemaViolations({ anyOf: [{ required: ['a'] }, { required: ['b'] }] }, {})).toEqual([
       '$: matches none of anyOf',
     ]);
+  });
+});
+
+// The body core.processing_item_json builds for a managed intake row after its first claim.
+function processingBody(state: string, attempts: number): Record<string, unknown> {
+  const item = randomUUID();
+  return {
+    processingId: item,
+    itemId: item,
+    kind: 'intake',
+    namespace: 'contract.intake',
+    contentSha256: 'a'.repeat(64),
+    configurationSha256: 'b'.repeat(64),
+    sourceArtifactId: randomUUID(),
+    intakeId: randomUUID(),
+    runId: randomUUID(),
+    state,
+    availableAt: '2026-12-22T10:00:00.5+00:00',
+    attempts,
+    maxAttempts: 3,
+    retryDelaySeconds: 30,
+    generation: 2,
+    version: 2,
+  };
+}
+
+describe('processing items on the contract', () => {
+  it.each([
+    ['ready', 0, 'queued'],
+    ['ready', 1, 'retry'],
+    ['claimed', 1, 'processing'],
+    ['done', 1, 'completed'],
+    ['held', 1, 'review_required'],
+    ['dead', 3, 'review_required'],
+    ['parked', 0, 'paused'],
+  ])('answers a %s row with %i attempts as %s', (queueState, attempts, state) => {
+    const body = processingBody(queueState, attempts);
+    expect(operationResponseViolations('getProcessingItem', body)).not.toEqual([]);
+    const item = asProcessingItemResource(body) as Record<string, unknown>;
+    expect(operationResponseViolations('getProcessingItem', item)).toEqual([]);
+    expect(item).toMatchObject({
+      state,
+      workItemId: body['processingId'],
+      dispatchId: body['processingId'],
+    });
+    if (state === 'retry') expect(item['retryAt']).toBe('2026-12-22T10:00:00.500Z');
+    else expect(item).not.toHaveProperty('retryAt');
+  });
+
+  it('leaves other answers as they are', () => {
+    const page = { items: [], nextCursor: null };
+    expect(asProcessingItemResource(page)).toBe(page);
+    expect(asProcessingItemResource(undefined)).toBeUndefined();
   });
 });

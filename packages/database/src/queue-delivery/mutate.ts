@@ -5,6 +5,7 @@ import { failAttempt, parkAttempt } from '../commands/worker.js';
 import { CommandError, type TransactionContextIdentity } from '../sql.js';
 import type { VerifiedAttemptRow } from '../attempt-credential.js';
 import { parkRequestHash } from './park-receipt.js';
+import { readProcessingOutcomeReceipt } from './processing-outcome-receipt.js';
 import { field, integer, withQueueTransaction } from './transaction.js';
 
 type Action = Parameters<ApiQueueDeliveryPort['mutate']>[1];
@@ -93,6 +94,8 @@ export async function executeWorkerStep<T>(
  * Settles or extends one live attempt on core.queue: heartbeat, park, complete, fail or
  * a processing outcome. The attempt credential and its generation are verified in the
  * same transaction; an unknown or expired credential answers authentication_required.
+ * A repeated processing outcome finds its attempt settled: only the outcome's own
+ * committed receipt answers it, as the route does for completion and park.
  */
 export async function mutateQueueDelivery(
   pool: Pool,
@@ -111,6 +114,37 @@ export async function mutateQueueDelivery(
     throw new CommandError('authentication_required', 'queue attempt');
   }
   const generation = integer(input, 'generation');
+  const settle = () =>
+    mutateLiveAttempt(pool, identity, action, attemptId, input, generation, idempotencyKey);
+  if (action !== 'processing.outcome') return settle();
+  try {
+    return await settle();
+  } catch (error) {
+    const code = error instanceof Error && 'code' in error ? error.code : undefined;
+    if (code === 'authentication_required' || code === 'stale_attempt') {
+      const receipt = await readProcessingOutcomeReceipt(
+        pool,
+        identity,
+        attemptId,
+        generation,
+        idempotencyKey,
+        requestHash({ name: action, input: { ...input, attemptId, idempotencyKey } }),
+      );
+      if (receipt !== undefined) return receipt;
+    }
+    throw error;
+  }
+}
+
+function mutateLiveAttempt(
+  pool: Pool,
+  identity: TransactionContextIdentity,
+  action: Action,
+  attemptId: string,
+  input: Readonly<Record<string, unknown>>,
+  generation: number,
+  idempotencyKey: string,
+): Promise<unknown> {
   return withQueueTransaction(
     pool,
     identity,
