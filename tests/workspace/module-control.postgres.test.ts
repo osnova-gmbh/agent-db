@@ -258,7 +258,7 @@ describe('PG17 module control plane (apply/list)', () => {
         expect(fn.rows[0]?.n).toContain('2::bigint');
 
         // Non-authorized replace without grant/dev is rejected for a provisioner lacking allow_replace_function.
-        await withTenantGucTransaction(apiPool, { scope: 'platform' }, (client) =>
+        await withTenantGucTransaction(seedPool, { scope: 'platform' }, (client) =>
           client.query(
             `UPDATE core.tenant_provisioner_grants SET allow_replace_function = false
               WHERE tenant_id = $1`,

@@ -739,7 +739,7 @@ BEGIN
     'local-test-admin', 'ML-DSA-65');
 END $$;
 CREATE FUNCTION core.cmd_delete_tenant(p_tenant_id uuid)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
 DECLARE
   v_left regclass[]; v_next regclass[]; v_t regclass; v_n bigint; v_rows bigint := 0;
   v_events bigint; v_version bigint; v_broken oid[] := '{}'; v_fk record;
@@ -758,19 +758,19 @@ BEGIN
   UPDATE core.tenants SET lifecycle = 'deleting', version = version + 1, updated_at = clock_timestamp()
    WHERE tenant_id = p_tenant_id;
   SELECT array_agg(c.oid::regclass) INTO v_left
-    FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-    JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped
+    FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+    JOIN pg_catalog.pg_attribute a ON a.attrelid = c.oid AND a.attname = 'tenant_id' AND NOT a.attisdropped
    WHERE n.nspname = 'core' AND c.relkind IN ('r', 'p') AND NOT c.relispartition
      AND c.oid NOT IN ('core.tenants'::regclass, 'core.events'::regclass);
   WHILE cardinality(v_left) > 0 LOOP
     SELECT array_agg(t) INTO v_next FROM unnest(v_left) t WHERE NOT EXISTS (
-      SELECT FROM pg_constraint k WHERE k.contype = 'f' AND k.confrelid = t
+      SELECT FROM pg_catalog.pg_constraint k WHERE k.contype = 'f' AND k.confrelid = t
         AND k.conrelid <> t AND k.conrelid = ANY (v_left) AND k.conparentid = 0
         AND k.oid <> ALL (v_broken));
     IF v_next IS NULL THEN
       FOR v_fk IN SELECT k.oid, k.conrelid::regclass AS tbl,
-               string_agg(format('%I = NULL', a.attname), ', ') AS sets FROM pg_constraint k
-          JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = ANY (k.conkey)
+               string_agg(format('%I = NULL', a.attname), ', ') AS sets FROM pg_catalog.pg_constraint k
+          JOIN pg_catalog.pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = ANY (k.conkey)
          WHERE k.contype = 'f' AND k.conrelid = ANY (v_left) AND k.confrelid = ANY (v_left)
            AND k.conrelid <> k.confrelid AND k.conparentid = 0 AND k.oid <> ALL (v_broken)
            AND a.attname <> 'tenant_id' GROUP BY k.oid, k.conrelid
