@@ -52,5 +52,5 @@ scripts/tmp-*.mjs
 
 # Python virtualenv created by scripts/staging-check.mjs for the canonical client tests.
 /.venv-canonical/
-/infra/compose/agentdb.env
+/infra/compose/*.env
 /infra/compose/.env.standalone

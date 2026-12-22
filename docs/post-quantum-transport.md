@@ -23,7 +23,11 @@ Explicit deployment mode `test` permits existing local plaintext fixtures.
 For production PostgreSQL, combine `infra/compose/standalone.yaml` with
 `infra/compose/pq.yaml`. Supply `AGENTDB_PG_TLS_DIR` containing `server.crt`,
 `server.key`, and `ca.crt`; supply `AGENTDB_API_TLS_DIR` with the API's own
-certificate and key. Private keys must satisfy PostgreSQL's ownership/mode rules
+certificate and key. Start it through the launcher, which supplies every name:
+`node scripts/agentdb.mjs compose -- -f pq.yaml up -d --wait` (paths are relative to
+`infra/compose`). The services reach PostgreSQL at host `AGENTDB_DB_HOST` (`db` for new stacks,
+`postgres` for a stack migrated from `.env.standalone`); the server certificate must name that
+host. Private keys must satisfy PostgreSQL's ownership/mode rules
 and be readable only by the intended service. Never commit operator key material.
 The HBA profile rejects every non-TLS TCP connection and uses SCRAM over TLS.
 Migration, runtime pg-boss clients, queue installation and verification use the same strict client policy

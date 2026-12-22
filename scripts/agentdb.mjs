@@ -4,7 +4,7 @@
 // from this launcher and stop with an error when started without it.
 import { randomBytes } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { delimiter, join } from 'node:path';
+import { delimiter, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dockerBin, preflightDocker, runCommand } from './compose.mjs';
 import {
@@ -180,7 +180,7 @@ function ensureEnv(options = {}) {
       const configured = readEnvFile(path).AGENTDB_DATABASE || 'db';
       if (postgresName(database, '--database') !== postgresName(configured, 'AGENTDB_DATABASE')) {
         throw new Error(
-          'The existing agentdb.env uses a different AGENTDB_DATABASE. Use --env-file for a second stack.',
+          'The existing agentdb.env uses a different AGENTDB_DATABASE. Use --settings for a second stack.',
         );
       }
     }
@@ -286,11 +286,13 @@ function initOptions(argv) {
 
 const USAGE =
   'usage: node scripts/agentdb.mjs <init|names|database-check|start|status|logs|verify|stop|reset|cleanup|compose> ' +
-  '[--env-file PATH] [--database NAME] [--agent ID | --name NAME] [--allow-similar] [--confirm]';
+  '[--settings PATH] [--database NAME] [--agent ID | --name NAME] [--allow-similar] [--no-build] [--confirm]';
 
 async function main(argv) {
   const command = argv[0];
-  const path = optionValue(argv, '--env-file') ?? envFile;
+  // Not --env-file: Node reads that option itself, even after the script name.
+  const settings = optionValue(argv, '--settings');
+  const path = settings ? resolve(settings) : envFile;
   // --stable is accepted for old scripts; the names now always come from agentdb.env.
   const env = process.env;
   if (command === 'init') {
@@ -346,7 +348,9 @@ async function main(argv) {
       ...(argv.includes('--allow-similar') ? { AGENTDB_ALLOW_SIMILAR_DATABASE_NAMES: 'true' } : {}),
     };
     try {
-      await runCompose(['up', '-d', '--build', '--wait', '--remove-orphans'], startEnv, { path });
+      // --no-build starts prebuilt images agentdb-db:<tag> and agentdb-service:<tag>.
+      const build = argv.includes('--no-build') ? ['--no-build', '--pull', 'never'] : ['--build'];
+      await runCompose(['up', '-d', ...build, '--wait', '--remove-orphans'], startEnv, { path });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       throw new Error(
