@@ -65,7 +65,7 @@ export interface GovernanceHookCommandResult {
   readonly outcome: GovernanceGateOutcome;
   readonly winningRuleId: string | null;
   readonly winningScope: string | null;
-  readonly reason: 'budget_exceeded' | null;
+  readonly reason: 'budget_exceeded' | 'cost_unbounded' | 'coverage_gap' | null;
   readonly matchedRules: ReadonlyArray<{
     readonly ruleId: string;
     readonly scopeLevel: string;

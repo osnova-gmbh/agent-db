@@ -104,7 +104,11 @@ export interface GovernanceHookResult {
   readonly outcome: GovernanceGateEffect;
   readonly winningRuleId: string | null;
   readonly winningScope: GovernanceScopeLevel | null;
-  readonly reason: 'budget_exceeded' | null;
+  /**
+   * Why a gate denied on its own: a budget limit (budget_exceeded), a reserve without a cost
+   * bound under a cost budget (cost_unbounded) or a declared point no rule covers (coverage_gap).
+   */
+  readonly reason: 'budget_exceeded' | 'cost_unbounded' | 'coverage_gap' | null;
   readonly matchedRules: readonly {
     readonly ruleId: string;
     readonly scopeLevel: GovernanceScopeLevel;

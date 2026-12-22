@@ -833,7 +833,7 @@ class GovernanceHookResult:
     configFingerprint: dict[str, Any]
     winningRuleId: str | Literal[None] | None = None
     winningScope: Literal['system', 'tenant', 'agent_group', 'agent', 'agent_user'] | Literal[None] | None = None
-    reason: Literal['budget_exceeded'] | Literal[None] | None = None
+    reason: Literal['budget_exceeded', 'cost_unbounded', 'coverage_gap'] | Literal[None] | None = None
     budget: dict[str, Any] | Literal[None] | None = None
 
 
@@ -2152,7 +2152,7 @@ class AgentDbClient:
         return _decode(self._request('POST', self._path("/v1/tasks/{taskId}/resume", taskId=taskId), None, 'client', options), 'ResumedTaskResource')
 
     def createWait(self, body: CreateWaitRequest, caseId: str, options: AgentDbRequestOptions | None = None) -> WaitResource:
-        return _decode(self._request('POST', self._path("/v1/cases/{caseId}/waits", caseId=caseId), body, 'client', options), 'WaitResource')
+        return _decode(self._request('POST', self._path("/v1/cases/{caseId}/waits", caseId=caseId), body, 'clientOrAttempt', options), 'WaitResource')
 
     def satisfyWait(self, waitId: str, options: AgentDbRequestOptions | None = None) -> WaitResource:
         return _decode(self._request('POST', self._path("/v1/waits/{waitId}/satisfy", waitId=waitId), None, 'client', options), 'WaitResource')

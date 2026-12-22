@@ -88,8 +88,8 @@ it('keeps every PostgreSQL file runnable and migration/lifecycle proofs cold', a
   const cold = files.filter((file) => !reused.has(file));
   expect(REUSABLE_POSTGRES_FILES).toHaveLength(0);
   expect(reused.size).toBe(1);
-  expect(files).toHaveLength(40);
-  expect(cold).toHaveLength(39);
+  expect(files).toHaveLength(41);
+  expect(cold).toHaveLength(40);
   expect([...reused].every((file) => files.includes(file))).toBe(true);
   for (const proof of [
     'actions-context-provider-dispatch',
@@ -120,6 +120,7 @@ it('keeps every PostgreSQL file runnable and migration/lifecycle proofs cold', a
     'routes-wave1',
     'runtime-pools',
     'universal-policy-four-plane',
+    'worker-wait-successor-evidence',
   ]) {
     expect(cold).toContain(`tests/workspace/${proof}.postgres.test.ts`);
   }

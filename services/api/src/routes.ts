@@ -314,7 +314,16 @@ export async function dispatchHttp(
   if (wave1) return wave1;
   const processing = await dispatchProcessingHttp(method, path, body, command, query);
   if (processing) return processing;
-  const m3 = await dispatchM3Http(method, path, idempotencyKey, body, command, query, listQuery);
+  const m3 = await dispatchM3Http(
+    method,
+    path,
+    idempotencyKey,
+    body,
+    command,
+    query,
+    listQuery,
+    identity,
+  );
   if (m3) return m3;
   const m4 = await dispatchM4Http(method, path, idempotencyKey, body, command, query);
   if (m4) return m4;

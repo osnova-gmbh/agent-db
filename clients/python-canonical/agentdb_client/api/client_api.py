@@ -6956,6 +6956,7 @@ class ClientApi:
         case_id: UUID,
         idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
         create_wait_request: CreateWaitRequest,
+        x_agent_db_attempt_token: Optional[Annotated[str, Field(min_length=64, strict=True, max_length=64)]] = None,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -6978,6 +6979,8 @@ class ClientApi:
         :type idempotency_key: str
         :param create_wait_request: (required)
         :type create_wait_request: CreateWaitRequest
+        :param x_agent_db_attempt_token:
+        :type x_agent_db_attempt_token: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -7004,6 +7007,7 @@ class ClientApi:
             case_id=case_id,
             idempotency_key=idempotency_key,
             create_wait_request=create_wait_request,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -7036,6 +7040,7 @@ class ClientApi:
         case_id: UUID,
         idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
         create_wait_request: CreateWaitRequest,
+        x_agent_db_attempt_token: Optional[Annotated[str, Field(min_length=64, strict=True, max_length=64)]] = None,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -7058,6 +7063,8 @@ class ClientApi:
         :type idempotency_key: str
         :param create_wait_request: (required)
         :type create_wait_request: CreateWaitRequest
+        :param x_agent_db_attempt_token:
+        :type x_agent_db_attempt_token: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -7084,6 +7091,7 @@ class ClientApi:
             case_id=case_id,
             idempotency_key=idempotency_key,
             create_wait_request=create_wait_request,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -7116,6 +7124,7 @@ class ClientApi:
         case_id: UUID,
         idempotency_key: Annotated[str, Field(min_length=1, strict=True, max_length=256)],
         create_wait_request: CreateWaitRequest,
+        x_agent_db_attempt_token: Optional[Annotated[str, Field(min_length=64, strict=True, max_length=64)]] = None,
         _request_timeout: Union[
             None,
             Annotated[StrictFloat, Field(gt=0)],
@@ -7138,6 +7147,8 @@ class ClientApi:
         :type idempotency_key: str
         :param create_wait_request: (required)
         :type create_wait_request: CreateWaitRequest
+        :param x_agent_db_attempt_token:
+        :type x_agent_db_attempt_token: str
         :param _request_timeout: timeout setting for this request. If one
                                  number provided, it will be total request
                                  timeout. It can also be a pair (tuple) of
@@ -7164,6 +7175,7 @@ class ClientApi:
             case_id=case_id,
             idempotency_key=idempotency_key,
             create_wait_request=create_wait_request,
+            x_agent_db_attempt_token=x_agent_db_attempt_token,
             _request_auth=_request_auth,
             _content_type=_content_type,
             _headers=_headers,
@@ -7191,6 +7203,7 @@ class ClientApi:
         case_id,
         idempotency_key,
         create_wait_request,
+        x_agent_db_attempt_token,
         _request_auth,
         _content_type,
         _headers,
@@ -7218,6 +7231,8 @@ class ClientApi:
         # process the header parameters
         if idempotency_key is not None:
             _header_params['Idempotency-Key'] = idempotency_key
+        if x_agent_db_attempt_token is not None:
+            _header_params['X-AgentDb-Attempt-Token'] = x_agent_db_attempt_token
         # process the form parameters
         # process the body parameter
         if create_wait_request is not None:
@@ -7248,6 +7263,7 @@ class ClientApi:
 
         # authentication setting
         _auth_settings: List[str] = [
+            'attemptAuth',
             'oidcBearer'
         ]
 
