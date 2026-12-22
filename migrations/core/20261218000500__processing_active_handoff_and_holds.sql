@@ -326,7 +326,7 @@ CREATE FUNCTION core.processing_apply_outcome(a core.work_attempts, p_outcome te
 LANGUAGE plpgsql SET search_path = pg_catalog AS $$
 DECLARE q core.queue; art core.artifacts; next_state text; exhausted boolean;
 BEGIN
-  SELECT * INTO q FROM core.queue WHERE tenant_id = a.tenant_id AND item_id = a.item_id FOR UPDATE;
+  SELECT * INTO q FROM core.queue WHERE tenant_id = a.tenant_id AND item_id = a.work_item_id FOR UPDATE;
   IF q.item_id IS NULL OR q.kind <> 'intake' THEN PERFORM core.fail_closed('not_found', 'processing item'); END IF;
   IF q.state <> 'claimed' OR q.generation <> a.generation THEN
     PERFORM core.fail_closed('stale_attempt', 'processing attempt'); END IF;
