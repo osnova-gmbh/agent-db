@@ -56,6 +56,7 @@ const BASELINE_IDENTITIES = [
   '20261222000100__capability_grant_administration',
   '20261223000100__cutover_gate_tenant_purge_and_recovery_freeze',
   '20261223000300__case_task_wait_run_queue_commands',
+  '20261223000500__processing_intakes_and_human_decisions',
 ];
 
 afterEach(async () => {
@@ -145,6 +146,7 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       let capabilityLoc = 0;
       let restoredCommandLoc = 0;
       let caseCommandLoc = 0;
+      let processingLoc = 0;
       for (const migration of discovered) {
         const sql = await readFile(migration.path, 'utf8');
         const lines = sql.split(/\r?\n/).length;
@@ -166,6 +168,10 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
           migration.identity === '20261223000100__cutover_gate_tenant_purge_and_recovery_freeze'
         ) {
           restoredCommandLoc += lines;
+        } else if (
+          migration.identity === '20261223000500__processing_intakes_and_human_decisions'
+        ) {
+          processingLoc += lines;
         } else {
           predecessorLoc += lines;
         }
@@ -183,6 +189,8 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       expect(restoredCommandLoc).toBeLessThan(1_400);
       // The case, task, wait, run access and queue command restoration has its own bound.
       expect(caseCommandLoc).toBeLessThan(1_200);
+      // The restored intake, processing and human decision commands likewise.
+      expect(processingLoc).toBeLessThan(2_000);
 
       // Apply migrations 1..7 first, then upgrade through 8..9.
       const partialFiles: Record<string, string> = {};
@@ -216,7 +224,7 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       });
       expect(ready).toMatchObject({
         compatible: true,
-        currentVersion: '20261223000300',
+        currentVersion: '20261223000500',
         minRequiredVersion: RELEASE_MANIFEST.core.minRequiredVersion,
       });
 
