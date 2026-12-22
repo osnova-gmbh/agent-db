@@ -20,23 +20,23 @@ const limits = {
   maxPending: 10,
 };
 
-// A fake pool that records the peak number of simultaneously held connections.
+// A fake pool that records the peak number of simultaneously held connections
+// and every statement with its parameters.
 function countingPool(rows: number) {
   let active = 0;
   const stats = { peak: 0, connects: 0 };
-  const bindings = Array.from({ length: rows }, (_, i) => ({
-    task_id: `00000000-0000-0000-0000-${String(i).padStart(12, '0')}`,
-    context_id: 'ctx',
+  const statements: { sql: string; values: unknown[] }[] = [];
+  const deliveries = Array.from({ length: rows }, (_, i) => ({
     delivery_id: `10000000-0000-0000-0000-${String(i).padStart(12, '0')}`,
+    recipient_id: 'peer',
+    principal_id: 'caller-a',
+    intent: { contextId: 'ctx' },
+    outcome: 'pending',
+    receipt: null,
   }));
   const respond = async (sql: string) => {
     if (sql.includes('count(*)')) return [{ count: String(rows) }];
-    if (sql.includes('FROM core.external_message_bindings WHERE recipient_id=$1 AND ('))
-      return bindings;
-    if (sql.includes('FROM core.message_outbound WHERE delivery_id')) {
-      await new Promise((resolve) => setTimeout(resolve, 5));
-      return [{ delivery_id: 'd', recipient_id: 'peer', outcome: 'pending', receipt: null }];
-    }
+    if (sql.includes('SELECT * FROM core.message_outbound')) return deliveries;
     return [{}];
   };
   const pool = {
@@ -46,19 +46,23 @@ function countingPool(rows: number) {
       active++;
       stats.peak = Math.max(stats.peak, active);
       return {
-        query: async (sql: string) => ({ rows: await respond(sql) }),
+        query: async (sql: string, values: unknown[] = []) => {
+          statements.push({ sql, values });
+          return { rows: await respond(sql) };
+        },
         release: () => {
           active--;
         },
       };
     },
   } as unknown as Pool;
-  return { pool, stats };
+  return { pool, stats, statements };
 }
 
 describe('external message listing', () => {
   it('projects a full page without fanning out one pooled transaction per task', async () => {
-    const { pool, stats } = countingPool(50);
+    const { pool, stats, statements } = countingPool(50);
+    const deliveries = (i: number) => `10000000-0000-0000-0000-${String(i).padStart(12, '0')}`;
     const backend = createExternalMessageBackend(
       pool,
       {} as ApiTransactionalQueuePort,
@@ -75,7 +79,23 @@ describe('external message listing', () => {
     );
     const page = await backend.list(identity, 'peer', 50);
     expect(page.tasks).toHaveLength(50);
-    expect(stats.connects).toBeGreaterThan(1);
+    expect(page.tasks[0]).toMatchObject({
+      taskId: deliveries(0),
+      contextId: 'ctx',
+      state: 'queued',
+    });
+    // One transaction projects the whole page from the outbox rows.
+    expect(stats.connects).toBe(1);
     expect(stats.peak).toBe(1);
+    // The recipient grant is checked in that transaction before any row is read,
+    // and only the caller's own messages are selected.
+    const check = statements.findIndex((s) => s.sql.includes('core.require_message_capability'));
+    const select = statements.findIndex((s) =>
+      s.sql.includes('SELECT * FROM core.message_outbound'),
+    );
+    expect(check).toBeGreaterThanOrEqual(0);
+    expect(statements[check]!.values).toEqual(['peer', 'read']);
+    expect(select).toBeGreaterThan(check);
+    expect(statements[select]!.values.slice(0, 3)).toEqual(['tenant-a', 'caller-a', 'peer']);
   });
 });

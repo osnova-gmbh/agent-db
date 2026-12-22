@@ -1,5 +1,5 @@
 import { boundAdmissions } from './limits.js';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import type {
   ApiMessagingPort,
   ApiTransactionalQueuePort,
@@ -31,6 +31,7 @@ import {
   outboxContextFromIdentity,
   readOutboxDelivery,
   withOutboxTransaction,
+  type OutboxDeliveryRecord,
 } from '../commands/message-outbox.js';
 import {
   readMessageObligations,
@@ -228,14 +229,23 @@ export function createExternalMessageBackend(
     return found;
   }
 
-  async function project(
-    identity: RequestIdentity,
-    row: ExternalBinding,
-    context?: MessageRequestContext,
-  ): Promise<MessageTask> {
-    const delivery = await cachedOutbox(identity).inspect(row.delivery_id);
-    if (context && delivery.traceparent) context.messageTraceparent = delivery.traceparent;
-    return projectTask(row, delivery);
+  // Message reads follow the native contract: the caller holds an unrevoked
+  // messages.read grant for exactly this recipient (core.require_message_capability)
+  // and sees only the messages it admitted itself. The grant is checked inside the
+  // same transaction, on every read, including empty pages.
+  async function authorizeRead(client: PoolClient, recipientId: string): Promise<void> {
+    await queryOne(client, 'SELECT core.require_message_capability($1,$2)', [recipientId, 'read']);
+  }
+
+  function taskFromDelivery(row: OutboxDeliveryRecord): MessageTask {
+    return projectTask(
+      {
+        task_id: row.delivery_id,
+        context_id: row.intent.contextId ?? row.delivery_id,
+        delivery_id: row.delivery_id,
+      },
+      { outcome: row.outcome, receipt: row.receipt },
+    );
   }
 
   async function readTask(
@@ -248,8 +258,13 @@ export function createExternalMessageBackend(
       pool,
       outboxContextFromIdentity(identity),
       async (client) => {
+        await authorizeRead(client, recipientId);
         const delivery = await readOutboxDelivery(client, taskId);
-        if (!delivery || delivery.recipient_id !== recipientId) {
+        if (
+          !delivery ||
+          delivery.recipient_id !== recipientId ||
+          delivery.principal_id !== identity.principalId
+        ) {
           throw new CommandError('not_found', 'external message');
         }
         return delivery;
@@ -257,14 +272,7 @@ export function createExternalMessageBackend(
       { timeoutMs: limits.admissionTimeoutMs },
     );
     if (context && row.traceparent) context.messageTraceparent = row.traceparent;
-    return projectTask(
-      {
-        task_id: row.delivery_id,
-        context_id: row.intent.contextId ?? row.delivery_id,
-        delivery_id: row.delivery_id,
-      },
-      { outcome: row.outcome, receipt: row.receipt },
-    );
+    return taskFromDelivery(row);
   }
 
   const batching = options.batching;
@@ -350,27 +358,30 @@ export function createExternalMessageBackend(
       async list(identity, recipientId, limit, after) {
         if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100)
           throw new CommandError('validation_failed', 'page size');
+        // The task id of an external message is its outbox delivery id (as in readTask).
         const rows = await withOutboxTransaction(
           pool,
           outboxContextFromIdentity(identity),
           async (client) => {
+            await authorizeRead(client, recipientId);
             const total = await queryOne<{ count: string }>(
               client,
-              'SELECT count(*)::text AS count FROM core.external_message_bindings WHERE recipient_id=$1',
-              [recipientId],
+              `SELECT count(*)::text AS count FROM core.message_outbound
+                WHERE tenant_id=$1::uuid AND principal_id=$2::uuid AND recipient_id=$3`,
+              [identity.tenantId, identity.principalId, recipientId],
             );
-            const page = await client.query<ExternalBinding>(
-              'SELECT * FROM core.external_message_bindings WHERE recipient_id=$1 AND ($2::uuid IS NULL OR task_id>$2::uuid) ORDER BY task_id LIMIT $3',
-              [recipientId, after ?? null, limit + 1],
+            const page = await client.query<OutboxDeliveryRecord>(
+              `SELECT * FROM core.message_outbound
+                WHERE tenant_id=$1::uuid AND principal_id=$2::uuid AND recipient_id=$3
+                  AND ($4::uuid IS NULL OR delivery_id>$4::uuid)
+                ORDER BY delivery_id LIMIT $5`,
+              [identity.tenantId, identity.principalId, recipientId, after ?? null, limit + 1],
             );
             return { rows: page.rows, totalSize: Number(total?.count ?? 0) };
           },
           { timeoutMs: limits.admissionTimeoutMs },
         );
-        // Project sequentially: each projection opens a pooled transaction, so a
-        // parallel fan-out would let one page of 100 hold the whole shared pool.
-        const tasks: MessageTask[] = [];
-        for (const r of rows.rows.slice(0, limit)) tasks.push(await project(identity, r));
+        const tasks = rows.rows.slice(0, limit).map(taskFromDelivery);
         return {
           totalSize: rows.totalSize,
           tasks,

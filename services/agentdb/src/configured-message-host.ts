@@ -153,8 +153,12 @@ export async function createMessageHost(): Promise<InstalledMessageHost> {
             },
           },
         );
+        // The shared outbox reads and writes core.message_outbound directly and never
+        // enqueues on pg-boss, so it runs on the core API pool (agentdb_api, which holds
+        // SELECT, INSERT and UPDATE on the table). The queue API role may only read core
+        // tables (assertSecurityInvariants), and the native backend keeps that pool.
         external = createExternalMessageBackend(
-          pool,
+          readPool,
           queue,
           adapters.externalRecipients,
           retention.external,

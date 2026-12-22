@@ -95,4 +95,11 @@ describe('packaged runtime wiring', () => {
     const source = await readSource('tests/workspace/recovery-freeze-backup.postgres.test.ts');
     expect(source).toMatch(/restoreDump|restoreIntoEmpty|startRestoredStack/i);
   });
+
+  it('runs the message host external outbox on the core API pool, not the queue pool', async () => {
+    const source = await readSource('services/agentdb/src/configured-message-host.ts');
+    // The queue API role may only read core tables; the outbox writes core.message_outbound.
+    expect(source).toMatch(/createExternalMessageBackend\(\s*readPool,\s*queue,/);
+    expect(source).not.toMatch(/createExternalMessageBackend\(\s*pool,/);
+  });
 });
