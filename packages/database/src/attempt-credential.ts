@@ -26,7 +26,31 @@ export interface VerifyAttemptTokenInput {
 interface ExecutionAttemptRow extends Record<string, unknown> {
   readonly attemptId: string;
   readonly generation: number;
+  readonly tenantId?: string;
 }
+
+/**
+ * The one live attempt a token names for this worker principal (token-keyed routes). The
+ * worker-step transaction verifies it again with core.verify_worker_attempt, under the tenant
+ * returned here.
+ */
+const TOKEN_ATTEMPT_SQL = `SELECT wa.attempt_id AS "attemptId", wa.generation, wa.tenant_id AS "tenantId"
+   FROM core.work_attempts wa
+   LEFT JOIN core.pool_workers pw
+     ON pw.tenant_id = wa.tenant_id
+    AND pw.worker_id = wa.worker_id
+  WHERE wa.attempt_token_sha256 = $1::bytea
+    AND wa.lifecycle = 'active'
+    AND wa.lease_expires_at > now()
+    AND (
+      wa.worker_id IS NULL
+      OR (
+        pw.principal_id = $2::uuid
+        AND pw.revoked_at IS NULL
+        AND pw.status <> 'revoked'
+      )
+    )
+  LIMIT 2`;
 
 function requireAttemptCredential(code: string, detail?: string): never {
   throw new CommandError(code, detail);
@@ -119,7 +143,7 @@ export function createAttemptCredentialVerifier(pool?: Pool): AttemptCredentialP
       if (!trimmedToken) {
         requireAttemptCredential('authentication_required', 'missing attempt token');
       }
-      if (!input.attemptId && !input.executionId) {
+      if (!input.attemptId && !input.executionId && !input.resolveByToken) {
         requireAttemptCredential('authentication_required', 'attempt route required');
       }
       if (input.attemptId) {
@@ -135,11 +159,14 @@ export function createAttemptCredentialVerifier(pool?: Pool): AttemptCredentialP
         };
       }
       const executionId = input.executionId;
-      if (!executionId || !pool) {
+      if ((!executionId && !input.resolveByToken) || !pool) {
         requireAttemptCredential('authentication_required', 'attempt route required');
       }
-      if (!UUID_PATTERN.test(executionId)) {
+      if (executionId && !UUID_PATTERN.test(executionId)) {
         requireAttemptCredential('validation_failed', 'executionId');
+      }
+      if (executionId === undefined && !UUID_PATTERN.test(input.workerPrincipalId)) {
+        requireAttemptCredential('authentication_required', 'invalid attempt credential');
       }
       const client = await pool.connect();
       let discard = false;
@@ -147,8 +174,13 @@ export function createAttemptCredentialVerifier(pool?: Pool): AttemptCredentialP
         const results = await Promise.allSettled([
           client.query('BEGIN TRANSACTION READ ONLY'),
           client.query("SELECT set_config('agentdb.scope', 'platform', true)"),
-          client.query<ExecutionAttemptRow>(
-            `SELECT wa.attempt_id AS "attemptId", wa.generation
+          executionId === undefined
+            ? client.query<ExecutionAttemptRow>(TOKEN_ATTEMPT_SQL, [
+                hashAttemptToken(trimmedToken),
+                input.workerPrincipalId,
+              ])
+            : client.query<ExecutionAttemptRow>(
+                `SELECT wa.attempt_id AS "attemptId", wa.generation
                FROM core.executions e
                JOIN core.work_attempts wa
                  ON wa.tenant_id = e.tenant_id
@@ -168,8 +200,8 @@ export function createAttemptCredentialVerifier(pool?: Pool): AttemptCredentialP
                     AND pw.status <> 'revoked'
                   )
                 )`,
-            [executionId, hashAttemptToken(trimmedToken), input.workerPrincipalId],
-          ),
+                [executionId, hashAttemptToken(trimmedToken), input.workerPrincipalId],
+              ),
         ]);
         for (const res of results) {
           if (res.status === 'rejected') {
@@ -177,10 +209,11 @@ export function createAttemptCredentialVerifier(pool?: Pool): AttemptCredentialP
           }
         }
         const queryResult = results[2];
-        const row =
+        const rows =
           queryResult && queryResult.status === 'fulfilled'
-            ? (queryResult.value as { rows: ExecutionAttemptRow[] }).rows[0]
-            : undefined;
+            ? (queryResult.value as { rows: ExecutionAttemptRow[] }).rows
+            : [];
+        const row = rows.length === 1 ? rows[0] : undefined;
         await client.query('COMMIT');
         if (!row) {
           requireAttemptCredential('authentication_required', 'invalid attempt credential');
@@ -191,6 +224,7 @@ export function createAttemptCredentialVerifier(pool?: Pool): AttemptCredentialP
           workerPrincipalId: input.workerPrincipalId,
           requestId: input.requestId,
           correlationId: input.correlationId,
+          ...(executionId === undefined && row.tenantId ? { tenantId: row.tenantId } : {}),
         };
       } catch (error) {
         discard = !(await rollbackForReuse(client, error));

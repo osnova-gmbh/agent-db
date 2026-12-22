@@ -56,6 +56,7 @@ const FOLLOW_UP_IDENTITIES = [
   '20261222210000__worker_protected_action_commands',
   '20261222220000__governance_decision_read_resolution',
   '20261222230000__governance_decision_read_parties',
+  '20261223000000__budget_only_model_call_coverage',
 ];
 // The hot-path split file lands with the worker claim slice; until then it may be absent.
 // CONTEXT 3.1 forbidden list, enforced on the reconciled corpus.
