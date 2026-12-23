@@ -126,6 +126,10 @@ describe('release images', () => {
     expect(publishText).toMatch(/^ {4}environment: agentdb-release$/m);
     expect(publishText).toContain('skopeo copy --all --preserve-digests');
     expect(publishText).toContain('actions/attest-build-provenance');
+    // The attestation push uses Docker's credentials, so Docker logs in before it.
+    const login = publishText.indexOf('docker login ghcr.io');
+    expect(login).toBeGreaterThan(-1);
+    expect(login).toBeLessThan(publishText.indexOf('actions/attest-build-provenance'));
     expect(publishText).not.toMatch(/buildx build|build-release-images/);
   });
 });

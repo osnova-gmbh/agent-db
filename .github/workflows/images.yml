@@ -154,6 +154,11 @@ jobs:
             fi
             echo "${key}_digest=$digest" >> "$GITHUB_ENV"
           done
+      # The attestation push reads Docker's credentials, not skopeo's.
+      - name: Log Docker in to the registry for the attestation push
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
       - uses: actions/attest-build-provenance@v2
         with:
           subject-name: ${{ env.REGISTRY }}/agentdb-postgres
