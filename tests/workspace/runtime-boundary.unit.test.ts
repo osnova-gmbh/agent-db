@@ -113,7 +113,9 @@ describe('runtime boundary hardening', () => {
         ),
       );
     }
-    expect(compose).toMatch(/name: \$\{AGENTDB_ARTIFACT_VOLUME:-hndb_artifact_data\}/);
+    expect(compose).toMatch(
+      /artifact_data:\s+name: \$\{AGENTDB_ARTIFACTS_VOLUME:\?start the stack with node scripts\/agentdb\.mjs\}/,
+    );
     expect(dockerfile).toMatch(
       /install -d -o agentdb -g node -m 0700 \/var\/lib\/agentdb\/artifacts/,
     );

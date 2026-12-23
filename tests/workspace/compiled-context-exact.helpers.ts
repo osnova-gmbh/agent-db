@@ -4,7 +4,7 @@ import pg from 'pg';
 import { expect } from 'vitest';
 import { ROLE_CANARY_ENV } from '../../packages/db-core/src/index.ts';
 import { beginRequest } from '../../packages/database/src/index.ts';
-import { composePaths } from '../../scripts/compose.mjs';
+import { composePaths, testFixtureNames } from '../../scripts/compose.mjs';
 import { fileURLToPath } from 'node:url';
 
 export const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -31,10 +31,8 @@ export function createCompiledContextExactEnv(
   return {
     ...process.env,
     [ROLE_CANARY_ENV]: canary,
-    AGENTDB_COMPOSE_PROJECT: `agentdb-ws5-compiled-context-exact-${suffix}`,
+    ...testFixtureNames('ws5-compiled-context-exact', suffix),
     POSTGRES_HOST_PORT: String(port),
-    AGENTDB_PG_VOLUME: `agentdb_ws5_compiled_context_exact_${suffix}_pg`,
-    AGENTDB_PG_NETWORK: `agentdb_ws5_compiled_context_exact_${suffix}_net`,
   };
 }
 

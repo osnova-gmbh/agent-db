@@ -1,8 +1,18 @@
-name: agentdb-slice-a
+# Names come from the launcher (scripts/compose.mjs, through the naming module); started
+# without it this file stops with an error instead of inventing a name.
+name: ${AGENTDB_COMPOSE_PROJECT:?start it with node scripts/compose.mjs}
 
 # Repository-owned image derived from the official postgres:17 index digest
 # postgres:17-trixie@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49
 # (docker.io/library/postgres:17, pulled 2026-08-21). Do not float the base tag.
+
+x-agentdb-labels: &agentdb-labels
+  agentdb.repository: agent-db
+  agentdb.purpose: ${AGENTDB_PURPOSE:?start it with node scripts/compose.mjs}
+  agentdb.owner: ${AGENTDB_OWNER:?start it with node scripts/compose.mjs}
+  agentdb.agent: ${AGENTDB_AGENT?start it with node scripts/compose.mjs}
+  agentdb.created-at: ${AGENTDB_CREATED_AT:?start it with node scripts/compose.mjs}
+  agentdb.cleanup-permitted: ${AGENTDB_CLEANUP_PERMITTED:?start it with node scripts/compose.mjs}
 
 services:
   postgres:
@@ -13,7 +23,7 @@ services:
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-agentdb_local}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-replace-me-local-only}
-      POSTGRES_DB: ${POSTGRES_DB:-agentdb}
+      POSTGRES_DB: ${POSTGRES_DB:?start it with node scripts/compose.mjs}
       POSTGRES_INITDB_ARGS: '--encoding=UTF8 --locale=C.UTF-8'
       LANG: C.UTF-8
       LC_ALL: C.UTF-8
@@ -36,7 +46,7 @@ services:
     volumes:
       - agentdb_pg_data:/var/lib/postgresql/data
     networks:
-      - agentdb_local
+      - agentdb-local
     healthcheck:
       # The temporary init server is socket-only; wait for the final TCP server.
       test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB']
@@ -44,13 +54,19 @@ services:
       timeout: 5s
       retries: 30
       start_period: 10s
+    labels:
+      <<: *agentdb-labels
     restart: 'no'
 
 volumes:
   agentdb_pg_data:
-    name: ${AGENTDB_PG_VOLUME:-agentdb_pg_data}
+    name: ${AGENTDB_PG_VOLUME:?start it with node scripts/compose.mjs}
+    labels:
+      <<: *agentdb-labels
 
 networks:
-  agentdb_local:
-    name: ${AGENTDB_PG_NETWORK:-agentdb_local}
+  agentdb-local:
+    name: ${AGENTDB_PG_NETWORK:?start it with node scripts/compose.mjs}
     driver: bridge
+    labels:
+      <<: *agentdb-labels

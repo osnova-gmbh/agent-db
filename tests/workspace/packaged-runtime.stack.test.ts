@@ -4,7 +4,7 @@ import { rm } from 'node:fs/promises';
 import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { disposableComposeProjectName } from '@agentdb/deployment';
+import { resolveStackNames, testStackName } from '@agentdb/deployment';
 import { runCommand } from '../../scripts/compose.mjs';
 import { GATES } from '../../scripts/validate-packaged-runtime.mjs';
 import { ensureS3TestServerImage } from '../../scripts/s3-test-server-image.mjs';
@@ -14,7 +14,7 @@ import {
   ensureEnv,
   readEnvFile,
   runCompose,
-} from '../../scripts/hndb.mjs';
+} from '../../scripts/agentdb.mjs';
 import {
   apiBase,
   expectArtifactReadable,
@@ -28,9 +28,10 @@ import {
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const uniqueId = randomBytes(4).toString('hex');
-const project = disposableComposeProjectName('packaged-runtime', uniqueId);
-const owner = `packaged-runtime-${uniqueId}`;
-const envFile = join(composeDir, '.env.standalone');
+const project = testStackName('packaged-runtime', uniqueId);
+// The owner label is the stack name; the label cleanup removes only this disposable stack.
+const owner = project;
+const envFile = join(composeDir, 'agentdb.env');
 const s3Override = fileURLToPath(
   new URL('../fixtures/compose/s3-test-server.yaml', import.meta.url),
 );
@@ -68,13 +69,11 @@ function gateEnv(base: Record<string, string>) {
   return {
     ...process.env,
     ...base,
-    COMPOSE_PROJECT_NAME: project,
-    AGENTDB_COMPOSE_OWNER: owner,
-    AGENTDB_CLEANUP_PERMITTED: 'true',
+    // Every container, volume and network name follows from the stack name.
+    AGENTDB_STACK: project,
+    AGENTDB_PURPOSE: 'test',
     AGENTDB_PG_HOST: '127.0.0.1',
-    AGENTDB_PG_VOLUME: `${project}_pg`,
-    AGENTDB_ARTIFACT_VOLUME: `${project}_artifacts`,
-    AGENTDB_PG_NETWORK: `${project}_net`,
+    POSTGRES_DB: resolveStackNames(base).derived.AGENTDB_POSTGRES_DATABASE,
     AGENTDB_API_HOST_PORT: '18148',
     AGENTDB_API_PROBE_HOST_PORT: '18149',
     AGENTDB_COORDINATOR_PROBE_HOST_PORT: '18150',
@@ -129,14 +128,14 @@ async function expectStored(env: NodeJS.ProcessEnv, artifact: UploadedArtifact, 
 describe(`packaged runtime acceptance (${artifactStore} artifact store)`, () => {
   it('verifies the standalone stack and passes packaged runtime gates', async () => {
     if (!filesystem) await ensureS3TestServerImage();
-    ensureEnv(false);
+    ensureEnv();
     const baseEnv = readEnvFile(envFile);
     const env = gateEnv(baseEnv);
     try {
       try {
-        await runCompose(['up', '-d', '--build', '--wait'], false, env);
+        await runCompose(['up', '-d', '--build', '--wait'], env);
       } catch (error) {
-        const logs = await runCompose(['logs', '--no-color'], false, env).catch((logError) => ({
+        const logs = await runCompose(['logs', '--no-color'], env).catch((logError) => ({
           stdout: '',
           stderr: logError instanceof Error ? logError.message : String(logError),
         }));
@@ -144,14 +143,14 @@ describe(`packaged runtime acceptance (${artifactStore} artifact store)`, () => 
           cause: error,
         });
       }
-      const services = (await runCompose(['ps', '--all', '--services'], false, env)).stdout
+      const services = (await runCompose(['ps', '--all', '--services'], env)).stdout
         .split(/\r?\n/)
         .filter(Boolean);
       if (!filesystem) {
         expect(services).toContain('s3-test-server');
         expect(services).not.toContain('minio');
       }
-      const verify = await runCommand(process.execPath, ['scripts/hndb.mjs', 'verify'], {
+      const verify = await runCommand(process.execPath, ['scripts/agentdb.mjs', 'verify'], {
         cwd: repoRoot,
         env,
       });
@@ -162,7 +161,7 @@ describe(`packaged runtime acceptance (${artifactStore} artifact store)`, () => 
         gateLines = await runGates(env);
       } catch (error) {
         // A failed gate names only the HTTP status; the service logs say why.
-        const logs = await runCompose(['logs', '--no-color', '--tail', '120'], false, env).catch(
+        const logs = await runCompose(['logs', '--no-color', '--tail', '120'], env).catch(
           (logError) => ({
             stdout: '',
             stderr: logError instanceof Error ? logError.message : String(logError),
@@ -197,7 +196,7 @@ describe(`packaged runtime acceptance (${artifactStore} artifact store)`, () => 
     } finally {
       const cleanupErrors: unknown[] = [];
       try {
-        await runCompose(['down', '-v', '--remove-orphans'], false, env);
+        await runCompose(['down', '-v', '--remove-orphans'], env);
       } catch (error) {
         cleanupErrors.push(error);
       }

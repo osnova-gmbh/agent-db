@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { generateContractArtifacts } from './generate-contracts.mjs';
 import { assertManifestMigrations } from './generate-contracts/manifest.mjs';
+import { checkNamingRules } from './generate-naming.mjs';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 
@@ -27,6 +28,7 @@ export function checkClientPackageVersions(root, sdkSurface) {
 }
 
 export async function checkGeneratedContracts(root = repoRoot) {
+  checkNamingRules(root);
   const committedOpenapi = readFileSync(join(root, 'docs/openapi.json'), 'utf8');
   const committedSdk = readFileSync(join(root, 'packages/sdk/src/generated.ts'), 'utf8');
   const committedPython = readFileSync(join(root, 'clients/python/agentdb/generated.py'), 'utf8');

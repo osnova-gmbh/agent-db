@@ -49,9 +49,9 @@ PostgreSQL uses only a new named data volume. No host ports are published.
 The validator connects to fixed service name `postgres:5432` on the isolated
 network, bypassing host port publication entirely.
 
-- Project: `agentdb-t02-internal-migrations`.
-- Network: `agentdb_t02_internal_migrations_net`, internal `10.253.240.0/28`.
-- Volume: `agentdb_t02_internal_migrations_pg`.
+- Project: `agentdb-test-t02-internal-migrations-isolated`.
+- Network: `agentdb-test-t02-internal-migrations-isolated-network`, internal `10.253.240.0/28`.
+- Volume: `agentdb-test-t02-internal-migrations-isolated-db`.
 - Both services and named resources carry `board.thread=T02`, `com.cogit.thread=T02` and
   `com.cogit.purpose=messaging-migration-validation`, plus Compose ownership labels.
 

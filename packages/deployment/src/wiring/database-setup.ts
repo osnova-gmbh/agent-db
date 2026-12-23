@@ -102,7 +102,7 @@ async function ensureDatabase(
   const { similar } = describeMatches(database, matches);
   if (similar.length > 0 && !allowSimilar) {
     throw new Error(
-      `Similar database names exist for "${database}": ${JSON.stringify(similar)}. Choose a different name or pass --allow-similar to hndb start.`,
+      `Similar database names exist for "${database}": ${JSON.stringify(similar)}. Choose a different name or pass --allow-similar to agentdb start.`,
     );
   }
   const { rows } = await client.query<{ installed: boolean }>(
