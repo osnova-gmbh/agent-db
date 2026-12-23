@@ -22,6 +22,7 @@ import {
   composeReset,
   composeStopService,
   composeUp,
+  testFixtureNames,
 } from '../../scripts/compose.mjs';
 import { killTree, pidAlive } from '../../scripts/process-guard.mjs';
 
@@ -120,9 +121,7 @@ describe('runtime pools on PostgreSQL 17', () => {
     const env = {
       ...process.env,
       AGENTDB_DEPLOYMENT_MODE: 'test',
-      AGENTDB_COMPOSE_PROJECT: 'agentdb-runtime-pools',
-      AGENTDB_PG_VOLUME: 'agentdb_runtime_pools_pg',
-      AGENTDB_PG_NETWORK: 'agentdb_runtime_pools_net',
+      ...testFixtureNames('runtime-pools', 'fixed'),
       AGENTDB_PG_HOST: '127.0.0.1',
       POSTGRES_HOST_PORT: String(port),
       [ROLE_CANARY_ENV]: password,

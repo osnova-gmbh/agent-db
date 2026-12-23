@@ -133,7 +133,7 @@ it('seeds publication before tenant ambiguity and preserves two-tenant isolation
 
 it('bootstraps the cold shared fixture without reviving an administrator identity', async () => {
   const stack = await startWorkLineageStack({
-    project: `publication-cold-${randomUUID()}`,
+    project: `pubcold-${randomUUID()}`,
     port: await freeResourcePort(),
     adminPort: await freeResourcePort(),
   });

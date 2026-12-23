@@ -75,7 +75,7 @@ function migrate(env: NodeJS.ProcessEnv): Promise<{ stdout: string }> {
     process.execPath,
     [
       '--env-file',
-      join(root, 'infra/compose/.env.standalone.example'),
+      join(root, 'infra/compose/agentdb.env.example'),
       join(root, 'services/agentdb/dist/bin.js'),
       'migrate',
     ],

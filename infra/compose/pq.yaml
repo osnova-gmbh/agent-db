@@ -1,6 +1,6 @@
 # Required production transport overlay; operator-owned PEM keys are never baked in.
 services:
-  postgres:
+  db:
     command: ['postgres', '-c', 'config_file=/etc/postgresql/postgresql-pq.conf']
     volumes:
       - ${AGENTDB_PG_TLS_DIR:?ML-DSA PostgreSQL certificate directory required}:/run/agentdb-tls:ro

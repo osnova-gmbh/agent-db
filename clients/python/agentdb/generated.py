@@ -415,7 +415,7 @@ class ClaimInputCommitment:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['20261223000500__release_held_per_counter']
+    schemaSurface: Literal['20261223000600__decision_rule_from_business_rule']
     queueSurface: Literal['12.27.0/37']
     sdkSurface: Literal['1/0.1.12']
     claimPayloadVersion: Literal[2]
@@ -1553,7 +1553,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['20261223000500__release_held_per_counter']
+    schema: Literal['20261223000600__decision_rule_from_business_rule']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str

@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer } from 'node:net';
-import { createDockerResourceLabels, disposableComposeProjectName } from '@agentdb/deployment';
+import { stackLabels, testStackName } from '@agentdb/deployment';
 import {
   createObjectStoreReadinessProbe,
   ensureS3Bucket,
@@ -95,18 +95,12 @@ async function cleanupResources(
 export async function startS3TestServer(): Promise<S3TestServer> {
   await ensureS3TestServerImage();
   const uniqueId = randomBytes(4).toString('hex');
-  const project = disposableComposeProjectName('artifact-store', uniqueId);
+  const project = testStackName('artifact-store', uniqueId);
   const containerName = `${project}-s3`;
   const volumeName = `${containerName}-data`;
   const port = await freePort();
   const createdAt = new Date().toISOString();
-  const labels = createDockerResourceLabels({
-    repository: 'agent-db',
-    purpose: 'artifact-store-integration',
-    owner: 'artifact-store-s3-test-server',
-    createdAt,
-    cleanupPermitted: true,
-  });
+  const labels = stackLabels({ owner: project, purpose: 'test', createdAt });
   const labelArgs = Object.entries(labels).flatMap(([key, value]) => [
     '--label',
     `${key}=${value}`,
@@ -114,7 +108,7 @@ export async function startS3TestServer(): Promise<S3TestServer> {
   const bin = dockerBin();
   const config: ObjectStoreConnectionConfig = {
     endpoint: `http://127.0.0.1:${port}`,
-    bucket: `hndb-test-artifacts-${uniqueId}`,
+    bucket: `agentdb-test-artifacts-${uniqueId}`,
     region: 'us-east-1',
     accessKeyId: `test${randomBytes(8).toString('hex')}`,
     secretAccessKey: randomBytes(24).toString('hex'),

@@ -13,7 +13,13 @@ import {
   queueOwnershipAndGrantStatements,
 } from '../../packages/queue-boundary/src/install.ts';
 import { RELEASE_MANIFEST } from '../../packages/platform-runtime/src/index.ts';
-import { composePaths, composeQuery, composeReset, composeUp } from '../../scripts/compose.mjs';
+import {
+  composePaths,
+  composeQuery,
+  composeReset,
+  composeUp,
+  testFixtureNames,
+} from '../../scripts/compose.mjs';
 import { GATES, safeDiagnostic } from '../../scripts/validate-foundation.mjs';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -53,9 +59,7 @@ describe('foundation bootstrap on PostgreSQL 17', () => {
   it('passes all gates without health memberships and diagnoses a PUBLIC violation', async () => {
     const env = {
       ...process.env,
-      AGENTDB_COMPOSE_PROJECT: 'agentdb-slice-a-gate',
-      AGENTDB_PG_VOLUME: 'agentdb_slice_a_gate_pg',
-      AGENTDB_PG_NETWORK: 'agentdb_slice_a_gate_net',
+      ...testFixtureNames('slice-a-gate', 'fixed'),
       AGENTDB_PG_HOST: '127.0.0.1',
       // The local compose fixture serves plain TCP; production pools require PQ TLS.
       AGENTDB_DEPLOYMENT_MODE: 'test',

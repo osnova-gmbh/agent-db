@@ -260,7 +260,13 @@ export function parseGovernanceDecisionRequest(value: unknown): GovernanceDecisi
     out['requestId'] = r['requestId'];
   }
   if (r['ruleId'] !== undefined) {
-    if (typeof r['ruleId'] !== 'string' || !/^[a-z][a-z0-9._-]{1,127}$/.test(r['ruleId'])) fail();
+    // A business rule set may also be named as hook receipts name it: rule_set:<setKey>.
+    if (
+      typeof r['ruleId'] !== 'string' ||
+      r['ruleId'].length > 128 ||
+      !/^(rule_set:)?[a-z][a-z0-9._-]{1,127}$/.test(r['ruleId'])
+    )
+      fail();
     out['ruleId'] = r['ruleId'];
   }
   if (r['enforcementPoint'] !== undefined)

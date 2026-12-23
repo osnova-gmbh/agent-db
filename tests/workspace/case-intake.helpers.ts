@@ -4,7 +4,7 @@ import pg from 'pg';
 import { expect } from 'vitest';
 import { ROLE_CANARY_ENV } from '../../packages/db-core/src/index.ts';
 import { beginRequest } from '../../packages/database/src/index.ts';
-import { composePaths } from '../../scripts/compose.mjs';
+import { composePaths, testFixtureNames } from '../../scripts/compose.mjs';
 import { fileURLToPath } from 'node:url';
 
 export const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
@@ -32,10 +32,8 @@ export const SHA_UPGRADE = 'c'.repeat(64);
 export const env = {
   ...process.env,
   [ROLE_CANARY_ENV]: CANARY,
-  AGENTDB_COMPOSE_PROJECT: 'agentdb-ws2-case-intake',
+  ...testFixtureNames('ws2-case-intake', 'fixed'),
   POSTGRES_HOST_PORT: String(port),
-  AGENTDB_PG_VOLUME: 'agentdb_ws2_case_intake_pg',
-  AGENTDB_PG_NETWORK: 'agentdb_ws2_case_intake_net',
 };
 
 export function migratorConfig(): pg.ClientConfig {

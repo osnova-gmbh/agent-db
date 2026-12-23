@@ -6,8 +6,10 @@ import {
   composePaths,
   composeQuery,
   composeReset,
+  composeArgs,
   composeUp,
   dockerBin,
+  fixtureEnvironment,
   preflightDocker,
   readComposeEnv,
   runCommand,
@@ -26,31 +28,30 @@ async function loadPgBoss() {
   return import(href);
 }
 
-function psql(paths, env, sql, user) {
-  const values = readComposeEnv(paths);
-  const db = values.POSTGRES_DB || 'agentdb';
+function psql(paths, callerEnv, sql, user) {
+  const env = fixtureEnvironment(callerEnv, paths);
+  const db = env.POSTGRES_DB;
   return runCommand(
     dockerBin(env),
-    [
-      'compose',
-      '--env-file',
-      paths.envFile,
-      '-f',
-      paths.composeFile,
-      'exec',
-      '-T',
-      'postgres',
-      'psql',
-      '-U',
-      user,
-      '-d',
-      db,
-      '-v',
-      'ON_ERROR_STOP=1',
-      '-tA',
-      '-c',
-      sql,
-    ],
+    composeArgs(
+      paths,
+      [
+        'exec',
+        '-T',
+        'postgres',
+        'psql',
+        '-U',
+        user,
+        '-d',
+        db,
+        '-v',
+        'ON_ERROR_STOP=1',
+        '-tA',
+        '-c',
+        sql,
+      ],
+      env,
+    ),
     { env, cwd: paths.composeDir, timeoutMs: 30_000 },
   );
 }

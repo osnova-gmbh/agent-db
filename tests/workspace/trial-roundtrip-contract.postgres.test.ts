@@ -75,7 +75,7 @@ const withoutReplayed = without('replayed');
 describe('PG installed-trial and round-trip responses on the HTTP contract', () => {
   beforeAll(async () => {
     stack = await startQueryWaitStack({
-      project: 'trial-contract-' + randomUUID(),
+      project: 'trial-' + randomUUID(),
       port: await freeResourcePort(),
       adminPort: await freeResourcePort(),
     });

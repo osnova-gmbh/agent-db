@@ -6,7 +6,14 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { afterEach, describe, expect, it } from 'vitest';
-import { composePaths, composeQuery, composeReset, composeUp } from '../../scripts/compose.mjs';
+import {
+  composePaths,
+  composeQuery,
+  composeReset,
+  composeUp,
+  fixtureNames,
+  testFixtureNames,
+} from '../../scripts/compose.mjs';
 import {
   ROLE_CANARY_ENV,
   provisionRoleStatements,
@@ -63,6 +70,7 @@ const FOLLOW_UP_IDENTITIES = [
   '20261223000300__query_admission_upload_owner',
   '20261223000400__settle_reserved_counters',
   '20261223000500__release_held_per_counter',
+  '20261223000600__decision_rule_from_business_rule',
 ];
 // The hot-path split file lands with the worker claim slice; until then it may be absent.
 // CONTEXT 3.1 forbidden list, enforced on the reconciled corpus.
@@ -105,13 +113,18 @@ afterEach(async () => {
 });
 
 function isolatedEnv() {
+  const project = process.env['AGENTDB_MIGRATION_TEST_PROJECT'];
+  const names = project ? fixtureNames(project) : testFixtureNames('s2-runner', 'fixed');
+  const runnerNames = {
+    ...names,
+    AGENTDB_PG_VOLUME: process.env['AGENTDB_MIGRATION_TEST_VOLUME'] ?? names.AGENTDB_PG_VOLUME,
+    AGENTDB_PG_NETWORK: process.env['AGENTDB_MIGRATION_TEST_NETWORK'] ?? names.AGENTDB_PG_NETWORK,
+  };
   return {
     ...process.env,
     [ROLE_CANARY_ENV]: CANARY,
-    AGENTDB_COMPOSE_PROJECT: process.env['AGENTDB_MIGRATION_TEST_PROJECT'] ?? 'agentdb-s2-runner',
+    ...runnerNames,
     POSTGRES_HOST_PORT: testPort,
-    AGENTDB_PG_VOLUME: process.env['AGENTDB_MIGRATION_TEST_VOLUME'] ?? 'agentdb_s2_runner_pg',
-    AGENTDB_PG_NETWORK: process.env['AGENTDB_MIGRATION_TEST_NETWORK'] ?? 'agentdb_s2_runner_net',
   };
 }
 
@@ -201,7 +214,7 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
           );
       }
       // The reconciled corpus is the twelve spec files plus the append-only follow-ups,
-      // in under 8,829 lines.
+      // in under 8,864 lines.
       if (legacyFree) {
         expect(identities).toEqual([...SPEC_IDENTITIES, ...FOLLOW_UP_IDENTITIES]);
         // Raised from 8,000: the tenant offboarding and module export security fixes add a follow-up.
@@ -210,8 +223,10 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
         // Raised from 8,589 to the corpus of 8,784 lines + 1: cross-tenant fix N1 (000400).
         // Raised from 8,785 to the corpus of 8,828 lines + 1: cross-tenant fix N1 (#561 review F1)
         // (000500).
+        // Raised from 8,829 to the corpus of 8,863 lines + 1: completes #553's fail-closed decision
+        // rule (no public write path for governance rules) (000600).
         // The deviation is post-release; getting the corpus back under 8,000 is tracked.
-        expect(totalLoc).toBeLessThan(8_829);
+        expect(totalLoc).toBeLessThan(8_864);
       }
 
       // Apply the files up to the budget migration first, then upgrade through the rest.

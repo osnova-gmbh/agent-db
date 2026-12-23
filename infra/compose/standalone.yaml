@@ -1,21 +1,25 @@
-name: ${COMPOSE_PROJECT_NAME:-hndb}
+# Every name comes from the launcher, scripts/agentdb.mjs, which derives it from agentdb.env
+# through the naming module (packages/deployment/src/docker/naming.ts). Started without the
+# launcher this file stops with an error instead of inventing a name.
+name: ${AGENTDB_STACK:?start the stack with node scripts/agentdb.mjs}
 
 # Digest-pinned PostgreSQL 17. Service image built from infra/service/Dockerfile.
-# Artifact bodies use the filesystem backend on the artifact_data volume; no S3 server ships here.
+# Artifact bodies use the filesystem backend on the artifacts volume; no S3 server ships here.
 # S3-compatible storage stays available via AGENTDB_ARTIFACT_STORE=s3 and AGENTDB_OBJECT_STORE_*.
 
 x-agentdb-labels: &agentdb-labels
   agentdb.repository: agent-db
-  agentdb.purpose: standalone-runtime
-  agentdb.owner: ${AGENTDB_COMPOSE_OWNER:-hndb-operator}
-  agentdb.created-at: ${AGENTDB_COMPOSE_CREATED_AT:-unknown}
-  agentdb.cleanup-permitted: ${AGENTDB_CLEANUP_PERMITTED:-false}
+  agentdb.purpose: ${AGENTDB_PURPOSE:?start the stack with node scripts/agentdb.mjs}
+  agentdb.owner: ${AGENTDB_OWNER:?start the stack with node scripts/agentdb.mjs}
+  agentdb.agent: ${AGENTDB_AGENT?start the stack with node scripts/agentdb.mjs}
+  agentdb.created-at: ${AGENTDB_CREATED_AT:?start the stack with node scripts/agentdb.mjs}
+  agentdb.cleanup-permitted: ${AGENTDB_CLEANUP_PERMITTED:?start the stack with node scripts/agentdb.mjs}
 
 x-agentdb-core-env: &agentdb-core-env
   AGENTDB_DEPLOYMENT_MODE: ${AGENTDB_DEPLOYMENT_MODE}
-  AGENTDB_PG_HOST: postgres
+  AGENTDB_PG_HOST: ${AGENTDB_DB_HOST:?start the stack with node scripts/agentdb.mjs}
   POSTGRES_HOST_PORT: '5432'
-  POSTGRES_DB: ${POSTGRES_DB:-agentdb}
+  POSTGRES_DB: ${AGENTDB_POSTGRES_DATABASE:?start the stack with node scripts/agentdb.mjs}
   AGENTDB_OIDC_ISSUER: ${AGENTDB_OIDC_ISSUER}
   AGENTDB_OIDC_AUDIENCE: ${AGENTDB_OIDC_AUDIENCE}
   AGENTDB_OIDC_ALGORITHMS: ${AGENTDB_OIDC_ALGORITHMS}
@@ -72,8 +76,9 @@ x-agentdb-coordinator-env: &agentdb-coordinator-env
   AGENTDB_OBJECT_STORE_SECRET_KEY: ${AGENTDB_OBJECT_STORE_SECRET_KEY:-}
 
 services:
-  postgres:
-    image: ${AGENTDB_POSTGRES_IMAGE:-agentdb-postgres:17}
+  db:
+    image: ${AGENTDB_DB_IMAGE:?start the stack with node scripts/agentdb.mjs}
+    container_name: ${AGENTDB_DB_CONTAINER:?start the stack with node scripts/agentdb.mjs}
     build:
       context: ../postgres
       dockerfile: Dockerfile
@@ -86,7 +91,9 @@ services:
     volumes:
       - pg_data:/var/lib/postgresql/data
     networks:
-      - agentdb
+      agentdb:
+        aliases:
+          - ${AGENTDB_DB_HOST:?start the stack with node scripts/agentdb.mjs}
     ports:
       - '127.0.0.1:${POSTGRES_HOST_PORT}:5432'
     labels:
@@ -101,7 +108,8 @@ services:
     restart: 'no'
 
   migrator:
-    image: ${AGENTDB_SERVICE_IMAGE:-agentdb-service:local}
+    image: ${AGENTDB_SERVICE_IMAGE:?start the stack with node scripts/agentdb.mjs}
+    container_name: ${AGENTDB_MIGRATOR_CONTAINER:?start the stack with node scripts/agentdb.mjs}
     build:
       context: ../..
       dockerfile: infra/service/Dockerfile
@@ -111,17 +119,17 @@ services:
     environment:
       <<: *agentdb-migrator-env
     depends_on:
-      postgres:
+      db:
         condition: service_healthy
     networks:
       - agentdb
     labels:
       <<: *agentdb-labels
-      agentdb.purpose: standalone-migrator
     restart: 'no'
 
   module-control:
-    image: ${AGENTDB_SERVICE_IMAGE:-agentdb-service:local}
+    image: ${AGENTDB_SERVICE_IMAGE:?start the stack with node scripts/agentdb.mjs}
+    container_name: ${AGENTDB_MODULE_CONTROL_CONTAINER:?start the stack with node scripts/agentdb.mjs}
     command: ['module-control']
     environment:
       <<: *agentdb-core-env
@@ -136,10 +144,10 @@ services:
       - agentdb
     labels:
       <<: *agentdb-labels
-      agentdb.purpose: standalone-module-control
 
   api:
-    image: ${AGENTDB_SERVICE_IMAGE:-agentdb-service:local}
+    image: ${AGENTDB_SERVICE_IMAGE:?start the stack with node scripts/agentdb.mjs}
+    container_name: ${AGENTDB_API_CONTAINER:?start the stack with node scripts/agentdb.mjs}
     build:
       context: ../..
       dockerfile: infra/service/Dockerfile
@@ -165,7 +173,6 @@ services:
       - agentdb
     labels:
       <<: *agentdb-labels
-      agentdb.purpose: standalone-api
     healthcheck:
       test:
         [
@@ -179,7 +186,8 @@ services:
     restart: 'no'
 
   coordinator:
-    image: ${AGENTDB_SERVICE_IMAGE:-agentdb-service:local}
+    image: ${AGENTDB_SERVICE_IMAGE:?start the stack with node scripts/agentdb.mjs}
+    container_name: ${AGENTDB_COORDINATOR_CONTAINER:?start the stack with node scripts/agentdb.mjs}
     build:
       context: ../..
       dockerfile: infra/service/Dockerfile
@@ -202,7 +210,6 @@ services:
       - agentdb
     labels:
       <<: *agentdb-labels
-      agentdb.purpose: standalone-coordinator
     healthcheck:
       test:
         [
@@ -215,22 +222,24 @@ services:
       start_period: 15s
     restart: 'no'
 
+# Keys stay as they were so an existing stack's volumes and network are adopted unchanged.
 volumes:
   module_control:
+    name: ${AGENTDB_MODULE_CONTROL_VOLUME:?start the stack with node scripts/agentdb.mjs}
     labels:
       <<: *agentdb-labels
   pg_data:
-    name: ${AGENTDB_PG_VOLUME:-hndb_pg_data}
+    name: ${AGENTDB_DB_VOLUME:?start the stack with node scripts/agentdb.mjs}
     labels:
       <<: *agentdb-labels
   artifact_data:
-    name: ${AGENTDB_ARTIFACT_VOLUME:-hndb_artifact_data}
+    name: ${AGENTDB_ARTIFACTS_VOLUME:?start the stack with node scripts/agentdb.mjs}
     labels:
       <<: *agentdb-labels
 
 networks:
   agentdb:
-    name: ${AGENTDB_PG_NETWORK:-hndb_local}
+    name: ${AGENTDB_NETWORK:?start the stack with node scripts/agentdb.mjs}
     driver: bridge
     labels:
       <<: *agentdb-labels
