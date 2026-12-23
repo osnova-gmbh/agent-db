@@ -87,7 +87,8 @@ export const NAMING_RULES = {
     postgres: '^[a-z_][a-z0-9_]*$',
     agent: '^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$',
   },
-  limits: { postgresIdentifier: 63, dockerName: 63 },
+  // Only PostgreSQL limits identifiers to 63 bytes; Docker names have no such limit.
+  limits: { postgresIdentifier: 63 },
   reservedDatabases: ['postgres', 'template0', 'template1'],
 } as const;
 
@@ -115,16 +116,11 @@ const DOCKER_IMAGE = new RegExp(NAMING_RULES.patterns.dockerImage);
 const POSTGRES = new RegExp(NAMING_RULES.patterns.postgres);
 const AGENT = new RegExp(NAMING_RULES.patterns.agent);
 
-/** A Docker name: lowercase letters and digits joined by single hyphens, at most 63 characters. */
+/** A Docker name: lowercase letters and digits joined by single hyphens. */
 export function dockerName(value: string, what = 'Docker name'): string {
   if (!DOCKER.test(value)) {
     throw new NamingError(
       `${what} "${value}" must be lowercase letters and digits joined by single hyphens (no underscores).`,
-    );
-  }
-  if (value.length > NAMING_RULES.limits.dockerName) {
-    throw new NamingError(
-      `${what} "${value}" is ${value.length} characters; the limit is ${NAMING_RULES.limits.dockerName}.`,
     );
   }
   return value;
@@ -242,7 +238,7 @@ function setting(settings: NamingSettings, key: string): string | undefined {
 
 // A name set on its own may adopt an existing Docker resource, which older releases named with
 // underscores; derived names always use hyphens only.
-const EXISTING_DOCKER = /^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,62}$/;
+const EXISTING_DOCKER = /^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/;
 
 function checkDerived(key: DerivedNameSetting, value: string, own: boolean): string {
   const spelling = NAMING_RULES.derived[key].spelling;
