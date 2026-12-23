@@ -134,6 +134,16 @@ describe('naming module: refused values', () => {
     expect(postgresName('a'.repeat(63))).toHaveLength(63);
   });
 
+  it('accepts long Docker names; only PostgreSQL names are limited to 63', () => {
+    const stack = `agentdb-test-publication-cold-${'0123456789abcdef'.repeat(3)}`;
+    const names = resolveStackNames({ AGENTDB_STACK: stack });
+    expect(names.derived.AGENTDB_MODULE_CONTROL_CONTAINER).toBe(`${stack}-module-control-1`);
+    expect(names.derived.AGENTDB_MODULE_CONTROL_CONTAINER.length).toBeGreaterThan(63);
+    expect(() => resolveStackNames({ AGENTDB_STACK: stack, AGENTDB_DATABASE: stack })).toThrow(
+      /PostgreSQL identifiers are limited to 63/,
+    );
+  });
+
   it('refuses underscores, upper case and system databases', () => {
     expect(() => resolveStackNames({ AGENTDB_STACK: 'agentdb_local' })).toThrow(/single hyphens/);
     expect(() => resolveStackNames({ AGENTDB_STACK: 'AgentDB' })).toThrow(NamingError);

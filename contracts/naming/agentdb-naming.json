@@ -141,8 +141,7 @@
     "agent": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
   },
   "limits": {
-    "postgresIdentifier": 63,
-    "dockerName": 63
+    "postgresIdentifier": 63
   },
   "reservedDatabases": [
     "postgres",
