@@ -113,9 +113,8 @@ After a publish:
 2. In a cogit-cli pull request, replace the CLI's bundled `agentdb-images.json` with it.
    Set `AGENTDB_REVISION` (integration.yml) and `AGENTDB_PROOF_REVISION` (dev-images.yml)
    to its `commit`. A cogit-cli test fails if the pin and `AGENTDB_REVISION` differ.
-   Until the first publish, the CLI ships a pin without images. `cogit up --dev` then
-   builds locally, and prints one line saying that no published images exist yet. It
-   never does that silently.
+   Until the first publish the CLI ships a pin without images, and `cogit up --dev`
+   refuses and asks for `--build-images`.
 3. `cogit up --dev` then requires an `--agentdb-root` checkout at that commit. It pulls
    each image by digest and never builds. `cogit up --dev --build-images` builds locally
    as before.
