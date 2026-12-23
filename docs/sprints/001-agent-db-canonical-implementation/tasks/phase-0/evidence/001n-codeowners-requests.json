@@ -3,7 +3,7 @@
   "probePullRequest": {
     "number": 98,
     "url": "https://github.com/osnova-gmbh/agent-db/pull/98",
-    "author": "dhosno",
+    "author": "the owner",
     "isDraft": true,
     "merged": false,
     "reviewDecision": "REVIEW_REQUIRED",
@@ -11,7 +11,7 @@
     "requestedReviewers": [],
     "requestedReviewerNote": "GitHub does not create a review request when the pull-request author is the CODEOWNERS principal. The merge box still requires a code-owner review."
   },
-  "codeownersPrincipal": "@dhosno",
+  "codeownersPrincipal": "the owner",
   "branchProtection": {
     "requireCodeOwnerReviews": true,
     "requiredApprovingReviewCount": 1,

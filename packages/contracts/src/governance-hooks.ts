@@ -47,12 +47,24 @@ export const GOVERNANCE_HOOK_PATHS: Readonly<Record<GovernanceHook, string>> = {
 };
 export const GOVERNANCE_DECISIONS_PATH = '/v1/governance/decisions';
 
+/**
+ * Enforcement point keys `core.governance_enforcement_points_valid` accepts (160 characters at
+ * most). A hook call that names a point stores its outcome under (requestId, point, subject) and
+ * replays it, so a retried reserve or settle is applied once.
+ */
+export const GOVERNANCE_ENFORCEMENT_POINT =
+  /^(?:action\.[a-z0-9][a-z0-9_-]*\.[a-z0-9][a-z0-9_.-]*|tool\.[a-z0-9][a-z0-9_.-]*|llm\.call|agent\.run|checkpoint(?:\.[a-z0-9][a-z0-9_.-]*)?)$/;
+
 export const BUDGET_PACING_TIERS = [70, 85, 95] as const;
 export const GOVERNANCE_SIGNATURE_ALGORITHMS = ['ML-DSA-65', 'ML-DSA-87'] as const;
 export type GovernanceSignatureAlgorithm = (typeof GOVERNANCE_SIGNATURE_ALGORITHMS)[number];
 
 export interface GovernanceHookRequest {
   readonly requestId: string;
+  /** Names the enforcement point; with it the outcome is stored and replayed per requestId. */
+  readonly enforcementPoint?: string;
+  /** The governed object. An attempt caller may name only its own execution or run. */
+  readonly subjectId?: string;
   readonly agentId?: string;
   readonly userId?: string;
   readonly groupIds?: readonly string[];
@@ -62,6 +74,12 @@ export interface GovernanceHookRequest {
     readonly modelId?: string;
     readonly promptDigest?: string;
   };
+  /**
+   * PostLLM only: the requestId of the PreLLM reservation this call settles. A settle that
+   * releases or charges budget must name it, with the reservation's enforcementPoint, subjectId
+   * and budget subjects; a reservation settles once and releases at most what it reserved.
+   */
+  readonly reservationRequestId?: string;
   /** PreLLM: `tokens`/`costMicros` reserve. PostLLM: `tokens`/`costMicros` release, `actual*` settle. */
   readonly usage?: {
     readonly currency?: 'EUR' | 'USD';
@@ -86,7 +104,11 @@ export interface GovernanceHookResult {
   readonly outcome: GovernanceGateEffect;
   readonly winningRuleId: string | null;
   readonly winningScope: GovernanceScopeLevel | null;
-  readonly reason: 'budget_exceeded' | null;
+  /**
+   * Why a gate denied on its own: a budget limit (budget_exceeded), a reserve without a cost
+   * bound under a cost budget (cost_unbounded) or a declared point no rule covers (coverage_gap).
+   */
+  readonly reason: 'budget_exceeded' | 'cost_unbounded' | 'coverage_gap' | null;
   readonly matchedRules: readonly {
     readonly ruleId: string;
     readonly scopeLevel: GovernanceScopeLevel;
@@ -109,6 +131,8 @@ export interface GovernanceDecisionRequest {
   readonly decisionId?: string;
   readonly requestId?: string;
   readonly ruleId?: string;
+  readonly enforcementPoint?: string;
+  readonly subjectId?: string;
   readonly predictedAnswer?: unknown;
   readonly predictedConfidence?: number;
   readonly verdictReceipt?: Readonly<Record<string, unknown>>;
@@ -138,6 +162,11 @@ function uuid(value: unknown): string {
   if (typeof value !== 'string' || !UUID.test(value)) fail();
   return value;
 }
+function enforcementPoint(value: unknown): string {
+  if (typeof value !== 'string' || value.length > 160 || !GOVERNANCE_ENFORCEMENT_POINT.test(value))
+    fail();
+  return value;
+}
 function nonNegInt(value: unknown): number {
   if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) fail();
   return value;
@@ -155,16 +184,22 @@ export function parseGovernanceHookRequest(
   const r = asRecord(value);
   assertExactKeys(r, [
     'requestId',
+    'enforcementPoint',
+    'subjectId',
     'agentId',
     'userId',
     'groupIds',
     'facts',
     'fingerprint',
+    'reservationRequestId',
     'usage',
   ]);
   const requestId = r['requestId'];
   if (typeof requestId !== 'string' || requestId.length < 1 || requestId.length > 128) fail();
   const out: Record<string, unknown> = { requestId };
+  if (r['enforcementPoint'] !== undefined)
+    out['enforcementPoint'] = enforcementPoint(r['enforcementPoint']);
+  if (r['subjectId'] !== undefined) out['subjectId'] = uuid(r['subjectId']);
   if (r['agentId'] !== undefined) out['agentId'] = uuid(r['agentId']);
   if (r['userId'] !== undefined) out['userId'] = uuid(r['userId']);
   if (r['groupIds'] !== undefined) {
@@ -177,6 +212,12 @@ export function parseGovernanceHookRequest(
     assertExactKeys(f, ['agentVersionId', 'modelId', 'promptDigest']);
     for (const v of Object.values(f)) if (typeof v !== 'string' || v.length > 256) fail();
     out['fingerprint'] = f;
+  }
+  if (r['reservationRequestId'] !== undefined) {
+    const reservation = r['reservationRequestId'];
+    if (hook !== 'post-llm' || typeof reservation !== 'string') fail();
+    if (reservation.length < 1 || reservation.length > 128) fail();
+    out['reservationRequestId'] = reservation;
   }
   if (r['usage'] !== undefined) {
     const u = asRecord(r['usage']);
@@ -201,6 +242,8 @@ export function parseGovernanceDecisionRequest(value: unknown): GovernanceDecisi
     'decisionId',
     'requestId',
     'ruleId',
+    'enforcementPoint',
+    'subjectId',
     'predictedAnswer',
     'predictedConfidence',
     'verdictReceipt',
@@ -220,6 +263,9 @@ export function parseGovernanceDecisionRequest(value: unknown): GovernanceDecisi
     if (typeof r['ruleId'] !== 'string' || !/^[a-z][a-z0-9._-]{1,127}$/.test(r['ruleId'])) fail();
     out['ruleId'] = r['ruleId'];
   }
+  if (r['enforcementPoint'] !== undefined)
+    out['enforcementPoint'] = enforcementPoint(r['enforcementPoint']);
+  if (r['subjectId'] !== undefined) out['subjectId'] = uuid(r['subjectId']);
   if (
     out['decisionId'] === undefined &&
     (out['requestId'] === undefined || out['ruleId'] === undefined)

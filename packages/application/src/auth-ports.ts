@@ -52,6 +52,9 @@ export interface ProviderCallbackVerificationPort {
   verify(input: {
     signatureHeader: string | undefined;
     timestampHeader: string | undefined;
+    /** The request method and path; both are signed, and the path names the provider. */
+    method: string;
+    path: string;
     body: Uint8Array;
     requestId: string;
     correlationId: string;
@@ -65,6 +68,8 @@ export interface VerifiedAttemptCredentialContext {
   readonly workerPrincipalId: AgentDbId;
   readonly requestId: AgentDbId;
   readonly correlationId: AgentDbId;
+  /** The attempt's tenant, set when the attempt was found by its token alone. */
+  readonly tenantId?: AgentDbId;
 }
 
 /** Verifies opaque attempt tokens for worker write routes, including execution-keyed paths. */
@@ -75,6 +80,11 @@ export interface AttemptCredentialPort {
     attemptTokenHeader: string | undefined;
     attemptId?: AgentDbId;
     executionId?: AgentDbId;
+    /**
+     * A route without an attempt or execution id (the governance routes): find the one live
+     * attempt of this worker principal that the token names.
+     */
+    resolveByToken?: boolean;
     requestId: string;
     correlationId: string;
   }): Promise<VerifiedAttemptCredentialContext>;

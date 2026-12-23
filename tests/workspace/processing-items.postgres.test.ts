@@ -100,6 +100,52 @@ describe('intake on core.queue (PostgreSQL 17)', () => {
     ]);
   });
 
+  it('binds the source upload at admission, for its uploader or a tenant administrator (#547 C-1)', async () => {
+    const binding = async (artifactId: string) =>
+      (
+        await admin('SELECT run_id, work_item_id FROM core.artifacts WHERE artifact_id = $1', [
+          artifactId,
+        ])
+      ).rows[0];
+    // A member cannot have another principal's private upload processed: it stays unbound.
+    const others = await admission('admin-private-upload');
+    await expect(admit(asMember, others)).rejects.toThrow(/^not_found$/);
+    expect(await binding(String(others['sourceArtifactId']))).toEqual({
+      run_id: null,
+      work_item_id: null,
+    });
+    // The uploader's own admission binds the upload to the new work item in the same command.
+    const own = await artifact('member-upload', ids.member);
+    const body = await admission('unused', {
+      sourceArtifactId: own.artifactId,
+      contentSha256: own.sha256,
+    });
+    const item = await admit(asMember, body);
+    const id = String(item['processingId']);
+    expect(await binding(own.artifactId)).toEqual({ run_id: null, work_item_id: id });
+    // A bound upload is never bound again, not even for a tenant administrator.
+    await expect(admit(asAdmin, { ...body, namespace: 'intake.other' })).rejects.toThrow(
+      /^not_found$/,
+    );
+    // A tenant administrator admits an unbound upload of another member.
+    const shared = await artifact('member-shared-upload', ids.member);
+    const byAdmin = await admit(
+      asAdmin,
+      await admission('unused', {
+        sourceArtifactId: shared.artifactId,
+        contentSha256: shared.sha256,
+      }),
+    );
+    expect(await binding(shared.artifactId)).toEqual({
+      run_id: null,
+      work_item_id: byAdmin['processingId'],
+    });
+    // The claim that creates the run binds the upload to the run as well.
+    await claim(id);
+    const row = await queueRow(id);
+    expect(await binding(own.artifactId)).toEqual({ run_id: row['run_id'], work_item_id: id });
+  });
+
   it('changes managed intake rows only through the managed commands (#480)', async () => {
     const item = await admit(asAdmin, await admission('managed-content'));
     const id = String(item['processingId']);
@@ -456,9 +502,15 @@ describe('intake on core.queue (PostgreSQL 17)', () => {
         { sourceId: source['sourceId'], contentSha256: body['contentSha256'] },
       ]),
     ).toEqual(item);
-    // The same content from another source is another intake.
+    // The same content from another source is another intake, of its own upload: the upload
+    // the first intake bound is never bound to a second one (#547 C-2).
+    await expect(
+      admit(asAdmin, { ...body, sourceId: undefined, definitionId: ids.defA }),
+    ).rejects.toThrow(/^not_found$/);
+    const copy = await artifact('mail-content');
     const namespaced = await admit(asAdmin, {
       ...body,
+      sourceArtifactId: copy.artifactId,
       sourceId: undefined,
       definitionId: ids.defA,
     });

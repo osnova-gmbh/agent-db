@@ -6205,6 +6205,9 @@
         "security": [
           {
             "oidcBearer": []
+          },
+          {
+            "attemptAuth": []
           }
         ],
         "responses": {
@@ -6306,6 +6309,17 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 256
+            }
+          },
+          {
+            "name": "X-AgentDb-Attempt-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "minLength": 64,
+              "maxLength": 64
             }
           }
         ],
@@ -15163,6 +15177,9 @@
         "security": [
           {
             "oidcBearer": []
+          },
+          {
+            "attemptAuth": []
           }
         ],
         "responses": {
@@ -15256,6 +15273,17 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 256
+            }
+          },
+          {
+            "name": "X-AgentDb-Attempt-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "minLength": 64,
+              "maxLength": 64
             }
           }
         ],
@@ -15280,6 +15308,9 @@
         "security": [
           {
             "oidcBearer": []
+          },
+          {
+            "attemptAuth": []
           }
         ],
         "responses": {
@@ -15373,6 +15404,17 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 256
+            }
+          },
+          {
+            "name": "X-AgentDb-Attempt-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "minLength": 64,
+              "maxLength": 64
             }
           }
         ],
@@ -15397,6 +15439,9 @@
         "security": [
           {
             "oidcBearer": []
+          },
+          {
+            "attemptAuth": []
           }
         ],
         "responses": {
@@ -15490,6 +15535,17 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 256
+            }
+          },
+          {
+            "name": "X-AgentDb-Attempt-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "minLength": 64,
+              "maxLength": 64
             }
           }
         ],
@@ -15514,6 +15570,9 @@
         "security": [
           {
             "oidcBearer": []
+          },
+          {
+            "attemptAuth": []
           }
         ],
         "responses": {
@@ -15607,6 +15666,17 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 256
+            }
+          },
+          {
+            "name": "X-AgentDb-Attempt-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "minLength": 64,
+              "maxLength": 64
             }
           }
         ],
@@ -15631,6 +15701,9 @@
         "security": [
           {
             "oidcBearer": []
+          },
+          {
+            "attemptAuth": []
           }
         ],
         "responses": {
@@ -15724,6 +15797,17 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 256
+            }
+          },
+          {
+            "name": "X-AgentDb-Attempt-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "minLength": 64,
+              "maxLength": 64
             }
           }
         ],
@@ -15748,6 +15832,9 @@
         "security": [
           {
             "oidcBearer": []
+          },
+          {
+            "attemptAuth": []
           }
         ],
         "responses": {
@@ -15842,6 +15929,17 @@
               "minLength": 1,
               "maxLength": 256
             }
+          },
+          {
+            "name": "X-AgentDb-Attempt-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "minLength": 64,
+              "maxLength": 64
+            }
           }
         ],
         "requestBody": {
@@ -15865,6 +15963,9 @@
         "security": [
           {
             "oidcBearer": []
+          },
+          {
+            "attemptAuth": []
           }
         ],
         "responses": {
@@ -15958,6 +16059,17 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 256
+            }
+          },
+          {
+            "name": "X-AgentDb-Attempt-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "minLength": 64,
+              "maxLength": 64
             }
           }
         ],
@@ -19166,7 +19278,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "20261222230000__governance_decision_read_parties"
+            "const": "20261223000500__release_held_per_counter"
           },
           "queueSurface": {
             "type": "string",
@@ -21176,7 +21288,7 @@
           },
           "retryable": {
             "type": "boolean",
-            "description": "False caps queue retries at two (three deliveries), preserving lower limits. Omitted or true preserves the queue policy."
+            "description": "False ends the item at once: it is dead-lettered and its run fails. Omitted or true returns it to the queue with backoff until the queue's max_attempts is reached."
           }
         },
         "required": [
@@ -21270,6 +21382,18 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 128
+          },
+          "enforcementPoint": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "pattern": "^(?:action\\.[a-z0-9][a-z0-9_-]*\\.[a-z0-9][a-z0-9_.-]*|tool\\.[a-z0-9][a-z0-9_.-]*|llm\\.call|agent\\.run|checkpoint(?:\\.[a-z0-9][a-z0-9_.-]*)?)$"
+          },
+          "subjectId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
           },
           "predictedAnswer": {
             "oneOf": [
@@ -21529,6 +21653,18 @@
             "minLength": 1,
             "maxLength": 128
           },
+          "enforcementPoint": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 160,
+            "pattern": "^(?:action\\.[a-z0-9][a-z0-9_-]*\\.[a-z0-9][a-z0-9_.-]*|tool\\.[a-z0-9][a-z0-9_.-]*|llm\\.call|agent\\.run|checkpoint(?:\\.[a-z0-9][a-z0-9_.-]*)?)$"
+          },
+          "subjectId": {
+            "type": "string",
+            "format": "uuid",
+            "minLength": 36,
+            "maxLength": 36
+          },
           "agentId": {
             "type": "string",
             "format": "uuid",
@@ -21576,6 +21712,11 @@
                 "maxLength": 256
               }
             }
+          },
+          "reservationRequestId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
           },
           "usage": {
             "type": "object",
@@ -21678,7 +21819,9 @@
             "oneOf": [
               {
                 "enum": [
-                  "budget_exceeded"
+                  "budget_exceeded",
+                  "cost_unbounded",
+                  "coverage_gap"
                 ]
               },
               {
@@ -26419,7 +26562,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "20261222230000__governance_decision_read_parties"
+            "const": "20261223000500__release_held_per_counter"
           },
           "api": {
             "type": "string",

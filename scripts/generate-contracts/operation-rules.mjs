@@ -1,4 +1,4 @@
-const OIDC_AUTH = new Set(['platformAdmin', 'tenantAdmin', 'client']);
+const OIDC_AUTH = new Set(['platformAdmin', 'tenantAdmin', 'client', 'clientOrAttempt']);
 const PAGINATED_RESPONSES = new Set(['CaseGraphPage', 'EventPage', 'CapabilityGrantPage']);
 
 export function isCapabilityGrantPage(operation) {
@@ -43,6 +43,8 @@ export function securityForAuth(auth) {
     case 'tenantAdmin':
     case 'client':
       return [{ oidcBearer: [] }];
+    case 'clientOrAttempt':
+      return [{ oidcBearer: [] }, { attemptAuth: [] }];
     case 'poolWorker':
       return [{ poolWorkerCredential: [] }];
     case 'attempt':
@@ -54,6 +56,11 @@ export function securityForAuth(auth) {
     default:
       throw new Error(`unknown auth class ${auth}`);
   }
+}
+
+/** The OpenAPI tag; a client route that also admits attempt auth stays in the client API. */
+export function tagForAuth(auth) {
+  return auth === 'clientOrAttempt' ? 'client' : auth;
 }
 
 export function operationParameters(operation) {
@@ -90,6 +97,16 @@ export function operationParameters(operation) {
         schema: { $ref: '#/components/schemas/AgentDbId' },
       },
     );
+  }
+  if (operation.auth === 'clientOrAttempt') {
+    // Present only with the pool-worker bearer: the edge then authenticates the attempt the
+    // token names instead of an OIDC client.
+    parameters.push({
+      name: 'X-AgentDb-Attempt-Token',
+      in: 'header',
+      required: false,
+      schema: { type: 'string', pattern: '^[0-9a-f]{64}$', minLength: 64, maxLength: 64 },
+    });
   }
   if (operation.auth === 'providerCallback') {
     parameters.push({

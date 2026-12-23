@@ -1,6 +1,7 @@
 import { cancelCase, completeCase, createCase, reopenCase, transitionCase } from './cases.js';
 import { addTaskDependency, assignTask, createTask, resumeTask, transitionTask } from './tasks.js';
 import {
+  createAttemptWait,
   createCheckpoint,
   createWait,
   finishWait,
@@ -125,7 +126,10 @@ export function dispatchM3Command(
       if (dueAt) wait.dueAt = dueAt;
       if (taskId) wait.taskId = taskId;
       if (typeof input['mandatory'] === 'boolean') wait.mandatory = input['mandatory'];
-      return createWait(client, wait);
+      const attemptId = optionalText(input, 'attemptId');
+      return attemptId
+        ? createAttemptWait(client, { ...wait, attemptId })
+        : createWait(client, wait);
     }
     case 'waits.satisfy':
       return finishWait(client, {

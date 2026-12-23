@@ -1,7 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { CommandError, queryOne, type SqlClient } from '../sql.js';
 import { type TimelineQuery } from './event-timelines.js';
+import { withContractWorkItemIds } from './work-item-ids.js';
 
+/**
+ * Admits a query run (core.cmd_accept_query). The command names the admitted queue row
+ * `itemId` and `rootItemId`; QueryAccepted requires `rootWorkItemId`.
+ */
 export async function acceptQuery(
   client: SqlClient,
   input: {
@@ -35,15 +40,18 @@ export async function acceptQuery(
       input.modelSpend ? JSON.stringify(input.modelSpend) : null,
     ],
   );
-  return row?.cmd_accept_query ?? {};
+  return withContractWorkItemIds(row?.cmd_accept_query ?? {});
 }
 
 // The query input artifact identifies its submitter. Do not expose another
-// member's work, even inside the same tenant.
+// member's work, even inside the same tenant. RunResource has no waiting state: a run
+// parked on a wait is still in progress, so it reads as running.
 export async function getRun(client: SqlClient, runId: string): Promise<Record<string, unknown>> {
   const row = await queryOne(
     client,
-    `SELECT r.run_id AS "runId",r.lifecycle,r.version::int AS version,
+    `SELECT r.run_id AS "runId",
+    CASE r.lifecycle WHEN 'waiting' THEN 'running' ELSE r.lifecycle END AS lifecycle,
+    r.version::int AS version,
     r.installation_id AS "installationId",r.version_id AS "versionId"
     FROM core.runs r JOIN core.artifacts a USING(tenant_id,run_id)
     WHERE r.tenant_id=core.current_tenant_id() AND core.current_scope()='tenant'

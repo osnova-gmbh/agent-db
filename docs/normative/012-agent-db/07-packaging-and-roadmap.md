@@ -743,7 +743,7 @@ Prove resumable:
 Prove identical contract for:
 
 - local filesystem;
-- Azure Blob;
+- a cloud blob store;
 - optional S3-compatible store;
 - hash/size verification;
 - signed upload/download;

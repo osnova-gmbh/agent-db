@@ -1,3 +1,6 @@
+import { request as httpRequest, type IncomingMessage } from 'node:http';
+import { request as httpsRequest, type RequestOptions } from 'node:https';
+import { PQ_TLS_POLICY } from '@agentdb/platform-runtime';
 import type { JwkPublicKey, JwksDocument, JwksFetcher } from './types.js';
 import { authenticationRequired } from './errors.js';
 
@@ -136,21 +139,98 @@ export class JwksCache {
   }
 }
 
-export function createHttpJwksFetcher(fetchImpl: typeof fetch = fetch): JwksFetcher {
+const JWKS_FETCH_TIMEOUT_MS = 5000;
+const JWKS_MAX_BYTES = 1024 * 1024;
+
+export interface HttpJwksFetcherOptions {
+  /** PEM trust roots to pin for the JWKS host; the system store when absent. */
+  readonly ca?: string | Buffer;
+}
+
+/**
+ * The TLS options of a JWKS fetch. The JWKS is the root of trust for every ML-DSA token, so
+ * the fetch uses the repository's PQ policy (TLS 1.3 only, X25519MLKEM768), verifies the
+ * peer and may pin the trust roots.
+ */
+export function jwksTlsOptions(options: HttpJwksFetcherOptions = {}): RequestOptions {
+  return {
+    ...PQ_TLS_POLICY,
+    rejectUnauthorized: true,
+    ...(options.ca ? { ca: options.ca } : {}),
+  };
+}
+
+/**
+ * The JWKS document fetcher. Redirects are never followed: an injected fetch gets
+ * `redirect: 'error'`, and the default node:https client treats any non-2xx status,
+ * a 3xx included, as a failed fetch. http:// reaches this only where the cache allows it
+ * (requireHttps is off outside production).
+ */
+export function createHttpJwksFetcher(
+  fetchImpl?: typeof fetch,
+  options: HttpJwksFetcherOptions = {},
+): JwksFetcher {
   return {
     async fetch(jwksUri: string): Promise<JwksDocument> {
-      const response = await fetchImpl(jwksUri, {
-        method: 'GET',
-        signal: AbortSignal.timeout(5000),
-      });
-      if (!response.ok) {
-        throw new Error('jwks fetch failed');
+      let body: JwksDocument;
+      if (fetchImpl) {
+        const response = await fetchImpl(jwksUri, {
+          method: 'GET',
+          redirect: 'error',
+          signal: AbortSignal.timeout(JWKS_FETCH_TIMEOUT_MS),
+        });
+        if (!response.ok) {
+          throw new Error('jwks fetch failed');
+        }
+        body = (await response.json()) as JwksDocument;
+      } else {
+        body = JSON.parse(await pqGet(new URL(jwksUri), options)) as JwksDocument;
       }
-      const body = (await response.json()) as JwksDocument;
       if (!body || !Array.isArray(body.keys)) {
         throw new Error('invalid jwks document');
       }
       return body;
     },
   };
+}
+
+function pqGet(url: URL, options: HttpJwksFetcherOptions): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
+    const onResponse = (response: IncomingMessage): void => {
+      const status = response.statusCode ?? 0;
+      if (status < 200 || status >= 300) {
+        response.resume();
+        reject(new Error('jwks fetch failed'));
+        return;
+      }
+      const chunks: Buffer[] = [];
+      let size = 0;
+      response.on('data', (chunk: Buffer) => {
+        size += chunk.length;
+        if (size > JWKS_MAX_BYTES) {
+          response.destroy(new Error('jwks document too large'));
+          return;
+        }
+        chunks.push(chunk);
+      });
+      response.on('error', reject);
+      response.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    };
+    const common = {
+      method: 'GET',
+      signal: AbortSignal.timeout(JWKS_FETCH_TIMEOUT_MS),
+      headers: { accept: 'application/json' },
+    };
+    let req;
+    if (url.protocol === 'https:') {
+      req = httpsRequest(url, { ...common, ...jwksTlsOptions(options) }, onResponse);
+    } else if (url.protocol === 'http:') {
+      req = httpRequest(url, common, onResponse);
+    } else {
+      reject(new Error('invalid jwks uri'));
+      return;
+    }
+    req.on('error', reject);
+    req.end();
+  });
 }

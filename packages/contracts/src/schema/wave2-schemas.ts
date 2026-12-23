@@ -49,13 +49,25 @@ const SIGNAL_RECEIPT: JsonSchema = responseObject(
   ['signalId', 'typeKey', 'sourceIdentity', 'deduplicated'],
 );
 
+/** Mirrors GOVERNANCE_ENFORCEMENT_POINT and core.governance_enforcement_points_valid. */
+const ENFORCEMENT_POINT: JsonSchema = {
+  type: 'string',
+  minLength: 1,
+  maxLength: 160,
+  pattern:
+    '^(?:action\\.[a-z0-9][a-z0-9_-]*\\.[a-z0-9][a-z0-9_.-]*|tool\\.[a-z0-9][a-z0-9_.-]*|llm\\.call|agent\\.run|checkpoint(?:\\.[a-z0-9][a-z0-9_.-]*)?)$',
+};
+
 const HOOK_REQUEST_PROPERTIES: Record<string, JsonSchema> = {
   requestId: NON_EMPTY_STRING(128),
+  enforcementPoint: ENFORCEMENT_POINT,
+  subjectId: AGENTDB_ID,
   agentId: AGENTDB_ID,
   userId: AGENTDB_ID,
   groupIds: ID_LIST,
   facts: OPEN_OBJECT,
   fingerprint: HOOK_FINGERPRINT,
+  reservationRequestId: NON_EMPTY_STRING(128),
   usage: {
     type: 'object',
     additionalProperties: false,
@@ -204,7 +216,9 @@ export const WAVE2_SCHEMAS: ContractSchemaRegistry = {
       outcome: GATE_OUTCOME,
       winningRuleId: NULLABLE_STRING,
       winningScope: { oneOf: [SCOPE_LEVEL, { enum: [null] }] },
-      reason: { oneOf: [{ enum: ['budget_exceeded'] }, { enum: [null] }] },
+      reason: {
+        oneOf: [{ enum: ['budget_exceeded', 'cost_unbounded', 'coverage_gap'] }, { enum: [null] }],
+      },
       matchedRules: {
         type: 'array',
         maxItems: 1024,
@@ -243,6 +257,8 @@ export const WAVE2_SCHEMAS: ContractSchemaRegistry = {
       decisionId: AGENTDB_ID,
       requestId: NON_EMPTY_STRING(128),
       ruleId: NON_EMPTY_STRING(128),
+      enforcementPoint: ENFORCEMENT_POINT,
+      subjectId: AGENTDB_ID,
       predictedAnswer: ANSWER,
       predictedConfidence: { type: 'number', minimum: 0, maximum: 1 },
       verdictReceipt: OPEN_OBJECT,

@@ -152,7 +152,7 @@ Paths are repository-relative unless explicitly prefixed with the external Cogit
 
 ### WS7 - Cogit consumer migration
 
-External spot-check: `C:/cogit/cogit-core/cogit-runtime/`. Existing provisional adapters count as partial reusable work, not completion of the canonical migration. Cogit tests were not run.
+External spot-check: `cogit-core/cogit-runtime/`. Existing provisional adapters count as partial reusable work, not completion of the canonical migration. Cogit tests were not run.
 
 | Task                                       | Claimed | Evidence status | Proof                                                                                                                                                                             |
 | ------------------------------------------ | ------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

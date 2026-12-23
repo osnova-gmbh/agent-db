@@ -158,4 +158,155 @@ describe('auth edge', () => {
     expect(seenSignature).toBe('abc');
     expect(seenTimestamp).toBe('1700000000');
   });
+
+  describe('governance routes accept a client bearer or the attempt credential', () => {
+    const tenantId = '66666666-6666-4666-8666-666666666666';
+    const attemptId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const token = 'd'.repeat(64);
+    const governancePaths = [
+      ...['pre-agent', 'post-agent', 'pre-llm', 'post-llm', 'pre-tool', 'post-tool'].map(
+        (hook) => `/v1/governance/hooks/${hook}`,
+      ),
+      '/v1/governance/decisions',
+    ];
+    const tokenPorts = (
+      verified: { tenantId?: string },
+      binding?: { tenantId: string; workerId: string; poolId: string },
+      seen: Array<Record<string, unknown>> = [],
+    ) =>
+      mockPorts({
+        poolWorkerCredential: {
+          capability: 'pool-worker-credential',
+          verify: async () => ({
+            workerPrincipalId: '44444444-4444-4444-4444-444444444444',
+            ...(binding ? { binding } : {}),
+            requestId: 'req',
+            correlationId: 'corr',
+          }),
+        },
+        attemptCredential: {
+          capability: 'attempt-credential',
+          verify: async (input) => {
+            seen.push({ ...input });
+            return {
+              attemptId,
+              generation: 3,
+              workerPrincipalId: input.workerPrincipalId,
+              ...verified,
+              requestId: input.requestId,
+              correlationId: input.correlationId,
+            };
+          },
+        },
+      });
+
+    it('resolves the attempt by its token and takes the tenant from the attempt only', async () => {
+      for (const path of governancePaths) {
+        const seen: Array<Record<string, unknown>> = [];
+        const identity = await authenticateHttpRequest(
+          mockRequest({
+            authorization: 'Bearer worker-secret',
+            'x-agentdb-attempt-token': token,
+            'x-agentdb-tenant-id': '77777777-7777-4777-8777-777777777777',
+          }),
+          path,
+          'POST',
+          undefined,
+          tokenPorts({ tenantId }, undefined, seen),
+        );
+        expect(seen).toHaveLength(1);
+        expect(seen[0]).toMatchObject({ resolveByToken: true, attemptTokenHeader: token });
+        expect(seen[0]).not.toHaveProperty('attemptId');
+        expect(identity).toMatchObject({
+          scope: 'worker',
+          principalId: '44444444-4444-4444-4444-444444444444',
+          tenantId,
+          attemptId,
+          attemptToken: token,
+        });
+      }
+    });
+
+    it('refuses an attempt without a tenant or outside the scoped worker tenant', async () => {
+      const request = () =>
+        mockRequest({ authorization: 'Bearer worker-secret', 'x-agentdb-attempt-token': token });
+      await expect(
+        authenticateHttpRequest(request(), governancePaths[2]!, 'POST', undefined, tokenPorts({})),
+      ).rejects.toMatchObject({ code: 'authentication_required' });
+      const otherTenant = {
+        tenantId: '77777777-7777-4777-8777-777777777777',
+        workerId: '88888888-8888-4888-8888-888888888888',
+        poolId: '99999999-9999-4999-8999-999999999999',
+      };
+      await expect(
+        authenticateHttpRequest(
+          request(),
+          governancePaths[6]!,
+          'POST',
+          undefined,
+          tokenPorts({ tenantId }, otherTenant),
+        ),
+      ).rejects.toMatchObject({ code: 'authentication_required' });
+      const sameTenant = await authenticateHttpRequest(
+        request(),
+        governancePaths[6]!,
+        'POST',
+        undefined,
+        tokenPorts({ tenantId }, { ...otherTenant, tenantId }),
+      );
+      expect(sameTenant).toMatchObject({
+        tenantId,
+        workerId: otherTenant.workerId,
+        workerPoolId: otherTenant.poolId,
+      });
+    });
+
+    it('keeps the client bearer path without an attempt token', async () => {
+      let attemptVerified = false;
+      const ports = mockPorts({
+        attemptCredential: {
+          capability: 'attempt-credential',
+          verify: async () => {
+            attemptVerified = true;
+            throw new AuthError('authentication_required', 'unexpected');
+          },
+        },
+      });
+      const identity = await authenticateHttpRequest(
+        mockRequest({ authorization: 'Bearer client-token' }),
+        '/v1/governance/hooks/pre-llm',
+        'POST',
+        undefined,
+        ports,
+      );
+      expect(attemptVerified).toBe(false);
+      expect(identity).toMatchObject({
+        scope: 'tenant',
+        tenantId: '22222222-2222-2222-2222-222222222222',
+      });
+      expect(identity).not.toHaveProperty('attemptId');
+    });
+
+    it('does not open other client routes to the attempt credential', async () => {
+      let attemptVerified = false;
+      const ports = mockPorts({
+        attemptCredential: {
+          capability: 'attempt-credential',
+          verify: async () => {
+            attemptVerified = true;
+            throw new AuthError('authentication_required', 'unexpected');
+          },
+        },
+      });
+      const identity = await authenticateHttpRequest(
+        mockRequest({ authorization: 'Bearer client-token', 'x-agentdb-attempt-token': token }),
+        '/v1/queries',
+        'POST',
+        undefined,
+        ports,
+      );
+      expect(attemptVerified).toBe(false);
+      expect(identity).toMatchObject({ scope: 'tenant' });
+    });
+  });
 });

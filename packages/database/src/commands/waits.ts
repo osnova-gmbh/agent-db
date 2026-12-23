@@ -30,6 +30,35 @@ export async function createWait(
   return row?.cmd_create_wait ?? {};
 }
 
+/**
+ * A wait a worker opens inside its verified attempt (core.cmd_create_attempt_wait): the tenant is
+ * the attempt's, the live attempt must hold its queue item at the current generation, the case
+ * and task are that item's, and the wait row carries the run, work item and attempt. Only human
+ * and time waits. Idempotency is keyed per worker principal.
+ */
+export async function createAttemptWait(
+  client: SqlClient,
+  input: Parameters<typeof createWait>[1] & { attemptId: string },
+): Promise<Record<string, unknown>> {
+  const row = await queryOne<{ wait: Record<string, unknown> }>(
+    client,
+    `SELECT core.cmd_create_attempt_wait($1::uuid, $2::uuid, $3::uuid, $4::uuid, $5, $6::timestamptz,
+       $7, $8, $9) AS wait`,
+    [
+      input.attemptId,
+      randomUUID(),
+      input.caseId,
+      input.taskId ?? null,
+      input.kind,
+      input.dueAt ?? null,
+      input.mandatory ?? true,
+      input.idempotencyKey,
+      input.requestHash,
+    ],
+  );
+  return row?.wait ?? {};
+}
+
 export async function finishWait(
   client: SqlClient,
   input: {

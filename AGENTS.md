@@ -32,3 +32,14 @@ Keep `git config core.hooksPath .githooks` enabled. Only a direct Git push to
 `refs/heads/main` requires a local `pnpm pre-pr --postgres` pass for the exact
 checked-out tree. The hook verifies the receipt without starting tests.
 Leave main protection enabled and do not bypass the hook.
+
+## Keep infrastructure details out of this repository
+
+This repository is public. Do not put VPS or cloud provider names, server names,
+hostnames, IP addresses, data-centre or region codes, private domain names or
+tailnet names in files, branch names, commit messages or PR texts. Write "the VPS",
+"the provider", `example.com` or a documentation address (`192.0.2.x`,
+`198.51.100.x`, `203.0.113.x`) instead. When code or a runbook needs the real value,
+read it from configuration (an environment variable or a private file) and fail with a
+clear message when it is unset. The same applies to the names of people and to paths
+from a personal machine.

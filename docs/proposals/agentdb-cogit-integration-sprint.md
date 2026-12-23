@@ -9,12 +9,12 @@ implemented.
 
 Target repositories:
 
-- `C:\ai\_experiments\agent-db`
-- `C:\cogit\cogit-core\cogit-agent-sdk`
-- `C:\cogit\cogit-core\cogit-runtime`
-- `C:\cogit\cogit-core\packages\agentdb-contract`
-- `C:\cogit\cogit-core\packages\agentdb-client-python`
-- `C:\cogit\cogit-core\packages\agentdb-client-ts`
+- `agent-db`
+- `cogit-core\cogit-agent-sdk`
+- `cogit-core\cogit-runtime`
+- `cogit-core\packages\agentdb-contract`
+- `cogit-core\packages\agentdb-client-python`
+- `cogit-core\packages\agentdb-client-ts`
 
 Primary authorities:
 
@@ -1420,11 +1420,11 @@ Outcome:
 
 Likely sources:
 
-- `C:\cogit\cogit-core\scripts\generate-python-client.sh`
-- `C:\cogit\cogit-core\packages\agentdb-client-python\openapi-generator.yaml`
-- `C:\cogit\cogit-core\packages\agentdb-client-python\templates`
-- `C:\cogit\cogit-core\scripts\generate-ts-client.mjs`
-- `C:\cogit\cogit-core\packages\agentdb-client-ts\src\runtime.ts`
+- `cogit-core\scripts\generate-python-client.sh`
+- `cogit-core\packages\agentdb-client-python\openapi-generator.yaml`
+- `cogit-core\packages\agentdb-client-python\templates`
+- `cogit-core\scripts\generate-ts-client.mjs`
+- `cogit-core\packages\agentdb-client-ts\src\runtime.ts`
 
 Acceptance:
 

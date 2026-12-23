@@ -758,4 +758,373 @@ describe('operator bootstrap script on PG17', () => {
       await admin.end();
     }
   });
+
+  it('deletes immutable rows and sealed events of a tenant without switching guards off', async () => {
+    const admin = new pg.Client(roleConfig(SUPERUSER.user, SUPERUSER.password));
+    const api = new pg.Client(roleConfig('agentdb_api'));
+    await admin.connect();
+    await api.connect();
+    try {
+      const [doomed, kept] = [randomUUID(), randomUUID()];
+      await admin.query(
+        `INSERT INTO core.tenants(tenant_id,slug,display_name,lifecycle)
+         VALUES($1,'sealed-doomed','D','suspended'),($2,'sealed-kept','K','active')`,
+        [doomed, kept],
+      );
+      for (const tenant of [doomed, kept])
+        await admin.query(
+          `INSERT INTO core.events(tenant_id,event_type,payload,payload_sha256,request_id)
+           VALUES($1,'case.note','{"secret":"personal data"}',sha256('{"secret":"personal data"}'),'r1')`,
+          [tenant],
+        );
+      // Seal the doomed tenant's event into a Merkle batch.
+      const ev = await admin.query(
+        'SELECT seq, payload_sha256 FROM core.events WHERE tenant_id=$1',
+        [doomed],
+      );
+      const batch = await admin.query(
+        `INSERT INTO core.event_merkle_batches(tenant_id,first_seq,last_seq,event_count,merkle_root)
+         VALUES($1,$2,$2,1,sha256('root')) RETURNING batch_id`,
+        [doomed, ev.rows[0].seq],
+      );
+      const batchId = batch.rows[0].batch_id;
+      await admin.query('UPDATE core.events SET merkle_batch_id=$1 WHERE tenant_id=$2', [
+        batchId,
+        doomed,
+      ]);
+      // An immutable checkpoint row (its parents are not needed for this deletion case).
+      await admin.query('BEGIN');
+      await admin.query('SET LOCAL session_replication_role = replica');
+      for (const tenant of [doomed, kept])
+        await admin.query(
+          `INSERT INTO core.checkpoints(tenant_id,run_id,work_item_id,attempt_id,generation,state,state_sha256)
+           VALUES($1,gen_random_uuid(),gen_random_uuid(),gen_random_uuid(),1,'{}',sha256('{}'))`,
+          [tenant],
+        );
+      await admin.query('COMMIT');
+
+      await api.query('BEGIN');
+      let locks: Array<{ relation: string; mode: string }> = [];
+      let result: Record<string, unknown> = {};
+      try {
+        await api.query('SELECT core.begin_request($1,$2,$3,gen_random_uuid(),gen_random_uuid())', [
+          'platform',
+          null,
+          OPERATOR,
+        ]);
+        result = (await api.query('SELECT core.cmd_delete_tenant($1) AS r', [doomed])).rows[0].r;
+        // No table was altered: no table-level SHARE ROW EXCLUSIVE or stronger lock is held.
+        locks = (
+          await api.query(
+            `SELECT l.relation::regclass::text AS relation, l.mode FROM pg_catalog.pg_locks l
+              WHERE l.pid = pg_backend_pid() AND l.locktype = 'relation'
+                AND l.mode IN ('ShareRowExclusiveLock', 'ExclusiveLock', 'AccessExclusiveLock')`,
+          )
+        ).rows;
+        // The allowance ends with the command.
+        expect(
+          (await api.query('SELECT core.tenant_purge_allows($1) AS a', [doomed])).rows[0].a,
+        ).toBe(false);
+        await api.query('COMMIT');
+      } catch (error) {
+        await api.query('ROLLBACK');
+        throw error;
+      }
+      expect(locks).toEqual([]);
+      expect(result).toMatchObject({ tenantId: doomed, lifecycle: 'deleted', tombstonedEvents: 1 });
+
+      // The sealed event keeps its digest and batch link; the batch stays; the checkpoint is gone.
+      const after = await admin.query(
+        `SELECT payload, payload_sha256, merkle_batch_id, request_id FROM core.events
+          WHERE tenant_id=$1 AND seq=$2`,
+        [doomed, ev.rows[0].seq],
+      );
+      expect(after.rows).toEqual([
+        {
+          payload: {},
+          payload_sha256: ev.rows[0].payload_sha256,
+          merkle_batch_id: batchId,
+          request_id: null,
+        },
+      ]);
+      const left = await admin.query(
+        `SELECT (SELECT count(*)::int FROM core.event_merkle_batches WHERE batch_id=$3) AS batches,
+                (SELECT count(*)::int FROM core.checkpoints WHERE tenant_id=$1) AS doomed_cp,
+                (SELECT count(*)::int FROM core.checkpoints WHERE tenant_id=$2) AS kept_cp`,
+        [doomed, kept, batchId],
+      );
+      expect(left.rows[0]).toEqual({ batches: 1, doomed_cp: 0, kept_cp: 1 });
+
+      // Guards stay in force for every other tenant, and a caller cannot claim the allowance.
+      await expect(
+        admin.query('DELETE FROM core.checkpoints WHERE tenant_id=$1', [kept]),
+      ).rejects.toThrow(/immutable_record/);
+      await api.query('BEGIN');
+      try {
+        await api.query("SELECT set_config('agentdb.tenant_purge', $1, true)", [kept]);
+        expect(
+          (await api.query('SELECT core.tenant_purge_allows($1) AS a', [kept])).rows[0].a,
+        ).toBe(false);
+      } finally {
+        await api.query('ROLLBACK');
+      }
+    } finally {
+      await api.end();
+      await admin.end();
+    }
+  });
+
+  it('deletes a tenant in bounded steps and revokes principals whose only tenant it was', async () => {
+    const admin = new pg.Client(roleConfig(SUPERUSER.user, SUPERUSER.password));
+    const api = new pg.Client(roleConfig('agentdb_api'));
+    await admin.connect();
+    await api.connect();
+    try {
+      const [doomed, kept, lone, shared] = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
+      await admin.query(
+        `INSERT INTO core.tenants(tenant_id,slug,display_name,lifecycle)
+         VALUES($1,'batch-doomed','D','active'),($2,'batch-kept','K','active')`,
+        [doomed, kept],
+      );
+      await admin.query(
+        "INSERT INTO core.principals(principal_id,kind,display_name) VALUES($1,'user','L'),($2,'user','S')",
+        [lone, shared],
+      );
+      for (const [principal, n] of [
+        [lone, 'lone'],
+        [shared, 'shared'],
+      ] as const)
+        await admin.query(
+          `INSERT INTO core.principal_identities(principal_id,issuer,subject,key_id,key_algorithm)
+           VALUES($1,'https://idp.example.test',$2,$3,'ML-DSA-65')`,
+          [principal, `${n}-${doomed}`, `kid-${n}-${doomed}`],
+        );
+      for (const tenant of [doomed, kept])
+        await admin.query(
+          `INSERT INTO core.workspaces(tenant_id,slug,display_name,is_default) VALUES($1,'default','W',true)`,
+          [tenant],
+        );
+      for (const [tenant, principal] of [
+        [doomed, lone],
+        [doomed, shared],
+        [kept, shared],
+      ] as const)
+        await admin.query(
+          "INSERT INTO core.memberships(tenant_id,principal_id,role_name) VALUES($1,$2,'member')",
+          [tenant, principal],
+        );
+      await admin.query(
+        `INSERT INTO core.capability_grants(tenant_id,principal_id,capability,scope)
+         VALUES($1,$2,'messages.read','{"recipientId":"x"}')`,
+        [doomed, lone],
+      );
+      for (let i = 0; i < 2; i += 1)
+        await admin.query(
+          `INSERT INTO core.events(tenant_id,event_type,payload,payload_sha256,request_id)
+           VALUES($1,'case.note','{"secret":"personal data"}',sha256('{"secret":"personal data"}'),'r1')`,
+          [doomed],
+        );
+      await admin.query("UPDATE core.tenants SET lifecycle='suspended' WHERE tenant_id=$1", [
+        doomed,
+      ]);
+
+      const step = async () => {
+        await api.query('BEGIN');
+        try {
+          await api.query(
+            "SELECT core.begin_request('platform',NULL,$1,gen_random_uuid(),gen_random_uuid())",
+            [OPERATOR],
+          );
+          const row = await api.query('SELECT core.cmd_delete_tenant($1, 1) AS r', [doomed]);
+          await api.query('COMMIT');
+          return row.rows[0].r as Record<string, unknown>;
+        } catch (error) {
+          await api.query('ROLLBACK');
+          throw error;
+        }
+      };
+      const results: Array<Record<string, unknown>> = [];
+      while (results.length < 50 && results.at(-1)?.['lifecycle'] !== 'deleted') {
+        results.push(await step());
+        if (results.at(-1)?.['lifecycle'] === 'deleting') {
+          // Between steps the tenant stays 'deleting' and opens no request context.
+          const between = await admin.query(
+            'SELECT lifecycle FROM core.tenants WHERE tenant_id=$1',
+            [doomed],
+          );
+          expect(between.rows[0].lifecycle).toBe('deleting');
+          await api.query('BEGIN');
+          await expect(
+            api.query(
+              "SELECT core.begin_request('tenant',$1,$2,gen_random_uuid(),gen_random_uuid())",
+              [doomed, shared],
+            ),
+          ).rejects.toThrow();
+          await api.query('ROLLBACK');
+        }
+      }
+      // Each step stays within its budget of one row; the work spans several steps.
+      expect(results.length).toBeGreaterThanOrEqual(7);
+      expect(results[0]).toMatchObject({
+        lifecycle: 'deleting',
+        complete: false,
+        revokedPrincipals: 1,
+      });
+      for (const r of results.slice(0, -1)) {
+        expect(r).toMatchObject({ lifecycle: 'deleting', complete: false });
+        expect(Number(r['deletedRows']) + Number(r['tombstonedEvents'])).toBe(1);
+      }
+      expect(results.at(-1)).toMatchObject({
+        tenantId: doomed,
+        lifecycle: 'deleted',
+        complete: true,
+        objectPrefix: `t/${doomed}/`,
+      });
+      const sum = (key: string) => results.reduce((n, r) => n + Number(r[key]), 0);
+      expect(sum('deletedRows')).toBeGreaterThanOrEqual(4);
+      expect(sum('tombstonedEvents')).toBe(2);
+      // A finished deletion cannot be repeated.
+      await expect(step()).rejects.toThrow(/invalid_transition/);
+
+      const left = await admin.query(
+        `SELECT (SELECT count(*)::int FROM core.workspaces WHERE tenant_id=$1) AS workspaces,
+                (SELECT count(*)::int FROM core.memberships WHERE tenant_id=$1) AS memberships,
+                (SELECT count(*)::int FROM core.capability_grants WHERE tenant_id=$1) AS grants,
+                (SELECT count(*)::int FROM core.events WHERE tenant_id=$1 AND payload <> '{}') AS payloads,
+                (SELECT count(*)::int FROM core.memberships WHERE tenant_id=$2) AS kept_memberships`,
+        [doomed, kept],
+      );
+      expect(left.rows[0]).toEqual({
+        workspaces: 0,
+        memberships: 0,
+        grants: 0,
+        payloads: 0,
+        kept_memberships: 1,
+      });
+      // The principal whose only tenant was deleted is revoked and loses its identities;
+      // the principal that is still a member of another tenant keeps both.
+      const people = await admin.query(
+        `SELECT x.principal_id, x.status, x.display_name,
+                (SELECT count(*)::int FROM core.principal_identities i
+                  WHERE i.principal_id = x.principal_id) AS identities
+           FROM core.principals x WHERE x.principal_id = ANY($1::uuid[]) ORDER BY x.display_name`,
+        [[lone, shared]],
+      );
+      expect(people.rows).toEqual(
+        expect.arrayContaining([
+          {
+            principal_id: lone,
+            status: 'revoked',
+            display_name: 'deleted principal',
+            identities: 0,
+          },
+          { principal_id: shared, status: 'active', display_name: 'S', identities: 1 },
+        ]),
+      );
+    } finally {
+      await api.end();
+      await admin.end();
+    }
+  });
+
+  it('counts every tenant link of a principal when it revokes principals of a deleted tenant (#545 M3-2)', async () => {
+    const admin = new pg.Client(roleConfig(SUPERUSER.user, SUPERUSER.password));
+    const api = new pg.Client(roleConfig('agentdb_api'));
+    await admin.connect();
+    await api.connect();
+    try {
+      const [doomed, kept] = [randomUUID(), randomUUID()];
+      // twoTenants: an agent installed in both tenants, granted capabilities in the doomed one
+      // only (module apply grants them to installation principals). doomedOnly: an agent
+      // installed in the doomed tenant only. provisioner: a member of the doomed tenant whose
+      // only link to the kept tenant is a provisioner grant.
+      const [twoTenants, doomedOnly, provisioner] = [randomUUID(), randomUUID(), randomUUID()];
+      await admin.query(
+        `INSERT INTO core.tenants(tenant_id,slug,display_name,lifecycle)
+         VALUES($1,'links-doomed','D','active'),($2,'links-kept','K','active')`,
+        [doomed, kept],
+      );
+      await admin.query(
+        `INSERT INTO core.principals(principal_id,kind,display_name)
+         VALUES($1,'agent','A2'),($2,'agent','A1'),($3,'user','P')`,
+        [twoTenants, doomedOnly, provisioner],
+      );
+      for (const principal of [twoTenants, doomedOnly, provisioner])
+        await admin.query(
+          `INSERT INTO core.principal_identities(principal_id,issuer,subject,key_id,key_algorithm)
+           VALUES($1,'https://idp.example.test',$2,$3,'ML-DSA-65')`,
+          [principal, `links-${principal}`, `kid-links-${principal}`],
+        );
+      // The installations' definitions and versions are not needed for this deletion case.
+      await admin.query('BEGIN');
+      await admin.query('SET LOCAL session_replication_role = replica');
+      for (const [tenant, principal] of [
+        [doomed, twoTenants],
+        [kept, twoTenants],
+        [doomed, doomedOnly],
+      ] as const)
+        await admin.query(
+          `INSERT INTO core.agent_installations(tenant_id,definition_id,version_id,principal_id)
+           VALUES($1,gen_random_uuid(),gen_random_uuid(),$2)`,
+          [tenant, principal],
+        );
+      await admin.query('COMMIT');
+      await admin.query(
+        `INSERT INTO core.capability_grants(tenant_id,principal_id,capability,scope)
+         VALUES($1,$2,'messages.read','{"recipientId":"x"}')`,
+        [doomed, twoTenants],
+      );
+      await admin.query(
+        "INSERT INTO core.memberships(tenant_id,principal_id,role_name) VALUES($1,$2,'member')",
+        [doomed, provisioner],
+      );
+      await admin.query(
+        `INSERT INTO core.tenant_provisioner_grants(tenant_id,principal_id,module_key_pattern)
+         VALUES($1,$2,'*')`,
+        [kept, provisioner],
+      );
+      await admin.query("UPDATE core.tenants SET lifecycle='suspended' WHERE tenant_id=$1", [
+        doomed,
+      ]);
+      await api.query('BEGIN');
+      let result: Record<string, unknown>;
+      try {
+        await api.query(
+          "SELECT core.begin_request('platform',NULL,$1,gen_random_uuid(),gen_random_uuid())",
+          [OPERATOR],
+        );
+        result = (await api.query('SELECT core.cmd_delete_tenant($1) AS r', [doomed])).rows[0].r;
+        await api.query('COMMIT');
+      } catch (error) {
+        await api.query('ROLLBACK');
+        throw error;
+      }
+      expect(result).toMatchObject({ lifecycle: 'deleted', complete: true, revokedPrincipals: 1 });
+      const people = await admin.query(
+        `SELECT x.principal_id, x.status,
+                (SELECT count(*)::int FROM core.principal_identities i
+                  WHERE i.principal_id = x.principal_id) AS identities
+           FROM core.principals x WHERE x.principal_id = ANY($1::uuid[])`,
+        [[twoTenants, doomedOnly, provisioner]],
+      );
+      expect(people.rows).toEqual(
+        expect.arrayContaining([
+          // Linked to the deleted tenant only by its installation: revoked, its access ends.
+          { principal_id: doomedOnly, status: 'revoked', identities: 0 },
+          // Still installed in, or still granted by, the live tenant: kept.
+          { principal_id: twoTenants, status: 'active', identities: 1 },
+          { principal_id: provisioner, status: 'active', identities: 1 },
+        ]),
+      );
+      const keptLinks = await admin.query(
+        `SELECT (SELECT count(*)::int FROM core.agent_installations WHERE tenant_id=$1) AS installations,
+                (SELECT count(*)::int FROM core.tenant_provisioner_grants WHERE tenant_id=$1) AS grants`,
+        [kept],
+      );
+      expect(keptLinks.rows[0]).toEqual({ installations: 1, grants: 1 });
+    } finally {
+      await api.end();
+      await admin.end();
+    }
+  });
 });

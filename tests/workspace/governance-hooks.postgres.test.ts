@@ -520,10 +520,27 @@ describe('PG lifecycle governance hooks', () => {
             ),
           ),
         ).rejects.toThrow();
+        // A decision without a hook receipt names an active gating rule; a signal rule is none.
+        await expect(
+          inA((c) =>
+            recordGovernanceDecision(c, {
+              requestId: 'req-sig-decision',
+              ruleId: 'tenant.signal-only',
+            }),
+          ),
+        ).rejects.toMatchObject({ code: 'not_found' });
+        await rule({
+          ruleId: 'tenant.signed-decision',
+          scopeLevel: 'tenant',
+          hookPoints: ['post-agent'],
+          match: { kind: 'signed' },
+          effect: 'require_decision',
+          rationale: 'signed decision',
+        });
         const receipt = await inA((c) =>
           recordGovernanceDecision(c, {
             requestId: 'req-sig-decision',
-            ruleId: 'tenant.signal-only',
+            ruleId: 'tenant.signed-decision',
             predictedAnswer: 'ok',
             predictedConfidence: 0.5,
             signatureAlg: 'ML-DSA-65',
@@ -678,6 +695,35 @@ describe('PG lifecycle governance hooks', () => {
         const tiers = (r: Awaited<ReturnType<typeof llm>>) =>
           r.signals.filter((s) => s.typeKey === 'budget.pacing_tight').length;
 
+        // A reserve without a cost bound is denied under the tenant's and the agent's cost caps,
+        // before any counter moves (Runtime proof r10); the system cap limits tokens only.
+        const ledger = () =>
+          inA((c) =>
+            c.query(`SELECT counter_id, tokens_reserved::text, cost_reserved_micros::text
+                       FROM core.usage_budget_counters ORDER BY counter_id`),
+          );
+        const untouched = (await ledger()).rows;
+        const unpriced = await hook('pre-llm', {
+          requestId: 'u1',
+          agentId: agent,
+          groupIds: [group],
+          usage: { currency: 'EUR', tokens: 600 },
+        });
+        expect(unpriced).toMatchObject({
+          outcome: 'deny',
+          reason: 'cost_unbounded',
+          winningRuleId: 'cost_unbounded',
+          winningScope: 'tenant',
+        });
+        expect((await ledger()).rows).toEqual(untouched);
+        // In tenant B no cost cap applies (the system counter limits tokens only).
+        const unpricedB = await hook(
+          'pre-llm',
+          { requestId: 'u1b', agentId: agent4, usage: { currency: 'EUR', tokens: 1 } },
+          ctxB,
+        );
+        expect(unpricedB).toMatchObject({ outcome: 'allow', reason: null });
+
         expect((await llm('b1', agent, 600)).outcome).toBe('allow'); // 60%
         const b2 = await llm('b2', agent, 150); // 75% -> tier 70
         expect(b2.outcome).toBe('allow');
@@ -732,29 +778,76 @@ describe('PG lifecycle governance hooks', () => {
             `UPDATE core.usage_budget_counters SET token_limit = NULL WHERE scope_type = 'agent'`,
           ),
         );
-        expect((await llm('c1', agent, 0, 600_000)).outcome).toBe('allow');
+        // The reservation a settle names below is stored under its enforcement point.
+        const reservation = await hook('pre-llm', {
+          requestId: 'c1',
+          enforcementPoint: 'llm.call',
+          agentId: agent,
+          groupIds: [group],
+          usage: { currency: 'EUR', tokens: 0, costMicros: 600_000 },
+        });
+        expect(reservation.outcome).toBe('allow');
         const eur = await llm('c2', agent, 0, 500_000);
         expect(eur.outcome).toBe('deny');
         expect(eur.reason).toBe('budget_exceeded');
-        // PostLLM settles reservation into actual usage (O(1) counters).
-        const post = await hook('post-llm', {
+        // PostLLM settles its own reservation into actual usage (O(1) counters). A settle that
+        // names no reservation, an unstored one or one with other budget subjects is refused
+        // and leaves every counter alone (#549 finding 2).
+        const budgetRows = () =>
+          inA((c) =>
+            c.query(`SELECT scope_type, tokens_reserved::text, tokens_used::text,
+                            cost_reserved_micros::text, cost_used_micros::text
+                       FROM core.usage_budget_counters ORDER BY counter_id`),
+          );
+        const unsettled = (await budgetRows()).rows;
+        const settleInput = {
           requestId: 'p1',
+          enforcementPoint: 'llm.call',
           agentId: agent,
           groupIds: [group],
           usage: {
-            currency: 'EUR',
+            currency: 'EUR' as const,
             tokens: 600,
             costMicros: 600_000,
             actualTokens: 450,
             actualCostMicros: 420_000,
           },
+        };
+        await expect(hook('post-llm', { ...settleInput, requestId: 'p0' })).rejects.toMatchObject({
+          code: 'validation_failed',
         });
+        await expect(
+          hook('post-llm', { ...settleInput, requestId: 'p0', reservationRequestId: 'b1' }),
+        ).rejects.toMatchObject({ code: 'not_found' });
+        await expect(
+          hook('post-llm', {
+            ...settleInput,
+            requestId: 'p0',
+            agentId: agent2,
+            reservationRequestId: 'c1',
+          }),
+        ).rejects.toMatchObject({ code: 'permission_denied' });
+        expect((await budgetRows()).rows).toEqual(unsettled);
+        const post = await hook('post-llm', { ...settleInput, reservationRequestId: 'c1' });
         expect(post.outcome).toBe('allow');
         const settled = await inA((c) =>
           c.query(`SELECT tokens_used::int AS u, cost_used_micros::int AS cu, cost_reserved_micros::int AS cr
                      FROM core.usage_budget_counters WHERE scope_type = 'agent'`),
         );
         expect(settled.rows[0]).toMatchObject({ u: 450, cu: 420_000, cr: 0 });
+        // The settle released only what c1 reserved (no tokens), and it replays; a second
+        // settle of the same reservation is refused.
+        const afterSettle = (await budgetRows()).rows;
+        expect(afterSettle.find((r) => r['scope_type'] === 'agent')?.['tokens_reserved']).toBe(
+          unsettled.find((r) => r['scope_type'] === 'agent')?.['tokens_reserved'],
+        );
+        expect(
+          await hook('post-llm', { ...settleInput, reservationRequestId: 'c1' }),
+        ).toMatchObject({ replayed: true });
+        await expect(
+          hook('post-llm', { ...settleInput, requestId: 'p2', reservationRequestId: 'c1' }),
+        ).rejects.toMatchObject({ code: 'invalid_transition' });
+        expect((await budgetRows()).rows).toEqual(afterSettle);
 
         // Reset-forecast overshoot and pre-reset slack (raise shared caps first).
         await withTenantGucTransaction(seedPool, ctxA, (c) =>
@@ -803,6 +896,121 @@ describe('PG lifecycle governance hooks', () => {
           ),
         );
         expect(slack.rowCount).toBe(1);
+        // ---- #552 re-check N1: a settle releases only on the counters its reservation holds.
+        // USD has no counter yet, so tenant A's large reserve holds nothing. ----
+        const systemUsd = async (start: string) =>
+          String(
+            (
+              await withTenantGucTransaction(seedPool, platform, (c) =>
+                c.query(
+                  `INSERT INTO core.usage_budget_counters
+                     (scope_type, window_kind, window_start, window_end, currency, token_limit)
+                   VALUES ('system', 'window', ${start}, clock_timestamp() + interval '1 day',
+                           'USD', 100000) RETURNING counter_id::text AS id`,
+                ),
+              )
+            ).rows[0]!['id'],
+          );
+        const usdReserved = async (counterId: string) =>
+          Number(
+            (
+              await withTenantGucTransaction(seedPool, platform, (c) =>
+                c.query(
+                  `SELECT tokens_reserved::text AS n FROM core.usage_budget_counters
+                    WHERE counter_id = $1`,
+                  [counterId],
+                ),
+              )
+            ).rows[0]!['n'],
+          );
+        const usdCall = (
+          h: 'pre-llm' | 'post-llm',
+          requestId: string,
+          usage: Record<string, number>,
+          ctx: typeof ctxA = ctxA,
+          extra: Partial<GovernanceHookCommandInput> = {},
+        ) =>
+          hook(
+            h,
+            {
+              requestId,
+              enforcementPoint: 'llm.call',
+              agentId: ctx === ctxA ? agent : agent4,
+              ...(ctx === ctxA ? { groupIds: [group] } : {}),
+              usage: { currency: 'USD', ...usage },
+              ...extra,
+            },
+            ctx,
+          );
+        const heldBy = async (requestId: string) =>
+          (
+            await inA((c) =>
+              c.query(
+                `SELECT reserved_counters AS counters FROM core.governance_outcomes
+                  WHERE request_id = $1 AND hook = 'pre-llm'`,
+                [requestId],
+              ),
+            )
+          ).rows[0]?.['counters'];
+        expect((await usdCall('pre-llm', 'n1-big', { tokens: 1_000_000_000 })).outcome).toBe(
+          'allow',
+        );
+        expect(await heldBy('n1-big')).toEqual([]);
+        const w1 = await systemUsd(`clock_timestamp() - interval '1 hour'`);
+        expect((await usdCall('pre-llm', 'n1-b1', { tokens: 50_000 }, ctxB)).outcome).toBe('allow');
+        expect(await usdReserved(w1)).toBe(50_000);
+        // Tenant A settles its empty reservation: tenant B's reservation stays held.
+        const drained = await usdCall(
+          'post-llm',
+          'n1-big:settle',
+          { tokens: 1_000_000_000, actualTokens: 0 },
+          ctxA,
+          { reservationRequestId: 'n1-big' },
+        );
+        expect(drained.outcome).toBe('allow');
+        expect(await usdReserved(w1)).toBe(50_000);
+        const overB = await usdCall('pre-llm', 'n1-b2', { tokens: 100_000 }, ctxB);
+        expect(overB).toMatchObject({ outcome: 'deny', reason: 'budget_exceeded' });
+        expect(await usdReserved(w1)).toBe(50_000);
+        // Window rollover: tenant A reserves in window 1, window 2 starts, tenant B reserves there,
+        // and tenant A's settle releases window 1 only.
+        expect((await usdCall('pre-llm', 'n1-roll', { tokens: 1_000 })).outcome).toBe('allow');
+        expect(await heldBy('n1-roll')).toEqual([{ counterId: w1, tokens: 1_000, costMicros: 0 }]);
+        expect(await usdReserved(w1)).toBe(51_000);
+        await withTenantGucTransaction(seedPool, platform, (c) =>
+          c.query(
+            `UPDATE core.usage_budget_counters SET window_end = clock_timestamp()
+              WHERE counter_id = $1`,
+            [w1],
+          ),
+        );
+        const w2 = await systemUsd('clock_timestamp()');
+        expect((await usdCall('pre-llm', 'n1-b3', { tokens: 5_000 }, ctxB)).outcome).toBe('allow');
+        expect(await usdReserved(w2)).toBe(5_000);
+        const rolled = await usdCall(
+          'post-llm',
+          'n1-roll:settle',
+          { tokens: 1_000, actualTokens: 0 },
+          ctxA,
+          { reservationRequestId: 'n1-roll' },
+        );
+        expect(rolled.outcome).toBe('allow');
+        expect(await usdReserved(w1)).toBe(50_000);
+        expect(await usdReserved(w2)).toBe(5_000);
+        // The legitimate path: a reserve on window 2 settles there and releases what it held.
+        expect((await usdCall('pre-llm', 'n1-own', { tokens: 2_000 })).outcome).toBe('allow');
+        expect(await usdReserved(w2)).toBe(7_000);
+        const own = await usdCall(
+          'post-llm',
+          'n1-own:settle',
+          { tokens: 2_000, actualTokens: 1_500 },
+          ctxA,
+          { reservationRequestId: 'n1-own' },
+        );
+        expect(own.outcome).toBe('allow');
+        expect(await usdReserved(w2)).toBe(5_000);
+        expect(await heldBy('n1-own')).toEqual([]);
+
         await expect(hook('mid-llm', { requestId: 'x' })).rejects.toMatchObject({
           code: 'validation_failed',
         });

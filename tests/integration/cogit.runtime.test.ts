@@ -6,7 +6,6 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import pg from 'pg';
-import { PgBoss } from '../../packages/queue-pgboss/node_modules/pg-boss/dist/index.js';
 import { expect, it } from 'vitest';
 import { disposableComposeProjectName } from '../../packages/deployment/src/index.ts';
 import { planWorkerRotation } from '../../packages/deployment/src/installations/index.ts';
@@ -77,73 +76,70 @@ function pythonProbe(
   });
 }
 
-async function expirePgBossAttempt(
-  db: pg.Client,
-  attemptId: string,
-  database: string,
-  queuePassword: string,
-): Promise<string> {
-  const bound = await db.query<{ id: string; name: string; expire_seconds: number }>(
-    `SELECT j.id,j.name,j.expire_seconds FROM pgboss.job j
-       JOIN core.work_items wi ON wi.job_id=j.id AND wi.queue_name=j.name
-       JOIN core.work_attempts a USING(tenant_id,work_item_id)
-      WHERE a.attempt_id=$1::uuid AND j.state='active'`,
+type LeaseState = {
+  work_item_id: string;
+  generation: number;
+  lifecycle: string;
+  error_code: string | null;
+  lease_due: boolean;
+  item_state: string;
+  item_generation: number;
+  attempt_count: number;
+};
+
+async function leaseState(db: pg.Client, attemptId: string): Promise<LeaseState> {
+  const row = await db.query<LeaseState>(
+    `SELECT a.work_item_id,a.generation,a.lifecycle,a.error_code,
+       a.lease_expires_at<=clock_timestamp() AS lease_due,
+       q.state AS item_state,q.generation AS item_generation,q.attempt_count
+       FROM core.work_attempts a
+       JOIN core.queue q ON q.tenant_id=a.tenant_id AND q.item_id=a.work_item_id
+      WHERE a.attempt_id=$1::uuid`,
     [attemptId],
   );
-  expect(bound.rows).toHaveLength(1);
-  const job = bound.rows[0]!;
-  await db.query(
-    `UPDATE pgboss.job SET started_on=clock_timestamp()-interval '3 seconds',
-       expire_seconds=1,retry_delay=0 WHERE id=$1::uuid AND state='active'`,
-    [job.id],
-  );
-  await db.query(
-    "UPDATE pgboss.queue SET monitor_on=clock_timestamp()-interval '2 minutes' WHERE name=$1",
-    [job.name],
-  );
-  const supervisor = new PgBoss({
-    host: '127.0.0.1',
-    port: 55519,
-    user: 'agentdb_queue_coordinator',
-    password: queuePassword,
-    database,
-    schema: 'pgboss',
-    migrate: false,
-    createSchema: false,
-    supervise: false,
-    schedule: false,
+  expect(row.rows).toHaveLength(1);
+  return row.rows[0]!;
+}
+
+// v2 has no queue broker: the claimed core.queue item carries the attempt's
+// application lease, and only the coordinator's production maintenance sweep
+// (core.sweep_expired_leases) fences an expired lease and redelivers the item
+// as the next generation.
+async function awaitLeaseExpiryRedelivery(db: pg.Client, attemptId: string): Promise<string> {
+  const abandoned = await leaseState(db, attemptId);
+  expect(abandoned).toMatchObject({
+    lifecycle: 'active',
+    lease_due: false,
+    item_state: 'claimed',
+    item_generation: abandoned.generation,
+    attempt_count: 1,
   });
-  supervisor.on('error', () => undefined);
-  try {
-    await supervisor.start();
-    await supervisor.supervise(job.name);
-  } finally {
-    await supervisor.stop({ graceful: false, timeout: 1000 }).catch(() => undefined);
-    await db.query(
-      `UPDATE pgboss.job SET expire_seconds=$2
-        WHERE id=$1::uuid AND state IN ('retry','failed')`,
-      [job.id, job.expire_seconds],
-    );
-  }
-  const expired = await db.query('SELECT state,retry_count FROM pgboss.job WHERE id=$1::uuid', [
-    job.id,
-  ]);
-  // pg-boss increments retry_count when the next worker fetches this retry.
-  expect(expired.rows[0]).toMatchObject({ state: 'retry', retry_count: 0 });
-  // Broker expiry alone must not revoke a still-live application lease. Wait for
-  // the real lease deadline; let the production redelivery command perform fencing.
+  // Nothing may revoke a still-live application lease. Wait for the real lease
+  // deadline; let the production redelivery sweep perform fencing.
   const deadline = Date.now() + 65_000;
   for (;;) {
-    const lease = await db.query<{ expired: boolean }>(
-      'SELECT lease_expires_at<=clock_timestamp() AS expired FROM core.work_attempts WHERE attempt_id=$1',
-      [attemptId],
-    );
-    expect(lease.rows).toHaveLength(1);
-    if (lease.rows[0]!.expired) break;
+    const lease = await leaseState(db, attemptId);
+    if (lease.lease_due) break;
+    expect(lease).toMatchObject({ lifecycle: 'active', item_state: 'claimed' });
     if (Date.now() >= deadline) throw new Error('Abandoned worker lease did not expire');
     await new Promise((resolve) => setTimeout(resolve, 250));
   }
-  return job.id;
+  const fenced = Date.now() + 30_000;
+  for (;;) {
+    const lease = await leaseState(db, attemptId);
+    if (lease.lifecycle !== 'active') {
+      expect(lease).toMatchObject({
+        lifecycle: 'expired',
+        error_code: 'lease_expired',
+        item_state: 'ready',
+        item_generation: abandoned.generation + 1,
+        attempt_count: 1,
+      });
+      return lease.work_item_id;
+    }
+    if (Date.now() >= fenced) throw new Error('Expired worker lease was not redelivered');
+    await new Promise((resolve) => setTimeout(resolve, 250));
+  }
 }
 
 async function publishProbeCohort(
@@ -424,8 +420,10 @@ it('executes through a real Runtime process and preserves recovery across contai
         authorization: `Bearer ${env.AGENTDB_WORKER_CREDENTIAL}`,
       },
     );
-    expect(legacy.status).toBe(403);
-    expect(legacy.body).toMatchObject({ code: 'permission_denied' });
+    // v2's core.get_module_readiness fails closed for the unbound legacy
+    // credential: it cannot see the installation at all.
+    expect(legacy.status).toBe(404);
+    expect(legacy.body).toMatchObject({ code: 'not_found' });
     const resolved = await db.query('SELECT core.resolve_worker_credential($1::bytea) AS worker', [
       createHash('sha256').update(cohort.workerCredential).digest(),
     ]);
@@ -496,12 +494,7 @@ it('executes through a real Runtime process and preserves recovery across contai
 
     const runId = await enqueue('Persist a deterministic answer');
     const abandoned = await pythonProbe(root, cohort, config, true);
-    const abandonedJobId = await expirePgBossAttempt(
-      db,
-      String(abandoned['attemptId']),
-      String(env.POSTGRES_DB),
-      String(env.AGENTDB_PASSWORD_agentdb_queue_coordinator),
-    );
+    const abandonedItemId = await awaitLeaseExpiryRedelivery(db, String(abandoned['attemptId']));
     await runCompose(
       ['up', '-d', '--no-deps', '--force-recreate', '--wait', 'api', 'coordinator'],
       false,
@@ -511,12 +504,12 @@ it('executes through a real Runtime process and preserves recovery across contai
     const redelivery = await db.query(
       `SELECT count(*)::integer AS n FROM core.work_attempts next
          JOIN core.work_attempts prior USING(tenant_id,work_item_id)
-         JOIN core.work_items wi USING(tenant_id,work_item_id)
-         JOIN pgboss.job j ON j.id=wi.job_id AND j.name=wi.queue_name
+         JOIN core.queue q ON q.tenant_id=prior.tenant_id AND q.item_id=prior.work_item_id
         WHERE prior.attempt_id=$1::uuid AND next.attempt_id<>prior.attempt_id
-          AND next.generation=prior.generation+1
-          AND next.delivery_generation=1 AND j.retry_count=1 AND j.id=$2::uuid`,
-      [abandoned['attemptId'], abandonedJobId],
+          AND prior.lifecycle='expired' AND next.lifecycle='completed'
+          AND next.generation=prior.generation+1 AND q.generation=next.generation
+          AND q.state='done' AND q.attempt_count=2 AND q.item_id=$2::uuid`,
+      [abandoned['attemptId'], abandonedItemId],
     );
     expect(redelivery.rows[0].n).toBe(1);
     const stale = await httpJson(

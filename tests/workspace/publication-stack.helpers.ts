@@ -52,10 +52,18 @@ export function attemptWorkerHeaders(
   return workerHeaders('', subject, key, attemptToken);
 }
 
-export function providerCallbackHeaders(body: unknown, key: string): Record<string, string> {
+/** Signs POST /v1/provider-callbacks/{provider} with the v2 canonical string. */
+export function providerCallbackHeaders(
+  body: unknown,
+  key: string,
+  provider = 'payments',
+): Record<string, string> {
   const timestamp = String(Math.floor(Date.now() / 1000));
   const payload = Buffer.concat([
-    Buffer.from(timestamp, 'utf8'),
+    Buffer.from(
+      `agentdb-provider-callback.v2\nPOST\n/v1/provider-callbacks/${provider}\n${timestamp}\n`,
+      'utf8',
+    ),
     Buffer.from(JSON.stringify(body), 'utf8'),
   ]);
   const signature = createHmac(

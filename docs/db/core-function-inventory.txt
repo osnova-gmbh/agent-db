@@ -2,6 +2,7 @@ defined core.begin_request
 defined core.bind_message
 defined core.bind_worker_attempt
 defined core.bootstrap_local_test_admin
+defined core.claim_release_compatibility
 defined core.cmd_accept_case_intake
 defined core.cmd_accept_query
 defined core.cmd_add_task_dependency
@@ -19,6 +20,7 @@ defined core.cmd_complete_case
 defined core.cmd_configure_provider_operation
 defined core.cmd_create_agent_definition
 defined core.cmd_create_agent_version
+defined core.cmd_create_attempt_wait
 defined core.cmd_create_case
 defined core.cmd_create_checkpoint
 defined core.cmd_create_deployment
