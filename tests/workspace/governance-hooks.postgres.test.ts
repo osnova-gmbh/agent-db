@@ -127,6 +127,12 @@ describe('governance hook contracts', () => {
         humanResolution: { answer: 'approve' },
       }).requestId,
     ).toBe('r');
+    // A business rule set is named bare or as hook receipts name it, and in no other form.
+    expect(
+      parseGovernanceDecisionRequest({ requestId: 'r', ruleId: 'rule_set:order.limit' }).ruleId,
+    ).toBe('rule_set:order.limit');
+    for (const ruleId of ['rules:order.limit', 'rule_set:', 'rule_set:Order', 'a'.repeat(129)])
+      expect(() => parseGovernanceDecisionRequest({ requestId: 'r', ruleId })).toThrow();
   });
 });
 
