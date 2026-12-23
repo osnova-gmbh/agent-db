@@ -121,6 +121,13 @@ describe('runtime boundary hardening', () => {
     );
   });
 
+  it('lets the service image build trust an optional proxy CA build secret', async () => {
+    const dockerfile = await readFile(join(root, 'infra/service/Dockerfile'), 'utf8');
+    expect(dockerfile).toMatch(
+      /RUN --mount=type=secret,id=proxy_ca \\\n\s+if \[ -f \/run\/secrets\/proxy_ca \]; then export NODE_EXTRA_CA_CERTS=\/run\/secrets\/proxy_ca; fi; \\\n\s+pnpm install --frozen-lockfile/,
+    );
+  });
+
   it('passes the filesystem backend to runtimes without object-store credentials', () => {
     const env = validEnv({
       AGENTDB_ARTIFACT_STORE: 'filesystem',

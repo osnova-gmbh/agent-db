@@ -37,6 +37,10 @@ export interface GovernanceHookCommandInput {
     readonly modelId?: string;
     readonly promptDigest?: string;
   };
+  /** PostLLM: the requestId of the PreLLM reservation the settle consumes. */
+  readonly reservationRequestId?: string;
+  /** Set by the attempt path only: part of the reservation's budget subjects. */
+  readonly attemptId?: string;
   readonly usage?: {
     readonly currency?: 'EUR' | 'USD';
     readonly tokens?: number;
@@ -61,7 +65,7 @@ export interface GovernanceHookCommandResult {
   readonly outcome: GovernanceGateOutcome;
   readonly winningRuleId: string | null;
   readonly winningScope: string | null;
-  readonly reason: 'budget_exceeded' | null;
+  readonly reason: 'budget_exceeded' | 'cost_unbounded' | 'coverage_gap' | null;
   readonly matchedRules: ReadonlyArray<{
     readonly ruleId: string;
     readonly scopeLevel: string;
@@ -344,7 +348,8 @@ function sameIds(a: readonly string[], b: readonly string[]): boolean {
  * A hook called through attempt auth reserves and settles only for the attempt: the agent and
  * its groups come from the attempt's installation (a body agentId or groupIds that differ are
  * refused), and the subject is the attempt's own execution or its run (the run when omitted),
- * so the stored outcome, its replay and any decision receipt belong to that run.
+ * so the stored outcome, its replay and any decision receipt belong to that run. The attempt id
+ * joins the budget subjects, so only the attempt that reserved settles the reservation.
  */
 async function evaluateAttemptHook(
   client: SqlClient,
@@ -369,6 +374,7 @@ async function evaluateAttemptHook(
     agentId: context.installationId,
     ...(context.groupIds.length > 0 ? { groupIds: [...context.groupIds] } : {}),
     subjectId,
+    attemptId: context.attemptId,
   });
 }
 

@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { expect, it } from 'vitest';
 import { parseClaimResource } from '../../packages/contracts/src/claim-resource-parse.ts';
@@ -78,6 +78,16 @@ it('lets a worker call governance hooks and decisions with its attempt credentia
       predictedConfidence: 0.9,
       ...extra,
     });
+
+    // A decision without a hook receipt names an active gating rule of the tenant; no hook
+    // call here carries the fact that would match it.
+    await stack.ownerQuery(
+      `INSERT INTO core.governance_rules (tenant_id, rule_id, scope_level, hook_points, match,
+         effect, rationale)
+       VALUES ($1::uuid, 'worker.decision', 'tenant', ARRAY['post-agent'], '{"kind":"decision"}',
+         'require_decision', 'A reviewer decides.')`,
+      [tenantA],
+    );
 
     // ---- All seven routes accept the attempt credential; the tenant is the attempt's. ----
     const a1 = await start(await admit('governed run'));
@@ -312,9 +322,12 @@ it('lets a worker call governance hooks and decisions with its attempt credentia
         usage: { tokens: 110 },
         ...extra,
       });
-    const settle = (requestId: string) =>
+    // The Runtime's settle names its reservation: requestId model-spend:<callId>:settle,
+    // reservationRequestId model-spend:<callId>, the same point and subject.
+    const settle = (requestId: string, reservationRequestId = 'model-spend:call-1') =>
       asAttempt(c, hookPath('post-llm'), {
         requestId,
+        reservationRequestId,
         enforcementPoint: 'llm.call',
         subjectId: c.executionId,
         usage: { tokens: 110, actualTokens: 90 },
@@ -450,6 +463,328 @@ it('lets a worker call governance hooks and decisions with its attempt credentia
       agent: { reserved: 225, used: 90 },
       agent_group: { reserved: 220, used: 90 },
     });
+
+    // ---- A settle is bound to its own reservation (#549 finding 2). ----
+    await stack.ownerQuery(
+      `UPDATE core.governance_enforcement_points SET requires_coverage = false
+        WHERE tenant_id = $1::uuid AND enforcement_point = 'llm.call'`,
+      [tenantA],
+    );
+    const rival = await start(await admit('rival spend'));
+    const rivalReserve = await asAttempt(rival, hookPath('pre-llm'), {
+      requestId: 'model-spend:other-call',
+      enforcementPoint: 'llm.call',
+      subjectId: rival.executionId,
+      usage: { tokens: 50 },
+    });
+    expect(rivalReserve.status, JSON.stringify(rivalReserve.body)).toBe(200);
+    expect(rivalReserve.body).toMatchObject({ outcome: 'allow', replayed: false });
+    const heldCounters = await counters();
+    expect(heldCounters).toEqual({
+      agent: { reserved: 275, used: 90 },
+      agent_group: { reserved: 270, used: 90 },
+    });
+    // The reviewer's probe: an attempt that reserved nothing settles 1,000,000 tokens.
+    const drain = (body: Body) =>
+      asAttempt(c, hookPath('post-llm'), {
+        requestId: 'drain-' + randomUUID(),
+        enforcementPoint: 'llm.call',
+        subjectId: c.executionId,
+        usage: { tokens: 1_000_000, actualTokens: 0 },
+        ...body,
+      });
+    const unnamed = await drain({});
+    expect(unnamed.status, JSON.stringify(unnamed.body)).toBe(400);
+    expect(unnamed.body['code']).toBe('validation_failed');
+    // Another attempt's reservation is not this attempt's: not under its subject, and not
+    // under the rival attempt's execution either.
+    expect((await drain({ reservationRequestId: 'model-spend:other-call' })).status).toBe(404);
+    expect(
+      (
+        await drain({
+          reservationRequestId: 'model-spend:other-call',
+          subjectId: rival.executionId,
+        })
+      ).status,
+    ).toBe(403);
+    // A settled reservation settles once.
+    const again = await settle('model-spend:call-1:settle-again');
+    expect(again.status).toBe(409);
+    expect(again.body['code']).toBe('invalid_transition');
+    // An unbound settle is refused also without an enforcement point.
+    const pointless = await asAttempt(c, hookPath('post-llm'), {
+      requestId: 'drain-pointless',
+      usage: { tokens: 1_000_000 },
+    });
+    expect(pointless.status).toBe(400);
+    expect(await counters()).toEqual(heldCounters);
+    // The owner settles its reservation and releases at most what it reserved.
+    const own = await asAttempt(rival, hookPath('post-llm'), {
+      requestId: 'model-spend:other-call:settle',
+      reservationRequestId: 'model-spend:other-call',
+      enforcementPoint: 'llm.call',
+      subjectId: rival.executionId,
+      usage: { tokens: 1_000_000, actualTokens: 40 },
+    });
+    expect(own.status, JSON.stringify(own.body)).toBe(200);
+    expect(await counters()).toEqual({
+      agent: { reserved: 225, used: 130 },
+      agent_group: { reserved: 220, used: 130 },
+    });
+
+    // ---- An unpriced model cannot bypass a cost-only budget (Runtime proof r10). ----
+    // A reserve without usage.costMicros is denied under a cost budget of its currency, for
+    // attempt and client callers alike, and no counter moves. Before the cost budget exists the
+    // same reserves pass (the token-only reserves above), and priced reserves pass under it.
+    const ledger = async () =>
+      (
+        await stack.ownerQuery(
+          `SELECT scope_type, tokens_reserved::int AS tokens, cost_reserved_micros::int AS cost
+             FROM core.usage_budget_counters WHERE tenant_id = $1::uuid ORDER BY scope_type`,
+          [tenantA],
+        )
+      ).rows;
+    const unpricedReserve = (requestId: string, usage: Body = { tokens: 10 }) =>
+      asAttempt(c, hookPath('pre-llm'), {
+        requestId,
+        enforcementPoint: 'llm.call',
+        subjectId: c.executionId,
+        usage,
+      });
+    const unpricedClient = (requestId: string, usage: Body = { tokens: 10 }) =>
+      asAda(hookPath('pre-llm'), { requestId, agentId: installationId, usage });
+    const allowedBefore = await unpricedReserve('model-spend:unpriced-before');
+    expect(allowedBefore.body, JSON.stringify(allowedBefore.body)).toMatchObject({
+      outcome: 'allow',
+    });
+    await stack.ownerQuery(
+      `INSERT INTO core.usage_budget_counters
+         (scope_type, tenant_id, window_kind, window_start, window_end, currency, cost_limit_micros)
+       VALUES ('tenant', $1::uuid, 'window', clock_timestamp() - interval '1 hour',
+               clock_timestamp() + interval '1 day', 'EUR', 1000000)`,
+      [tenantA],
+    );
+    const costBudgetOnly = await ledger();
+    const denied = {
+      outcome: 'deny',
+      reason: 'cost_unbounded',
+      winningRuleId: 'cost_unbounded',
+      winningScope: 'tenant',
+    };
+    for (const answer of [
+      await unpricedReserve('model-spend:unpriced'),
+      await unpricedReserve('model-spend:unmetered', {}),
+      await unpricedClient('client-unpriced'),
+      await asAda(hookPath('pre-llm'), { requestId: 'client-no-usage', agentId: installationId }),
+    ]) {
+      expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+      expect(answer.body).toMatchObject(denied);
+    }
+    expect(await ledger()).toEqual(costBudgetOnly);
+    // A denied reserve holds nothing, so there is nothing for a settle to release.
+    const orphan = await asAttempt(c, hookPath('post-llm'), {
+      requestId: 'model-spend:unpriced:settle',
+      reservationRequestId: 'model-spend:unpriced',
+      enforcementPoint: 'llm.call',
+      subjectId: c.executionId,
+      usage: { tokens: 10, actualTokens: 10 },
+    });
+    expect(orphan.status).toBe(404);
+    expect(await ledger()).toEqual(costBudgetOnly);
+    // Another currency's cost budget does not apply.
+    const usd = await unpricedReserve('model-spend:unpriced-usd', { currency: 'USD', tokens: 10 });
+    expect(usd.body).toMatchObject({ outcome: 'allow' });
+    // Priced reserves pass and reserve their cost; costMicros 0 is a bound of 0.
+    for (const answer of [
+      await unpricedReserve('model-spend:priced', { tokens: 10, costMicros: 200_000 }),
+      await unpricedReserve('model-spend:free', { tokens: 10, costMicros: 0 }),
+      await unpricedClient('client-priced', { tokens: 5, costMicros: 100_000 }),
+    ]) {
+      expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+      expect(answer.body).toMatchObject({ outcome: 'allow' });
+    }
+    expect(await ledger()).toEqual([
+      { scope_type: 'agent', tokens: 225 + 10 + 25, cost: 300_000 },
+      { scope_type: 'agent_group', tokens: 220 + 10 + 20, cost: 200_000 },
+      { scope_type: 'tenant', tokens: 25, cost: 300_000 },
+    ]);
+    // A priced reserve over the cost budget is still denied as exceeded.
+    const over = await unpricedReserve('model-spend:over', { tokens: 1, costMicros: 800_000 });
+    expect(over.body).toMatchObject({
+      outcome: 'deny',
+      reason: 'budget_exceeded',
+      winningScope: 'tenant',
+    });
+    // Without the cost budget the unpriced reserve passes again.
+    await stack.ownerQuery(
+      `UPDATE core.usage_budget_counters SET cost_limit_micros = NULL
+        WHERE tenant_id = $1::uuid AND scope_type = 'tenant'`,
+      [tenantA],
+    );
+    expect((await unpricedReserve('model-spend:unpriced-after')).body).toMatchObject({
+      outcome: 'allow',
+    });
+    expect((await unpricedClient('client-unpriced-after')).body).toMatchObject({
+      outcome: 'allow',
+    });
+
+    // ---- An attempt's reservations are released when it ends, from the counters they hold
+    // (#552 re-check residual): on failure, completion and the lease sweep. ----
+    const reserveAs = (a: Attempt, requestId: string, usage: Body) =>
+      asAttempt(a, hookPath('pre-llm'), {
+        requestId,
+        enforcementPoint: 'llm.call',
+        subjectId: a.executionId,
+        usage,
+      });
+    const settleAs = (a: Attempt, requestId: string, reservationRequestId: string, usage: Body) =>
+      asAttempt(a, hookPath('post-llm'), {
+        requestId,
+        reservationRequestId,
+        enforcementPoint: 'llm.call',
+        subjectId: a.executionId,
+        usage,
+      });
+    const held = async (requestId: string) =>
+      (
+        await stack.ownerQuery(
+          `SELECT reserved_counters AS counters, reservation_attempt_id::text AS attempt,
+                  reservation_released_at IS NOT NULL AS released
+             FROM core.governance_outcomes WHERE tenant_id = $1::uuid AND request_id = $2`,
+          [tenantA, requestId],
+        )
+      ).rows[0];
+    const shifted = (rows: Body[], tokens: number) =>
+      rows.map((r) => ({ ...r, tokens: Number(r['tokens']) + tokens }));
+    // A call the attempt itself makes, as the attempt path would make it, straight to SQL: the
+    // edge refuses an ended attempt before this, so this shows the database's own refusal.
+    const sqlHook = (hook: string, input: Body) =>
+      stack.ownerQuery(
+        `SELECT core.evaluate_governance_hook($3, $4::jsonb) AS r
+           FROM (SELECT set_config('agentdb.scope', 'tenant', true),
+                        set_config('agentdb.tenant_id', $1, true),
+                        set_config('agentdb.principal_id', $2, true)) context`,
+        [tenantA, worker1, hook, JSON.stringify(input)],
+      );
+    // Each attempt below ends holding more than ten entries, three counters per reserve, so
+    // the release meets every counter again and again (#561 review F1).
+    const reserveEach = async (a: Attempt, prefix: string, amounts: number[]) => {
+      for (const [n, tokens] of amounts.entries())
+        expect((await reserveAs(a, `${prefix}-${n + 1}`, { tokens })).body).toMatchObject({
+          outcome: 'allow',
+        });
+    };
+    const entries = async (a: Attempt) =>
+      (
+        await stack.ownerQuery(
+          `SELECT count(*)::int AS n FROM core.governance_outcomes o,
+                  jsonb_array_elements(o.reserved_counters) e
+            WHERE o.tenant_id = $1::uuid AND o.reservation_attempt_id = $2::uuid`,
+          [tenantA, a.attemptId],
+        )
+      ).rows[0]!['n'];
+    const asSql = (a: Attempt) => ({
+      enforcementPoint: 'llm.call',
+      subjectId: a.executionId,
+      agentId: installationId,
+      groupIds: [groupId],
+      attemptId: a.attemptId,
+      actorId: worker1,
+    });
+    const beforeEnd = await ledger();
+    const ending = await start(await admit('ending spend'));
+    await reserveEach(ending, 'model-spend:end', [30, 20, 10, 10, 10, 10]);
+    expect(await held('model-spend:end-1')).toMatchObject({
+      attempt: ending.attemptId,
+      released: false,
+    });
+    expect(
+      ((await held('model-spend:end-1'))!['counters'] as Body[]).map((c) => c['tokens']),
+    ).toEqual([30, 30, 30]);
+    // A partial settle keeps the rest held until the attempt ends.
+    const partial = await settleAs(ending, 'model-spend:end-2:settle', 'model-spend:end-2', {
+      tokens: 5,
+      actualTokens: 5,
+    });
+    expect(partial.status, JSON.stringify(partial.body)).toBe(200);
+    expect(await ledger()).toEqual(shifted(beforeEnd, 30 + 20 - 5 + 40));
+    expect(await entries(ending)).toBe(18);
+    const failed = await asAttempt(ending, `/v1/worker/attempts/${ending.attemptId}/fail`, {
+      generation: ending.generation,
+      retryable: false,
+    });
+    expect(failed.status, JSON.stringify(failed.body)).toBe(200);
+    expect(await ledger()).toEqual(beforeEnd);
+    for (let n = 1; n <= 6; n++)
+      expect(await held(`model-spend:end-${n}`)).toMatchObject({ counters: [], released: true });
+    // The ended attempt neither settles nor reserves any more: not at the edge, and not in SQL,
+    // where a late settle of a released reservation is an invalid transition.
+    const lateEdge = await settleAs(ending, 'model-spend:end-1:settle', 'model-spend:end-1', {
+      tokens: 30,
+      actualTokens: 0,
+    });
+    expect([401, 409]).toContain(lateEdge.status);
+    const asEnding = asSql(ending);
+    await expect(
+      sqlHook('post-llm', {
+        ...asEnding,
+        requestId: 'model-spend:end-1:late',
+        reservationRequestId: 'model-spend:end-1',
+        usage: { tokens: 30, actualTokens: 0 },
+      }),
+    ).rejects.toThrow(/invalid_transition/);
+    await expect(
+      sqlHook('pre-llm', {
+        ...asEnding,
+        requestId: 'model-spend:after-end',
+        usage: { tokens: 10 },
+      }),
+    ).rejects.toThrow(/stale_attempt/);
+    expect(await ledger()).toEqual(beforeEnd);
+    // Completion releases as well.
+    const finishing = await start(await admit('finishing spend'));
+    await reserveEach(finishing, 'model-spend:finish', [25, 10, 10, 10]);
+    expect(await ledger()).toEqual(shifted(beforeEnd, 55));
+    expect(await entries(finishing)).toBe(12);
+    // A negative amount on a settle is refused before any counter moves (#561 review F2): the
+    // edge refuses it, and so does the database for a caller that reaches it directly.
+    for (const usage of [
+      { tokens: -500_000, actualTokens: 0 },
+      { tokens: 0, costMicros: -500_000, actualTokens: 0 },
+      { tokens: 25, actualTokens: -5 },
+      { tokens: 25, actualTokens: 0, actualCostMicros: -5 },
+    ])
+      await expect(
+        sqlHook('post-llm', {
+          ...asSql(finishing),
+          requestId: 'model-spend:finish-1:negative',
+          reservationRequestId: 'model-spend:finish-1',
+          usage,
+        }),
+      ).rejects.toThrow(/validation_failed/);
+    expect(await ledger()).toEqual(shifted(beforeEnd, 55));
+    expect(
+      ((await held('model-spend:finish-1'))!['counters'] as Body[]).map((c) => c['tokens']),
+    ).toEqual([25, 25, 25]);
+    const completed = await asAttempt(
+      finishing,
+      `/v1/worker/attempts/${finishing.attemptId}/complete`,
+      {
+        generation: finishing.generation,
+        resultSha256: createHash('sha256').update('done').digest('hex'),
+      },
+    );
+    expect(completed.status, JSON.stringify(completed.body)).toBe(200);
+    expect(await ledger()).toEqual(beforeEnd);
+    // So does the lease sweep for an attempt whose lease lapsed.
+    const lapsing = await start(await admit('lapsing spend'));
+    await reserveEach(lapsing, 'model-spend:lapse', [40, 10, 10, 10]);
+    expect(await ledger()).toEqual(shifted(beforeEnd, 70));
+    expect(await entries(lapsing)).toBe(12);
+    await stack.expireFixtureAttempt(lapsing.attemptId);
+    expect(await ledger()).toEqual(beforeEnd);
+    for (let n = 1; n <= 4; n++)
+      expect(await held(`model-spend:lapse-${n}`)).toMatchObject({ counters: [], released: true });
   } finally {
     await stack.stop();
   }

@@ -6205,6 +6205,9 @@
         "security": [
           {
             "oidcBearer": []
+          },
+          {
+            "attemptAuth": []
           }
         ],
         "responses": {
@@ -6306,6 +6309,17 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 256
+            }
+          },
+          {
+            "name": "X-AgentDb-Attempt-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "minLength": 64,
+              "maxLength": 64
             }
           }
         ],
@@ -19264,7 +19278,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "20261223000000__budget_only_model_call_coverage"
+            "const": "20261223000500__release_held_per_counter"
           },
           "queueSurface": {
             "type": "string",
@@ -21699,6 +21713,11 @@
               }
             }
           },
+          "reservationRequestId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128
+          },
           "usage": {
             "type": "object",
             "additionalProperties": false,
@@ -21800,7 +21819,9 @@
             "oneOf": [
               {
                 "enum": [
-                  "budget_exceeded"
+                  "budget_exceeded",
+                  "cost_unbounded",
+                  "coverage_gap"
                 ]
               },
               {
@@ -26541,7 +26562,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "20261223000000__budget_only_model_call_coverage"
+            "const": "20261223000500__release_held_per_counter"
           },
           "api": {
             "type": "string",
