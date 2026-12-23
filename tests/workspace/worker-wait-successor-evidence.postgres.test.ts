@@ -230,17 +230,17 @@ it('lets a worker open its own human wait and a continuation read its run eviden
     );
     expect(none.rows[0]!['n']).toBe(0);
 
-    // ---- The worker opens its human wait; a replay answers the same wait. ----
+    // ---- The worker opens its human wait; a replay answers the same wait. Named without a
+    // task, the wait of a task item is a wait of that task, never of the whole case (#553 L2).
     const waitKey = randomUUID();
-    const wait = await created(as(second, waitPath(caseId), { kind: 'human', taskId }, waitKey));
+    const wait = await created(as(second, waitPath(caseId), { kind: 'human' }, waitKey));
     expect(wait).toMatchObject({ caseId, taskId, kind: 'human', lifecycle: 'pending' });
     const waitId = String(wait['waitId']);
-    expect(await created(as(second, waitPath(caseId), { kind: 'human', taskId }, waitKey))).toEqual(
-      wait,
-    );
+    expect(await created(as(second, waitPath(caseId), { kind: 'human' }, waitKey))).toEqual(wait);
     const row = await stack.ownerQuery(
       `SELECT tenant_id::text AS tenant, run_id::text AS run, work_item_id::text AS item,
-              attempt_id::text AS attempt, wait_kind AS kind FROM core.waits WHERE wait_id = $1`,
+              attempt_id::text AS attempt, task_id::text AS task, wait_kind AS kind
+         FROM core.waits WHERE wait_id = $1`,
       [waitId],
     );
     expect(row.rows).toEqual([
@@ -249,6 +249,7 @@ it('lets a worker open its own human wait and a continuation read its run eviden
         run: second.runId,
         item: itemId,
         attempt: second.attemptId,
+        task: taskId,
         kind: 'human_decision',
       },
     ]);
@@ -408,7 +409,9 @@ it('lets a worker open its own human wait and a continuation read its run eviden
       200,
     );
 
-    // ---- The worker checkpoints its evidence and parks waiting. ----
+    // ---- The worker checkpoints its evidence and parks waiting. A pending step without a
+    // result and a loop without a snapshot sort before the referenced ones (#553 L1). ----
+    const summarySnapshot = await store(second, JSON.stringify({ loop: 'summary snapshot' }));
     const checkpoint = await created(
       as(second, `/v1/worker/executions/${second.executionId}/checkpoints`, {
         generation: second.generation,
@@ -423,13 +426,17 @@ it('lets a worker open its own human wait and a continuation read its run eviden
             pipelines: {
               main: {
                 steps: {
+                  draft: { phase: 'pending' },
                   extract: { phase: 'completed', result: step.ref },
                   foreign: { phase: 'completed', result: foreignArtifact.ref },
                   tenant: { phase: 'completed', result: bRef },
                 },
               },
             },
-            loops: { review: { initial: loopInitial.ref } },
+            loops: {
+              review: { initial: loopInitial.ref },
+              summary: { snapshot: summarySnapshot.ref },
+            },
           },
         },
       }),
@@ -469,7 +476,7 @@ it('lets a worker open its own human wait and a continuation read its run eviden
     expect(next.resume).toMatchObject({ checkpointId, priorExecutionId: second.executionId });
     const readDecision = await created(as(next, DECISIONS, { decisionId }), 200);
     expect(readDecision).toMatchObject({ decisionId, humanResolution: resolution });
-    for (const evidence of [step, loopInitial]) {
+    for (const evidence of [step, loopInitial, summarySnapshot]) {
       const answer = await read(next, evidence.id);
       expect(answer.status, JSON.stringify(answer.body)).toBe(200);
       expect(answer.body).toMatchObject({ artifactId: evidence.id });
@@ -501,8 +508,18 @@ it('lets a worker open its own human wait and a continuation read its run eviden
             original_work_id: itemId,
             execution_id: next.executionId,
             identity: { tenant_id: tenantA, run_id: next.runId },
-            pipelines: { main: { steps: { extract: { phase: 'completed', result: step.ref } } } },
-            loops: { review: { initial: loopInitial.ref, snapshot: snapshot.ref } },
+            pipelines: {
+              main: {
+                steps: {
+                  draft: { phase: 'pending' },
+                  extract: { phase: 'completed', result: step.ref },
+                },
+              },
+            },
+            loops: {
+              plan: { initial: loopInitial.ref },
+              review: { initial: loopInitial.ref, snapshot: snapshot.ref },
+            },
           },
         },
       }),
