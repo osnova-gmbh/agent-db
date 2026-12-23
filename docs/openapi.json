@@ -19278,7 +19278,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "20261223000500__release_held_per_counter"
+            "const": "20261223000600__decision_rule_from_business_rule"
           },
           "queueSurface": {
             "type": "string",
@@ -26562,7 +26562,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "20261223000500__release_held_per_counter"
+            "const": "20261223000600__decision_rule_from_business_rule"
           },
           "api": {
             "type": "string",
