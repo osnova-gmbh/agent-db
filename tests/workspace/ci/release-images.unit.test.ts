@@ -126,6 +126,14 @@ describe('release images', () => {
     expect(publishText).toMatch(/^ {4}environment: agentdb-release$/m);
     expect(publishText).toContain('skopeo copy --all --preserve-digests');
     expect(publishText).toContain('actions/attest-build-provenance');
+    // The attestation push uses Docker's credentials, so Docker logs in before it.
+    const login = publishText.indexOf('docker login ghcr.io');
+    expect(login).toBeGreaterThan(-1);
+    expect(login).toBeLessThan(publishText.indexOf('actions/attest-build-provenance'));
+    // Both logins read the token from standard input and never from the command line.
+    expect(publishText).toContain('docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin');
+    expect(publishText).toContain('skopeo login ghcr.io -u "$GITHUB_ACTOR" --password-stdin');
+    expect(publishText).not.toMatch(/login ghcr\.io[^\n]*(?:-p |--password )/);
     expect(publishText).not.toMatch(/buildx build|build-release-images/);
   });
 });
