@@ -630,8 +630,8 @@ it('lets a worker open its own human wait and a continuation read its run eviden
  * with its newest published require_review or require_decision version that has an active
  * binding in the tenant or at system scope, and the decision takes that version's obligations.
  * The setKey may be named bare or as rule_set:<setKey>, as hook receipts name it. Another
- * tenant's set, an inactive binding, an unbound or retired version and a non-gating effect stay
- * not_found.
+ * tenant's set, a system set bound only in another tenant, an inactive binding, an unbound or
+ * retired version and a non-gating effect stay not_found.
  */
 it('lets a worker decision name a published, bound business rule', async () => {
   const stack = await startQueryWaitStack({
@@ -724,24 +724,49 @@ it('lets a worker decision name a published, bound business rule', async () => {
       created(by('/v1/business-rules/bind', { setKey, ...scope }), 200);
     // A version with obligations, or of a system set: no route writes either (publish takes no
     // obligations, and system sets are published by the platform), so these go in as the owner.
-    const ownerRule = async (tenant: string | null, setKey: string, obligations: Body) => {
-      const version = await stack.ownerQuery(
-        `WITH s AS (INSERT INTO core.business_rule_sets (tenant_id, set_key, display_name)
-                    VALUES ($1::uuid, $2, $2) RETURNING set_id, tenant_id)
-         INSERT INTO core.business_rule_versions (set_id, tenant_id, version, facts_schema, rule_ast,
-           effect, rationale, etag, content_sha256, obligations)
-         SELECT s.set_id, s.tenant_id, 1, $3::jsonb, $4::jsonb, 'require_review', 'A named person.',
-                encode(sha256(convert_to(s.set_id::text, 'UTF8')), 'hex'),
-                sha256(convert_to(s.set_id::text, 'UTF8')), $5::jsonb FROM s
-         RETURNING version_id::text AS id`,
-        [tenant, setKey, JSON.stringify(FACTS), JSON.stringify(AST), JSON.stringify(obligations)],
+    const ownerVersion = async (
+      tenant: string | null,
+      setKey: string,
+      obligations: Body,
+      version = 1,
+    ) =>
+      String(
+        (
+          await stack.ownerQuery(
+            `WITH n AS (INSERT INTO core.business_rule_sets (tenant_id, set_key, display_name)
+                        VALUES ($1::uuid, $2, $2) ON CONFLICT (tenant_id, set_key) DO NOTHING
+                        RETURNING set_id, tenant_id),
+                  s AS (SELECT set_id, tenant_id FROM n UNION ALL
+                        SELECT set_id, tenant_id FROM core.business_rule_sets
+                         WHERE tenant_id IS NOT DISTINCT FROM $1::uuid AND set_key = $2 LIMIT 1)
+             INSERT INTO core.business_rule_versions (set_id, tenant_id, version, facts_schema,
+               rule_ast, effect, rationale, etag, content_sha256, obligations)
+             SELECT s.set_id, s.tenant_id, $6::int, $3::jsonb, $4::jsonb, 'require_review',
+                    'A named person.',
+                    encode(sha256(convert_to(s.set_id::text || $6::int::text, 'UTF8')), 'hex'),
+                    sha256(convert_to(s.set_id::text || $6::int::text, 'UTF8')), $5::jsonb FROM s
+             RETURNING version_id::text AS id`,
+            [
+              tenant,
+              setKey,
+              JSON.stringify(FACTS),
+              JSON.stringify(AST),
+              JSON.stringify(obligations),
+              version,
+            ],
+          )
+        ).rows[0]!['id'],
       );
-      await stack.ownerQuery(
-        `INSERT INTO core.business_rule_bindings (tenant_id, version_id, scope_level)
-         VALUES ($1::uuid, $2::uuid, CASE WHEN $1::uuid IS NULL THEN 'system' ELSE 'tenant' END)`,
-        [tenant, version.rows[0]!['id']],
+    // A binding in a tenant (tenant or agent scope), or at system scope when the tenant is null.
+    const ownerBind = (versionId: string, tenant: string | null, agentId: string | null = null) =>
+      stack.ownerQuery(
+        `INSERT INTO core.business_rule_bindings (tenant_id, version_id, scope_level, scope_agent_id)
+         VALUES ($1::uuid, $2::uuid, CASE WHEN $1::uuid IS NULL THEN 'system'
+                 WHEN $3::uuid IS NULL THEN 'tenant' ELSE 'agent' END, $3::uuid)`,
+        [tenant, versionId, agentId],
       );
-    };
+    const ownerRule = async (tenant: string | null, setKey: string, obligations: Body) =>
+      ownerBind(await ownerVersion(tenant, setKey, obligations), tenant);
     const governanceRule = (tenant: string | null, ruleId: string, obligations: Body) =>
       stack.ownerQuery(
         `INSERT INTO core.governance_rules (tenant_id, rule_id, scope_level, hook_points, match,
@@ -805,12 +830,35 @@ it('lets a worker decision name a published, bound business rule', async () => {
     expect(
       await stored(await created(decide('rule-system-governance', 'approval.over'), 200)),
     ).toMatchObject({ obligations: ownedByApprover });
+    // Of two published, bound, gating versions of a set, the newer one's obligations apply
+    // (#563 re-check L5).
+    await ownerBind(await ownerVersion(tenantA, 'approval.versions', ownedByApprover), tenantA);
+    await ownerBind(
+      await ownerVersion(tenantA, 'approval.versions', ownedByAda, 2),
+      tenantA,
+      installationId,
+    );
+    expect(
+      await stored(await created(decide('rule-newer-version', 'approval.versions'), 200)),
+    ).toMatchObject({ obligations: ownedByAda });
+    // A tenant set whose only bound version does not gate leaves the decision to the system's
+    // gating set of that key: the system set's obligations are stored.
+    await publish('approval.fallback', 'allow');
+    await bind('approval.fallback');
+    await ownerRule(null, 'approval.fallback', ownedByApprover);
+    expect(
+      await stored(await created(decide('rule-system-fallback', 'approval.fallback'), 200)),
+    ).toMatchObject({ obligations: ownedByApprover });
 
     // ---- Everything else stays not_found, and no decision is written: another tenant's set,
     // an inactive binding, a version never bound, a retired version, a non-gating effect, and
     // an unknown ruleId. ----
     await publish('approval.elsewhere', 'require_review', asBev);
     await bind('approval.elsewhere', { scopeLevel: 'tenant' }, asBev);
+    // A system set bound only in tenant B, at tenant and at agent scope there.
+    const boundInB = await ownerVersion(null, 'approval.bound-in-b', ownedByApprover);
+    await ownerBind(boundInB, tenantB);
+    await ownerBind(boundInB, tenantB, randomUUID());
     const inactive = await publish('approval.inactive', 'require_review');
     await bind('approval.inactive');
     await stack.ownerQuery(
@@ -830,6 +878,7 @@ it('lets a worker decision name a published, bound business rule', async () => {
     }
     for (const ruleId of [
       'approval.elsewhere',
+      'approval.bound-in-b',
       'approval.inactive',
       'approval.unbound',
       'rule_set:approval.unbound',
