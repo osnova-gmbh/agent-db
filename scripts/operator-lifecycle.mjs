@@ -1,6 +1,6 @@
 // Operator lifecycle driver for the clean-VM install/upgrade/restart/backup/restore proof.
 //
-// It drives only operator-facing surfaces: the standalone compose stack (via scripts/hndb.mjs),
+// It drives only operator-facing surfaces: the standalone compose stack (via scripts/agentdb.mjs),
 // the admin and tenant HTTP API, the documented backup/restore tooling (scripts/backup-restore.mjs)
 // and psql inside the stack's own PostgreSQL container. Run it from a checkout that has been built
 // (`pnpm build`); `--stack` names the checkout whose infra/compose holds the stack environment file.
@@ -18,6 +18,12 @@ import { cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import {
+  composeEnvironment,
+  databaseStack,
+  migrateLegacyEnvText,
+  readEnvText,
+} from './agentdb.mjs';
 
 const here = fileURLToPath(new URL('..', import.meta.url));
 const argv = process.argv.slice(2);
@@ -31,19 +37,37 @@ const flag = (name) => argv.includes(`--${name}`);
 
 const stackRepo = resolve(option('stack', here));
 const stateDir = resolve(option('state', join(here, '.lifecycle-state')));
-const envFile = join(stackRepo, 'infra', 'compose', '.env.standalone');
+// A stack started by an older release still has only .env.standalone; read it as its migration.
+const settingsFile = join(stackRepo, 'infra', 'compose', 'agentdb.env');
+const legacySettingsFile = join(stackRepo, 'infra', 'compose', '.env.standalone');
+const envFile = existsSync(settingsFile) ? settingsFile : legacySettingsFile;
 const API = process.env.AGENTDB_LIFECYCLE_API || 'http://127.0.0.1:18080';
-const POSTGRES_CONTAINER = 'hndb-container';
 
+/** The stack's settings with every derived name (naming module), as the launcher sees them. */
 function readEnv() {
-  const values = {};
-  for (const line of readFileSync(envFile, 'utf8').split(/\r?\n/)) {
-    const t = line.trim();
-    if (!t || t.startsWith('#')) continue;
-    const eq = t.indexOf('=');
-    if (eq > 0) values[t.slice(0, eq)] = t.slice(eq + 1);
+  if (envFile === settingsFile) return composeEnvironment(process.env, settingsFile);
+  const migrated = readEnvText(migrateLegacyEnvText(readFileSync(legacySettingsFile, 'utf8')));
+  return composeEnvironment({ ...migrated, ...process.env }, legacySettingsFile);
+}
+
+// The running container of one service, found by its Compose labels. A stack from before T2144
+// called the database service postgres.
+function serviceContainer(services) {
+  const project = readEnv().AGENTDB_STACK;
+  for (const service of services) {
+    const id = run('docker', [
+      'ps',
+      '-q',
+      '--filter',
+      `label=com.docker.compose.project=${project}`,
+      '--filter',
+      `label=com.docker.compose.service=${service}`,
+    ])
+      .stdout.trim()
+      .split(/\r?\n/)[0];
+    if (id) return id;
   }
-  return values;
+  return '';
 }
 
 function log(message) {
@@ -71,15 +95,17 @@ function run(bin, args, options = {}) {
 
 function psql(sql, { database } = {}) {
   const env = readEnv();
+  const container = serviceContainer(['db', 'postgres']);
+  if (!container) throw new Error(`no running database container in stack ${env.AGENTDB_STACK}`);
   const result = run('docker', [
     'exec',
     '-i',
-    POSTGRES_CONTAINER,
+    container,
     'psql',
     '-U',
     env.POSTGRES_USER || 'postgres',
     '-d',
-    database ?? env.POSTGRES_DB ?? 'agentdb',
+    database ?? env.AGENTDB_POSTGRES_DATABASE,
     '-v',
     'ON_ERROR_STOP=1',
     '-At',
@@ -127,14 +153,9 @@ function saveState(state) {
 
 // The probe servers listen on the container loopback (the compose healthchecks run inside the
 // container), so readiness is read the same way: by executing a request inside the service.
-function probeInside(purpose, port) {
-  const id = run('docker', [
-    'ps',
-    '-q',
-    '--filter',
-    `label=agentdb.purpose=${purpose}`,
-  ]).stdout.trim();
-  if (!id) return { status: 0, text: `no running container for ${purpose}` };
+function probeInside(service, port) {
+  const id = serviceContainer([service]);
+  if (!id) return { status: 0, text: `no running container for ${service}` };
   const script = `fetch('http://127.0.0.1:${port}/ready').then(async r=>{console.log(r.status+' '+await r.text())}).catch(e=>{console.log('0 '+e.message)})`;
   const out = run('docker', ['exec', id, 'node', '-e', script], { allowFailure: true });
   const text = (out.stdout || out.stderr || '').trim();
@@ -150,10 +171,10 @@ function safeJson(text) {
   }
 }
 
-async function waitReady(label, purpose, port) {
+async function waitReady(label, service, port) {
   let last = 'no response';
   for (let attempt = 0; attempt < 60; attempt += 1) {
-    const res = probeInside(purpose, port);
+    const res = probeInside(service, port);
     last = res.text;
     if (res.status === 200) {
       log(`ready ${label}: ${last}`);
@@ -441,19 +462,13 @@ function probeFunction() {
   if (flag('require')) fail(message);
 }
 
-function backupPaths() {
-  const composeDir = join(stackRepo, 'infra', 'compose');
-  return {
-    repoRoot: stackRepo,
-    composeDir,
-    composeFile: join(composeDir, 'standalone.yaml'),
-    envExample: join(composeDir, '.env.standalone.example'),
-    envFile,
-  };
+// The stack's database for scripts/backup-restore.mjs, with the launcher's names.
+function backupStack() {
+  return databaseStack(process.env, { path: envFile });
 }
 
 function serviceImage() {
-  return process.env.AGENTDB_SERVICE_IMAGE || 'agentdb-service:local';
+  return readEnv().AGENTDB_SERVICE_IMAGE;
 }
 
 // Copies a named volume to/from a host directory through the service image, as root, then hands the
@@ -486,14 +501,13 @@ async function backup() {
   const backupDir = resolve(option('dir'));
   mkdirSync(backupDir, { recursive: true });
   const m = await import(join(here, 'scripts', 'backup-restore.mjs'));
-  const paths = backupPaths();
-  const sql = await m.backupPostgres({ paths, repoRoot: stackRepo, env: process.env });
+  const sql = await m.backupPostgres({ stack: backupStack(), repoRoot: stackRepo });
   writeFileSync(join(backupDir, 'backup.sql'), sql);
   const dumpSha = createHash('sha256').update(sql).digest('hex');
   const staging = join(backupDir, 'artifact-root');
   mkdirSync(staging, { recursive: true });
   volumeCopy({
-    volume: env.AGENTDB_ARTIFACT_VOLUME || 'hndb_artifact_data',
+    volume: env.AGENTDB_ARTIFACTS_VOLUME,
     host: staging,
     direction: 'out',
   });
@@ -514,7 +528,7 @@ async function backup() {
 async function restorePrepare() {
   // Stack is already reset and postgres-only is up on an empty volume (see workflow).
   const env = readEnv();
-  const db = env.POSTGRES_DB || 'agentdb';
+  const db = env.AGENTDB_POSTGRES_DATABASE;
   const roles = await import(join(here, 'packages', 'db-core', 'dist', 'index.js'));
   const marker = 'AgentDB standalone installer v1';
   psql(`CREATE DATABASE "${db}"`, { database: 'postgres' });
@@ -531,14 +545,12 @@ async function restore() {
   const env = readEnv();
   const backupDir = resolve(option('dir'));
   const m = await import(join(here, 'scripts', 'backup-restore.mjs'));
-  const paths = backupPaths();
   await m.restoreDump({
-    paths,
+    stack: backupStack(),
     repoRoot: stackRepo,
-    env: process.env,
     dumpPath: join(backupDir, 'backup.sql'),
   });
-  await m.reapplySecurityCatalog({ paths, repoRoot: stackRepo, env: process.env });
+  await m.reapplySecurityCatalog({ stack: backupStack(), repoRoot: stackRepo });
   const target = join(backupDir, 'restored-artifact-root');
   mkdirSync(target, { recursive: true });
   const restored = await m.restoreArtifactDirectory({
@@ -547,7 +559,7 @@ async function restore() {
   });
   log(`artifact restore: ${JSON.stringify(restored)}`);
   volumeCopy({
-    volume: env.AGENTDB_ARTIFACT_VOLUME || 'hndb_artifact_data',
+    volume: env.AGENTDB_ARTIFACTS_VOLUME,
     host: target,
     direction: 'in',
   });
@@ -567,8 +579,8 @@ async function main() {
     case 'probe-function':
       return probeFunction();
     case 'ready':
-      await waitReady('api', 'standalone-api', 8081);
-      await waitReady('coordinator', 'standalone-coordinator', 8083);
+      await waitReady('api', 'api', 8081);
+      await waitReady('coordinator', 'coordinator', 8083);
       {
         // The product port also serves /ready and is reachable from the host.
         const res = await http('GET', '/ready');

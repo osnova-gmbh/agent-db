@@ -120,13 +120,17 @@ Sprint 014 must deliver all of the following:
 Names must distinguish the Docker resource from the PostgreSQL database:
 
 - PostgreSQL database: `agentdb`.
-- Stable local database container: `hndb-container`.
-- Stable local Compose project: `hndb`.
-- Disposable integration projects: `hndb-test-<suite>-<unique-id>`.
-- Disposable client generators: `hndb-clientgen-ts` and
-  `hndb-clientgen-python`.
+- Stable local database container: `agentdb-db-1`.
+- Stable local Compose project: `agentdb`.
+- Disposable integration projects: `agentdb-test-<suite>-<unique-id>`.
+- Disposable client generators: `agentdb-clientgen-ts` and
+  `agentdb-clientgen-python`.
 
-The stable developer profile may set `container_name: hndb-container`. Test and
+T2144 replaced these names with the naming module
+(`packages/deployment/src/docker/naming.ts`, `docs/runbooks/install.md`): new installs use
+database `db`, and every Docker name is derived from the stack name.
+
+The stable developer profile may set `container_name: agentdb-db-1`. Test and
 CI profiles must not hardcode a shared container name because isolated or
 parallel runs would collide.
 
@@ -331,7 +335,7 @@ labeled as disposable.
 Exit checks:
 
 - an empty host reaches ready state with one documented command;
-- the stable local PostgreSQL container is displayed as `hndb-container`;
+- the stable local PostgreSQL container is displayed as `agentdb-db-1`;
 - the database reported by PostgreSQL is `agentdb`;
 - startup migration completes before API and coordinator readiness;
 - restarting containers preserves canonical state and artifact bytes;
@@ -640,7 +644,7 @@ disposable Docker resources.
 - [ ] Standalone Compose starts PostgreSQL, MinIO, migrator, API, and
       coordinator from empty volumes.
 - [ ] `agentdb` is the PostgreSQL database and the stable local database
-      container is `hndb-container`.
+      container is `agentdb-db-1`.
 - [ ] Client generation and integration tests leave no orphan containers or
       volumes.
 - [ ] OIDC, worker, and callback authentication pass positive and negative
@@ -677,7 +681,7 @@ separately, and make production composition reject the test verifier.
 
 ### Container naming and concurrency
 
-Risk: `container_name: hndb-container` prevents two stable developer stacks from
+Risk: `container_name: agentdb-db-1` prevents two stable developer stacks from
 running simultaneously.
 
 Mitigation: reserve that name for the default stable developer profile. CI and

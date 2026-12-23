@@ -33,7 +33,7 @@ describe('shadow clientgen pins and paths', () => {
     expect(SHADOW_CLIENTGEN_PINS.typescriptPackageVersion).toBe('0.2.0-shadow.0');
     expect(SHADOW_CLIENTGEN_PINS.publisher).toBe('AgentDb');
     expect(SHADOW_CLIENTGEN_PINS.repositoryUrl).toBe('https://github.com/osnova-gmbh/agent-db');
-    expect(SHADOW_CLIENTGEN_PINS.dockerPythonContainerPrefix).toBe('hndb-clientgen-python');
+    expect(SHADOW_CLIENTGEN_PINS.dockerPythonContainerPrefix).toBe('agentdb-clientgen-python');
   });
 
   it('uses committed docs/openapi.json as the only OpenAPI authority', () => {
@@ -91,7 +91,7 @@ describe('shadow clientgen deterministic command/config', () => {
 
   it('builds a pinned docker plan for openapi-generator-cli 7.16.0', () => {
     const plan = buildDockerPythonGeneratePlan({
-      containerName: 'hndb-clientgen-python-deadbeef',
+      containerName: 'agentdb-clientgen-python-deadbeef',
       image: 'openapitools/openapi-generator-cli:v7.16.0',
       stagingDir: '/tmp/stage',
     });
@@ -99,7 +99,7 @@ describe('shadow clientgen deterministic command/config', () => {
     expect(plan.createArgs).toEqual([
       'create',
       '--name',
-      'hndb-clientgen-python-deadbeef',
+      'agentdb-clientgen-python-deadbeef',
       '--network=none',
       '--pull=never',
       '--cpus=1',
@@ -124,8 +124,8 @@ describe('shadow clientgen deterministic command/config', () => {
   it('assigns a unique disposable docker container name per invocation', () => {
     const first = buildPythonShadowGenerationCommand();
     const second = buildPythonShadowGenerationCommand();
-    expect(first.containerName).toMatch(/^hndb-clientgen-python-[0-9a-f]{8}$/);
-    expect(second.containerName).toMatch(/^hndb-clientgen-python-[0-9a-f]{8}$/);
+    expect(first.containerName).toMatch(/^agentdb-clientgen-python-[0-9a-f]{8}$/);
+    expect(second.containerName).toMatch(/^agentdb-clientgen-python-[0-9a-f]{8}$/);
     expect(first.containerName).not.toBe(second.containerName);
   });
 
@@ -204,22 +204,22 @@ describe('shadow clientgen cleanup helpers', () => {
   });
 
   it('creates collision-safe disposable docker container names', () => {
-    const first = createDisposableDockerContainerName('hndb-clientgen-python');
-    const second = createDisposableDockerContainerName('hndb-clientgen-python');
-    expect(first).toMatch(/^hndb-clientgen-python-[0-9a-f]{8}$/);
-    expect(second).toMatch(/^hndb-clientgen-python-[0-9a-f]{8}$/);
+    const first = createDisposableDockerContainerName('agentdb-clientgen-python');
+    const second = createDisposableDockerContainerName('agentdb-clientgen-python');
+    expect(first).toMatch(/^agentdb-clientgen-python-[0-9a-f]{8}$/);
+    expect(second).toMatch(/^agentdb-clientgen-python-[0-9a-f]{8}$/);
     expect(first).not.toBe(second);
   });
 
   it('documents disposable docker cleanup for only the planned container name', () => {
-    const containerName = createDisposableDockerContainerName('hndb-clientgen-python');
+    const containerName = createDisposableDockerContainerName('agentdb-clientgen-python');
     const plan = buildDockerPythonGeneratePlan({
       containerName,
       image: 'openapitools/openapi-generator-cli:v7.16.0',
       stagingDir: '/tmp/stage',
     });
     expect(plan.createArgs).toContain(containerName);
-    expect(plan.createArgs).not.toContain('hndb-clientgen-python-unrelated');
+    expect(plan.createArgs).not.toContain('agentdb-clientgen-python-unrelated');
   });
 
   it('removes partial shadow output when generation fails', async () => {

@@ -13,7 +13,7 @@
 // "Load testing the batched outbox"):
 //   node scripts/message-load/run.mjs --base http://127.0.0.1:8081 --tokens tokens.json \
 //     --recipient <id> --operation <op> --input '{"...":"..."}' \
-//     --admin-url postgres://... --pg-cpu docker:hndb-container --out results/pilot
+//     --admin-url postgres://... --pg-cpu docker:agentdb-db-1 --out results/pilot
 //   tokens.json: [{"token":"<AgentDB API bearer>"}, ...] one entry per caller.
 //
 // Through the cogit-core gateway (A2A in, cogit-core adapter and peer child out to the

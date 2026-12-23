@@ -4,15 +4,18 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
-  PREFLIGHT_ERROR,
   composeConfig,
   composePaths,
   composeQuery,
   composeReset,
   composeUp,
+  fixtureEnvironment,
+  PREFLIGHT_ERROR,
   preflightDocker,
   runCommand,
+  testFixtureNames,
 } from '../../scripts/compose.mjs';
+import { composeEnvironment, envExample } from '../../scripts/agentdb.mjs';
 import { checkToolchainVersions } from '../../scripts/check-toolchain-versions.mjs';
 import { createProofContext } from '../../scripts/pgboss-proof/fixture.mjs';
 
@@ -86,14 +89,20 @@ describe('compose profile contract', () => {
 });
 
 describe('local Compose listener boundaries', () => {
+  // Each profile renders with the names its launcher derives from the naming module.
+  const spike = { ...paths, envFile: join(repoRoot, 'infra/compose/.env.spike') };
   const profiles = [
-    ['foundation', '.env.example', ['compose.yaml']],
-    ['spike', '.env.example', ['compose.spike.yaml']],
-    ['standalone', '.env.standalone.example', ['standalone.yaml']],
-    ['stable', '.env.standalone.example', ['standalone.yaml', 'standalone.stable.yaml']],
+    ['foundation', '.env.example', ['compose.yaml'], () => fixtureEnvironment(process.env, paths)],
+    ['spike', '.env.spike', ['compose.spike.yaml'], () => fixtureEnvironment(process.env, spike)],
+    [
+      'standalone',
+      'agentdb.env.example',
+      ['standalone.yaml'],
+      () => composeEnvironment({}, envExample),
+    ],
   ] as const;
 
-  for (const [name, environment, files] of profiles) {
+  for (const [name, environment, files, launcherEnv] of profiles) {
     it(`publishes every ${name} listener only on loopback`, async () => {
       const rendered = await runCommand(
         'docker',
@@ -106,7 +115,7 @@ describe('local Compose listener boundaries', () => {
           '--format',
           'json',
         ],
-        { cwd: repoRoot },
+        { cwd: repoRoot, env: { ...process.env, ...launcherEnv() } },
       );
       const config = JSON.parse(rendered.stdout) as {
         services: Record<string, { ports?: Array<{ host_ip?: string }> }>;
@@ -114,6 +123,25 @@ describe('local Compose listener boundaries', () => {
       const published = Object.values(config.services).flatMap((service) => service.ports ?? []);
       expect(published.length).toBeGreaterThan(0);
       for (const port of published) expect(port.host_ip).toBe('127.0.0.1');
+    });
+
+    it(`stops the ${name} profile with an error when started without its launcher`, async () => {
+      const bare = Object.fromEntries(
+        Object.entries(process.env).filter(([key]) => !/^(AGENTDB_|POSTGRES_|COMPOSE_)/.test(key)),
+      );
+      await expect(
+        runCommand(
+          'docker',
+          [
+            'compose',
+            '--env-file',
+            `infra/compose/${environment}`,
+            ...files.flatMap((file) => ['-f', `infra/compose/${file}`]),
+            'config',
+          ],
+          { cwd: repoRoot, env: bare },
+        ),
+      ).rejects.toThrow(/required variable AGENTDB_[A-Z_]+ is missing a value: start/);
     });
   }
 
@@ -170,16 +198,12 @@ describe('compose lifecycle', () => {
     const suffix = `${process.pid}-${Date.now()}`;
     const firstEnv = {
       ...process.env,
-      AGENTDB_COMPOSE_PROJECT: `agentdb-pg17-first-${suffix}`,
-      AGENTDB_PG_VOLUME: `agentdb_pg17_first_${suffix}`,
-      AGENTDB_PG_NETWORK: `agentdb_pg17_first_${suffix}`,
+      ...testFixtureNames('pg17-first', suffix),
       POSTGRES_HOST_PORT: '55522',
     };
     const secondEnv = {
       ...firstEnv,
-      AGENTDB_COMPOSE_PROJECT: `agentdb-pg17-second-${suffix}`,
-      AGENTDB_PG_VOLUME: `agentdb_pg17_second_${suffix}`,
-      AGENTDB_PG_NETWORK: `agentdb_pg17_second_${suffix}`,
+      ...testFixtureNames('pg17-second', suffix),
       POSTGRES_HOST_PORT: '55523',
     };
     await composeReset({ paths, env: firstEnv }).catch(() => undefined);

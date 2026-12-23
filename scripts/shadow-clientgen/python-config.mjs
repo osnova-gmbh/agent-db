@@ -34,6 +34,7 @@ export function buildDockerPythonGeneratePlan({
   stagingDir,
   specFileName = 'openapi.json',
   configFileName = 'openapi-generator.yaml',
+  labels = {},
 }) {
   return {
     containerName,
@@ -48,6 +49,7 @@ export function buildDockerPythonGeneratePlan({
       '--cpus=1',
       '--memory=1g',
       '--memory-swap=1g',
+      ...Object.entries(labels).flatMap(([key, value]) => ['--label', `${key}=${value}`]),
       image,
       'generate',
       '-g',
