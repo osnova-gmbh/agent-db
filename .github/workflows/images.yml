@@ -1,0 +1,175 @@
+# Release images: the PostgreSQL image and the service image for one commit.
+# Pull requests that touch the images, and a dispatch without `publish`, are a dry
+# run: build, load, PQ TLS fingerprint, digest manifest; no registry credentials.
+# Publishing (docs/release-images.md) copies the exact archives the build job
+# verified, so the published digests are the ones the dry run reports.
+name: images
+
+on:
+  pull_request:
+    branches: [staging, main]
+    paths:
+      - infra/postgres/**
+      - infra/service/**
+      - scripts/build-release-images.mjs
+      - scripts/image-manifest.mjs
+      - scripts/pq-tls-fingerprint.mjs
+      - scripts/pq-tls-probe.mjs
+      - .github/workflows/images.yml
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Full agent-db commit to build
+        required: true
+      version:
+        description: Release version (X.Y.Z) for the version tag
+        required: true
+      publish:
+        description: Push to the registry and attach the manifest to release v<version>
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: images-${{ github.event.pull_request.number || inputs.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: images-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      commit: ${{ steps.source.outputs.commit }}
+      version: ${{ steps.source.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref || github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Resolve commit and version
+        id: source
+        env:
+          INPUT_REF: ${{ inputs.ref }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          commit=$(git rev-parse HEAD)
+          if [ -n "$INPUT_REF" ] && [ "$INPUT_REF" != "$commit" ]; then
+            echo "::error::ref must be the full 40-character commit (got $INPUT_REF, resolved $commit)"
+            exit 1
+          fi
+          version=${INPUT_VERSION:-$(jq -r .components.product docs/release-manifest.json)}
+          if ! printf '%s' "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+            echo "::error::version must be X.Y.Z (got $version)"
+            exit 1
+          fi
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.23.0'
+      - uses: docker/setup-buildx-action@v3
+        id: buildx
+      - name: Build both images once (no push)
+        env:
+          AGENTDB_BUILDX_BUILDER: ${{ steps.buildx.outputs.name }}
+        run: >-
+          node scripts/build-release-images.mjs
+          --version '${{ steps.source.outputs.version }}'
+          --registry 'ghcr.io/${{ github.repository_owner }}'
+          --out "$RUNNER_TEMP/release-images"
+      - name: Verify native PostgreSQL and API post-quantum transport on the built image
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm build
+          node tests/transport/pq.integration.mjs
+        env:
+          COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
+          AGENTDB_PQ_TEST_IMAGE: ghcr.io/${{ github.repository_owner }}/agentdb-postgres:${{ steps.source.outputs.commit }}
+      - name: Report digests
+        run: |
+          {
+            echo "### AgentDb images for \`${{ steps.source.outputs.commit }}\` (dry run, not pushed)"
+            echo
+            echo '| image | digest |'
+            echo '| --- | --- |'
+            jq -r '.images | to_entries[] | "| \(.value.repository) | `\(.value.digest)` |"' "$RUNNER_TEMP/release-images/agentdb-images.json"
+            echo
+            echo '```json'
+            cat "$RUNNER_TEMP/release-images/agentdb-images.json"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/release-images/agentdb-images.json"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: agentdb-images-${{ steps.source.outputs.commit }}
+          path: |
+            ${{ runner.temp }}/release-images/postgres.oci.tar
+            ${{ runner.temp }}/release-images/service.oci.tar
+            ${{ runner.temp }}/release-images/pq-tls.json
+            ${{ runner.temp }}/release-images/agentdb-images.json
+          retention-days: 14
+          if-no-files-found: error
+
+  publish:
+    # Only an explicit dispatch with publish=true, from main, after the build job passed.
+    if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: agentdb-release
+    permissions:
+      contents: write
+      packages: write
+      id-token: write
+      attestations: write
+    env:
+      COMMIT: ${{ needs.build.outputs.commit }}
+      VERSION: ${{ needs.build.outputs.version }}
+      REGISTRY: ghcr.io/${{ github.repository_owner }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: agentdb-images-${{ needs.build.outputs.commit }}
+          path: release-images
+      - name: Push the verified archives by digest, tagged commit and version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | skopeo login ghcr.io -u "${{ github.actor }}" --password-stdin
+          for key in postgres service; do
+            repo=$(jq -r ".images.$key.repository" release-images/agentdb-images.json)
+            digest=$(jq -r ".images.$key.digest" release-images/agentdb-images.json)
+            for tag in "$COMMIT" "$VERSION"; do
+              skopeo copy --all --preserve-digests \
+                "oci-archive:release-images/$key.oci.tar" "docker://$repo:$tag"
+            done
+            pushed=$(skopeo inspect --raw "docker://$repo:$COMMIT" | sha256sum | cut -d' ' -f1)
+            if [ "sha256:$pushed" != "$digest" ]; then
+              echo "::error::$repo:$COMMIT is sha256:$pushed, manifest says $digest"
+              exit 1
+            fi
+            echo "${key}_digest=$digest" >> "$GITHUB_ENV"
+          done
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ env.REGISTRY }}/agentdb-postgres
+          subject-digest: ${{ env.postgres_digest }}
+          push-to-registry: true
+      - uses: actions/attest-build-provenance@v2
+        with:
+          subject-name: ${{ env.REGISTRY }}/agentdb-service
+          subject-digest: ${{ env.service_digest }}
+          push-to-registry: true
+      - name: Attach the manifest to release v${{ env.VERSION }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          jq '.published = true' release-images/agentdb-images.json > agentdb-images.json
+          gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+            gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$COMMIT" \
+              --title "AgentDb $VERSION" --notes "Images: agentdb-images.json"
+          gh release upload "v$VERSION" agentdb-images.json --repo "$GITHUB_REPOSITORY" --clobber
