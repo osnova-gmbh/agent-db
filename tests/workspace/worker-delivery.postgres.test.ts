@@ -311,7 +311,7 @@ it('binds one continuation across restart and fences module authority across ten
 
 it('replays only the exact completion after a lost HTTP response and worker takeover', async () => {
   const stack = await startQueryWaitStack({
-    project: 'completion-' + randomUUID(),
+    project: 'complete-' + randomUUID(),
     port: await freeResourcePort(),
     adminPort: await freeResourcePort(),
   });
