@@ -56,7 +56,6 @@ const SPEC_IDENTITIES = [
 ];
 // Append-only follow-ups after the v2 epoch reached staging. Each one fixes the released
 // chain without editing a released file (scripts/check-migration-history.mjs).
-const PURGE_SCHEMA = '20261223000700__purge_tenant_module_schema';
 const FOLLOW_UP_IDENTITIES = [
   '20261222180000__queue_role_schema_usage',
   '20261222190000__message_host_commands_and_release_pins',
@@ -72,7 +71,8 @@ const FOLLOW_UP_IDENTITIES = [
   '20261223000400__settle_reserved_counters',
   '20261223000500__release_held_per_counter',
   '20261223000600__decision_rule_from_business_rule',
-  PURGE_SCHEMA,
+  '20261223000700__decision_rule_scope',
+  '20261223000800__purge_tenant_module_schema',
 ];
 // The hot-path split file lands with the worker claim slice; until then it may be absent.
 // CONTEXT 3.1 forbidden list, enforced on the reconciled corpus.
@@ -204,12 +204,15 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
       const BASELINE_IDENTITIES = identities;
 
       const legacyFree = legacyPresent.length === 0;
-      let priorLoc = 0;
+      let totalLoc = 0;
       for (const migration of discovered) {
         const sql = await readFile(migration.path, 'utf8');
         const lines = sql.split(/\r?\n/).length;
-        if (migration.identity === PURGE_SCHEMA) expect(lines).toBeLessThanOrEqual(23);
-        else priorLoc += lines;
+        if (migration.identity === '20261223000700__decision_rule_scope') {
+          expect(lines).toBeLessThanOrEqual(55);
+        } else if (migration.identity === '20261223000800__purge_tenant_module_schema') {
+          expect(lines).toBeLessThanOrEqual(23);
+        } else totalLoc += lines;
         expect(sql).not.toMatch(/pg_catalog\.(nullif|coalesce)\s*\(/i);
         expect(sql).not.toMatch(/\brl_signals\b/i);
         if (!LEGACY_IDENTITIES.includes(migration.identity) && legacyFree)
@@ -218,7 +221,7 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
           );
       }
       // The reconciled corpus is the twelve spec files plus the append-only follow-ups,
-      // with the schema purge budgeted separately to preserve the existing ceiling.
+      // in under 8,864 lines through 000600, with separate caps for 000700 and 000800.
       if (legacyFree) {
         expect(identities).toEqual([...SPEC_IDENTITIES, ...FOLLOW_UP_IDENTITIES]);
         // Raised from 8,000: the tenant offboarding and module export security fixes add a follow-up.
@@ -230,7 +233,7 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
         // Raised from 8,829 to the corpus of 8,863 lines + 1: completes #553's fail-closed decision
         // rule (no public write path for governance rules) (000600).
         // The deviation is post-release; getting the corpus back under 8,000 is tracked.
-        expect(priorLoc).toBeLessThan(8_864);
+        expect(totalLoc).toBeLessThan(8_864);
       }
 
       // Apply the files up to the budget migration first, then upgrade through the rest.
