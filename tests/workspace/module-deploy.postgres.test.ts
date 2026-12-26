@@ -277,6 +277,10 @@ describe('module deployment script on the timestamp baseline', () => {
           return result.rows[0].r;
         });
       expect(await purge(1)).toMatchObject({ lifecycle: 'deleting', complete: false });
+      // Simulate a leftover schema on upgrade. A failed drop must abort completion.
+      await observer.query(`CREATE SCHEMA "${schema(doomed)}"`);
+      await expect(purge(10000)).rejects.toMatchObject({ code: '42501' });
+      await observer.query(`ALTER SCHEMA "${schema(doomed)}" OWNER TO agentdb_owner`);
       expect(await purge(10000)).toMatchObject({ lifecycle: 'deleted', complete: true });
     } finally {
       await api.end();

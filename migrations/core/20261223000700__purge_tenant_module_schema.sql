@@ -1,4 +1,4 @@
--- Run as the purge command's invoker before core rows disappear and again on completion
+-- Run with the purge command's privileges before core rows disappear and again on completion
 -- (including tenants already mid-purge at upgrade). Never trust installation metadata.
 CREATE FUNCTION core.purge_tenant_module_schema() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
