@@ -243,14 +243,6 @@ async function approvedV2(
         );
         await transactionInstallLock(c, p.tenantId, deadlineAt, restoreStatementTimeoutMs);
         assertPlatformContractCompatible(contract, await readPublishedPlatformContract(c), sql);
-        if (
-          !(
-            await c.query("SELECT 1 FROM core.tenants WHERE tenant_id=$1 AND lifecycle='active'", [
-              p.tenantId,
-            ])
-          ).rowCount
-        )
-          throw new ModuleContractError('active tenant required');
         await transactionInstallLock(
           c,
           `approved-module:${m.moduleKey}`,
@@ -260,6 +252,16 @@ async function approvedV2(
         const remainingMs = Math.ceil(deadlineAt - performance.now());
         if (remainingMs <= 0) throw new DeploymentBusyError();
         await c.query("SELECT set_config('lock_timeout',$1,true)", [`${remainingMs}ms`]);
+        // Hold the tenant row through schema creation so suspension and purge cannot race it.
+        if (
+          !(
+            await c.query(
+              "SELECT 1 FROM core.tenants WHERE tenant_id=$1 AND lifecycle='active' FOR NO KEY UPDATE",
+              [p.tenantId],
+            )
+          ).rowCount
+        )
+          throw new ModuleContractError('active tenant required');
         const current = (
           await c.query(
             `SELECT * FROM core.tenant_module_installations
