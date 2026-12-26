@@ -10,12 +10,13 @@ From migration `20261223001100`, a dependent object such as a view in another
 schema blocks automatic purge with SQLSTATE `2BP01`. PostgreSQL rolls back
 that purge call, including any module functions already dropped in the call.
 Have the dependent object's owner review and remove or redirect the dependency
-before retrying. Unsupported objects left in the module schema also block
+before retrying. Local triggers, enums and partition trees are removed together with their module.
+Unresolved dependencies and unsupported objects block
 completion. Do not retry with `CASCADE`.
 
 ## Clean up module schemas from earlier deletions
 
-Migration `20261223000800` drops the module schema when a tenant enters
+Apply migration `20261223001200` before using this procedure. The lifecycle trigger drops the module schema when a tenant enters
 `deleting` or `deleted`. It does not revisit existing tombstones. After upgrading,
 use a fresh `psql -X -U agentdb_migrator` session against the intended database
 to inventory leftovers. The tenant registry remains authoritative even if all
@@ -53,7 +54,6 @@ DECLARE
   id uuid := current_setting('agentdb.tenant_id')::uuid;
   target text := core.tenant_schema_name(id);
   ns oid;
-  objects text;
 BEGIN
   PERFORM FROM core.tenants WHERE tenant_id = id AND lifecycle = 'deleted' FOR UPDATE;
   IF NOT FOUND OR target IS DISTINCT FROM 'tenant_t_' || replace(id::text, '-', '') THEN
@@ -62,21 +62,7 @@ BEGIN
   SELECT oid INTO STRICT ns FROM pg_namespace
     WHERE nspname = target AND nspowner = 'agentdb_owner'::regrole;
 
-  SELECT string_agg(oid::regprocedure::text, ', ') INTO objects
-    FROM pg_proc WHERE pronamespace = ns AND prokind = 'f';
-  IF objects IS NOT NULL THEN EXECUTE 'DROP FUNCTION ' || objects || ' RESTRICT'; END IF;
-  SELECT string_agg(format('%I.%I', target, relname), ', ') INTO objects
-    FROM pg_class WHERE relnamespace = ns AND relkind = 'r' AND NOT relispartition;
-  IF objects IS NOT NULL THEN
-    -- Extended statistics are automatic dependencies even under RESTRICT.
-    EXECUTE 'LOCK TABLE ' || objects || ' IN ACCESS EXCLUSIVE MODE';
-    IF EXISTS (SELECT FROM pg_statistic_ext s JOIN pg_class c ON c.oid = s.stxrelid
-               WHERE c.relnamespace = ns AND s.stxnamespace <> ns) THEN
-      RAISE EXCEPTION 'external statistics depend on tenant tables' USING ERRCODE = '2BP01';
-    END IF;
-    EXECUTE 'DROP TABLE ' || objects || ' RESTRICT';
-  END IF;
-  EXECUTE format('DROP SCHEMA %I RESTRICT', target);
+  PERFORM core.drop_tenant_module_schema(id);
 END $cleanup$;
 COMMIT;
 ```

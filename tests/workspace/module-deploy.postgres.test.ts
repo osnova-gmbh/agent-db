@@ -424,6 +424,12 @@ describe('module deployment script on the timestamp baseline', () => {
     await observer.query("UPDATE core.tenants SET lifecycle='suspended' WHERE tenant_id=$1", [
       doomed,
     ]);
+    const external = `"${schema(tenantId)}".external_partition`;
+    await observer.query(
+      `CREATE TABLE ${external} PARTITION OF "${schema(doomed)}".items FOR VALUES IN ('${randomUUID()}')`,
+    );
+    await expect(purge(doomed)).rejects.toMatchObject({ code: '2BP01' });
+    await observer.query(`DROP TABLE ${external}`);
     expect(await purge(doomed)).toMatchObject({ lifecycle: 'deleted', complete: true });
     const removed = await observer.query('SELECT 1 FROM pg_namespace WHERE nspname=$1', [
       schema(doomed),
