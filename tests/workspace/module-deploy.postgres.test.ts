@@ -386,40 +386,53 @@ describe('module deployment script on the timestamp baseline', () => {
         )
         .join('')}
     `;
-    const id = '000001__partitioned_items';
-    const path = `migrations/${id}.sql`;
-    const manifest = parseModuleManifest({
-      formatVersion: 2,
-      moduleKey: 'example.partitioned-items',
-      version: '1.0.0',
-      platform: { contract: { major: 2, minor: 0 } },
-      upgradeFrom: [],
-      retention: 'preserve',
-      migrations: [{ id, path, sha256: createHash('sha256').update(sql).digest('hex') }],
-      files: [],
-      exports: [],
-      resources: [],
-      policies: [],
-      evidence: [],
-    });
-    const digest = manifestDigest(manifest);
-    const bundlePath = await mkdtemp(join(tmpdir(), 'agentdb-partitions-'));
-    try {
-      await mkdir(join(bundlePath, 'migrations'));
-      await writeFile(join(bundlePath, path), sql);
-      await writeFile(join(bundlePath, 'manifest.json'), JSON.stringify(manifest));
-      for (const tenant of [doomed, tenantId]) {
+    async function apply(tenant: string, sql: string) {
+      const id = '000001__partitioned_items';
+      const path = `migrations/${id}.sql`;
+      const manifest = parseModuleManifest({
+        formatVersion: 2,
+        moduleKey: 'example.partitioned-items',
+        version: '1.0.0',
+        platform: { contract: { major: 2, minor: 0 } },
+        upgradeFrom: [],
+        retention: 'preserve',
+        migrations: [{ id, path, sha256: createHash('sha256').update(sql).digest('hex') }],
+        files: [],
+        exports: [],
+        resources: [],
+        policies: [],
+        evidence: [],
+      });
+      const digest = manifestDigest(manifest);
+      const bundlePath = await mkdtemp(join(tmpdir(), 'agentdb-partitions-'));
+      try {
+        await mkdir(join(bundlePath, 'migrations'));
+        await writeFile(join(bundlePath, path), sql);
+        await writeFile(join(bundlePath, 'manifest.json'), JSON.stringify(manifest));
+
         const input = { tenantId: tenant, bundlePath, approvedArtifactSha256: digest };
         const approvals = [{ moduleKey: manifest.moduleKey, artifactSha256: digest }];
-        expect(await deploy('apply', input, approvals)).toMatchObject({ code: 0 });
-        const saved = await observer.query(
-          `INSERT INTO "${schema(tenant)}".items (tenant_id) VALUES ($1) RETURNING state`,
-          [tenant],
-        );
-        expect(saved.rows).toEqual([{ state: 'saved' }]);
+        return await deploy('apply', input, approvals);
+      } finally {
+        await rm(bundlePath, { recursive: true, force: true });
       }
-    } finally {
-      await rm(bundlePath, { recursive: true, force: true });
+    }
+
+    // Reject an unhandled schema object at installation, while rollback is possible.
+    const unsupported =
+      sql + '\nCREATE AGGREGATE {{tenantSchema}}.total(integer) (SFUNC=int4pl, STYPE=integer);';
+    expect(await apply(doomed, unsupported)).toMatchObject({ code: 1 });
+    expect(
+      (await observer.query('SELECT to_regnamespace($1) AS ns', [schema(doomed)])).rows,
+    ).toEqual([{ ns: null }]);
+
+    for (const tenant of [doomed, tenantId]) {
+      expect(await apply(tenant, sql)).toMatchObject({ code: 0 });
+      const saved = await observer.query(
+        `INSERT INTO "${schema(tenant)}".items (tenant_id) VALUES ($1) RETURNING state`,
+        [tenant],
+      );
+      expect(saved.rows).toEqual([{ state: 'saved' }]);
     }
     await observer.query("UPDATE core.tenants SET lifecycle='suspended' WHERE tenant_id=$1", [
       doomed,

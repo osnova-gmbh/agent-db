@@ -10,13 +10,18 @@ From migration `20261223001100`, a dependent object such as a view in another
 schema blocks automatic purge with SQLSTATE `2BP01`. PostgreSQL rolls back
 that purge call, including any module functions already dropped in the call.
 Have the dependent object's owner review and remove or redirect the dependency
-before retrying. Local triggers, enums and partition trees are removed together with their module.
-Unresolved dependencies and unsupported objects block
-completion. Do not retry with `CASCADE`.
+before retrying.
+
+Migration `20261223001200` handles local triggers, enums and partition trees.
+Installation checks the same inventory as deletion. It accepts tables, foreign
+tables, views, materialized views, functions, procedures, types, sequences and
+extended statistics. Other standalone object kinds block installation. Existing
+unsupported objects or unresolved dependencies block completion. Do not retry with `CASCADE`.
 
 ## Clean up module schemas from earlier deletions
 
-Apply migration `20261223001200` before using this procedure. The lifecycle trigger drops the module schema when a tenant enters
+Apply migration `20261223001200` before using this procedure. The lifecycle
+trigger drops the module schema when a tenant enters
 `deleting` or `deleted`. It does not revisit existing tombstones. After upgrading,
 use a fresh `psql -X -U agentdb_migrator` session against the intended database
 to inventory leftovers. The tenant registry remains authoritative even if all
