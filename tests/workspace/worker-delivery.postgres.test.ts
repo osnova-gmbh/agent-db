@@ -191,14 +191,14 @@ it('binds one continuation across restart and fences module authority across ten
     const text = (retry.work.resume!.delivery as { inlineUtf8: string }).inlineUtf8;
     expect(JSON.parse(text)).toEqual(saved.payload);
     expect(createHash('sha256').update(text).digest('hex')).toBe(retry.work.resume!.sha256);
-    const read = (id: string) =>
+    const readArtifact = (work: typeof retry.work, id: string) =>
       stack.get(
-        '/v1/worker/attempts/' + retry.work.attemptId + '/artifacts/' + id,
-        stack.workerAttempt(retry.work.token, randomUUID()),
+        '/v1/worker/attempts/' + work.attemptId + '/artifacts/' + id,
+        stack.workerAttempt(work.token, randomUUID()),
       );
-    expect((await read(index.id)).status).toBe(200);
-    expect((await read(evidence.id)).status).toBe(200);
-    expect((await read(unrelated.id)).status).toBe(404);
+    expect((await readArtifact(retry.work, index.id)).status).toBe(200);
+    expect((await readArtifact(retry.work, evidence.id)).status).toBe(200);
+    expect((await readArtifact(retry.work, unrelated.id)).status).toBe(404);
     expect(await retry.command()).toEqual(committed);
     // A fenced module command is a stale attempt. The replacement still owns
     // the original receipt and must be able to replay it after the rejection.
@@ -215,11 +215,60 @@ it('binds one continuation across restart and fences module authority across ten
       resume: retry.work.resume,
     });
 
+    // No parent or journal index can grant access on this top-level retry. Both
+    // failed-predecessor paths must skip the earlier keys with missing fields.
+    const root = await admit();
+    const previous = await start(root);
+    const prior = { resource: previous.work, executionId: String(previous.executionId) };
+    const step = await storeOutput(stack, prior, '{"step":1}');
+    const snapshot = await storeOutput(stack, prior, '{"snapshot":1}');
+    const stray = await storeOutput(stack, prior, '{"scratch":1}');
+    const sparse = await previous.checkpoint('sparse', {
+      execution_id: previous.executionId,
+      original_work_id: root,
+      identity: { tenant_id: tenantA, run_id: previous.work.runId },
+      pipelines: {
+        main: {
+          steps: {
+            a: { phase: 'pending' },
+            b: { phase: 'completed', result: step },
+          },
+        },
+      },
+      loops: { a: {}, b: { snapshot } },
+    });
+    expect(await expire(previous.work.attemptId)).toBe('ready');
+    const replacement = await start(root);
+    expect(replacement.work.resume).toMatchObject({ checkpointId: sparse.checkpointId });
+    for (const ref of [step, snapshot]) {
+      expect(await readArtifact(replacement.work, ref.id)).toMatchObject({
+        status: 200,
+        body: { artifactId: ref.id },
+      });
+    }
+    expect((await readArtifact(replacement.work, stray.id)).status).toBe(404);
+
     const first = await start(await admit());
     const receipt = await first.command();
     expect(receipt.status, JSON.stringify(receipt.body)).toBe(200);
     const old = await first.checkpoint('1');
-    const latest = await first.checkpoint('2');
+    // An index excludes claim_state_refs' generic scan. Only the completed-step
+    // path grants the successor access after a completed step without a result.
+    const parent = { resource: first.work, executionId: String(first.executionId) };
+    const output = await storeOutput(stack, parent, '{"output":1}');
+    const pending = await storeOutput(stack, parent, '{"pending":1}');
+    const latest = await first.checkpoint('2', {
+      index: await storeOutput(stack, parent, '{"revision":2}'),
+      pipelines: {
+        main: {
+          steps: {
+            a: { phase: 'completed' },
+            b: { phase: 'completed', result: output },
+            c: { phase: 'pending', result: pending },
+          },
+        },
+      },
+    });
     expect((await first.park(old.checkpointId)).status).toBe(409);
     // Fail the continuation insert of the park. The same live lease must still be able
     // to park, with no orphan successor row from the aborted transaction.
@@ -260,6 +309,11 @@ it('binds one continuation across restart and fences module authority across ten
     const bytes = (next.work.resume!.delivery as { inlineUtf8: string }).inlineUtf8;
     expect(JSON.parse(bytes)).toEqual(latest.payload);
     expect(next.work.resume!.sha256).toBe(createHash('sha256').update(bytes).digest('hex'));
+    expect(await readArtifact(next.work, output.id)).toMatchObject({
+      status: 200,
+      body: { artifactId: output.id },
+    });
+    expect((await readArtifact(next.work, pending.id)).status).toBe(404);
     expect(await next.command()).toEqual(receipt);
     for (const kind of ['human_decision', 'signal']) {
       const held = await start(await admit());

@@ -626,9 +626,9 @@ it('lets a worker open its own human wait and a continuation read its run eviden
 /**
  * Follow-up 13: a worker's free-standing decision may name a published, bound business rule,
  * which completes #553's fail-closed decision rule (core.governance_rules has no public write
- * path). Without a gating governance rule of that id, the tenant's set, else the system's, gates
- * with its newest published require_review or require_decision version that has an active
- * binding in the tenant or at system scope, and the decision takes that version's obligations.
+ * path). Without a gating governance rule of that id, use each set's newest applicable
+ * published require_review or require_decision version. A tenant set cannot displace
+ * nonempty system obligations.
  * The setKey may be named bare or as rule_set:<setKey>, as hook receipts name it. Another
  * tenant's set, a system set bound only in another tenant, an inactive binding, an unbound or
  * retired version and a non-gating effect stay not_found.
@@ -806,18 +806,37 @@ it('lets a worker decision name a published, bound business rule', async () => {
         wait: waitId,
       });
 
-    // ---- Precedence: a tenant governance rule, then a system governance rule, then the
-    // tenant's business rule, then the system's. ----
+    // ---- Governance rules take precedence over business rule sets. ----
     const ownedByAda = reviewBy(ada);
     const ownedByApprover = reviewBy(approver);
     await ownerRule(null, 'approval.platform', ownedByApprover);
     expect(
       await stored(await created(decide('rule-system-set', 'approval.platform'), 200)),
     ).toMatchObject({ obligations: ownedByApprover });
+    // A tenant publisher cannot replace the platform's reviewer with an empty policy.
+    await publish('approval.platform', 'require_review');
+    await bind('approval.platform');
+    for (const ruleId of ['approval.platform', 'rule_set:approval.platform']) {
+      const decision = await created(decide(randomUUID(), ruleId), 200);
+      expect(await stored(decision)).toMatchObject({ obligations: ownedByApprover });
+      const refused = await asAda(DECISIONS, {
+        decisionId: decision['decisionId'],
+        humanResolution: { answer: 'approve' },
+      });
+      expect(refused.status, JSON.stringify(refused.body)).toBe(403);
+    }
+    // A different tenant reviewer cannot replace the platform's reviewer either.
     await ownerRule(null, 'approval.shared', ownedByApprover);
     await ownerRule(tenantA, 'approval.shared', ownedByAda);
     expect(
-      await stored(await created(decide('rule-tenant-set', 'approval.shared'), 200)),
+      await stored(await created(decide('rule-shared-set', 'approval.shared'), 200)),
+    ).toMatchObject({ obligations: ownedByApprover });
+    // Consider the newest applicable version before checking for nonempty obligations.
+    await ownerRule(null, 'approval.updated', ownedByApprover);
+    await ownerBind(await ownerVersion(null, 'approval.updated', {}, 2), null);
+    await ownerRule(tenantA, 'approval.updated', ownedByAda);
+    expect(
+      await stored(await created(decide('rule-tenant-set', 'approval.updated'), 200)),
     ).toMatchObject({ obligations: ownedByAda });
     const byGovernance = { review: { eligible: { principals: [approver, ada] } } };
     await governanceRule(tenantA, 'approval.shared', byGovernance);
