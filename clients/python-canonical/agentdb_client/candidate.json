@@ -5,11 +5,11 @@
   "importPackage": "agentdb_client",
   "packageVersion": "0.3.0",
   "apiVersion": "0.1.0",
-  "sourceCommit": "1201478d0660502ad945863eed540d3513be5232",
-  "openApiSha256": "50e952e67764e6a9ce87e583712207ef6fd3a65becfd2e9ab722c534c055ea28",
+  "sourceCommit": "10badabbcca0928d275402fb783665d2c00b959c",
+  "openApiSha256": "904f4d2238d8cbaa6cb6016d99ba0a328cd737dcdf93749ba6d67a068325c100",
   "generator": "openapitools/openapi-generator-cli:v7.16.0",
   "templatesSha256": "c6427e7093630f16b17ff90bbba43b6f709309f1d59c119360138cc580b7aebd",
   "generatorSupportSha256": "6b9790917a92686b138c77c0f713bf8f5752bfeda340be1eebd11cfdaa2e924d",
-  "generatedPackageSha256": "bf5d1f3ac3aae78d95a9e584807924816efedcab1789428a5b701df0d8f2d3ff",
+  "generatedPackageSha256": "5d15123bee2d56ea842ec5490da94a426e453c4fe9bcadc14744ada792df7263",
   "publication": "Unpublished candidate; requires compatibility and release gates."
 }

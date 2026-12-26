@@ -241,6 +241,60 @@ describe('module deployment script on the timestamp baseline', () => {
     ).toMatchObject({ code: 0, result: { modules: [] } });
   });
 
+  it('drops only the deleted tenant’s installed module schema during a batched purge', async () => {
+    const doomed = randomUUID();
+    await observer.query(
+      `INSERT INTO core.tenants(tenant_id,slug,display_name,lifecycle)
+       VALUES($1,'module-purge','Module purge','active')`,
+      [doomed],
+    );
+    const bundlePath = fileURLToPath(new URL('./fixtures/reference-module-v2/', import.meta.url));
+    const manifest = JSON.parse(readFileSync(join(bundlePath, 'manifest.json'), 'utf8'));
+    const digest = manifestDigest(manifest);
+    const approvals = [{ moduleKey: manifest.moduleKey, artifactSha256: digest }];
+    const schema = (id: string) => `tenant_t_${id.replaceAll('-', '')}`;
+    for (const id of [doomed, tenantId]) {
+      const input = { tenantId: id, bundlePath, approvedArtifactSha256: digest };
+      expect(await deploy('apply', input, approvals)).toMatchObject({ code: 0 });
+      await observer.query(
+        `INSERT INTO "${schema(id)}".reference_agent_requests
+         (tenant_id,object_id,request_id,description) VALUES($1,gen_random_uuid(),'test','private')`,
+        [id],
+      );
+    }
+    await observer.query("UPDATE core.tenants SET lifecycle='suspended' WHERE tenant_id=$1", [
+      doomed,
+    ]);
+    const api = new pg.Client(roleConfig('agentdb_api'));
+    await api.connect();
+    try {
+      const purge = (limit: number) =>
+        transaction(api, OPERATOR, async () => {
+          const result = await api.query('SELECT core.cmd_delete_tenant($1,$2) AS r', [
+            doomed,
+            limit,
+          ]);
+          return result.rows[0].r;
+        });
+      expect(await purge(1)).toMatchObject({ lifecycle: 'deleting', complete: false });
+      // Simulate a leftover schema on upgrade. A failed drop must abort completion.
+      await observer.query(`CREATE SCHEMA "${schema(doomed)}"`);
+      await expect(purge(10000)).rejects.toMatchObject({ code: '42501' });
+      await observer.query(`ALTER SCHEMA "${schema(doomed)}" OWNER TO agentdb_owner`);
+      expect(await purge(10000)).toMatchObject({ lifecycle: 'deleted', complete: true });
+    } finally {
+      await api.end();
+    }
+    const removed = await observer.query('SELECT 1 FROM pg_namespace WHERE nspname=$1', [
+      schema(doomed),
+    ]);
+    expect(removed.rows).toEqual([]);
+    const kept = await observer.query(
+      `SELECT tenant_id, description FROM "${schema(tenantId)}".reference_agent_requests`,
+    );
+    expect(kept.rows).toEqual([{ tenant_id: tenantId, description: 'private' }]);
+  });
+
   it('refuses a format-1 artifact before touching the removed legacy registry', async () => {
     const bundlePath = await writeFormatOneBundle();
     try {
