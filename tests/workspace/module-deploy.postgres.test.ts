@@ -328,6 +328,16 @@ describe('module deployment script on the timestamp baseline', () => {
     ]);
     expect(tenant.rows).toEqual([{ lifecycle: 'suspended' }]);
     await observer.query(`DROP VIEW ${view}`);
+
+    // Extended statistics can disappear automatically even with DROP TABLE RESTRICT.
+    const stats = `"${schema(tenantId)}".dependent_stats`;
+    await observer.query(
+      `CREATE STATISTICS ${stats} ON tenant_id, object_id FROM "${schema(doomed)}".reference_agent_requests`,
+    );
+    await expect(purge(doomed)).rejects.toMatchObject({ code: '2BP01' });
+    expect(await functions()).toEqual(before);
+    await observer.query(`DROP STATISTICS ${stats}`);
+
     expect(await purge(doomed)).toMatchObject({ lifecycle: 'deleted', complete: true });
     const removed = await observer.query('SELECT 1 FROM pg_namespace WHERE nspname=$1', [
       schema(doomed),
