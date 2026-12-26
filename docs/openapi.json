@@ -19278,7 +19278,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "20261223001000__restrict_budget_settlement"
+            "const": "20261223001100__restrict_tenant_module_purge"
           },
           "queueSurface": {
             "type": "string",
@@ -26562,7 +26562,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "20261223001000__restrict_budget_settlement"
+            "const": "20261223001100__restrict_tenant_module_purge"
           },
           "api": {
             "type": "string",

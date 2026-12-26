@@ -4,6 +4,15 @@ A tenant purge removes every row of one tenant from the shared database, its
 queue jobs and its artifact bodies, and leaves a `deleted` tombstone with a
 signed deletion receipt in the platform audit stream.
 
+## Module dependencies during deletion
+
+From migration `20261223001100`, a dependent object such as a view in another
+schema blocks automatic purge with SQLSTATE `2BP01`. PostgreSQL rolls back
+that purge call, including any module functions already dropped in the call.
+Have the dependent object's owner review and remove or redirect the dependency
+before retrying. Unsupported objects left in the module schema also block
+completion. Do not retry with `CASCADE`.
+
 ## Clean up module schemas from earlier deletions
 
 Migration `20261223000800` drops the module schema when a tenant enters
@@ -58,7 +67,15 @@ BEGIN
   IF objects IS NOT NULL THEN EXECUTE 'DROP FUNCTION ' || objects || ' RESTRICT'; END IF;
   SELECT string_agg(format('%I.%I', target, relname), ', ') INTO objects
     FROM pg_class WHERE relnamespace = ns AND relkind = 'r' AND NOT relispartition;
-  IF objects IS NOT NULL THEN EXECUTE 'DROP TABLE ' || objects || ' RESTRICT'; END IF;
+  IF objects IS NOT NULL THEN
+    -- Extended statistics are automatic dependencies even under RESTRICT.
+    EXECUTE 'LOCK TABLE ' || objects || ' IN ACCESS EXCLUSIVE MODE';
+    IF EXISTS (SELECT FROM pg_statistic_ext s JOIN pg_class c ON c.oid = s.stxrelid
+               WHERE c.relnamespace = ns AND s.stxnamespace <> ns) THEN
+      RAISE EXCEPTION 'external statistics depend on tenant tables' USING ERRCODE = '2BP01';
+    END IF;
+    EXECUTE 'DROP TABLE ' || objects || ' RESTRICT';
+  END IF;
   EXECUTE format('DROP SCHEMA %I RESTRICT', target);
 END $cleanup$;
 COMMIT;
