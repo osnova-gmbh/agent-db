@@ -910,7 +910,7 @@
     "operationId": "ingestSignal",
     "response": "IngestSignalResponse",
     "status": 201,
-    "auth": "client",
+    "auth": "clientOrAttempt",
     "request": "IngestSignalRequest"
   },
   {
