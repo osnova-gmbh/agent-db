@@ -9,6 +9,7 @@ import {
   provisionRoleStatements,
 } from '../../packages/db-core/src/roles/index.ts';
 import { runCoreMigrations } from '../../packages/db-core/src/migration/index.ts';
+import { evaluateGovernanceHook } from '../../packages/database/src/commands/governance-hooks.ts';
 import { withTenantGucTransaction } from '../../packages/database/src/signals.ts';
 
 /**
@@ -143,13 +144,14 @@ describe('PG17 runtime role privileges on authority tables (CONTEXT 3.1)', () =>
         );
 
         const tenant = randomUUID();
+        const otherTenant = randomUUID();
         const admin = randomUUID();
         const platform: Ctx = { scope: 'platform', principalId: admin, tenantId: tenant };
         const tenantCtx: Ctx = { scope: 'tenant', tenantId: tenant, principalId: admin };
         await withTenantGucTransaction(seed, platform, async (c) => {
           await c.query(
-            `INSERT INTO core.tenants (tenant_id, slug, display_name) VALUES ($1, $2, 'Privileges')`,
-            [tenant, `priv-${tenant.slice(0, 8)}`],
+            `INSERT INTO core.tenants (tenant_id, slug, display_name) VALUES ($1, $2, 'Privileges'), ($3, $4, 'Other')`,
+            [tenant, `priv-${tenant.slice(0, 8)}`, otherTenant, `priv-${otherTenant.slice(0, 8)}`],
           );
           await c.query(
             `INSERT INTO core.principals (principal_id, kind, display_name)
@@ -255,7 +257,8 @@ describe('PG17 runtime role privileges on authority tables (CONTEXT 3.1)', () =>
         );
 
         // --- budgets: system rows only through the owner's reserve/settle/hook functions ----
-        const [ws, we] = ['2026-12-01T00:00:00Z', '2027-01-01T00:00:00Z'];
+        const ws = new Date(Date.now() - 86_400_000);
+        const we = new Date(Date.now() + 86_400_000);
         const counter = (ctx: Ctx, scope: string, t: string | null, limit: number) =>
           withTenantGucTransaction(seed, ctx, async (c) => {
             const r = await c.query<{ id: string }>(
@@ -284,11 +287,61 @@ describe('PG17 runtime role privileges on authority tables (CONTEXT 3.1)', () =>
           counterId: systemId,
         });
         expect(await reserve('system', null, 950)).toMatchObject({ allowed: false });
-        const settled = await asTenant<{ r: Record<string, number> }>(
-          'SELECT core.settle_usage_budget($1, 100, 80, 0, 0) AS r',
-          [systemId],
-        );
+        const direct = 'SELECT core.settle_usage_budget($1, 100, 80, 0, 0) AS r';
+        const crossTenant = { ...tenantCtx, tenantId: otherTenant };
+        const nonOwner = { ...tenantCtx, principalId: randomUUID() };
+        for (const role of RUNTIME_ROLES) {
+          for (const [ctx, id] of [
+            [tenantCtx, systemId],
+            [crossTenant, tenantId],
+            [nonOwner, tenantId],
+          ] as const) {
+            await expect(
+              withTenantGucTransaction(seed, ctx, async (c) => {
+                await c.query(`SET LOCAL ROLE ${role}`);
+                return c.query(direct, [id]);
+              }),
+            ).rejects.toThrow(/permission denied for function settle_usage_budget/);
+          }
+        }
+        const settled = await withTenantGucTransaction(seed, tenantCtx, async (c) => {
+          await c.query('SET LOCAL ROLE agentdb_owner');
+          return c.query<{ r: Record<string, number> }>(direct, [systemId]);
+        });
         expect(settled.rows[0]!.r).toMatchObject({ tokensUsed: 80, tokensReserved: 0 });
+
+        // A runtime settlement must name a reservation belonging to this tenant and actor.
+        const input = {
+          enforcementPoint: 'llm.call',
+          agentId: admin,
+          usage: { currency: 'EUR' as const, tokens: 10 },
+        };
+        const held = await withTenantGucTransaction(api, tenantCtx, (c) =>
+          evaluateGovernanceHook(c, 'pre-llm', { ...input, requestId: 'hold' }),
+        );
+        expect(held.outcome).toBe('allow');
+        const settle = (ctx: Ctx) =>
+          withTenantGucTransaction(api, ctx, (c) =>
+            evaluateGovernanceHook(c, 'post-llm', {
+              ...input,
+              requestId: 'release',
+              reservationRequestId: 'hold',
+              usage: { ...input.usage, actualTokens: 0 },
+            }),
+          );
+        const reserved = async () =>
+          (
+            await asTenant(
+              'SELECT tokens_reserved::int AS held, tokens_used::int AS used FROM core.usage_budget_counters WHERE counter_id = $1',
+              [tenantId],
+            )
+          ).rows[0];
+        expect(await reserved()).toEqual({ held: 110, used: 0 });
+        await expect(settle(crossTenant)).rejects.toMatchObject({ code: 'not_found' });
+        await expect(settle(nonOwner)).rejects.toMatchObject({ code: 'not_found' });
+        expect(await reserved()).toEqual({ held: 110, used: 0 });
+        expect((await settle(tenantCtx)).outcome).toBe('allow');
+        expect(await reserved()).toEqual({ held: 100, used: 0 });
         // A tenant context neither reads nor writes the system row directly.
         expect(
           (await asTenant(`SELECT 1 FROM core.usage_budget_counters WHERE scope_type = 'system'`))
@@ -299,7 +352,7 @@ describe('PG17 runtime role privileges on authority tables (CONTEXT 3.1)', () =>
           tenantCtx,
           `INSERT INTO core.usage_budget_counters (scope_type, window_kind, window_start, window_end, currency)
            VALUES ('system', 'monthly', $1, $2, 'EUR')`,
-          [ws, '2027-02-01T00:00:00Z'],
+          [ws, we],
         );
         // The guard trigger: even an owner function may not reset usage or change limits
         // outside platform scope (a test-only definer function stands in for a buggy one).
