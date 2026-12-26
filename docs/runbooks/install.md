@@ -3,7 +3,8 @@
 ## Prerequisites
 
 - Docker with Compose v2
-- Node.js 24 and pnpm 10.28 for local builds (optional when using prebuilt images)
+- Node.js 24.23.0 and pnpm 10.28 for local builds (optional when using prebuilt images);
+  ML-DSA receipts require Node.js 24.6 or newer
 
 ## Names: set once, inherit everywhere
 

@@ -11,6 +11,11 @@ Each image is tagged with the full commit and the release version. Consumers pul
 digest only. The digests are in `agentdb-images.json`, which is attached to the GitHub
 release `v<version>`.
 
+For the standalone stack, set `AGENTDB_DB_IMAGE` to the PostgreSQL image digest
+reference from the manifest, for example
+`ghcr.io/osnova-gmbh/agentdb-postgres@sha256:<digest>`. This is the variable read by
+`infra/compose/standalone.yaml`.
+
 ## Build (dry run)
 
 `.github/workflows/images.yml`, job `images-build`, runs for every pull request that
@@ -80,6 +85,9 @@ gh api -X POST repos/osnova-gmbh/agent-db/actions/workflows/images.yml/dispatche
 
 The `publish` job runs only for that combination. It runs in the `agentdb-release`
 environment. Protect that environment with required reviewers and restrict it to `main`.
+Before pushing, it verifies that `ref` resolves to the exact requested commit and is
+reachable from `main`. It refuses publication if release `v<version>` already has an
+`agentdb-images.json` asset; published manifests are immutable and are never clobbered.
 
 **Permissions:** the build job has `contents: read`. The publish job has:
 
@@ -98,10 +106,20 @@ in with `docker login ghcr.io` using a token that has that scope.
 
 1. It downloads the archives that `images-build` verified in the same run.
 2. It pushes them with `skopeo copy --preserve-digests` to `:<commit>` and `:<version>`.
-3. It checks that the registry digest equals the manifest digest.
+3. It reads the raw registry manifest for both tags with `skopeo inspect --raw` and
+   checks that each digest equals the manifest digest.
 4. It adds a GitHub build-provenance attestation for each digest.
 5. It attaches `agentdb-images.json` (`"published": true`) to release `v<version>`, and
    creates the release at the commit if it does not exist.
+
+## GHCR retention
+
+Keep the release image manifests and their associated provenance attestations and
+OCI referrers together. GHCR can show attestation and referrer manifests as untagged
+package versions even while a tagged release image references them. Do not apply a
+blanket delete-untagged retention policy: it can remove the evidence needed to verify
+a retained release. Any cleanup must preserve the complete referenced manifest graph
+for every retained release digest, including untagged attestations and referrers.
 
 ## Keeping the CLI pin and the digests in step
 

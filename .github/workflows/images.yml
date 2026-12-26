@@ -121,16 +121,53 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: agentdb-release
+    concurrency:
+      group: agentdb-release-publish
+      cancel-in-progress: false
     permissions:
       contents: write
       packages: write
       id-token: write
       attestations: write
     env:
+      INPUT_REF: ${{ inputs.ref }}
       COMMIT: ${{ needs.build.outputs.commit }}
       VERSION: ${{ needs.build.outputs.version }}
       REGISTRY: ghcr.io/${{ github.repository_owner }}
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.build.outputs.commit }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Refuse unsafe release publication
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! printf '%s' "$INPUT_REF" | grep -Eq '^[0-9a-f]{40}$' ||
+             [ "$INPUT_REF" != "$COMMIT" ] || [ "$(git rev-parse HEAD)" != "$COMMIT" ]; then
+            echo "::error::ref must resolve to the exact full build commit"
+            exit 1
+          fi
+          git fetch --no-tags origin main:refs/remotes/origin/main
+          if ! git merge-base --is-ancestor "$COMMIT" refs/remotes/origin/main; then
+            echo "::error::ref must be a commit on main"
+            exit 1
+          fi
+          # A failed lookup must stop publication, not masquerade as a missing release.
+          gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.tag_name == ("v" + env.VERSION))' > "$RUNNER_TEMP/release.json"
+          jq -s -e 'all(.[]; type == "object" and (.assets | type == "array"))' "$RUNNER_TEMP/release.json" >/dev/null
+          if jq -s -e 'any(.[]; any(.assets[]?; .name == "agentdb-images.json"))' "$RUNNER_TEMP/release.json" >/dev/null; then
+            echo "::error::v$VERSION already has an image manifest; refusing to republish"
+            exit 1
+          fi
+          if [ -s "$RUNNER_TEMP/release.json" ]; then
+            echo 'exists=true' >> "$GITHUB_OUTPUT"
+          else
+            echo 'exists=false' >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/download-artifact@v4
         with:
           name: agentdb-images-${{ needs.build.outputs.commit }}
@@ -146,12 +183,12 @@ jobs:
             for tag in "$COMMIT" "$VERSION"; do
               skopeo copy --all --preserve-digests \
                 "oci-archive:release-images/$key.oci.tar" "docker://$repo:$tag"
+              pushed=$(skopeo inspect --raw "docker://$repo:$tag" | sha256sum | cut -d' ' -f1)
+              if [ "sha256:$pushed" != "$digest" ]; then
+                echo "::error::$repo:$tag is sha256:$pushed, manifest says $digest"
+                exit 1
+              fi
             done
-            pushed=$(skopeo inspect --raw "docker://$repo:$COMMIT" | sha256sum | cut -d' ' -f1)
-            if [ "sha256:$pushed" != "$digest" ]; then
-              echo "::error::$repo:$COMMIT is sha256:$pushed, manifest says $digest"
-              exit 1
-            fi
             echo "${key}_digest=$digest" >> "$GITHUB_ENV"
           done
       # The attestation push reads Docker's credentials, not skopeo's.
@@ -172,9 +209,11 @@ jobs:
       - name: Attach the manifest to release v${{ env.VERSION }}
         env:
           GH_TOKEN: ${{ github.token }}
+          RELEASE_EXISTS: ${{ steps.release.outputs.exists }}
         run: |
           jq '.published = true' release-images/agentdb-images.json > agentdb-images.json
-          gh release view "v$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 ||
+          if [ "$RELEASE_EXISTS" != true ]; then
             gh release create "v$VERSION" --repo "$GITHUB_REPOSITORY" --target "$COMMIT" \
               --title "AgentDb $VERSION" --notes "Images: agentdb-images.json"
-          gh release upload "v$VERSION" agentdb-images.json --repo "$GITHUB_REPOSITORY" --clobber
+          fi
+          gh release upload "v$VERSION" agentdb-images.json --repo "$GITHUB_REPOSITORY"
