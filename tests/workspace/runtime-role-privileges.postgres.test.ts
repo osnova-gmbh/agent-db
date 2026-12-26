@@ -125,6 +125,20 @@ describe('PG17 runtime role privileges on authority tables (CONTEXT 3.1)', () =>
       api.on('error', () => undefined);
       seed.on('error', () => undefined);
       try {
+        // A helper's own search_path overrides the definer's. Omitting pg_temp gives it
+        // implicit precedence for type and relation names, even with pg_catalog listed.
+        const unsafePaths = await seed.query(
+          `SELECT oid::regprocedure AS routine, proconfig
+             FROM pg_catalog.pg_proc
+            WHERE pronamespace = 'core'::regnamespace AND prokind = 'f'
+              AND (prosecdef OR EXISTS (
+                SELECT FROM unnest(proconfig) setting WHERE setting LIKE 'search_path=%'
+              ))
+              AND NOT coalesce('search_path=pg_catalog, pg_temp' = ANY(proconfig), false)
+            ORDER BY routine`,
+        );
+        expect(unsafePaths.rows).toEqual([]);
+
         // --- allow-list -------------------------------------------------------------------
         const privileges = await seed.query<{ role: string; tbl: string; p: string }>(
           `SELECT r AS role, t AS tbl, string_agg(p, ',' ORDER BY p) AS p
