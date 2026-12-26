@@ -1,7 +1,7 @@
 {
   "core": {
     "schema": "core",
-    "minRequiredVersion": "20261223001100",
+    "minRequiredVersion": "20261223001200",
     "migrations": [
       "20261218000100__extensions_roles_and_guc_context",
       "20261218000200__identity_tenants_groups_and_pq_principals",
@@ -33,15 +33,16 @@
       "20261223000800__purge_tenant_module_schema",
       "20261223000900__reservation_accounting",
       "20261223001000__restrict_budget_settlement",
-      "20261223001100__restrict_tenant_module_purge"
+      "20261223001100__restrict_tenant_module_purge",
+      "20261223001200__tenant_module_dependencies"
     ]
   },
   "components": {
     "product": "0.1.0",
-    "schema": "20261223001100__restrict_tenant_module_purge",
+    "schema": "20261223001200__tenant_module_dependencies",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "0ff105165007d0dc90602ea3ab923dc9d8498bc5c4f27446e85f5ebb694415c4",
+    "openapi": "942d60786e770c962a2c901e274ac9e54c01c794fad3224f035621a31d9b61db",
     "sdk": "1/0.1.12"
   },
   "api": {
@@ -100,7 +101,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "eefd6492a07895cd41104474b04319006ba452a9015ea8234b7f282243801a18",
-    "python": "34c89937439afa5b6fb0ebc6afbf7fdbd77534a0646120e4adc44d25157d13ee"
+    "typescript": "69077cc6706586257e707597d71e2dc1251ca9d4e9a19777508fec121f4ce18f",
+    "python": "e2e2dd91cfd330ea135a39b49dcf84828e50f3bcc8eb44be42d40baf22672064"
   }
 }

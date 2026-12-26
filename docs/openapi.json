@@ -19292,7 +19292,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "20261223001100__restrict_tenant_module_purge"
+            "const": "20261223001200__tenant_module_dependencies"
           },
           "queueSurface": {
             "type": "string",
@@ -26576,7 +26576,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "20261223001100__restrict_tenant_module_purge"
+            "const": "20261223001200__tenant_module_dependencies"
           },
           "api": {
             "type": "string",

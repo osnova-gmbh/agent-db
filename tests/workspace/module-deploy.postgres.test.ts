@@ -13,7 +13,11 @@ import {
   provisionRoleStatements,
 } from '../../packages/db-core/src/roles/index.ts';
 import { runCoreMigrations } from '../../packages/db-core/src/migration/index.ts';
-import { loadModuleBundle, manifestDigest } from '../../packages/module-kit/src/index.ts';
+import {
+  loadModuleBundle,
+  manifestDigest,
+  parseModuleManifest,
+} from '../../packages/module-kit/src/index.ts';
 import { moduleSession, transaction } from '../../packages/deployment/src/modules/session.ts';
 
 /**
@@ -251,13 +255,18 @@ describe('module deployment script on the timestamp baseline', () => {
     );
   }
 
-  async function prepareModulePurge(slug: string) {
+  async function createPurgeTenant(slug: string) {
     const doomed = randomUUID();
     await observer.query(
       `INSERT INTO core.tenants(tenant_id,slug,display_name,lifecycle)
        VALUES($1,$2,'Module purge','active')`,
       [doomed, slug],
     );
+    return doomed;
+  }
+
+  async function prepareModulePurge(slug: string) {
+    const doomed = await createPurgeTenant(slug);
     const bundlePath = fileURLToPath(new URL('./fixtures/reference-module-v2/', import.meta.url));
     const manifest = JSON.parse(readFileSync(join(bundlePath, 'manifest.json'), 'utf8'));
     const digest = manifestDigest(manifest);
@@ -348,6 +357,101 @@ describe('module deployment script on the timestamp baseline', () => {
       schema(doomed),
     ]);
     expect(removed.rows).toEqual([]);
+  });
+
+  it('purges local triggers, enum types and partition trees without affecting another installation', async () => {
+    const doomed = await createPurgeTenant('module-partitions');
+    const sql = `
+      CREATE TYPE {{tenantSchema}}.phase AS ENUM ('new', 'saved');
+      ALTER TYPE {{tenantSchema}}.phase OWNER TO agentdb_owner;
+      CREATE TABLE {{tenantSchema}}.items (
+        tenant_id uuid PRIMARY KEY REFERENCES core.tenants(tenant_id),
+        state {{tenantSchema}}.phase NOT NULL DEFAULT 'new'
+      ) PARTITION BY LIST (tenant_id);
+      CREATE TABLE {{tenantSchema}}.items_default PARTITION OF {{tenantSchema}}.items DEFAULT;
+      CREATE FUNCTION {{tenantSchema}}.mark_saved() RETURNS trigger
+        LANGUAGE plpgsql SET search_path = pg_catalog AS $$
+        BEGIN NEW.state := 'saved'; RETURN NEW; END $$;
+      ALTER FUNCTION {{tenantSchema}}.mark_saved() OWNER TO agentdb_owner;
+      REVOKE ALL ON FUNCTION {{tenantSchema}}.mark_saved() FROM PUBLIC;
+      CREATE TRIGGER mark_saved BEFORE INSERT ON {{tenantSchema}}.items
+        FOR EACH ROW EXECUTE FUNCTION {{tenantSchema}}.mark_saved();
+      ${['items', 'items_default']
+        .map(
+          (table) => `
+        ALTER TABLE {{tenantSchema}}.${table} ENABLE ROW LEVEL SECURITY;
+        ALTER TABLE {{tenantSchema}}.${table} FORCE ROW LEVEL SECURITY;
+        ALTER TABLE {{tenantSchema}}.${table} OWNER TO agentdb_owner;
+      `,
+        )
+        .join('')}
+    `;
+    async function apply(tenant: string, sql: string) {
+      const id = '000001__partitioned_items';
+      const path = `migrations/${id}.sql`;
+      const manifest = parseModuleManifest({
+        formatVersion: 2,
+        moduleKey: 'example.partitioned-items',
+        version: '1.0.0',
+        platform: { contract: { major: 2, minor: 0 } },
+        upgradeFrom: [],
+        retention: 'preserve',
+        migrations: [{ id, path, sha256: createHash('sha256').update(sql).digest('hex') }],
+        files: [],
+        exports: [],
+        resources: [],
+        policies: [],
+        evidence: [],
+      });
+      const digest = manifestDigest(manifest);
+      const bundlePath = await mkdtemp(join(tmpdir(), 'agentdb-partitions-'));
+      try {
+        await mkdir(join(bundlePath, 'migrations'));
+        await writeFile(join(bundlePath, path), sql);
+        await writeFile(join(bundlePath, 'manifest.json'), JSON.stringify(manifest));
+
+        const input = { tenantId: tenant, bundlePath, approvedArtifactSha256: digest };
+        const approvals = [{ moduleKey: manifest.moduleKey, artifactSha256: digest }];
+        return await deploy('apply', input, approvals);
+      } finally {
+        await rm(bundlePath, { recursive: true, force: true });
+      }
+    }
+
+    // Reject an unhandled schema object at installation, while rollback is possible.
+    const unsupported =
+      sql + '\nCREATE AGGREGATE {{tenantSchema}}.total(integer) (SFUNC=int4pl, STYPE=integer);';
+    expect(await apply(doomed, unsupported)).toMatchObject({ code: 1 });
+    expect(
+      (await observer.query('SELECT to_regnamespace($1) AS ns', [schema(doomed)])).rows,
+    ).toEqual([{ ns: null }]);
+
+    for (const tenant of [doomed, tenantId]) {
+      expect(await apply(tenant, sql)).toMatchObject({ code: 0 });
+      const saved = await observer.query(
+        `INSERT INTO "${schema(tenant)}".items (tenant_id) VALUES ($1) RETURNING state`,
+        [tenant],
+      );
+      expect(saved.rows).toEqual([{ state: 'saved' }]);
+    }
+    await observer.query("UPDATE core.tenants SET lifecycle='suspended' WHERE tenant_id=$1", [
+      doomed,
+    ]);
+    const external = `"${schema(tenantId)}".external_partition`;
+    await observer.query(
+      `CREATE TABLE ${external} PARTITION OF "${schema(doomed)}".items FOR VALUES IN ('${randomUUID()}')`,
+    );
+    await expect(purge(doomed)).rejects.toMatchObject({ code: '2BP01' });
+    await observer.query(`DROP TABLE ${external}`);
+    expect(await purge(doomed)).toMatchObject({ lifecycle: 'deleted', complete: true });
+    const removed = await observer.query('SELECT 1 FROM pg_namespace WHERE nspname=$1', [
+      schema(doomed),
+    ]);
+    expect(removed.rows).toEqual([]);
+    const kept = await observer.query(
+      `SELECT tenant_id, state FROM "${schema(tenantId)}".items_default`,
+    );
+    expect(kept.rows).toEqual([{ tenant_id: tenantId, state: 'saved' }]);
   });
 
   it('refuses a format-1 artifact before touching the removed legacy registry', async () => {
