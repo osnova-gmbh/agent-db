@@ -6,7 +6,7 @@ signed deletion receipt in the platform audit stream.
 
 ## Module dependencies during deletion
 
-From migration `20261223001000`, a dependent object such as a view in another
+From migration `20261223001100`, a dependent object such as a view in another
 schema blocks automatic purge with SQLSTATE `2BP01`. PostgreSQL rolls back
 that purge call, including any module functions already dropped in the call.
 Have the dependent object's owner review and remove or redirect the dependency
