@@ -243,6 +243,14 @@ describe('module deployment script on the timestamp baseline', () => {
 
   const schema = (id: string) => `tenant_t_${id.replaceAll('-', '')}`;
 
+  async function insertModuleRow(id: string) {
+    await observer.query(
+      `INSERT INTO "${schema(id)}".reference_agent_requests
+       (tenant_id,object_id,request_id,description) VALUES($1,gen_random_uuid(),'test','private')`,
+      [id],
+    );
+  }
+
   async function prepareModulePurge(slug: string) {
     const doomed = randomUUID();
     await observer.query(
@@ -257,12 +265,8 @@ describe('module deployment script on the timestamp baseline', () => {
     for (const id of [doomed, tenantId]) {
       const input = { tenantId: id, bundlePath, approvedArtifactSha256: digest };
       expect(await deploy('apply', input, approvals)).toMatchObject({ code: 0 });
-      await observer.query(
-        `INSERT INTO "${schema(id)}".reference_agent_requests
-         (tenant_id,object_id,request_id,description) VALUES($1,gen_random_uuid(),$2,'private')`,
-        [id, slug],
-      );
     }
+    await insertModuleRow(doomed);
     await observer.query("UPDATE core.tenants SET lifecycle='suspended' WHERE tenant_id=$1", [
       doomed,
     ]);
@@ -287,6 +291,7 @@ describe('module deployment script on the timestamp baseline', () => {
 
   it('drops only the deleted tenant’s installed module schema during a batched purge', async () => {
     const doomed = await prepareModulePurge('module-purge');
+    await insertModuleRow(tenantId);
     expect(await purge(doomed, 1)).toMatchObject({ lifecycle: 'deleting', complete: false });
     // Simulate a leftover schema on upgrade. A failed drop must abort completion.
     await observer.query(`CREATE SCHEMA "${schema(doomed)}"`);
@@ -298,7 +303,7 @@ describe('module deployment script on the timestamp baseline', () => {
     ]);
     expect(removed.rows).toEqual([]);
     const kept = await observer.query(
-      `SELECT tenant_id, description FROM "${schema(tenantId)}".reference_agent_requests WHERE request_id='module-purge'`,
+      `SELECT tenant_id, description FROM "${schema(tenantId)}".reference_agent_requests`,
     );
     expect(kept.rows).toEqual([{ tenant_id: tenantId, description: 'private' }]);
   });
