@@ -13785,6 +13785,9 @@
         "security": [
           {
             "oidcBearer": []
+          },
+          {
+            "attemptAuth": []
           }
         ],
         "responses": {
@@ -13878,6 +13881,17 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 256
+            }
+          },
+          {
+            "name": "X-AgentDb-Attempt-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "minLength": 64,
+              "maxLength": 64
             }
           }
         ],

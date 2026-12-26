@@ -835,7 +835,7 @@ export class AgentDbClient {
   }
 
   async ingestSignal(input: IngestSignalRequest, options?: AgentDbRequestOptions): Promise<IngestSignalResponse> {
-    return this.request('POST', '/v1/signals', input, 'client', options);
+    return this.request('POST', '/v1/signals', input, 'clientOrAttempt', options);
   }
 
   async listSignals(options?: AgentDbRequestOptions): Promise<ProjectedSignalPage> {

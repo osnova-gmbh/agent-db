@@ -18,6 +18,7 @@ import {
   type IngestSignalCommandInput,
   type ListSignalsCommandInput,
 } from './signals.js';
+import { ingestAttemptSignal } from './signals-attempt.js';
 
 /**
  * Wave 1 HTTP command/query adapters (signals, evolution ledger, per-item hold/release).
@@ -113,6 +114,7 @@ export function dispatchWave1Command(
   void _ignored;
   switch (name) {
     case 'signals.ingest':
+      if (payload['attempt'] !== undefined) return ingestAttemptSignal(client, payload);
       return ingestSignal(client, payload as unknown as IngestSignalCommandInput);
     case 'evolution.learnings.create':
       return createLearning(client, payload as unknown as CreateLearningCommandInput);

@@ -2311,7 +2311,7 @@ class AgentDbClient:
         return _decode(self._request('POST', self._path("/v1/messages/{taskId}/cancel", taskId=taskId), body, 'client', options), 'MessageTask')
 
     def ingestSignal(self, body: IngestSignalRequest, options: AgentDbRequestOptions | None = None) -> IngestSignalResponse:
-        return _decode(self._request('POST', "/v1/signals", body, 'client', options), 'IngestSignalResponse')
+        return _decode(self._request('POST', "/v1/signals", body, 'clientOrAttempt', options), 'IngestSignalResponse')
 
     def listSignals(self, options: AgentDbRequestOptions | None = None) -> ProjectedSignalPage:
         return _decode(self._request('GET', "/v1/signals", None, 'client', options), 'ProjectedSignalPage')

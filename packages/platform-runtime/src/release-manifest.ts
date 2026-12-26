@@ -41,7 +41,7 @@ export const RELEASE_MANIFEST = {
     schema: '20261223001100__restrict_tenant_module_purge',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: '127e2374f47e8338cce0002a371219c1c743438a973b05524c9579e604959c3d',
+    openapi: '0ff105165007d0dc90602ea3ab923dc9d8498bc5c4f27446e85f5ebb694415c4',
     sdk: '1/0.1.12',
   },
   api: {
@@ -100,7 +100,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: 'fb81daa34c7d4fcfd18b899a7d68fa53d1d2138a956cd2445cf2d5471c1a2f49',
-    python: '9dc18dbf4f43d4abb2ba7d437a88112cb3588170efc020b787245c4f3a223030',
+    typescript: 'eefd6492a07895cd41104474b04319006ba452a9015ea8234b7f282243801a18',
+    python: '34c89937439afa5b6fb0ebc6afbf7fdbd77534a0646120e4adc44d25157d13ee',
   },
 } as const;
