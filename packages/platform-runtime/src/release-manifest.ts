@@ -1,7 +1,7 @@
 export const RELEASE_MANIFEST = {
   core: {
     schema: 'core',
-    minRequiredVersion: '20261223000900',
+    minRequiredVersion: '20261223001000',
     migrations: [
       '20261218000100__extensions_roles_and_guc_context',
       '20261218000200__identity_tenants_groups_and_pq_principals',
@@ -32,14 +32,15 @@ export const RELEASE_MANIFEST = {
       '20261223000700__decision_rule_scope',
       '20261223000800__purge_tenant_module_schema',
       '20261223000900__reservation_accounting',
+      '20261223001000__restrict_budget_settlement',
     ],
   },
   components: {
     product: '0.1.0',
-    schema: '20261223000900__reservation_accounting',
+    schema: '20261223001000__restrict_budget_settlement',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: 'a74041d7d4535614b809e44a79369e53c4d97ff60d9671b10c5e6dae7f8b47e4',
+    openapi: 'ca1c7f3862ec9b05a63d95f784af6a14ec826123fcba7cae7c2724fe8985ecaa',
     sdk: '1/0.1.12',
   },
   api: {
@@ -98,7 +99,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: 'f237c31cf1f5f6c03298d175a7c4bc5a06bd9a6d3b0d38a122ca05764159dab4',
-    python: '2df961a84fa9a44146917e0eaf91d655aefc9ea72849848de9e446164a989e09',
+    typescript: '19d08c84ef1f31268b1f394bff8e686e2ea8d67d6ea27f8be90b436dabaf4ef8',
+    python: '031d3576f5b4791523ff5b5b472477ac4c59b85d155a22bee5d6a0ee856ccd2c',
   },
 } as const;
