@@ -1,5 +1,5 @@
 networks:
-  agentdb_local:
+  agentdb-local:
     ipam:
       config:
         - subnet: 10.248.229.0/24
