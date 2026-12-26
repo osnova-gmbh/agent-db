@@ -1033,6 +1033,17 @@ describe('PG lifecycle governance hooks', () => {
           (await usdCall('pre-llm', 'partial', { tokens: 100, costMicros: 200 })).outcome,
         ).toBe('allow');
         expect(await clientBalance()).toEqual({ reserved: 5100, held: 200, used: 1500, cost: 0 });
+        for (const [field, usage] of [
+          ['tokens', { tokens: -1, costMicros: 0 }],
+          ['cost', { tokens: 0, costMicros: -1 }],
+        ] as const) {
+          await expect(
+            usdCall('post-llm', 'partial:negative-' + field, { ...usage, actualTokens: 0 }, ctxA, {
+              reservationRequestId: 'partial',
+            }),
+          ).rejects.toMatchObject({ code: 'validation_failed' });
+          expect(await clientBalance()).toEqual({ reserved: 5100, held: 200, used: 1500, cost: 0 });
+        }
         const settleClient = (id: string) =>
           usdCall(
             'post-llm',
