@@ -16,7 +16,7 @@ let definitionId: string;
 
 beforeAll(async () => {
   stack = await startWorkLineageStack({
-    project: `queue-cleanup-${randomUUID()}`,
+    project: `qclean-${randomUUID()}`,
     port: await freeResourcePort(),
     adminPort: await freeResourcePort(),
   });

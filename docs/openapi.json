@@ -19292,7 +19292,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "20261223000300__query_admission_upload_owner"
+            "const": "20261223001100__restrict_tenant_module_purge"
           },
           "queueSurface": {
             "type": "string",
@@ -26576,7 +26576,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "20261223000300__query_admission_upload_owner"
+            "const": "20261223001100__restrict_tenant_module_purge"
           },
           "api": {
             "type": "string",

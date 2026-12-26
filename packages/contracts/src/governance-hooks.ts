@@ -260,7 +260,15 @@ export function parseGovernanceDecisionRequest(value: unknown): GovernanceDecisi
     out['requestId'] = r['requestId'];
   }
   if (r['ruleId'] !== undefined) {
-    if (typeof r['ruleId'] !== 'string' || !/^[a-z][a-z0-9._-]{1,127}$/.test(r['ruleId'])) fail();
+    // The Wave 2 decision and hook schemas cap the entire ruleId at 128 characters.
+    // The rule_set: prefix leaves 119 for the key. For longer keys use the bare key
+    // for a free-standing decision or decisionId for an existing receipt.
+    if (
+      typeof r['ruleId'] !== 'string' ||
+      r['ruleId'].length > 128 ||
+      !/^(rule_set:)?[a-z][a-z0-9._-]{1,127}$/.test(r['ruleId'])
+    )
+      fail();
     out['ruleId'] = r['ruleId'];
   }
   if (r['enforcementPoint'] !== undefined)

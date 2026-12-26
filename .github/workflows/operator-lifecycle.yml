@@ -3,7 +3,8 @@
 # restore into a fresh installation, and verify data and service health after every step.
 # Runs for pull requests into main, pushes to main, the merge queue and manual
 # dispatch; pull requests into staging use the light gate in staging.yml.
-# Uses the repository's own database image (infra/postgres, tagged agentdb-postgres:17).
+# Uses the repository's own database image (infra/postgres). Every Docker name comes from the
+# naming module through each release's launcher (scripts/*db.mjs: agentdb.mjs from T2144 on).
 name: operator-lifecycle
 
 on:
@@ -12,7 +13,9 @@ on:
     paths:
       - '.github/workflows/operator-lifecycle.yml'
       - 'scripts/operator-lifecycle.mjs'
-      - 'scripts/hndb.mjs'
+      - 'scripts/agentdb.mjs'
+      - 'scripts/generate-naming.mjs'
+      - 'contracts/naming/**'
       - 'scripts/backup-restore.mjs'
       - 'scripts/bootstrap-operator.mjs'
       - 'scripts/compose.mjs'
@@ -27,7 +30,9 @@ on:
     paths:
       - '.github/workflows/operator-lifecycle.yml'
       - 'scripts/operator-lifecycle.mjs'
-      - 'scripts/hndb.mjs'
+      - 'scripts/agentdb.mjs'
+      - 'scripts/generate-naming.mjs'
+      - 'contracts/naming/**'
       - 'scripts/backup-restore.mjs'
       - 'scripts/bootstrap-operator.mjs'
       - 'scripts/compose.mjs'
@@ -117,16 +122,19 @@ jobs:
             echo "previous Dockerfile for infra/postgres equals candidate: $(cmp -s "$PREV/infra/postgres/Dockerfile" "$CAND/infra/postgres/Dockerfile" && echo yes || echo no)"
           } | tee "$LIFECYCLE/versions.txt"
 
-      # 1. Install the previous release with the documented operator path.
-      - name: 1. Install the previous release (hndb init and start)
+      # 1. Install the previous release with the documented operator path. A release from before
+      # T2144 has an older launcher and settings file; the candidate migrates them in step 3.
+      - name: 1. Install the previous release (launcher init and start)
         run: |
           set -euo pipefail
-          export AGENTDB_SERVICE_IMAGE=agentdb-service:previous
-          docker build -t agentdb-postgres:17 "$PREV/infra/postgres"
-          docker image inspect agentdb-postgres:17 --format 'postgres image {{.Id}}' | tee "$LIFECYCLE/postgres-image-previous.txt"
-          node "$PREV/scripts/hndb.mjs" init --stable
-          node "$PREV/scripts/hndb.mjs" start --stable
-          node "$PREV/scripts/hndb.mjs" verify --stable
+          export AGENTDB_SERVICE_IMAGE=agentdb-service:previous AGENTDB_IMAGE_TAG=previous
+          PREV_LAUNCHER="$(ls "$PREV"/scripts/*db.mjs | head -n 1)"
+          echo "previous launcher: ${PREV_LAUNCHER#"$PREV"/}" | tee -a "$LIFECYCLE/versions.txt"
+          docker build -t agentdb-postgres:17 -t agentdb-db:previous "$PREV/infra/postgres"
+          docker image inspect agentdb-db:previous --format 'postgres image {{.Id}}' | tee "$LIFECYCLE/postgres-image-previous.txt"
+          node "$PREV_LAUNCHER" init --stable
+          node "$PREV_LAUNCHER" start --stable
+          node "$PREV_LAUNCHER" verify --stable
           node "$CAND/scripts/operator-lifecycle.mjs" ready --stack "$PREV" --state "$LIFECYCLE"
 
       # 2. Put data in.
@@ -138,20 +146,25 @@ jobs:
           node "$CAND/scripts/operator-lifecycle.mjs" snapshot --label 1-previous --stack "$PREV" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
 
       # 3. Upgrade to the candidate: the runbook sequence in docs/runbooks/operations-lifecycle.md.
+      # The candidate's launcher migrates an older .env.standalone into agentdb.env, keeping the
+      # stack's names, volumes and database.
       - name: 3. Upgrade to the candidate (stop, rebuild images, migrator, start, verify)
         run: |
           set -euo pipefail
-          export AGENTDB_SERVICE_IMAGE=agentdb-service:candidate
-          cp "$PREV/infra/compose/.env.standalone" "$CAND/infra/compose/.env.standalone"
-          node "$PREV/scripts/hndb.mjs" stop --stable
-          docker build -t agentdb-postgres:17 "$CAND/infra/postgres"
-          docker image inspect agentdb-postgres:17 --format 'postgres image {{.Id}}' | tee "$LIFECYCLE/postgres-image-candidate.txt"
-          docker compose -f "$CAND/infra/compose/standalone.yaml" -f "$CAND/infra/compose/standalone.stable.yaml" \
-            --env-file "$CAND/infra/compose/.env.standalone" build migrator
-          docker compose -f "$CAND/infra/compose/standalone.yaml" -f "$CAND/infra/compose/standalone.stable.yaml" \
-            --env-file "$CAND/infra/compose/.env.standalone" run --rm migrator
-          node "$CAND/scripts/hndb.mjs" start --stable
-          node "$CAND/scripts/hndb.mjs" verify --stable
+          export AGENTDB_IMAGE_TAG=candidate
+          PREV_LAUNCHER="$(ls "$PREV"/scripts/*db.mjs | head -n 1)"
+          for settings in agentdb.env .env.standalone; do
+            if [ -f "$PREV/infra/compose/$settings" ]; then cp "$PREV/infra/compose/$settings" "$CAND/infra/compose/$settings"; fi
+          done
+          AGENTDB_SERVICE_IMAGE=agentdb-service:previous node "$PREV_LAUNCHER" stop --stable
+          node "$CAND/scripts/agentdb.mjs" init
+          node "$CAND/scripts/agentdb.mjs" names | tee -a "$LIFECYCLE/log.txt"
+          docker build -t agentdb-postgres:17 -t agentdb-db:candidate "$CAND/infra/postgres"
+          docker image inspect agentdb-db:candidate --format 'postgres image {{.Id}}' | tee "$LIFECYCLE/postgres-image-candidate.txt"
+          node "$CAND/scripts/agentdb.mjs" compose -- build migrator
+          node "$CAND/scripts/agentdb.mjs" compose -- run --rm migrator
+          node "$CAND/scripts/agentdb.mjs" start
+          node "$CAND/scripts/agentdb.mjs" verify
           node "$CAND/scripts/operator-lifecycle.mjs" ready --stack "$CAND" --state "$LIFECYCLE"
           node "$CAND/scripts/operator-lifecycle.mjs" snapshot --label 2-upgraded --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
           node "$CAND/scripts/operator-lifecycle.mjs" compare --a 1-previous --b 2-upgraded --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
@@ -159,7 +172,7 @@ jobs:
       - name: 3b. Case, task and capability grant on the candidate
         run: |
           set -euo pipefail
-          export AGENTDB_SERVICE_IMAGE=agentdb-service:candidate
+          export AGENTDB_IMAGE_TAG=candidate
           node "$CAND/scripts/operator-lifecycle.mjs" seed-work --stack "$CAND" --state "$LIFECYCLE"
           node "$CAND/scripts/operator-lifecycle.mjs" grant ${REQUIRE_GRANTS} --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
           node "$CAND/scripts/operator-lifecycle.mjs" snapshot --label 3-granted --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
@@ -168,9 +181,9 @@ jobs:
       - name: 4. Restart (stop and start, no volume removal)
         run: |
           set -euo pipefail
-          export AGENTDB_SERVICE_IMAGE=agentdb-service:candidate
-          node "$CAND/scripts/hndb.mjs" stop --stable
-          node "$CAND/scripts/hndb.mjs" start --stable
+          export AGENTDB_IMAGE_TAG=candidate
+          node "$CAND/scripts/agentdb.mjs" stop
+          node "$CAND/scripts/agentdb.mjs" start
           node "$CAND/scripts/operator-lifecycle.mjs" ready --stack "$CAND" --state "$LIFECYCLE"
           node "$CAND/scripts/operator-lifecycle.mjs" snapshot --label 4-restarted --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
           node "$CAND/scripts/operator-lifecycle.mjs" compare --a 3-granted --b 4-restarted --same-ledger --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
@@ -179,29 +192,33 @@ jobs:
       - name: 5. Backup (pg_dump, artifact directory manifest)
         run: |
           set -euo pipefail
-          export AGENTDB_SERVICE_IMAGE=agentdb-service:candidate
+          export AGENTDB_IMAGE_TAG=candidate
           node "$CAND/scripts/operator-lifecycle.mjs" snapshot --label 5-backup --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
           node "$CAND/scripts/operator-lifecycle.mjs" compare --a 4-restarted --b 5-backup --same-ledger --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
           node "$CAND/scripts/operator-lifecycle.mjs" backup --dir "$RUNNER_TEMP/backup" --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
 
       # 6. Restore into a fresh installation: everything removed, new credentials, empty volumes.
+      # This is the documented move to the standard names: the dump of the old stack is restored
+      # into a new stack agentdb with database db (docs/runbooks/install.md).
       - name: 6. Restore into a fresh installation and verify service health
         run: |
           set -euo pipefail
-          export AGENTDB_SERVICE_IMAGE=agentdb-service:candidate
-          node "$CAND/scripts/hndb.mjs" reset --stable --confirm
-          test -z "$(docker volume ls -q --filter name=hndb_)"
-          rm "$CAND/infra/compose/.env.standalone"
-          node "$CAND/scripts/hndb.mjs" init --stable
-          docker compose -f "$CAND/infra/compose/standalone.yaml" -f "$CAND/infra/compose/standalone.stable.yaml" \
-            --env-file "$CAND/infra/compose/.env.standalone" up -d --wait postgres
-          docker compose -f "$CAND/infra/compose/standalone.yaml" -f "$CAND/infra/compose/standalone.stable.yaml" \
-            --env-file "$CAND/infra/compose/.env.standalone" up --no-start
+          export AGENTDB_IMAGE_TAG=candidate
+          node "$CAND/scripts/agentdb.mjs" names --json > "$RUNNER_TEMP/old-names.json"
+          node "$CAND/scripts/agentdb.mjs" reset --confirm
+          for volume in $(node -e 'const n=require(process.argv[1]);console.log(n.AGENTDB_DB_VOLUME,n.AGENTDB_ARTIFACTS_VOLUME)' "$RUNNER_TEMP/old-names.json"); do
+            if docker volume inspect "$volume" >/dev/null 2>&1; then echo "volume $volume survived reset"; exit 1; fi
+          done
+          rm -f "$CAND/infra/compose/agentdb.env" "$CAND/infra/compose/.env.standalone"
+          node "$CAND/scripts/agentdb.mjs" init
+          node "$CAND/scripts/agentdb.mjs" names | tee -a "$LIFECYCLE/log.txt"
+          node "$CAND/scripts/agentdb.mjs" compose -- up -d --wait db
+          node "$CAND/scripts/agentdb.mjs" compose -- up --no-start
           node "$CAND/scripts/operator-lifecycle.mjs" restore-prepare --stack "$CAND" --state "$LIFECYCLE"
           node "$CAND/scripts/operator-lifecycle.mjs" restore --dir "$RUNNER_TEMP/backup" --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
-          node "$CAND/scripts/hndb.mjs" start --stable
+          node "$CAND/scripts/agentdb.mjs" start
           node "$CAND/scripts/operator-lifecycle.mjs" ready --stack "$CAND" --state "$LIFECYCLE"
-          node "$CAND/scripts/hndb.mjs" verify --stable
+          node "$CAND/scripts/agentdb.mjs" verify
           node "$CAND/scripts/operator-lifecycle.mjs" snapshot --label 6-restored --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
           node "$CAND/scripts/operator-lifecycle.mjs" compare --a 5-backup --b 6-restored --same-ledger --stack "$CAND" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
 
@@ -230,5 +247,5 @@ jobs:
       - name: Remove the stack
         if: always()
         env:
-          AGENTDB_SERVICE_IMAGE: agentdb-service:candidate
-        run: node "$CAND/scripts/hndb.mjs" reset --stable --confirm
+          AGENTDB_IMAGE_TAG: candidate
+        run: node "$CAND/scripts/agentdb.mjs" reset --confirm

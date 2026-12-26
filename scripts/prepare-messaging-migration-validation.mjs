@@ -11,6 +11,11 @@ import {
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import {
+  resolveStackNames,
+  stackLabels,
+  testStackName,
+} from '../packages/deployment/src/docker/naming.ts';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -19,8 +24,13 @@ const hash = (bytes) => createHash('sha256').update(bytes).digest('hex');
 const dbImage = 'sha256:f66ab5bd517e8205a41ea4f87dcba966fa90e237ed5fbade7cc2de9018254d84';
 const nodeImage = 'sha256:de170b39439eb0e5a3444ad7d60b015614a381e10fecae2e30ec9e735122f38d';
 
+// Stack agentdb-test-t02-internal-migrations-isolated; volume and network from the naming module.
+const stack = testStackName('t02-internal-migrations', 'isolated');
+const names = resolveStackNames({ AGENTDB_STACK: stack }).derived;
+
 export function composeConfig(snapshot) {
   const labels = {
+    ...stackLabels({ owner: stack, purpose: 'test', createdAt: new Date().toISOString() }),
     'board.thread': 'T02',
     'com.cogit.thread': 'T02',
     'com.cogit.purpose': 'messaging-migration-validation',
@@ -34,7 +44,7 @@ export function composeConfig(snapshot) {
     labels,
   };
   return {
-    name: 'agentdb-t02-internal-migrations',
+    name: stack,
     services: {
       postgres: {
         ...common,
@@ -78,10 +88,10 @@ export function composeConfig(snapshot) {
         tmpfs: ['/tmp:size=32m,mode=1777'],
       },
     },
-    volumes: { data: { name: 'agentdb_t02_internal_migrations_pg', labels } },
+    volumes: { data: { name: names.AGENTDB_DB_VOLUME, labels } },
     networks: {
       isolated: {
-        name: 'agentdb_t02_internal_migrations_net',
+        name: names.AGENTDB_NETWORK,
         internal: true,
         labels,
         ipam: { config: [{ subnet: '10.253.240.0/28' }] },

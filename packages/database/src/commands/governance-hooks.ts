@@ -186,10 +186,20 @@ export async function recordGovernanceDecision(
   client: SqlClient,
   input: GovernanceDecisionCommandInput,
 ): Promise<GovernanceDecisionCommandResult> {
+  return recordDecision(client, input);
+}
+
+async function recordDecision(
+  client: SqlClient,
+  input: GovernanceDecisionCommandInput,
+  context?: GovernanceAttemptContext,
+): Promise<GovernanceDecisionCommandResult> {
+  // Only a verified attempt supplies binding scope. Never take it from a client payload.
+  const scope = context && { agent: context.installationId, groups: context.groupIds };
   const result = await callJson(
     client,
     'SELECT core.record_governance_decision($1::jsonb) AS result',
-    [JSON.stringify(input)],
+    [JSON.stringify({ ...input, bindingScope: scope })],
   );
   return result as GovernanceDecisionCommandResult;
 }
@@ -423,11 +433,12 @@ async function recordAttemptDecision(
     if (wait?.owned !== true)
       throw new CommandError('permission_denied', 'waitId is not a wait of the attempt run');
   }
-  const result = await recordGovernanceDecision(
+  const result = await recordDecision(
     client,
     request.decisionId === undefined && subjectId !== undefined
       ? { ...request, subjectId }
       : request,
+    context,
   );
   const resolution = await queryOne<{
     r: Pick<GovernanceDecisionCommandResult, 'humanResolution' | 'resolvedAt'>;

@@ -12,7 +12,13 @@ import {
   runCoreMigrations,
 } from '../../../packages/db-core/src/index.ts';
 import { withTenantGucTransaction } from '../../../packages/database/src/signals.ts';
-import { composePaths, composeQuery, composeReset, composeUp } from '../../../scripts/compose.mjs';
+import {
+  composePaths,
+  composeQuery,
+  composeReset,
+  composeUp,
+  testFixtureNames,
+} from '../../../scripts/compose.mjs';
 
 const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
 const paths = composePaths(repoRoot);
@@ -24,10 +30,8 @@ function isolatedEnv() {
   return {
     ...process.env,
     [ROLE_CANARY_ENV]: CANARY,
-    AGENTDB_COMPOSE_PROJECT: 'agentdb-shared-outbox',
+    ...testFixtureNames('shared-outbox', 'fixed'),
     POSTGRES_HOST_PORT: String(PORT),
-    AGENTDB_PG_VOLUME: 'agentdb_shared_outbox_pg',
-    AGENTDB_PG_NETWORK: 'agentdb_shared_outbox_net',
   };
 }
 

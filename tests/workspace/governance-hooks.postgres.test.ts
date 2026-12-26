@@ -127,6 +127,12 @@ describe('governance hook contracts', () => {
         humanResolution: { answer: 'approve' },
       }).requestId,
     ).toBe('r');
+    // A business rule set is named bare or as hook receipts name it, and in no other form.
+    expect(
+      parseGovernanceDecisionRequest({ requestId: 'r', ruleId: 'rule_set:order.limit' }).ruleId,
+    ).toBe('rule_set:order.limit');
+    for (const ruleId of ['rules:order.limit', 'rule_set:', 'rule_set:Order', 'a'.repeat(129)])
+      expect(() => parseGovernanceDecisionRequest({ requestId: 'r', ruleId })).toThrow();
   });
 });
 
@@ -896,6 +902,165 @@ describe('PG lifecycle governance hooks', () => {
           ),
         );
         expect(slack.rowCount).toBe(1);
+        // ---- #552 re-check N1: a settle releases only on the counters its reservation holds.
+        // USD has no counter yet, so tenant A's large reserve holds nothing. ----
+        const systemUsd = async (start: string) =>
+          String(
+            (
+              await withTenantGucTransaction(seedPool, platform, (c) =>
+                c.query(
+                  `INSERT INTO core.usage_budget_counters
+                     (scope_type, window_kind, window_start, window_end, currency, token_limit)
+                   VALUES ('system', 'window', ${start}, clock_timestamp() + interval '1 day',
+                           'USD', 100000) RETURNING counter_id::text AS id`,
+                ),
+              )
+            ).rows[0]!['id'],
+          );
+        const usdReserved = async (counterId: string) =>
+          Number(
+            (
+              await withTenantGucTransaction(seedPool, platform, (c) =>
+                c.query(
+                  `SELECT tokens_reserved::text AS n FROM core.usage_budget_counters
+                    WHERE counter_id = $1`,
+                  [counterId],
+                ),
+              )
+            ).rows[0]!['n'],
+          );
+        const usdCall = (
+          h: 'pre-llm' | 'post-llm',
+          requestId: string,
+          usage: Record<string, number>,
+          ctx: typeof ctxA = ctxA,
+          extra: Partial<GovernanceHookCommandInput> = {},
+        ) =>
+          hook(
+            h,
+            {
+              requestId,
+              enforcementPoint: 'llm.call',
+              agentId: ctx === ctxA ? agent : agent4,
+              ...(ctx === ctxA ? { groupIds: [group] } : {}),
+              usage: { currency: 'USD', ...usage },
+              ...extra,
+            },
+            ctx,
+          );
+        const heldBy = async (requestId: string) =>
+          (
+            await inA((c) =>
+              c.query(
+                `SELECT reserved_counters AS counters FROM core.governance_outcomes
+                  WHERE request_id = $1 AND hook = 'pre-llm'`,
+                [requestId],
+              ),
+            )
+          ).rows[0]?.['counters'];
+        expect((await usdCall('pre-llm', 'n1-big', { tokens: 1_000_000_000 })).outcome).toBe(
+          'allow',
+        );
+        expect(await heldBy('n1-big')).toEqual([]);
+        const w1 = await systemUsd(`clock_timestamp() - interval '1 hour'`);
+        expect((await usdCall('pre-llm', 'n1-b1', { tokens: 50_000 }, ctxB)).outcome).toBe('allow');
+        expect(await usdReserved(w1)).toBe(50_000);
+        // Tenant A settles its empty reservation: tenant B's reservation stays held.
+        const drained = await usdCall(
+          'post-llm',
+          'n1-big:settle',
+          { tokens: 1_000_000_000, actualTokens: 0 },
+          ctxA,
+          { reservationRequestId: 'n1-big' },
+        );
+        expect(drained.outcome).toBe('allow');
+        expect(await usdReserved(w1)).toBe(50_000);
+        const overB = await usdCall('pre-llm', 'n1-b2', { tokens: 100_000 }, ctxB);
+        expect(overB).toMatchObject({ outcome: 'deny', reason: 'budget_exceeded' });
+        expect(await usdReserved(w1)).toBe(50_000);
+        // Window rollover: tenant A reserves in window 1, window 2 starts, tenant B reserves there,
+        // and tenant A's settle releases window 1 only.
+        expect((await usdCall('pre-llm', 'n1-roll', { tokens: 1_000 })).outcome).toBe('allow');
+        expect(await heldBy('n1-roll')).toEqual([{ counterId: w1, tokens: 1_000, costMicros: 0 }]);
+        expect(await usdReserved(w1)).toBe(51_000);
+        await withTenantGucTransaction(seedPool, platform, (c) =>
+          c.query(
+            `UPDATE core.usage_budget_counters SET window_end = clock_timestamp()
+              WHERE counter_id = $1`,
+            [w1],
+          ),
+        );
+        const w2 = await systemUsd('clock_timestamp()');
+        expect((await usdCall('pre-llm', 'n1-b3', { tokens: 5_000 }, ctxB)).outcome).toBe('allow');
+        expect(await usdReserved(w2)).toBe(5_000);
+        const rolled = await usdCall(
+          'post-llm',
+          'n1-roll:settle',
+          { tokens: 1_000, actualTokens: 0 },
+          ctxA,
+          { reservationRequestId: 'n1-roll' },
+        );
+        expect(rolled.outcome).toBe('allow');
+        expect(await usdReserved(w1)).toBe(50_000);
+        expect(await usdReserved(w2)).toBe(5_000);
+        // The legitimate path: a reserve on window 2 settles there and releases what it held.
+        expect((await usdCall('pre-llm', 'n1-own', { tokens: 2_000 })).outcome).toBe('allow');
+        expect(await usdReserved(w2)).toBe(7_000);
+        const own = await usdCall(
+          'post-llm',
+          'n1-own:settle',
+          { tokens: 2_000, actualTokens: 1_500 },
+          ctxA,
+          { reservationRequestId: 'n1-own' },
+        );
+        expect(own.outcome).toBe('allow');
+        expect(await usdReserved(w2)).toBe(5_000);
+        expect(await heldBy('n1-own')).toEqual([]);
+
+        // A client has no attempt cleanup. Even a partial release closes the hold once.
+        const clientBalance = async () =>
+          (
+            await withTenantGucTransaction(seedPool, platform, (c) =>
+              c.query(
+                `SELECT tokens_reserved::int AS reserved, cost_reserved_micros::int AS held,
+                           tokens_used::int AS used, cost_used_micros::int AS cost
+                      FROM core.usage_budget_counters WHERE counter_id = $1`,
+                [w2],
+              ),
+            )
+          ).rows[0];
+        expect(
+          (await usdCall('pre-llm', 'partial', { tokens: 100, costMicros: 200 })).outcome,
+        ).toBe('allow');
+        expect(await clientBalance()).toEqual({ reserved: 5100, held: 200, used: 1500, cost: 0 });
+        for (const [field, usage] of [
+          ['tokens', { tokens: -1, costMicros: 0 }],
+          ['cost', { tokens: 0, costMicros: -1 }],
+        ] as const) {
+          await expect(
+            usdCall('post-llm', 'partial:negative-' + field, { ...usage, actualTokens: 0 }, ctxA, {
+              reservationRequestId: 'partial',
+            }),
+          ).rejects.toMatchObject({ code: 'validation_failed' });
+          expect(await clientBalance()).toEqual({ reserved: 5100, held: 200, used: 1500, cost: 0 });
+        }
+        const settleClient = (id: string) =>
+          usdCall(
+            'post-llm',
+            id,
+            { tokens: 40, costMicros: 80, actualTokens: 35, actualCostMicros: 70 },
+            ctxA,
+            { reservationRequestId: 'partial' },
+          );
+        const settledClient = await settleClient('partial:settle');
+        expect(settledClient.outcome).toBe('allow');
+        expect(await heldBy('partial')).toEqual([]);
+        expect(await settleClient('partial:settle')).toEqual({ ...settledClient, replayed: true });
+        await expect(settleClient('partial:again')).rejects.toMatchObject({
+          code: 'invalid_transition',
+        });
+        expect(await clientBalance()).toEqual({ reserved: 5000, held: 0, used: 1535, cost: 70 });
+
         await expect(hook('mid-llm', { requestId: 'x' })).rejects.toMatchObject({
           code: 'validation_failed',
         });

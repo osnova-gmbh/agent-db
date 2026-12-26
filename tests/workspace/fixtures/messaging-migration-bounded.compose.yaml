@@ -11,7 +11,7 @@ services:
     pids_limit: 128
     shm_size: 64m
 networks:
-  agentdb_local:
+  agentdb-local:
     internal: true
     # Avoid exhausted Docker default pools; recheck conflicts before each run.
     ipam:

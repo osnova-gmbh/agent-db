@@ -36,7 +36,7 @@ when artifacts use an external S3-compatible bucket (`AGENTDB_ARTIFACT_STORE=s3`
 
 ## Database role passwords
 
-1. Rotate passwords in the secret store and `.env.standalone`.
+1. Rotate passwords in the secret store and `agentdb.env`.
 2. Restart migrator is not required for runtime roles; restart API and coordinator.
 3. Run `agentdb verify` to confirm role grants and compatibility surfaces.
 

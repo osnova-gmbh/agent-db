@@ -14,7 +14,13 @@ import { dirname, join, resolve } from 'node:path';
 import { isIPv4 } from 'node:net';
 import { fileURLToPath } from 'node:url';
 import { dockerBin, preflightDocker, runCommand } from './compose.mjs';
-import { composeDir, standaloneFile, ensureEnv, readEnvFile } from './hndb.mjs';
+import { composeDir, standaloneFile, ensureEnv, readEnvFile } from './agentdb.mjs';
+import {
+  devStackName,
+  e2eStackName,
+  resolveStackNames,
+  stackEnvironment,
+} from '../packages/deployment/src/docker/naming.ts';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const stateRoot = join(root, '.local-e2e');
@@ -24,7 +30,7 @@ const slug = /^[a-z][a-z0-9-]{0,31}$/;
 const hex = /^[a-f0-9]{64}$/;
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const usage =
-  'node scripts/local-e2e.mjs start <name> [--subnet PRIVATE_CIDR]\n' +
+  'node scripts/local-e2e.mjs start <name> [--dev AGENT_ID] [--subnet PRIVATE_CIDR]\n' +
   'node scripts/local-e2e.mjs <restart|reset> <name>\n' +
   'node scripts/local-e2e.mjs publish <name> <prepared.json> <model.json>\n' +
   'node scripts/local-e2e.mjs exec <name> [--receipt PATH | --module-operator] -- PROGRAM [ARGS]';
@@ -72,24 +78,27 @@ function ownedSession(name) {
   const stamp = json(join(directory, 'session.json'));
   const path = plain(join(directory, '.env'));
   const env = readEnvFile(path);
+  // Every name is derived from the stack name alone: no name of this session is set on its own.
+  const names = resolveStackNames(env);
+  const dev = /^agentdb-dev-[a-z][a-z0-9-]*-[a-f0-9]{6}$/.test(stamp.project);
   if (
     stamp.name !== name ||
-    !/^agentdb-e2e-[a-f0-9]{24}$/.test(stamp.project) ||
-    env.COMPOSE_PROJECT_NAME !== stamp.project ||
-    env.AGENTDB_COMPOSE_OWNER !== stamp.project ||
-    env.POSTGRES_DB !== 'agentdb' ||
-    env.AGENTDB_DEPLOYMENT_MODE !== 'test' ||
-    env.AGENTDB_PG_VOLUME !== stamp.project + '-pg' ||
-    env.AGENTDB_ARTIFACT_VOLUME !== stamp.project + '-artifacts' ||
-    env.AGENTDB_PG_NETWORK !== stamp.project + '-network'
+    !(dev || /^agentdb-e2e-[a-f0-9]{24}$/.test(stamp.project)) ||
+    names.stack !== stamp.project ||
+    names.overridden.length !== 0 ||
+    env.AGENTDB_PURPOSE !== (dev ? 'dev' : 'e2e') ||
+    (dev && stamp.project !== devStackName(env.AGENTDB_AGENT ?? '', stamp.project.slice(-6))) ||
+    env.AGENTDB_DEPLOYMENT_MODE !== 'test'
   )
     throw new Error('Disposable AgentDb session identity does not match.');
   const networkFile = stamp.subnet ? plain(join(directory, 'network.yaml')) : null;
-  return { directory, stamp, env, path, networkFile };
+  // Compose reads the names only from the environment the launcher gives it.
+  const composeNames = stackEnvironment(env, { createdAt: env.AGENTDB_CREATED_AT });
+  return { directory, stamp, env, path, networkFile, names: names.derived, composeNames };
 }
 
 async function compose(session, args, options = {}) {
-  const env = composeEnv();
+  const env = { ...composeEnv(), ...session.composeNames };
   try {
     return await runCommand(
       dockerBin(env),
@@ -148,7 +157,7 @@ function privateSubnet(value) {
   return value;
 }
 
-async function start(name, subnet) {
+async function start(name, subnet, agent) {
   await localDocker();
   const { stdout } = await runCommand('git', ['rev-parse', 'HEAD'], { cwd: root });
   const revision = stdout.trim();
@@ -164,29 +173,29 @@ async function start(name, subnet) {
   const directory = join(plain(stateRoot, true), name);
   // State is exclusive to this trial. Never adopt or reset a pre-existing stack.
   mkdirSync(directory, { mode: 0o700 });
-  const project = 'agentdb-e2e-' + randomBytes(12).toString('hex');
+  // A dev stack's 6 hex characters keep two checkouts of the same agent apart.
+  const project = agent
+    ? devStackName(agent, randomBytes(3).toString('hex'))
+    : e2eStackName(randomBytes(12).toString('hex'));
   const adminToken = secret();
   const clientToken = secret();
   const imageTag = revision.slice(0, 16);
-  ensureEnv(false, 'agentdb', {
+  ensureEnv({
     path: join(directory, '.env'),
+    stack: project,
+    purpose: agent ? 'dev' : 'e2e',
+    ...(agent ? { agent } : {}),
     overrides: {
-      COMPOSE_PROJECT_NAME: project,
-      AGENTDB_COMPOSE_OWNER: project,
-      AGENTDB_CLEANUP_PERMITTED: 'true',
       AGENTDB_TEST_IDENTITY_TOKENS:
         adminToken + ':agentdb.local:platform-admin,' + clientToken + ':agentdb.local:trial-client',
-      AGENTDB_PG_VOLUME: project + '-pg',
-      AGENTDB_ARTIFACT_VOLUME: project + '-artifacts',
-      AGENTDB_PG_NETWORK: project + '-network',
       POSTGRES_HOST_PORT: '0',
       AGENTDB_API_HOST_PORT: '0',
       AGENTDB_API_PROBE_HOST_PORT: '0',
       AGENTDB_COORDINATOR_PROBE_HOST_PORT: '0',
       AGENTDB_API_METRICS_HOST_PORT: '0',
       AGENTDB_COORDINATOR_METRICS_HOST_PORT: '0',
-      AGENTDB_POSTGRES_IMAGE: 'agentdb-e2e-postgres:' + imageTag,
-      AGENTDB_SERVICE_IMAGE: 'agentdb-e2e-service:' + imageTag,
+      // Images agentdb-db:<commit> and agentdb-service:<commit>, reused across trials.
+      AGENTDB_IMAGE_TAG: imageTag,
       LOCAL_E2E_ADMIN_TOKEN: adminToken,
       LOCAL_E2E_CLIENT_TOKEN: clientToken,
       LOCAL_E2E_LOOP_KEY: secret(),
@@ -202,7 +211,7 @@ async function start(name, subnet) {
   save(join(directory, 'session.json'), { name, project, revision, subnet });
   const session = ownedSession(name);
   const env = composeEnv();
-  const images = [session.env.AGENTDB_POSTGRES_IMAGE, session.env.AGENTDB_SERVICE_IMAGE];
+  const images = [session.names.AGENTDB_DB_IMAGE, session.names.AGENTDB_SERVICE_IMAGE];
   const built = await runCommand(dockerBin(env), ['image', 'inspect', ...images], {
     env,
     timeoutMs: 15_000,
@@ -210,7 +219,7 @@ async function start(name, subnet) {
     () => true,
     () => false,
   );
-  if (!built) await compose(session, ['build', 'postgres', 'migrator']);
+  if (!built) await compose(session, ['build', 'db', 'migrator']);
   await compose(session, ['up', '-d', '--no-build', '--pull', 'never', '--wait']);
   return readEndpoints(session);
 }
@@ -235,7 +244,7 @@ async function readEndpoints(session) {
     agentDbRevision: session.stamp.revision,
     apiUrl,
     version,
-    postgresPort: await port(session, 'postgres', '5432'),
+    postgresPort: await port(session, 'db', '5432'),
   };
   save(join(session.directory, 'ready.json'), ready);
   return ready;
@@ -300,15 +309,15 @@ async function ownerSql(session, sql) {
     [
       'exec',
       '-T',
-      'postgres',
+      'db',
       'psql',
       '-X',
       '-v',
       'ON_ERROR_STOP=1',
       '-U',
-      session.env.POSTGRES_USER || 'agentdb_local',
+      session.env.POSTGRES_USER || 'postgres',
       '-d',
-      'agentdb',
+      session.names.AGENTDB_POSTGRES_DATABASE,
     ],
     { stdin: 'SET ROLE agentdb_owner;\n' + sql + '\n', timeoutMs: 30_000 },
   );
@@ -547,7 +556,8 @@ async function execWithSession(session, args) {
             session.env.AGENTDB_PASSWORD_agentdb_migrator +
             '@127.0.0.1:' +
             postgresPort +
-            '/agentdb',
+            '/' +
+            session.names.AGENTDB_POSTGRES_DATABASE,
         }
       : {}),
   });
@@ -566,9 +576,14 @@ async function execWithSession(session, args) {
 async function main([command, name, ...args]) {
   if (!slug.test(name ?? '')) throw new Error(usage);
   if (command === 'start') {
-    if (!args.length) return start(name);
-    if (args.length === 2 && args[0] === '--subnet') return start(name, privateSubnet(args[1]));
-    throw new Error(usage);
+    const options = new Map();
+    for (let i = 0; i < args.length; i += 2) {
+      if (!['--dev', '--subnet'].includes(args[i]) || !args[i + 1] || options.has(args[i]))
+        throw new Error(usage);
+      options.set(args[i], args[i + 1]);
+    }
+    const subnet = options.has('--subnet') ? privateSubnet(options.get('--subnet')) : undefined;
+    return start(name, subnet, options.get('--dev'));
   }
   const session = ownedSession(name);
   if (command === 'exec') {
@@ -578,7 +593,7 @@ async function main([command, name, ...args]) {
   await localDocker();
   if (command === 'publish' && args.length === 2) return publish(session, ...args);
   if (command === 'restart' && !args.length) {
-    await compose(session, ['stop', 'coordinator', 'api', 'postgres']);
+    await compose(session, ['stop', 'coordinator', 'api', 'db']);
     await compose(session, ['up', '-d', '--no-build', '--pull', 'never', '--wait']);
     return readEndpoints(session);
   }

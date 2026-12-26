@@ -40,6 +40,7 @@ import {
   composeQuery,
   composeReset,
   composeUp,
+  fixtureNames,
   preflightDocker,
 } from '../../scripts/compose.mjs';
 import { startS3TestServer, type S3TestServer } from './s3-test-server-fixture.ts';
@@ -61,10 +62,8 @@ function projectEnv(project: string, port: number): NodeJS.ProcessEnv {
   return {
     ...process.env,
     [ROLE_CANARY_ENV]: CANARY,
-    AGENTDB_COMPOSE_PROJECT: project,
+    ...fixtureNames(project),
     POSTGRES_HOST_PORT: String(port),
-    AGENTDB_PG_VOLUME: `${project}_pg`,
-    AGENTDB_PG_NETWORK: `${project}_net`,
   };
 }
 

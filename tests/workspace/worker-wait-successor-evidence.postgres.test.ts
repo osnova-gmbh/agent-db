@@ -230,17 +230,17 @@ it('lets a worker open its own human wait and a continuation read its run eviden
     );
     expect(none.rows[0]!['n']).toBe(0);
 
-    // ---- The worker opens its human wait; a replay answers the same wait. ----
+    // ---- The worker opens its human wait; a replay answers the same wait. Named without a
+    // task, the wait of a task item is a wait of that task, never of the whole case (#553 L2).
     const waitKey = randomUUID();
-    const wait = await created(as(second, waitPath(caseId), { kind: 'human', taskId }, waitKey));
+    const wait = await created(as(second, waitPath(caseId), { kind: 'human' }, waitKey));
     expect(wait).toMatchObject({ caseId, taskId, kind: 'human', lifecycle: 'pending' });
     const waitId = String(wait['waitId']);
-    expect(await created(as(second, waitPath(caseId), { kind: 'human', taskId }, waitKey))).toEqual(
-      wait,
-    );
+    expect(await created(as(second, waitPath(caseId), { kind: 'human' }, waitKey))).toEqual(wait);
     const row = await stack.ownerQuery(
       `SELECT tenant_id::text AS tenant, run_id::text AS run, work_item_id::text AS item,
-              attempt_id::text AS attempt, wait_kind AS kind FROM core.waits WHERE wait_id = $1`,
+              attempt_id::text AS attempt, task_id::text AS task, wait_kind AS kind
+         FROM core.waits WHERE wait_id = $1`,
       [waitId],
     );
     expect(row.rows).toEqual([
@@ -249,6 +249,7 @@ it('lets a worker open its own human wait and a continuation read its run eviden
         run: second.runId,
         item: itemId,
         attempt: second.attemptId,
+        task: taskId,
         kind: 'human_decision',
       },
     ]);
@@ -408,7 +409,9 @@ it('lets a worker open its own human wait and a continuation read its run eviden
       200,
     );
 
-    // ---- The worker checkpoints its evidence and parks waiting. ----
+    // ---- The worker checkpoints its evidence and parks waiting. A pending step without a
+    // result and a loop without a snapshot sort before the referenced ones (#553 L1). ----
+    const summarySnapshot = await store(second, JSON.stringify({ loop: 'summary snapshot' }));
     const checkpoint = await created(
       as(second, `/v1/worker/executions/${second.executionId}/checkpoints`, {
         generation: second.generation,
@@ -423,13 +426,17 @@ it('lets a worker open its own human wait and a continuation read its run eviden
             pipelines: {
               main: {
                 steps: {
+                  draft: { phase: 'pending' },
                   extract: { phase: 'completed', result: step.ref },
                   foreign: { phase: 'completed', result: foreignArtifact.ref },
                   tenant: { phase: 'completed', result: bRef },
                 },
               },
             },
-            loops: { review: { initial: loopInitial.ref } },
+            loops: {
+              review: { initial: loopInitial.ref },
+              summary: { snapshot: summarySnapshot.ref },
+            },
           },
         },
       }),
@@ -469,7 +476,7 @@ it('lets a worker open its own human wait and a continuation read its run eviden
     expect(next.resume).toMatchObject({ checkpointId, priorExecutionId: second.executionId });
     const readDecision = await created(as(next, DECISIONS, { decisionId }), 200);
     expect(readDecision).toMatchObject({ decisionId, humanResolution: resolution });
-    for (const evidence of [step, loopInitial]) {
+    for (const evidence of [step, loopInitial, summarySnapshot]) {
       const answer = await read(next, evidence.id);
       expect(answer.status, JSON.stringify(answer.body)).toBe(200);
       expect(answer.body).toMatchObject({ artifactId: evidence.id });
@@ -501,8 +508,18 @@ it('lets a worker open its own human wait and a continuation read its run eviden
             original_work_id: itemId,
             execution_id: next.executionId,
             identity: { tenant_id: tenantA, run_id: next.runId },
-            pipelines: { main: { steps: { extract: { phase: 'completed', result: step.ref } } } },
-            loops: { review: { initial: loopInitial.ref, snapshot: snapshot.ref } },
+            pipelines: {
+              main: {
+                steps: {
+                  draft: { phase: 'pending' },
+                  extract: { phase: 'completed', result: step.ref },
+                },
+              },
+            },
+            loops: {
+              plan: { initial: loopInitial.ref },
+              review: { initial: loopInitial.ref, snapshot: snapshot.ref },
+            },
           },
         },
       }),
@@ -605,3 +622,334 @@ it('lets a worker open its own human wait and a continuation read its run eviden
     await stack.stop();
   }
 }, 300_000);
+
+/**
+ * Follow-up 13: a worker's free-standing decision may name a published, bound business rule,
+ * which completes #553's fail-closed decision rule (core.governance_rules has no public write
+ * path). Without a gating governance rule of that id, use each set's newest applicable
+ * published require_review or require_decision version. A tenant set cannot displace
+ * nonempty system obligations.
+ * The setKey may be named bare or as rule_set:<setKey>, as hook receipts name it. Another
+ * tenant's set, a system set bound only in another tenant, an inactive binding, an unbound or
+ * retired version and a non-gating effect stay not_found.
+ */
+it('lets a worker decision name a published, bound business rule', async () => {
+  const stack = await startQueryWaitStack({
+    project: 'waitrule-' + randomUUID(),
+    port: await freeResourcePort(),
+    adminPort: await freeResourcePort(),
+  });
+  try {
+    const { tenantA, tenantB, installationA: installationId, pool, ada, bev, approver } = stack.ids;
+    const created = async (answer: Promise<{ status: number; body: Body }>, status = 201) => {
+      const { status: actual, body } = await answer;
+      expect(actual, JSON.stringify(body)).toBe(status);
+      return body;
+    };
+    const asAda = (path: string, body: Body) => stack.post(path, body, stack.ada(randomUUID()));
+    const asBev = (path: string, body: Body) => stack.post(path, body, stack.bev(randomUUID()));
+
+    // ---- The worker's attempt on a task item, and the human wait it opens there. ----
+    const caseId = String((await created(asAda('/v1/cases', { title: 'Rule' })))['caseId']);
+    const taskId = String(
+      (await created(asAda(`/v1/cases/${caseId}/tasks`, { title: 'Approve' })))['taskId'],
+    );
+    const itemId = String(
+      (
+        await created(
+          asAda('/v1/queries', { installationId, input: { text: 'approve' }, caseId, taskId }),
+          202,
+        )
+      )['itemId'],
+    );
+    const work = parseClaimResource(
+      await created(
+        stack.withOnlyFixtureDispatch(itemId, () =>
+          stack.post('/v1/worker/claims', { poolId: pool }, stack.worker('worker-1', randomUUID())),
+        ),
+      ),
+    );
+    const asWorker = (path: string, body: Body) =>
+      stack.post(path, body, stack.workerAttempt(work.token, randomUUID(), 'worker-1'));
+    const executionId = String(
+      (
+        await created(
+          asWorker(`/v1/worker/attempts/${work.attemptId}/executions`, {
+            generation: work.generation,
+          }),
+        )
+      )['executionId'],
+    );
+    const waitId = String(
+      (await created(asWorker(`/v1/cases/${caseId}/waits`, { kind: 'human' })))['waitId'],
+    );
+    const decide = (requestId: string, ruleId: string, extra: Body = {}) =>
+      asWorker(DECISIONS, { requestId, ruleId, predictedAnswer: 'approve', ...extra });
+    const stored = async (decision: Body) =>
+      (
+        await stack.ownerQuery(
+          `SELECT obligations, wait_id::text AS wait FROM core.governance_decisions
+            WHERE decision_id = $1`,
+          [decision['decisionId']],
+        )
+      ).rows[0];
+
+    // ---- Rules over the routes: publishing needs governance.publish (CONTEXT 3.3). ----
+    for (const [tenant, principal] of [
+      [tenantA, ada],
+      [tenantB, bev],
+    ])
+      await stack.ownerQuery(
+        `INSERT INTO core.capability_grants (tenant_id, principal_id, capability)
+         VALUES ($1::uuid, $2::uuid, 'governance.publish')`,
+        [tenant, principal],
+      );
+    const FACTS = { 'order.amount_cents': { type: 'integer_cents' } };
+    const AST = { kind: 'predicate', when: { op: 'gt', field: 'order.amount_cents', value: 0 } };
+    const publish = async (setKey: string, effect: string, by = asAda) =>
+      String(
+        (
+          await created(
+            by('/v1/business-rules/publish', {
+              setKey,
+              factsSchema: FACTS,
+              ruleAst: AST,
+              effect,
+              rationale: 'A person approves the order.',
+            }),
+          )
+        )['versionId'],
+      );
+    const bind = async (setKey: string, scope: Body = { scopeLevel: 'tenant' }, by = asAda) =>
+      created(by('/v1/business-rules/bind', { setKey, ...scope }), 200);
+    // A version with obligations, or of a system set: no route writes either (publish takes no
+    // obligations, and system sets are published by the platform), so these go in as the owner.
+    const ownerVersion = async (
+      tenant: string | null,
+      setKey: string,
+      obligations: Body,
+      version = 1,
+    ) =>
+      String(
+        (
+          await stack.ownerQuery(
+            `WITH n AS (INSERT INTO core.business_rule_sets (tenant_id, set_key, display_name)
+                        VALUES ($1::uuid, $2, $2) ON CONFLICT (tenant_id, set_key) DO NOTHING
+                        RETURNING set_id, tenant_id),
+                  s AS (SELECT set_id, tenant_id FROM n UNION ALL
+                        SELECT set_id, tenant_id FROM core.business_rule_sets
+                         WHERE tenant_id IS NOT DISTINCT FROM $1::uuid AND set_key = $2 LIMIT 1)
+             INSERT INTO core.business_rule_versions (set_id, tenant_id, version, facts_schema,
+               rule_ast, effect, rationale, etag, content_sha256, obligations)
+             SELECT s.set_id, s.tenant_id, $6::int, $3::jsonb, $4::jsonb, 'require_review',
+                    'A named person.',
+                    encode(sha256(convert_to(s.set_id::text || $6::int::text, 'UTF8')), 'hex'),
+                    sha256(convert_to(s.set_id::text || $6::int::text, 'UTF8')), $5::jsonb FROM s
+             RETURNING version_id::text AS id`,
+            [
+              tenant,
+              setKey,
+              JSON.stringify(FACTS),
+              JSON.stringify(AST),
+              JSON.stringify(obligations),
+              version,
+            ],
+          )
+        ).rows[0]!['id'],
+      );
+    // A binding in a tenant (tenant or agent scope), or at system scope when the tenant is null.
+    const ownerBind = (versionId: string, tenant: string | null, agentId: string | null = null) =>
+      stack.ownerQuery(
+        `INSERT INTO core.business_rule_bindings (tenant_id, version_id, scope_level, scope_agent_id)
+         VALUES ($1::uuid, $2::uuid, CASE WHEN $1::uuid IS NULL THEN 'system'
+                 WHEN $3::uuid IS NULL THEN 'tenant' ELSE 'agent' END, $3::uuid)`,
+        [tenant, versionId, agentId],
+      );
+    const ownerRule = async (tenant: string | null, setKey: string, obligations: Body) =>
+      ownerBind(await ownerVersion(tenant, setKey, obligations), tenant);
+    const governanceRule = (tenant: string | null, ruleId: string, obligations: Body) =>
+      stack.ownerQuery(
+        `INSERT INTO core.governance_rules (tenant_id, rule_id, scope_level, hook_points, match,
+           effect, rationale, obligations, status)
+         VALUES ($1::uuid, $2, CASE WHEN $1::uuid IS NULL THEN 'system' ELSE 'tenant' END,
+           ARRAY['pre-agent'], '{}'::jsonb, 'require_decision', 'A named approver decides.',
+           $3::jsonb, 'active')`,
+        [tenant, ruleId, JSON.stringify(obligations)],
+      );
+    const reviewBy = (principal: string | undefined) => ({
+      review: { eligible: { principals: [principal] } },
+    });
+
+    // ---- Published and bound at agent scope, or at tenant scope, the set gates the worker's
+    // decision on its wait with that version's obligations; bare or as rule_set:<setKey>. ----
+    await publish('approval.agent', 'require_review');
+    await bind('approval.agent', { scopeLevel: 'agent', scopeAgentId: installationId });
+    const byAgentRule = await created(decide('rule-agent', 'approval.agent', { waitId }), 200);
+    const agentVersion = await stack.ownerQuery(
+      `SELECT v.obligations FROM core.business_rule_versions v
+         JOIN core.business_rule_sets s ON s.set_id = v.set_id
+        WHERE s.tenant_id = $1::uuid AND s.set_key = 'approval.agent'`,
+      [tenantA],
+    );
+    expect(await stored(byAgentRule)).toEqual({
+      obligations: agentVersion.rows[0]!['obligations'],
+      wait: waitId,
+    });
+    await publish('approval.tenant', 'require_decision');
+    await bind('approval.tenant');
+    for (const [requestId, ruleId] of [
+      ['rule-tenant', 'approval.tenant'],
+      ['rule-receipt-form', 'rule_set:approval.tenant'],
+    ])
+      expect(await stored(await created(decide(requestId, ruleId, { waitId }), 200))).toEqual({
+        obligations: {},
+        wait: waitId,
+      });
+
+    // ---- Governance rules take precedence over business rule sets. ----
+    const ownedByAda = reviewBy(ada);
+    const ownedByApprover = reviewBy(approver);
+    await ownerRule(null, 'approval.platform', ownedByApprover);
+    expect(
+      await stored(await created(decide('rule-system-set', 'approval.platform'), 200)),
+    ).toMatchObject({ obligations: ownedByApprover });
+    // A tenant publisher cannot replace the platform's reviewer with an empty policy.
+    await publish('approval.platform', 'require_review');
+    await bind('approval.platform');
+    for (const ruleId of ['approval.platform', 'rule_set:approval.platform']) {
+      const decision = await created(decide(randomUUID(), ruleId), 200);
+      expect(await stored(decision)).toMatchObject({ obligations: ownedByApprover });
+      const refused = await asAda(DECISIONS, {
+        decisionId: decision['decisionId'],
+        humanResolution: { answer: 'approve' },
+      });
+      expect(refused.status, JSON.stringify(refused.body)).toBe(403);
+    }
+    // A different tenant reviewer cannot replace the platform's reviewer either.
+    await ownerRule(null, 'approval.shared', ownedByApprover);
+    await ownerRule(tenantA, 'approval.shared', ownedByAda);
+    expect(
+      await stored(await created(decide('rule-shared-set', 'approval.shared'), 200)),
+    ).toMatchObject({ obligations: ownedByApprover });
+    // Consider the newest applicable version before checking for nonempty obligations.
+    await ownerRule(null, 'approval.updated', ownedByApprover);
+    await ownerBind(await ownerVersion(null, 'approval.updated', {}, 2), null);
+    await ownerRule(tenantA, 'approval.updated', ownedByAda);
+    expect(
+      await stored(await created(decide('rule-tenant-set', 'approval.updated'), 200)),
+    ).toMatchObject({ obligations: ownedByAda });
+    const byGovernance = { review: { eligible: { principals: [approver, ada] } } };
+    await governanceRule(tenantA, 'approval.shared', byGovernance);
+    expect(
+      await stored(await created(decide('rule-tenant-governance', 'approval.shared'), 200)),
+    ).toMatchObject({ obligations: byGovernance });
+    await publish('approval.over', 'require_review');
+    await bind('approval.over');
+    await governanceRule(null, 'approval.over', ownedByApprover);
+    expect(
+      await stored(await created(decide('rule-system-governance', 'approval.over'), 200)),
+    ).toMatchObject({ obligations: ownedByApprover });
+    // Of two published, bound, gating versions of a set, the newer one's obligations apply
+    // (#563 re-check L5).
+    await ownerBind(await ownerVersion(tenantA, 'approval.versions', ownedByApprover), tenantA);
+    await ownerBind(
+      await ownerVersion(tenantA, 'approval.versions', ownedByAda, 2),
+      tenantA,
+      installationId,
+    );
+    expect(
+      await stored(await created(decide('rule-newer-version', 'approval.versions'), 200)),
+    ).toMatchObject({ obligations: ownedByAda });
+    // A tenant set whose only bound version does not gate leaves the decision to the system's
+    // gating set of that key: the system set's obligations are stored.
+    await publish('approval.fallback', 'allow');
+    await bind('approval.fallback');
+    await ownerRule(null, 'approval.fallback', ownedByApprover);
+    expect(
+      await stored(await created(decide('rule-system-fallback', 'approval.fallback'), 200)),
+    ).toMatchObject({ obligations: ownedByApprover });
+
+    // ---- Everything else stays not_found, and no decision is written: another tenant's set,
+    // an inactive binding, a version never bound, a retired version, a non-gating effect, and
+    // an unknown ruleId. ----
+    await publish('approval.elsewhere', 'require_review', asBev);
+    await bind('approval.elsewhere', { scopeLevel: 'tenant' }, asBev);
+    // A system set bound only in tenant B, at tenant and at agent scope there.
+    const boundInB = await ownerVersion(null, 'approval.bound-in-b', ownedByApprover);
+    await ownerBind(boundInB, tenantB);
+    await ownerBind(boundInB, tenantB, randomUUID());
+    const inactive = await publish('approval.inactive', 'require_review');
+    await bind('approval.inactive');
+    await stack.ownerQuery(
+      'UPDATE core.business_rule_bindings SET active = false WHERE version_id = $1::uuid',
+      [inactive],
+    );
+    await publish('approval.unbound', 'require_review');
+    const retired = await publish('approval.retired', 'require_decision');
+    await bind('approval.retired');
+    await stack.ownerQuery(
+      `UPDATE core.business_rule_versions SET status = 'retired' WHERE version_id = $1::uuid`,
+      [retired],
+    );
+    for (const effect of ['allow', 'signal', 'deny', 'decide_and_report']) {
+      await publish(`approval.${effect.replaceAll('_', '-')}`, effect);
+      await bind(`approval.${effect.replaceAll('_', '-')}`);
+    }
+    for (const ruleId of [
+      'approval.elsewhere',
+      'approval.bound-in-b',
+      'approval.inactive',
+      'approval.unbound',
+      'rule_set:approval.unbound',
+      'approval.retired',
+      'approval.allow',
+      'approval.signal',
+      'approval.deny',
+      'approval.decide-and-report',
+      'approval.unknown',
+    ]) {
+      const refused = await decide('rule-refused', ruleId, { waitId });
+      expect(refused.status, `${ruleId} ${JSON.stringify(refused.body)}`).toBe(404);
+      expect(refused.body).toMatchObject({ code: 'not_found' });
+    }
+    const noneRefused = await stack.ownerQuery(
+      `SELECT count(*)::int AS n FROM core.governance_decisions WHERE request_id = 'rule-refused'`,
+    );
+    expect(noneRefused.rows).toEqual([{ n: 0 }]);
+
+    // ---- The worker parks on its wait, and the one person who published and bound the rule
+    // resolves the decision: no second person is needed. ----
+    const checkpoint = await created(
+      asWorker(`/v1/worker/executions/${executionId}/checkpoints`, {
+        generation: work.generation,
+        payload: {
+          format: 'agentdb.checkpoint.v2',
+          resumeFormat: 'agentdb.checkpoint.v2',
+          cursor: { kind: 'approval', value: 'waiting' },
+          completedActions: [],
+          pendingWaits: [{ waitId, kind: 'human' }],
+          pendingActions: [],
+        },
+      }),
+    );
+    expect(
+      await created(
+        asWorker(`/v1/worker/attempts/${work.attemptId}/park`, {
+          generation: work.generation,
+          checkpointId: checkpoint['checkpointId'],
+        }),
+        200,
+      ),
+    ).toMatchObject({ waiting: true });
+    const resolved = await created(
+      asAda(DECISIONS, {
+        decisionId: byAgentRule['decisionId'],
+        humanResolution: { answer: 'approve' },
+      }),
+      200,
+    );
+    expect(resolved).toMatchObject({ status: 'resolved', waitSatisfied: true });
+  } finally {
+    await stack.stop();
+  }
+}, 240_000);

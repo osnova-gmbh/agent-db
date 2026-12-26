@@ -23,7 +23,13 @@ import {
   withQueueTransaction,
   type TransactionContextIdentity,
 } from '../../packages/database/src/index.ts';
-import { composePaths, composeQuery, composeReset, composeUp } from '../../scripts/compose.mjs';
+import {
+  composePaths,
+  composeQuery,
+  composeReset,
+  composeUp,
+  testFixtureNames,
+} from '../../scripts/compose.mjs';
 
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url));
 const paths = composePaths(repoRoot);
@@ -48,9 +54,7 @@ describe('hot-path pool sizing, zero-WAL reads, GUC RLS, auth cache invalidation
     const env = {
       ...process.env,
       AGENTDB_DEPLOYMENT_MODE: 'test',
-      AGENTDB_COMPOSE_PROJECT: 'agentdb-hotpath-throughput',
-      AGENTDB_PG_VOLUME: 'agentdb_hotpath_throughput_pg',
-      AGENTDB_PG_NETWORK: 'agentdb_hotpath_throughput_net',
+      ...testFixtureNames('hotpath-throughput', 'fixed'),
       AGENTDB_PG_HOST: '127.0.0.1',
       POSTGRES_HOST_PORT: String(port),
       [ROLE_CANARY_ENV]: password,

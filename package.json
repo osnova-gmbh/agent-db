@@ -50,7 +50,8 @@
     "format-check": "prettier --check .",
     "artifacts:migrate": "node scripts/artifact-migrate.mjs",
     "compose": "node scripts/compose.mjs",
-    "hndb": "node scripts/hndb.mjs",
+    "agentdb": "node scripts/agentdb.mjs",
+    "generate:naming": "node scripts/generate-naming.mjs",
     "validate:packaged-runtime": "node scripts/validate-packaged-runtime.mjs",
     "pgboss:spike": "node scripts/pgboss-spike.mjs",
     "verify:pristine": "node scripts/verify-pristine.mjs --pristine",
@@ -87,7 +88,8 @@
       "vite@>=7.0.0 <7.3.8": "7.3.8",
       "semver@>=7.0.0 <7.8.6": "7.8.6",
       "cross-spawn@>=7.0.0 <7.1.1": "7.1.1",
-      "cron-parser@<5.10.1": "5.10.7"
+      "cron-parser@<5.10.1": "5.10.7",
+      "es-toolkit@>=1.26.0 <1.53.1": "1.54.0"
     }
   }
 }

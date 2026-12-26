@@ -18,10 +18,11 @@ services:
     mem_limit: 1g
     labels:
       agentdb.repository: agent-db
-      agentdb.purpose: standalone-s3-test-server
-      agentdb.owner: ${AGENTDB_COMPOSE_OWNER:-hndb-operator}
-      agentdb.created-at: ${AGENTDB_COMPOSE_CREATED_AT:-unknown}
-      agentdb.cleanup-permitted: ${AGENTDB_CLEANUP_PERMITTED:-false}
+      agentdb.purpose: ${AGENTDB_PURPOSE:?start the stack with node scripts/agentdb.mjs}
+      agentdb.owner: ${AGENTDB_OWNER:?start the stack with node scripts/agentdb.mjs}
+      agentdb.agent: ${AGENTDB_AGENT?start the stack with node scripts/agentdb.mjs}
+      agentdb.created-at: ${AGENTDB_CREATED_AT:?start the stack with node scripts/agentdb.mjs}
+      agentdb.cleanup-permitted: ${AGENTDB_CLEANUP_PERMITTED:?start the stack with node scripts/agentdb.mjs}
     healthcheck:
       test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:7070/health']
       interval: 2s
@@ -32,7 +33,7 @@ services:
 
   migrator:
     depends_on: !override
-      postgres:
+      db:
         condition: service_healthy
       s3-test-server:
         condition: service_healthy
@@ -49,9 +50,11 @@ services:
 
 volumes:
   s3_test_data:
+    name: ${AGENTDB_OBJECTS_VOLUME:?start the stack with node scripts/agentdb.mjs}
     labels:
       agentdb.repository: agent-db
-      agentdb.purpose: standalone-s3-test-server
-      agentdb.owner: ${AGENTDB_COMPOSE_OWNER:-hndb-operator}
-      agentdb.created-at: ${AGENTDB_COMPOSE_CREATED_AT:-unknown}
-      agentdb.cleanup-permitted: ${AGENTDB_CLEANUP_PERMITTED:-false}
+      agentdb.purpose: ${AGENTDB_PURPOSE:?start the stack with node scripts/agentdb.mjs}
+      agentdb.owner: ${AGENTDB_OWNER:?start the stack with node scripts/agentdb.mjs}
+      agentdb.agent: ${AGENTDB_AGENT?start the stack with node scripts/agentdb.mjs}
+      agentdb.created-at: ${AGENTDB_CREATED_AT:?start the stack with node scripts/agentdb.mjs}
+      agentdb.cleanup-permitted: ${AGENTDB_CLEANUP_PERMITTED:?start the stack with node scripts/agentdb.mjs}

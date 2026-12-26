@@ -1,0 +1,151 @@
+{
+  "$comment": "Generated from packages/deployment/src/docker/naming.ts by scripts/generate-naming.mjs. Do not edit.",
+  "version": 1,
+  "product": "agentdb",
+  "repository": "agent-db",
+  "values": {
+    "AGENTDB_STACK": {
+      "default": "agentdb",
+      "spelling": "docker"
+    },
+    "AGENTDB_DATABASE": {
+      "default": "db",
+      "spelling": "postgres"
+    },
+    "AGENTDB_IMAGE_TAG": {
+      "default": "local",
+      "spelling": "docker-tag"
+    }
+  },
+  "stacks": {
+    "install": "agentdb",
+    "dedicated": "agentdb-{agent}",
+    "named": "agentdb-{name}",
+    "dev": "agentdb-dev-{agent}-{hex6}",
+    "e2e": "agentdb-e2e-{hex24}",
+    "test": "agentdb-test-{suite}-{id}",
+    "proof": "agentdb-proof-{hex10}"
+  },
+  "parts": [
+    "db",
+    "api",
+    "coordinator",
+    "migrator",
+    "module-control"
+  ],
+  "derived": {
+    "AGENTDB_DB_CONTAINER": {
+      "template": "{stack}-db-1",
+      "spelling": "docker"
+    },
+    "AGENTDB_API_CONTAINER": {
+      "template": "{stack}-api-1",
+      "spelling": "docker"
+    },
+    "AGENTDB_COORDINATOR_CONTAINER": {
+      "template": "{stack}-coordinator-1",
+      "spelling": "docker"
+    },
+    "AGENTDB_MIGRATOR_CONTAINER": {
+      "template": "{stack}-migrator-1",
+      "spelling": "docker"
+    },
+    "AGENTDB_MODULE_CONTROL_CONTAINER": {
+      "template": "{stack}-module-control-1",
+      "spelling": "docker"
+    },
+    "AGENTDB_DB_VOLUME": {
+      "template": "{stack}-db",
+      "spelling": "docker"
+    },
+    "AGENTDB_ARTIFACTS_VOLUME": {
+      "template": "{stack}-artifacts",
+      "spelling": "docker"
+    },
+    "AGENTDB_MODULE_CONTROL_VOLUME": {
+      "template": "{stack}-module-control",
+      "spelling": "docker"
+    },
+    "AGENTDB_OBJECTS_VOLUME": {
+      "template": "{stack}-objects",
+      "spelling": "docker"
+    },
+    "AGENTDB_NETWORK": {
+      "template": "{stack}-network",
+      "spelling": "docker"
+    },
+    "AGENTDB_OWNER": {
+      "template": "{stack}",
+      "spelling": "docker"
+    },
+    "AGENTDB_DB_HOST": {
+      "template": "db",
+      "spelling": "docker"
+    },
+    "AGENTDB_DB_IMAGE": {
+      "template": "agentdb-db:{tag}",
+      "spelling": "docker-image"
+    },
+    "AGENTDB_SERVICE_IMAGE": {
+      "template": "agentdb-service:{tag}",
+      "spelling": "docker-image"
+    },
+    "AGENTDB_POSTGRES_DATABASE": {
+      "template": "{database}",
+      "spelling": "postgres"
+    }
+  },
+  "clientgen": {
+    "typescript": "agentdb-clientgen-ts",
+    "python": "agentdb-clientgen-python"
+  },
+  "labels": {
+    "repository": "agentdb.repository",
+    "purpose": "agentdb.purpose",
+    "owner": "agentdb.owner",
+    "agent": "agentdb.agent",
+    "createdAt": "agentdb.created-at",
+    "cleanupPermitted": "agentdb.cleanup-permitted"
+  },
+  "purposes": {
+    "install": {
+      "cleanupPermitted": false
+    },
+    "dev": {
+      "cleanupPermitted": true
+    },
+    "e2e": {
+      "cleanupPermitted": true
+    },
+    "test": {
+      "cleanupPermitted": true
+    },
+    "proof": {
+      "cleanupPermitted": true
+    },
+    "clientgen": {
+      "cleanupPermitted": true
+    }
+  },
+  "cleanupOwnerPrefixes": [
+    "agentdb-dev-",
+    "agentdb-e2e-",
+    "agentdb-test-",
+    "agentdb-proof-"
+  ],
+  "patterns": {
+    "docker": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+    "dockerTag": "^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$",
+    "dockerImage": "^[a-z0-9]+(?:[._-][a-z0-9]+)*(?:/[a-z0-9]+(?:[._-][a-z0-9]+)*)*:[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$",
+    "postgres": "^[a-z_][a-z0-9_]*$",
+    "agent": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+  },
+  "limits": {
+    "postgresIdentifier": 63
+  },
+  "reservedDatabases": [
+    "postgres",
+    "template0",
+    "template1"
+  ]
+}
