@@ -654,7 +654,7 @@ it('lets a worker call governance hooks and decisions with its attempt credentia
           [tenantA, requestId],
         )
       ).rows[0];
-    const shifted = (rows: Body[], tokens: number) =>
+    const shifted = (rows: Body[], tokens: number): Body[] =>
       rows.map((r) => ({ ...r, tokens: Number(r['tokens']) + tokens }));
     // A call the attempt itself makes, as the attempt path would make it, straight to SQL: the
     // edge refuses an ended attempt before this, so this shows the database's own refusal.
@@ -691,6 +691,14 @@ it('lets a worker call governance hooks and decisions with its attempt credentia
       attemptId: a.attemptId,
       actorId: worker1,
     });
+    const spent = async () =>
+      (
+        await stack.ownerQuery(
+          `SELECT scope_type, tokens_used::int AS tokens, cost_used_micros::int AS cost
+           FROM core.usage_budget_counters WHERE tenant_id = $1::uuid ORDER BY scope_type`,
+          [tenantA],
+        )
+      ).rows;
     const beforeEnd = await ledger();
     const ending = await start(await admit('ending spend'));
     await reserveEach(ending, 'model-spend:end', [30, 20, 10, 10, 10, 10]);
@@ -709,6 +717,9 @@ it('lets a worker call governance hooks and decisions with its attempt credentia
     expect(partial.status, JSON.stringify(partial.body)).toBe(200);
     expect(await ledger()).toEqual(shifted(beforeEnd, 30 + 20 - 5 + 40));
     expect(await entries(ending)).toBe(18);
+    const afterPartial = await spent();
+    // Only the five unsettled calls are charged. The sixth already reported actual usage.
+    const expectedFailure = shifted(afterPartial, 30 + 40);
     const failed = await asAttempt(ending, `/v1/worker/attempts/${ending.attemptId}/fail`, {
       generation: ending.generation,
       retryable: false,
@@ -717,6 +728,7 @@ it('lets a worker call governance hooks and decisions with its attempt credentia
     expect(await ledger()).toEqual(beforeEnd);
     for (let n = 1; n <= 6; n++)
       expect(await held(`model-spend:end-${n}`)).toMatchObject({ counters: [], released: true });
+    expect(await spent()).toEqual(expectedFailure);
     // The ended attempt neither settles nor reserves any more: not at the edge, and not in SQL,
     // where a late settle of a released reservation is an invalid transition.
     const lateEdge = await settleAs(ending, 'model-spend:end-1:settle', 'model-spend:end-1', {
@@ -741,6 +753,15 @@ it('lets a worker call governance hooks and decisions with its attempt credentia
       }),
     ).rejects.toThrow(/stale_attempt/);
     expect(await ledger()).toEqual(beforeEnd);
+    await expect(
+      sqlHook('post-llm', {
+        ...asEnding,
+        requestId: 'model-spend:end-1:positive',
+        reservationRequestId: 'model-spend:end-1',
+        usage: { tokens: 30, actualTokens: 15, actualCostMicros: 125 },
+      }),
+    ).rejects.toThrow(/invalid_transition/);
+    expect(await spent()).toEqual(expectedFailure);
     // Completion releases as well.
     const finishing = await start(await admit('finishing spend'));
     await reserveEach(finishing, 'model-spend:finish', [25, 10, 10, 10]);
@@ -776,12 +797,19 @@ it('lets a worker call governance hooks and decisions with its attempt credentia
     );
     expect(completed.status, JSON.stringify(completed.body)).toBe(200);
     expect(await ledger()).toEqual(beforeEnd);
+    expect(await spent()).toEqual(expectedFailure);
     // So does the lease sweep for an attempt whose lease lapsed.
     const lapsing = await start(await admit('lapsing spend'));
     await reserveEach(lapsing, 'model-spend:lapse', [40, 10, 10, 10]);
     expect(await ledger()).toEqual(shifted(beforeEnd, 70));
     expect(await entries(lapsing)).toBe(12);
+    expect(
+      (await reserveAs(lapsing, 'model-spend:priced-lapse', { tokens: 1, costMicros: 125 })).body,
+    ).toMatchObject({ outcome: 'allow' });
     await stack.expireFixtureAttempt(lapsing.attemptId);
+    expect(await spent()).toEqual(
+      shifted(expectedFailure, 71).map((r) => ({ ...r, cost: Number(r['cost']) + 125 })),
+    );
     expect(await ledger()).toEqual(beforeEnd);
     for (let n = 1; n <= 4; n++)
       expect(await held(`model-spend:lapse-${n}`)).toMatchObject({ counters: [], released: true });

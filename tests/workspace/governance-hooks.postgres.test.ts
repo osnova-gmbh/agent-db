@@ -1017,6 +1017,39 @@ describe('PG lifecycle governance hooks', () => {
         expect(await usdReserved(w2)).toBe(5_000);
         expect(await heldBy('n1-own')).toEqual([]);
 
+        // A client has no attempt cleanup. Even a partial release closes the hold once.
+        const clientBalance = async () =>
+          (
+            await withTenantGucTransaction(seedPool, platform, (c) =>
+              c.query(
+                `SELECT tokens_reserved::int AS reserved, cost_reserved_micros::int AS held,
+                           tokens_used::int AS used, cost_used_micros::int AS cost
+                      FROM core.usage_budget_counters WHERE counter_id = $1`,
+                [w2],
+              ),
+            )
+          ).rows[0];
+        expect(
+          (await usdCall('pre-llm', 'partial', { tokens: 100, costMicros: 200 })).outcome,
+        ).toBe('allow');
+        expect(await clientBalance()).toEqual({ reserved: 5100, held: 200, used: 1500, cost: 0 });
+        const settleClient = (id: string) =>
+          usdCall(
+            'post-llm',
+            id,
+            { tokens: 40, costMicros: 80, actualTokens: 35, actualCostMicros: 70 },
+            ctxA,
+            { reservationRequestId: 'partial' },
+          );
+        const settledClient = await settleClient('partial:settle');
+        expect(settledClient.outcome).toBe('allow');
+        expect(await heldBy('partial')).toEqual([]);
+        expect(await settleClient('partial:settle')).toEqual({ ...settledClient, replayed: true });
+        await expect(settleClient('partial:again')).rejects.toMatchObject({
+          code: 'invalid_transition',
+        });
+        expect(await clientBalance()).toEqual({ reserved: 5000, held: 0, used: 1535, cost: 70 });
+
         await expect(hook('mid-llm', { requestId: 'x' })).rejects.toMatchObject({
           code: 'validation_failed',
         });

@@ -19278,7 +19278,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "20261223000600__decision_rule_from_business_rule"
+            "const": "20261223000700__reservation_accounting"
           },
           "queueSurface": {
             "type": "string",
@@ -26562,7 +26562,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "20261223000600__decision_rule_from_business_rule"
+            "const": "20261223000700__reservation_accounting"
           },
           "api": {
             "type": "string",

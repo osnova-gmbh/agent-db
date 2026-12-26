@@ -1,7 +1,7 @@
 {
   "core": {
     "schema": "core",
-    "minRequiredVersion": "20261223000600",
+    "minRequiredVersion": "20261223000700",
     "migrations": [
       "20261218000100__extensions_roles_and_guc_context",
       "20261218000200__identity_tenants_groups_and_pq_principals",
@@ -28,15 +28,16 @@
       "20261223000300__query_admission_upload_owner",
       "20261223000400__settle_reserved_counters",
       "20261223000500__release_held_per_counter",
-      "20261223000600__decision_rule_from_business_rule"
+      "20261223000600__decision_rule_from_business_rule",
+      "20261223000700__reservation_accounting"
     ]
   },
   "components": {
     "product": "0.1.0",
-    "schema": "20261223000600__decision_rule_from_business_rule",
+    "schema": "20261223000700__reservation_accounting",
     "api": "0.1.0",
     "queue": "12.27.0/37",
-    "openapi": "3b02a5f4fc6a1b3d75e9716875e260811b238b4af5da63e715051d35ec9aaf16",
+    "openapi": "7489f16aacbc0251e5f12fb06f63fe5c5f52fbddf77889f0690543787383429e",
     "sdk": "1/0.1.12"
   },
   "api": {
@@ -95,7 +96,7 @@
     "schema": 37
   },
   "generatedClients": {
-    "typescript": "6937a7c29b7bbf10bee211eed85a5d4bfeb3897facc70cca87357cd9a683c8e1",
-    "python": "9772246c2a6947766d71f33805f8fb9d3a33486034a5e88f97ea4945ef856024"
+    "typescript": "f57e1755829e91c13a148e35c174eaa8cc8ed663237b36575e8b694ba72a4c1d",
+    "python": "ccdf19f512d2cceaee108537cb9af3449a322b74d5f8f5e2d417786e6700aeab"
   }
 }
