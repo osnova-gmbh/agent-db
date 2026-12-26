@@ -260,7 +260,9 @@ export function parseGovernanceDecisionRequest(value: unknown): GovernanceDecisi
     out['requestId'] = r['requestId'];
   }
   if (r['ruleId'] !== undefined) {
-    // A business rule set may also be named as hook receipts name it: rule_set:<setKey>.
+    // The Wave 2 decision and hook schemas cap the entire ruleId at 128 characters.
+    // The rule_set: prefix leaves 119 for the key. For longer keys use the bare key
+    // for a free-standing decision or decisionId for an existing receipt.
     if (
       typeof r['ruleId'] !== 'string' ||
       r['ruleId'].length > 128 ||
