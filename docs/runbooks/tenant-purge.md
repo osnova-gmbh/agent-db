@@ -4,6 +4,71 @@ A tenant purge removes every row of one tenant from the shared database, its
 queue jobs and its artifact bodies, and leaves a `deleted` tombstone with a
 signed deletion receipt in the platform audit stream.
 
+## Clean up module schemas from earlier deletions
+
+Migration `20261223000800` drops the module schema when a tenant enters
+`deleting` or `deleted`. It does not revisit existing tombstones. After upgrading,
+use a fresh `psql -X -U agentdb_migrator` session against the intended database
+to inventory leftovers. The tenant registry remains authoritative even if all
+module installation records have gone.
+
+```sql
+BEGIN READ ONLY;
+SET LOCAL ROLE agentdb_owner;
+SET LOCAL search_path = pg_catalog, pg_temp;
+SET LOCAL agentdb.scope = 'platform';
+SELECT t.tenant_id, n.nspname, n.nspowner::regrole AS owner
+FROM core.tenants t JOIN pg_namespace n
+  ON n.nspname = 'tenant_t_' || replace(t.tenant_id::text, '-', '')
+WHERE t.lifecycle = 'deleted'
+ORDER BY t.tenant_id;
+ROLLBACK;
+```
+
+If there are no rows, stop. For each result, verify the deletion record and
+inspect the schema and its objects. Pause module DDL during cleanup. For one
+reviewed UUID at a time, save the following block as `cleanup.sql` and run
+`psql -X -U agentdb_migrator -v tenant_id="$REVIEWED_UUID" -f cleanup.sql`.
+This permanently removes the module functions, tables and data. The tombstone
+stays in place.
+
+```sql
+\set ON_ERROR_STOP on
+BEGIN;
+SET LOCAL ROLE agentdb_owner;
+SET LOCAL search_path = pg_catalog, pg_temp;
+SET LOCAL lock_timeout = '10s';
+SELECT set_config('agentdb.tenant_id', :'tenant_id'::uuid::text, true);
+DO $cleanup$
+DECLARE
+  id uuid := current_setting('agentdb.tenant_id')::uuid;
+  target text := core.tenant_schema_name(id);
+  ns oid;
+  objects text;
+BEGIN
+  PERFORM FROM core.tenants WHERE tenant_id = id AND lifecycle = 'deleted' FOR UPDATE;
+  IF NOT FOUND OR target IS DISTINCT FROM 'tenant_t_' || replace(id::text, '-', '') THEN
+    RAISE EXCEPTION 'expected a deleted tenant and its exact module schema';
+  END IF;
+  SELECT oid INTO STRICT ns FROM pg_namespace
+    WHERE nspname = target AND nspowner = 'agentdb_owner'::regrole;
+
+  SELECT string_agg(oid::regprocedure::text, ', ') INTO objects
+    FROM pg_proc WHERE pronamespace = ns AND prokind = 'f';
+  IF objects IS NOT NULL THEN EXECUTE 'DROP FUNCTION ' || objects || ' RESTRICT'; END IF;
+  SELECT string_agg(format('%I.%I', target, relname), ', ') INTO objects
+    FROM pg_class WHERE relnamespace = ns AND relkind = 'r' AND NOT relispartition;
+  IF objects IS NOT NULL THEN EXECUTE 'DROP TABLE ' || objects || ' RESTRICT'; END IF;
+  EXECUTE format('DROP SCHEMA %I RESTRICT', target);
+END $cleanup$;
+COMMIT;
+```
+
+Repeat the inventory to confirm the UUID is gone. If ownership, dependencies
+or unsupported objects block cleanup, the transaction rolls back. Investigate
+the objects before retrying. Do not substitute `CASCADE` or change the tenant
+lifecycle to retrigger deletion.
+
 ## Steps
 
 1. Suspend the tenant: `POST /v1/admin/tenants/{tenantId}/suspend` with the
