@@ -14,9 +14,11 @@ For an upgrade, retain the previous migration IDs, hashes and order, increase th
 module version, and declare the installed version in `upgradeFrom`. Approve the
 new artifact digest and use the normal `scripts/module-deploy.mjs` plan/apply
 workflow. A fresh install applies the complete prefix; an upgrade applies only
-the new suffix. The platform contract already exposes
-`core.reject_immutable_mutation()`; no new platform contract version is needed.
-The deployment executable and module-kit build must include this change.
+the new suffix. Declare `platform: { "contract": { "major": 2, "minor": 1 } }` in the manifest.
+Platform contract 2.1 adds `core.reject_immutable_mutation()` to the current ABI;
+previously published contract digests are unchanged. Apply the corresponding
+core migration before deploying. The deployment executable and module-kit build
+must include this change.
 
 This exception accepts only a whole `CREATE TRIGGER` statement with unquoted
 identifiers, `BEFORE TRUNCATE`, `FOR EACH STATEMENT`, the literal

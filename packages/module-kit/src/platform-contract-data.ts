@@ -5,7 +5,7 @@
 // version with the catalog and every version with the digest its migration published.
 import type { PlatformContractSnapshot } from './platform-contract.js';
 
-export const MODULE_PLATFORM_CONTRACT_SNAPSHOTS: readonly PlatformContractSnapshot[] = [
+const PUBLISHED_SNAPSHOTS: readonly PlatformContractSnapshot[] = [
   {
     major: 1,
     minor: 0,
@@ -594,6 +594,20 @@ export const MODULE_PLATFORM_CONTRACT_SNAPSHOTS: readonly PlatformContractSnapsh
           },
         ],
       },
+    ],
+  },
+];
+
+// Additive contract publication: retain every published snapshot and its digest.
+const previous = PUBLISHED_SNAPSHOTS[1]!;
+export const MODULE_PLATFORM_CONTRACT_SNAPSHOTS: readonly PlatformContractSnapshot[] = [
+  ...PUBLISHED_SNAPSHOTS,
+  {
+    ...previous,
+    minor: 1,
+    functions: [
+      ...previous.functions,
+      { name: 'reject_immutable_mutation', arguments: '', result: 'trigger' },
     ],
   },
 ];

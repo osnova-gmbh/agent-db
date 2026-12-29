@@ -114,7 +114,7 @@ export function assertTransactionalModuleSql(sql: string, approvedMaintenance = 
         statement,
       )
         ? ''
-        : statement.replace(/\b(?:body|literal)\b/g, ' '),
+        : statement,
     )
     .join(';');
   if (
