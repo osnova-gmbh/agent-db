@@ -141,13 +141,32 @@ describe('PostgreSQL extension release manifest', () => {
     expect(
       verify(
         [
-          { name: 'plpgsql', version: '1.0' },
-          { name: 'vector', version: '0.8.0' },
+          { name: 'plpgsql', version: '1.0', schema: 'pg_catalog' },
+          { name: 'vector', version: '0.8.0', schema: 'public' },
         ],
         ['derived/context-search'],
         false,
       ),
     ).toEqual({ ok: true, diagnostics: [] });
+    expect(
+      verify(
+        [
+          { name: 'plpgsql', version: '1.0', schema: 'pg_catalog' },
+          { name: 'vector', version: '0.8.0', schema: 'custom_ext' },
+        ],
+        ['derived/context-search'],
+        false,
+      ),
+    ).toEqual({
+      ok: false,
+      diagnostics: [
+        {
+          code: 'schema-mismatch',
+          extension: 'vector',
+          message: 'extension vector is installed in schema custom_ext; expected public',
+        },
+      ],
+    });
     expect(
       verify(
         [
