@@ -115,6 +115,57 @@ describe('dispatchWave1Http', () => {
     expect(h.calls[1]!.name).toBe('evolution.experiments.list');
   });
 
+  it('passes the verified attempt credential to the signal ingest of an attempt caller', async () => {
+    const h = harness();
+    const body = {
+      sourceIdentity: 'run:77777777-7777-4777-8777-777777777777:signal:x',
+      signalTypeKey: 'agent.example',
+      typeVersion: 1,
+      severity: 'low',
+      recoverability: 'agent_replan',
+      normalizedCode: 'AGENT_EXAMPLE',
+    };
+    const worker: RequestIdentity = {
+      ...identity,
+      scope: 'worker',
+      attemptId: '66666666-6666-4666-8666-666666666666',
+      attemptToken: 'e'.repeat(64),
+    };
+    await dispatchWave1Http('POST', '/v1/signals', body, worker, h.command, h.query);
+    expect(h.calls[0]).toMatchObject({
+      name: 'signals.ingest',
+      status: 201,
+      input: {
+        tenantId: TENANT,
+        actorPrincipalId: PRINCIPAL,
+        attempt: {
+          attemptId: worker.attemptId,
+          attemptToken: worker.attemptToken,
+          workerPrincipalId: PRINCIPAL,
+        },
+      },
+    });
+    // A client caller never carries an attempt, and a body cannot supply one.
+    const forged = { attemptId: worker.attemptId, attemptToken: 'e'.repeat(64) };
+    await dispatchWave1Http(
+      'POST',
+      '/v1/signals',
+      { ...body, attempt: forged },
+      identity,
+      h.command,
+      h.query,
+    );
+    expect(h.calls[1]!.input).not.toHaveProperty('attempt');
+    expect(h.calls[1]!.input).toMatchObject({ tenantId: TENANT });
+    // A worker identity without a verified attempt is refused.
+    const { attemptId: _a, attemptToken: _t, ...bare } = worker;
+    void _a;
+    void _t;
+    expect(() => dispatchWave1Http('POST', '/v1/signals', body, bare, h.command, h.query)).toThrow(
+      /tenant scope required/,
+    );
+  });
+
   it('ignores unrelated paths', () => {
     const h = harness();
     expect(

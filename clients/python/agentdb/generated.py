@@ -415,7 +415,7 @@ class ClaimInputCommitment:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['20261223001100__restrict_tenant_module_purge']
+    schemaSurface: Literal['20261223001200__tenant_module_dependencies']
     queueSurface: Literal['12.27.0/37']
     sdkSurface: Literal['1/0.1.12']
     claimPayloadVersion: Literal[2]
@@ -1553,7 +1553,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['20261223001100__restrict_tenant_module_purge']
+    schema: Literal['20261223001200__tenant_module_dependencies']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str
@@ -2311,7 +2311,7 @@ class AgentDbClient:
         return _decode(self._request('POST', self._path("/v1/messages/{taskId}/cancel", taskId=taskId), body, 'client', options), 'MessageTask')
 
     def ingestSignal(self, body: IngestSignalRequest, options: AgentDbRequestOptions | None = None) -> IngestSignalResponse:
-        return _decode(self._request('POST', "/v1/signals", body, 'client', options), 'IngestSignalResponse')
+        return _decode(self._request('POST', "/v1/signals", body, 'clientOrAttempt', options), 'IngestSignalResponse')
 
     def listSignals(self, options: AgentDbRequestOptions | None = None) -> ProjectedSignalPage:
         return _decode(self._request('GET', "/v1/signals", None, 'client', options), 'ProjectedSignalPage')

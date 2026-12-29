@@ -13785,6 +13785,9 @@
         "security": [
           {
             "oidcBearer": []
+          },
+          {
+            "attemptAuth": []
           }
         ],
         "responses": {
@@ -13878,6 +13881,17 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 256
+            }
+          },
+          {
+            "name": "X-AgentDb-Attempt-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "minLength": 64,
+              "maxLength": 64
             }
           }
         ],
@@ -19278,7 +19292,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "20261223001100__restrict_tenant_module_purge"
+            "const": "20261223001200__tenant_module_dependencies"
           },
           "queueSurface": {
             "type": "string",
@@ -26562,7 +26576,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "20261223001100__restrict_tenant_module_purge"
+            "const": "20261223001200__tenant_module_dependencies"
           },
           "api": {
             "type": "string",

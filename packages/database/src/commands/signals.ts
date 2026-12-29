@@ -639,6 +639,17 @@ export async function ingestSignal(
       .digest();
   }
 
+  // An unregistered type version is a caller error, not the foreign-key failure of the insert.
+  const registered = await queryOne<{ registered: boolean }>(
+    client,
+    `SELECT EXISTS (SELECT 1 FROM core.signal_type_versions
+                     WHERE type_key = $1 AND type_version = $2) AS registered`,
+    [input.signalTypeKey, typeVersion],
+  );
+  if (registered?.registered !== true) {
+    throw new CommandError('not_found', 'signal type version is not registered');
+  }
+
   // Serialize concurrent ingests for the same (tenant_id, source_identity) so dedup & supersession never race.
   await queryOne(client, `SELECT pg_advisory_xact_lock(hashtextextended($1 || ':' || $2, 0))`, [
     input.tenantId,
