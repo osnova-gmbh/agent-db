@@ -232,7 +232,7 @@ describe('module deployment script on the timestamp baseline', () => {
         moduleKey: 'example.event-history',
         version,
         platform: { contract: { major: 2, minor: 1 } },
-        upgradeFrom: version === '1.0.0' ? [] : ['1.0.0'],
+        upgradeFrom: version === '1.0.0' ? [] : version === '1.1.0' ? ['1.0.0'] : ['1.1.0'],
         retention: 'preserve',
         migrations,
         files: [],
@@ -339,6 +339,8 @@ describe('module deployment script on the timestamp baseline', () => {
       // No new arbitrary function/schema/argument escape is accepted by the real CLI.
       for (const invalid of [
         protection.replace('{{tenantSchema}}', 'core'),
+        protection.replace('{{tenantSchema}}', 'public'),
+        protection.replace('{{tenantSchema}}', schema(upgraded)),
         protection.replace('core.reject_immutable_mutation', '{{tenantSchema}}.custom'),
         protection.replace('()', "('argument')"),
         protection + 'TRUNCATE {{tenantSchema}}.protected_events;',
@@ -349,6 +351,19 @@ describe('module deployment script on the timestamp baseline', () => {
       expect((await observer.query(`SELECT event_id FROM ${events(fresh)}`)).rows).toEqual([
         { event_id: 2 },
       ]);
+      await expect(
+        asRole(SUPERUSER.user, upgraded, `TRUNCATE ${events(upgraded)}`),
+      ).rejects.toMatchObject({ code: '55000' });
+      // Even a superuser fires enabled triggers by default, but can bypass them.
+      // Roll this demonstration back so the upgraded history stays intact.
+      await asRole(
+        SUPERUSER.user,
+        upgraded,
+        `BEGIN; SET LOCAL session_replication_role=replica; TRUNCATE ${events(upgraded)}; ROLLBACK;`,
+      );
+      expect(
+        (await observer.query(`SELECT event_id FROM ${events(upgraded)} ORDER BY event_id`)).rows,
+      ).toEqual([{ event_id: 1 }, { event_id: 2 }]);
       // The guard is not a security boundary against an owner who deliberately disables it.
       await asRole(
         'agentdb_owner',
@@ -356,6 +371,16 @@ describe('module deployment script on the timestamp baseline', () => {
         `ALTER TABLE ${events(fresh)} DISABLE TRIGGER events_no_truncate; TRUNCATE ${events(fresh)}; ALTER TABLE ${events(fresh)} ENABLE TRIGGER events_no_truncate;`,
       );
       expect((await observer.query(`SELECT * FROM ${events(fresh)}`)).rows).toEqual([]);
+      // Preserve supported offboarding with the immutable row and statement guards installed.
+      for (const tenant of [fresh, upgraded]) {
+        await observer.query("UPDATE core.tenants SET lifecycle='suspended' WHERE tenant_id=$1", [
+          tenant,
+        ]);
+        expect(await purge(tenant)).toMatchObject({ lifecycle: 'deleted', complete: true });
+        expect(
+          (await observer.query('SELECT to_regnamespace($1) AS ns', [schema(tenant)])).rows,
+        ).toEqual([{ ns: null }]);
+      }
     } finally {
       await rm(bundlePath, { recursive: true, force: true });
     }

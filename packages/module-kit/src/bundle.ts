@@ -110,7 +110,7 @@ export function assertTransactionalModuleSql(sql: string, approvedMaintenance = 
     .replace(/\/\*[\s\S]*?\*\//g, ' ')
     .split(';')
     .map((statement) =>
-      /^\s*CREATE\s+TRIGGER\s+[a-z_][a-z_0-9]*\s+BEFORE\s+TRUNCATE\s+ON\s+\{\{tenantSchema\}\}\.[a-z_][a-z_0-9]*\s+FOR\s+EACH\s+STATEMENT\s+EXECUTE\s+FUNCTION\s+core\.reject_immutable_mutation\s*\(\s*\)\s*$/i.test(
+      /^\s*CREATE\s+TRIGGER\s+[a-z_][a-z_0-9]{0,62}\s+BEFORE\s+TRUNCATE\s+ON\s+\{\{tenantSchema\}\}\.[a-z_][a-z_0-9]{0,62}\s+FOR\s+EACH\s+STATEMENT\s+EXECUTE\s+FUNCTION\s+core\.reject_immutable_mutation\s*\(\s*\)\s*$/i.test(
         statement,
       )
         ? ''

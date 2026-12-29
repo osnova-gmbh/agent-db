@@ -23,7 +23,7 @@ must include this change.
 This exception accepts only a whole `CREATE TRIGGER` statement with unquoted
 identifiers, `BEFORE TRUNCATE`, `FOR EACH STATEMENT`, the literal
 `{{tenantSchema}}` target qualifier, and the zero-argument platform function
-shown above. Use simple identifiers such as `events_no_truncate` and `events`.
+shown above. Use identifiers of at most 63 ASCII characters, such as `events_no_truncate` and `events`.
 Other schemas, functions, arguments, trigger variants and actual `TRUNCATE`
 commands remain subject to the existing restrictions. It introduces no SQL body
 or maintenance approval option. Existing row-level UPDATE/DELETE guards remain
@@ -42,4 +42,5 @@ protect against TRUNCATE. INSERT and permitted changes to other tables continue
 to work. The table owner can deliberately disable/drop its trigger or drop the
 table; a superuser can do these things and bypass ordinary controls. This guard
 prevents accidental truncation with the trigger enabled, not a malicious owner
-or administrator. Tenant offboarding continues through the supported purge path.
+or administrator. A superuser still fires an enabled trigger by default but can
+bypass it with `session_replication_role=replica`. Tenant offboarding continues through the supported purge path.

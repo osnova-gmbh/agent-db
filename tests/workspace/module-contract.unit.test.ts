@@ -280,6 +280,8 @@ describe('approved module contract boundaries', () => {
       guard.replace('core.reject_immutable_mutation', '{{tenantSchema}}.custom'),
       guard.replace('()', "('argument')"),
       guard.replace('BEFORE', 'AFTER'),
+      guard.replace('events_no_truncate', 'x'.repeat(64)),
+      guard.replace('.events ', '.' + 'x'.repeat(64) + ' '),
       guard.replace('STATEMENT', 'ROW'),
       guard.replace('TRUNCATE', 'UPDATE OR TRUNCATE'),
       guard.replace('CREATE TRIGGER', 'CREATE OR REPLACE TRIGGER'),
