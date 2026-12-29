@@ -1,5 +1,5 @@
-import { CommandError, type SqlClient } from '../sql.js';
-import { attemptContext, attemptCredential, subjectOfRun } from './governance-hooks.js';
+import { CommandError, queryOne, type SqlClient } from '../sql.js';
+import { attemptContext, attemptCredential } from './governance-hooks.js';
 import {
   ingestSignal,
   type IngestSignalCommandInput,
@@ -64,11 +64,20 @@ export async function ingestAttemptSignal(
   if (named.taskId && !sameId(named.taskId, context.taskId)) {
     throw new CommandError('permission_denied', 'scopeRefs.taskId is not of the attempt run');
   }
-  if (named.executionId && !(await subjectOfRun(client, context, named.executionId, true))) {
-    throw new CommandError(
-      'permission_denied',
-      'scopeRefs.executionId is not the attempt execution',
+  if (named.executionId) {
+    const execution = await queryOne(
+      client,
+      `SELECT execution_id FROM core.executions
+        WHERE tenant_id = core.current_tenant_id() AND execution_id = $1::uuid
+          AND run_id = $2::uuid AND attempt_id = $3::uuid`,
+      [named.executionId, context.runId, context.attemptId],
     );
+    if (!execution) {
+      throw new CommandError(
+        'permission_denied',
+        'scopeRefs.executionId is not the attempt execution',
+      );
+    }
   }
   const scopeRefs: SignalScopeRefs = {
     runId: context.runId,
