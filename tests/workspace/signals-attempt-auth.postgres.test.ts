@@ -124,6 +124,12 @@ it('lets a worker ingest a signal with its attempt credential, for its own run o
     expect(second.status, JSON.stringify(second.body)).toBe(201);
     expect(second.body).toMatchObject({ deduplicated: true });
     expect((await rows(String(first['sourceIdentity']))).rows).toHaveLength(1);
+    const priorAttemptExecution = await asAttempt(
+      a2,
+      signal(a2, 'prior-attempt-execution', { scopeRefs: { executionId: a1.executionId } }),
+    );
+    expect(priorAttemptExecution.status, JSON.stringify(priorAttemptExecution.body)).toBe(403);
+    expect((await rows(`run:${a2.runId}:signal:prior-attempt-execution`)).rows).toHaveLength(0);
 
     // ---- An unregistered type version is a typed 404, not a server error. ----
     const a3 = await start(await admit('second run'));
@@ -153,6 +159,18 @@ it('lets a worker ingest a signal with its attempt credential, for its own run o
       signal(a3, 'x', { scopeRefs: { executionId: other.executionId } }),
     );
     expect(foreignExecution.status).toBe(403);
+    const runIdAsExecutionSource = `run:${a3.runId}:signal:run-id-as-execution`;
+    const runIdAsExecution = await asAttempt(
+      a3,
+      signal(a3, 'run-id-as-execution', { scopeRefs: { executionId: a3.runId } }),
+    );
+    expect(runIdAsExecution.status, JSON.stringify(runIdAsExecution.body)).toBe(403);
+    expect((await rows(runIdAsExecutionSource)).rows).toHaveLength(0);
+    const runIdAsExecutionEvents = await stack.ownerQuery(
+      `SELECT event_type FROM core.events WHERE payload->>'sourceIdentity' = $1`,
+      [runIdAsExecutionSource],
+    );
+    expect(runIdAsExecutionEvents.rows).toHaveLength(0);
     const ownExecution = await asAttempt(
       a3,
       signal(a3, 'own-execution', { scopeRefs: { executionId: a3.executionId } }),

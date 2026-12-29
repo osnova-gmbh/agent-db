@@ -1,5 +1,9 @@
-import { CommandError, type SqlClient } from '../sql.js';
-import { attemptContext, attemptCredential, subjectOfRun } from './governance-hooks.js';
+import { CommandError, queryOne, type SqlClient } from '../sql.js';
+import {
+  attemptContext,
+  attemptCredential,
+  type GovernanceAttemptContext,
+} from './governance-hooks.js';
 import {
   ingestSignal,
   type IngestSignalCommandInput,
@@ -10,6 +14,14 @@ import {
 /** Scope references a worker may name; any other key is refused. */
 const ATTEMPT_SCOPE_KEYS = new Set(['runId', 'caseId', 'taskId', 'executionId']);
 
+/** An execution exists in the current tenant and belongs to this run and attempt. */
+const EXECUTION_OF_ATTEMPT_SQL = `SELECT EXISTS (
+    SELECT 1 FROM core.executions e
+     WHERE e.tenant_id = core.current_tenant_id()
+       AND e.execution_id = $1::uuid
+       AND e.run_id = $2::uuid
+       AND e.attempt_id = $3::uuid) AS "owned"`;
+
 /** The source identity namespace of a run: an attempt can only write and supersede its own. */
 export function attemptSignalSourcePrefix(runId: string): string {
   return `run:${runId.toLowerCase()}:`;
@@ -17,6 +29,19 @@ export function attemptSignalSourcePrefix(runId: string): string {
 
 function sameId(left: string | null | undefined, right: string | null | undefined): boolean {
   return (left ?? '').toLowerCase() === (right ?? '').toLowerCase();
+}
+
+async function executionOfAttempt(
+  client: SqlClient,
+  context: GovernanceAttemptContext,
+  executionId: string,
+): Promise<boolean> {
+  const row = await queryOne<{ owned: boolean }>(client, EXECUTION_OF_ATTEMPT_SQL, [
+    executionId,
+    context.runId,
+    context.attemptId,
+  ]);
+  return row?.owned === true;
 }
 
 /**
@@ -64,7 +89,7 @@ export async function ingestAttemptSignal(
   if (named.taskId && !sameId(named.taskId, context.taskId)) {
     throw new CommandError('permission_denied', 'scopeRefs.taskId is not of the attempt run');
   }
-  if (named.executionId && !(await subjectOfRun(client, context, named.executionId, true))) {
+  if (named.executionId && !(await executionOfAttempt(client, context, named.executionId))) {
     throw new CommandError(
       'permission_denied',
       'scopeRefs.executionId is not the attempt execution',
