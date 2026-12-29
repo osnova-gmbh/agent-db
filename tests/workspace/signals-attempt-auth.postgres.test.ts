@@ -120,16 +120,16 @@ it('lets a worker ingest a signal with its attempt credential, for its own run o
     const a2 = await start(a1.itemId, 'worker-2');
     expect(a2.runId).toBe(a1.runId);
     expect(a2.attemptId).not.toBe(a1.attemptId);
+    const previousExecution = signal(a2, 'previous-execution', {
+      scopeRefs: { executionId: a1.executionId },
+    });
+    const previousExecutionResult = await asAttempt(a2, previousExecution);
+    expect(previousExecutionResult.status, JSON.stringify(previousExecutionResult.body)).toBe(403);
+    expect((await rows(String(previousExecution['sourceIdentity']))).rows).toHaveLength(0);
     const second = await asAttempt(a2, first);
     expect(second.status, JSON.stringify(second.body)).toBe(201);
     expect(second.body).toMatchObject({ deduplicated: true });
     expect((await rows(String(first['sourceIdentity']))).rows).toHaveLength(1);
-    const priorAttemptExecution = await asAttempt(
-      a2,
-      signal(a2, 'prior-attempt-execution', { scopeRefs: { executionId: a1.executionId } }),
-    );
-    expect(priorAttemptExecution.status, JSON.stringify(priorAttemptExecution.body)).toBe(403);
-    expect((await rows(`run:${a2.runId}:signal:prior-attempt-execution`)).rows).toHaveLength(0);
 
     // ---- An unregistered type version is a typed 404, not a server error. ----
     const a3 = await start(await admit('second run'));
@@ -159,23 +159,30 @@ it('lets a worker ingest a signal with its attempt credential, for its own run o
       signal(a3, 'x', { scopeRefs: { executionId: other.executionId } }),
     );
     expect(foreignExecution.status).toBe(403);
-    const runIdAsExecutionSource = `run:${a3.runId}:signal:run-id-as-execution`;
-    const runIdAsExecution = await asAttempt(
-      a3,
-      signal(a3, 'run-id-as-execution', { scopeRefs: { executionId: a3.runId } }),
-    );
-    expect(runIdAsExecution.status, JSON.stringify(runIdAsExecution.body)).toBe(403);
-    expect((await rows(runIdAsExecutionSource)).rows).toHaveLength(0);
-    const runIdAsExecutionEvents = await stack.ownerQuery(
-      `SELECT event_type FROM core.events WHERE payload->>'sourceIdentity' = $1`,
-      [runIdAsExecutionSource],
-    );
-    expect(runIdAsExecutionEvents.rows).toHaveLength(0);
+    for (const executionId of [a3.runId, a3.runId.toUpperCase(), randomUUID()]) {
+      const invalidExecution = signal(a3, `invalid-execution:${executionId}`, {
+        scopeRefs: { executionId },
+      });
+      const refused = await asAttempt(a3, invalidExecution);
+      expect(refused.status, JSON.stringify(refused.body)).toBe(403);
+      expect(refused.body['code']).toBe('permission_denied');
+      expect((await rows(String(invalidExecution['sourceIdentity']))).rows).toHaveLength(0);
+      const invalidExecutionEvents = await stack.ownerQuery(
+        `SELECT event_type FROM core.events WHERE payload->>'sourceIdentity' = $1`,
+        [invalidExecution['sourceIdentity']],
+      );
+      expect(invalidExecutionEvents.rows).toHaveLength(0);
+    }
     const ownExecution = await asAttempt(
       a3,
       signal(a3, 'own-execution', { scopeRefs: { executionId: a3.executionId } }),
     );
     expect(ownExecution.status, JSON.stringify(ownExecution.body)).toBe(201);
+    const ownExecutionScope = await stack.ownerQuery(
+      `SELECT scope_refs->>'executionId' AS execution FROM core.signals WHERE source_identity = $1`,
+      [`run:${a3.runId}:signal:own-execution`],
+    );
+    expect(ownExecutionScope.rows).toEqual([{ execution: a3.executionId }]);
     for (const scopeRefs of [
       { actionId: randomUUID() },
       { workItemId: randomUUID() },
