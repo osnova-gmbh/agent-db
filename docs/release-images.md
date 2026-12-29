@@ -136,3 +136,32 @@ After a publish:
 3. `cogit up --dev` then requires an `--agentdb-root` checkout at that commit. It pulls
    each image by digest and never builds. `cogit up --dev --build-images` builds locally
    as before.
+
+## v0.2.0 publication checklist
+
+1. Merge the reviewed release changes through staging to main and record the
+   full 40-character release commit. Require the release checks to pass for that
+   commit, including image and PostgreSQL verification. For context-search
+   activation and module boundaries, see [Context search](context-search.md).
+2. Decide the service product version separately from the image version.
+   An explicit workflow input `version=0.2.0` overrides
+   `docs/release-manifest.json`'s `components.product`; it does not update that
+   file or the service `/version` metadata. If the service must report 0.2.0,
+   update the contract authority and regenerate the JSON and compiled manifest
+   in a reviewed change before choosing the release commit. Do not hand-edit
+   generated metadata or confuse image tags with product metadata.
+3. Check release `v0.2.0` for an existing `agentdb-images.json`. Stop if it exists;
+   never replace a published manifest. A failed release lookup is an error,
+   not evidence that the version is unused.
+4. Dispatch `images.yml` on `main` using `ref=<full release commit on main>`,
+   `version=0.2.0`, and `publish=true`, as in the command above. Publication is
+   the release supervisor's action after promotion, not part of a feature PR.
+5. Wait for both build and publish jobs to succeed. Confirm the attached
+   `agentdb-images.json` has `published: true`, the intended commit and version,
+   both image digests, and matching commit/version registry tags. Keep the
+   provenance attestations and referrers with those digests. The publish job
+   copies the verified archives without rebuilding.
+6. Update consumer pins and bundled manifests together as described above, then
+   verify the separate context-search instance against the published PostgreSQL
+   digest with its profile enabled. Record the release asset and verification
+   evidence in the release handoff.
