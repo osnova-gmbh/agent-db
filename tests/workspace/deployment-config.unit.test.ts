@@ -155,6 +155,32 @@ describe('deployment configuration loader', () => {
       }),
     );
   });
+
+  it('parses manifest optional extension profiles and rejects unknown ones', () => {
+    expect(loadDeploymentConfig({ env: validEnv() }).config.extensionProfiles).toEqual([]);
+    for (const scope of ['all', 'migrate', 'verify'] as const) {
+      const enabled = loadDeploymentConfig({
+        env: validEnv({
+          AGENTDB_EXTENSION_PROFILES: 'derived/context-search, derived/context-search',
+        }),
+        scope,
+      });
+      expect(enabled.diagnostics).toEqual([]);
+      expect(enabled.config.extensionProfiles).toEqual(['derived/context-search']);
+
+      const invalid = loadDeploymentConfig({
+        env: validEnv({ AGENTDB_EXTENSION_PROFILES: 'derived/context-search,pg_cron' }),
+        scope,
+      });
+      expect(invalid.diagnostics).toContainEqual(
+        expect.objectContaining({
+          path: 'extensionProfiles',
+          code: 'invalid-extension-profile',
+        }),
+      );
+      expect(invalid.config.extensionProfiles).toEqual(['derived/context-search']);
+    }
+  });
 });
 
 describe('artifact store configuration', () => {

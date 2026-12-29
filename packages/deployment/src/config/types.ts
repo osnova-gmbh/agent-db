@@ -101,6 +101,8 @@ export interface AgentDbDeploymentConfig {
   /** S3-compatible settings; required and used only when `artifactStore.backend` is s3. */
   readonly objectStore: ObjectStoreConfig;
   readonly telemetry: TelemetryConfig;
+  /** Optional PostgreSQL extension profiles explicitly enabled by deployment configuration. */
+  readonly extensionProfiles: readonly string[];
 }
 
 export interface ConfigValidationIssue {

@@ -1,4 +1,4 @@
-import { pqPostgresTls } from '@agentdb/platform-runtime';
+import { RELEASE_MANIFEST, pqPostgresTls } from '@agentdb/platform-runtime';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import pg from 'pg';
@@ -15,6 +15,7 @@ import {
 import { ensureS3Bucket, type ObjectStoreConnectionConfig } from '@agentdb/artifact-store';
 import type { AgentDbDeploymentConfig } from '../config/types.js';
 import { readEnv } from '../config/parse.js';
+import { optionalExtensionInstallStatements } from '../verify.js';
 import {
   checkDatabaseName,
   type DatabaseNameCheck,
@@ -80,6 +81,12 @@ async function migrateDatabase(
     await execSql(adminConfig, sql);
   }
   for (const sql of databaseHardenStatements()) {
+    await execSql(adminConfig, sql);
+  }
+  for (const sql of optionalExtensionInstallStatements(
+    RELEASE_MANIFEST.postgres.extensions,
+    config.extensionProfiles,
+  )) {
     await execSql(adminConfig, sql);
   }
   const ssl = pqPostgresTls(env);

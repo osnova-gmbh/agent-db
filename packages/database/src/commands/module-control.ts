@@ -67,7 +67,7 @@ export function adaptMigratorClient<C extends SqlClient>(
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const MODULE_KEY = /^[a-z][a-z0-9._-]{1,95}$/;
 const FORBIDDEN_SQL =
-  /\b(set\s+(session\s+)?role|reset\s+role|set\s+session\s+authorization|drop\s+schema|create\s+schema|alter\s+schema|create\s+role|alter\s+role|drop\s+role|set\s+search_path|copy\s+[^;]*\bprogram\b|create\s+extension)\b/i;
+  /\b(set\s+(session\s+)?role|reset\s+role|set\s+session\s+authorization|drop\s+schema|create\s+schema|alter\s+schema|create\s+role|alter\s+role|drop\s+role|set\s+search_path|copy\s+[^;]*\bprogram\b|(?:create|alter|drop)\s+extension)\b/i;
 const REPLACE_FUNCTION = /\bcreate\s+or\s+replace\s+function\b/i;
 
 /**

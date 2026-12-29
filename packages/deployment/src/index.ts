@@ -26,6 +26,8 @@ export {
 } from './migrate.js';
 export {
   composeVerifier,
+  optionalExtensionInstallStatements,
+  resolveOptionalProfileExtensions,
   verifyInstalledExtensions,
   type ComposeVerifierInput,
   type ConfiguredVerifierComposition,
