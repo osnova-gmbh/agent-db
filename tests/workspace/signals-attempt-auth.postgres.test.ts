@@ -167,6 +167,11 @@ it('lets a worker ingest a signal with its attempt credential, for its own run o
       expect(refused.status, JSON.stringify(refused.body)).toBe(403);
       expect(refused.body['code']).toBe('permission_denied');
       expect((await rows(String(invalidExecution['sourceIdentity']))).rows).toHaveLength(0);
+      const invalidExecutionEvents = await stack.ownerQuery(
+        `SELECT event_type FROM core.events WHERE payload->>'sourceIdentity' = $1`,
+        [invalidExecution['sourceIdentity']],
+      );
+      expect(invalidExecutionEvents.rows).toHaveLength(0);
     }
     const ownExecution = await asAttempt(
       a3,
