@@ -221,4 +221,11 @@ describe('runtime boundary hardening', () => {
       code: 'not_found',
     });
   });
+
+  it('excludes env files, keys, secrets, and receipts from the service Docker build context', async () => {
+    const dockerignore = await readFile(join(root, '.dockerignore'), 'utf8');
+    for (const pattern of ['.env', '.env.*', '*.pem', '*.key', 'secrets', 'receipts']) {
+      expect(dockerignore.split(/\r?\n/)).toContain(pattern);
+    }
+  });
 });

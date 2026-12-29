@@ -952,6 +952,25 @@ _URL_HOST_PAT = (
     r"(?i)\\b(?:https?|wss?|ftp)://(?:[^/@\\s]+@)?(\\[[0-9a-f:]+\\]|[a-z0-9._-]+)(?::\\d+)?"
 )
 _SSH_HOST_PAT = r"(?i)\\b(?:ssh|scp|sftp|rsync)\\b[^;|&]*?\\b[a-z0-9._-]+@([a-z0-9._-]+)"
+_NET_CLI_BINS = frozenset({"curl", "wget", "ssh", "scp", "sftp", "rsync", "nc", "ncat", "netcat", "telnet", "ftp"})
+_NET_WRAPPERS = frozenset({"sudo", "env", "command", "nohup", "time", "timeout"})
+_CURL_VAL_FLAGS = frozenset({
+    "-H", "--header", "-X", "--request", "-u", "--user", "-A", "--user-agent",
+    "-e", "--referer", "-o", "--output", "-d", "--data", "--data-raw",
+    "--data-binary", "--data-urlencode", "--data-ascii", "--json", "-F", "--form",
+    "--form-string", "-b", "--cookie", "-c", "--cookie-jar", "-m", "--max-time",
+    "--connect-timeout", "-w", "--write-out", "-T", "--upload-file", "-K",
+    "--config", "-i", "--input-file", "--resolve", "--connect-to", "-x", "--proxy",
+    "--cert", "--key", "--cacert", "-E", "-U", "--proxy-user", "-O", "--output-document",
+})
+_SSH_VAL_FLAGS = frozenset({
+    "-p", "-P", "-i", "-o", "-l", "-F", "-J", "-L", "-R", "-D", "-W", "-b",
+    "-c", "-e", "-m", "-S", "-w", "-B", "-E", "-I", "-O", "-Q", "--rsh",
+})
+_NC_VAL_FLAGS = frozenset({"-p", "-s", "-w", "-i", "-x", "-X", "-b", "-T", "-I", "-O"})
+_PATH_EXTS = (".py", ".ts", ".json", ".sql", ".env", ".cfg", ".conf", ".sh", ".pem", ".key", ".yaml", ".yml", ".toml")
+_BARE_HOST_PAT = r"^(?:\\[[0-9a-fA-F:]+\\]|localhost|(?:[a-zA-Z0-9-]+\\.)+[a-zA-Z0-9-]{2,}|(?:\\d{1,3}\\.){3}\\d{1,3})$"
+_REMOTE_COLON_PAT = r"^(?:[a-zA-Z0-9._-]+@)?(\\[[0-9a-fA-F:]+\\]|[a-zA-Z0-9][a-zA-Z0-9._-]{1,}):"
 _SQL_BLOCK_COMMENT_PAT = r"/\\*.*?\\*/"
 _SQL_LINE_COMMENT_PAT = r"--[^\\r\\n]*"
 _WRITE_CMD_PAT = (
@@ -1263,6 +1282,21 @@ def _collect_strings(obj, out, depth=0):
             _collect_strings(v, out, depth + 1)
 
 
+def _looks_like_path(tok):
+    if not tok:
+        return False
+    if "://" in tok:
+        return tok.lower().startswith("file:")
+    return "/" in tok or "\\\\" in tok or tok.startswith(".") or tok.lower().endswith(_PATH_EXTS)
+
+
+def _strip_path_prefix(raw):
+    val = raw.strip().strip('"').strip("'")
+    if val.startswith(("@", "<")):
+        val = val[1:].strip().strip('"').strip("'")
+    return val
+
+
 def _extract_command_paths(command):
     out = []
     if not command:
@@ -1281,18 +1315,217 @@ def _extract_command_paths(command):
             if redir_rx is not None and ">" in s:
                 s = redir_rx.sub("", s)
             tok = s.strip('"').strip("'")
-            if not tok or tok.startswith("-"):
+            if not tok:
                 continue
-            if "://" in tok:
-                if tok.lower().startswith("file:"):
-                    out.append(tok)
+            if tok.startswith("--"):
+                if "=" in tok:
+                    rhs = _strip_path_prefix(tok.split("=", 1)[1])
+                    if _looks_like_path(rhs):
+                        out.append(rhs)
                 continue
-            if "/" in tok or "\\\\" in tok or tok.startswith(".") or tok.endswith((".py", ".ts", ".json", ".sql", ".env")):
-                out.append(tok)
+            if tok.startswith("-"):
+                if "@" in tok:
+                    rhs = _strip_path_prefix(tok.split("@", 1)[1])
+                    if _looks_like_path(rhs):
+                        out.append(rhs)
+                if "=" in tok:
+                    rhs = _strip_path_prefix(tok.split("=", 1)[1])
+                    if _looks_like_path(rhs):
+                        out.append(rhs)
+                for idx in range(1, len(tok) - 1):
+                    if tok[idx] in "KdoTfc":
+                        tail = _strip_path_prefix(tok[idx + 1 :])
+                        if _looks_like_path(tail):
+                            out.append(tail)
+                            break
+                continue
+            if "=" in tok and not tok.startswith("="):
+                rhs = _strip_path_prefix(tok.split("=", 1)[1])
+                if _looks_like_path(rhs):
+                    out.append(rhs)
+            cleaned = _strip_path_prefix(tok)
+            if _looks_like_path(cleaned):
+                out.append(cleaned)
     return out
 
 
-def _extract_hosts(event, texts):
+def _normalize_cli_host(raw):
+    s = raw.strip().strip('"').strip("'")
+    if not s or s.startswith(("-", "/", ".", "~")):
+        return ""
+    if "://" in s:
+        m = _rx(_URL_HOST_PAT).search(s)
+        return m.group(1) if m else ""
+    if "@" in s:
+        s = s.rsplit("@", 1)[-1]
+    s = s.split("/", 1)[0].split("?", 1)[0].split("#", 1)[0]
+    if s.startswith("["):
+        end = s.find("]")
+        if end < 0:
+            return ""
+        host = s[: end + 1]
+    else:
+        host = s.split(":", 1)[0]
+    if _rx(_BARE_HOST_PAT).match(host):
+        return host
+    return ""
+
+
+def _split_shell_segments(command):
+    if not command:
+        return []
+    segments = []
+    cur = []
+    has_meta = ";" in command or "|" in command or "&" in command or "\\n" in command
+    tokens = _rx(_TOKEN_SPLIT_PAT).split(command) if has_meta else command.split()
+    for tok in tokens:
+        t = tok.strip()
+        if not t:
+            continue
+        if t in (";", "|", "&", "||", "&&"):
+            if cur:
+                segments.append(cur)
+                cur = []
+            continue
+        cur.append(t)
+    if cur:
+        segments.append(cur)
+    return segments
+
+
+def _segment_binary(seg):
+    idx = 0
+    while idx < len(seg):
+        tok = seg[idx].strip('"').strip("'")
+        if not tok:
+            idx += 1
+            continue
+        if "=" in tok and not tok.startswith("-") and tok.split("=", 1)[0].replace("_", "").isalnum():
+            idx += 1
+            continue
+        base = tok.rsplit("/", 1)[-1].rsplit("\\\\", 1)[-1].lower()
+        if base.endswith(".exe"):
+            base = base[:-4]
+        if base in _NET_WRAPPERS:
+            idx += 1
+            while idx < len(seg) and seg[idx].startswith("-"):
+                idx += 1
+            continue
+        return base, seg[idx + 1 :]
+    return "", []
+
+
+def _extract_cli_hosts(command):
+    if not command:
+        return [], False
+    low = command.lower()
+    if not any(b in low for b in _NET_CLI_BINS):
+        return [], False
+    hosts = []
+    opaque_config = False
+    for seg in _split_shell_segments(command):
+        binary, args = _segment_binary(seg)
+        if binary not in _NET_CLI_BINS:
+            continue
+        if binary in ("curl", "wget"):
+            skip_next = False
+            expect_proxy = False
+            for tok in args:
+                t = tok.strip('"').strip("'")
+                if expect_proxy:
+                    expect_proxy = False
+                    h = _normalize_cli_host(t)
+                    if h:
+                        hosts.append(h)
+                    continue
+                if skip_next:
+                    skip_next = False
+                    continue
+                if binary == "curl" and (
+                    t in ("-K", "--config")
+                    or t.startswith("--config=")
+                    or (t.startswith("-") and not t.startswith("--") and "K" in t[1:])
+                ):
+                    opaque_config = True
+                    if t in ("-K", "--config") or (t.startswith("-") and not t.startswith("--") and t.endswith("K")):
+                        skip_next = True
+                    continue
+                if binary == "wget" and (
+                    t in ("-i", "--input-file")
+                    or t.startswith("--input-file=")
+                    or (t.startswith("-") and not t.startswith("--") and "i" in t[1:])
+                ):
+                    opaque_config = True
+                    if t in ("-i", "--input-file") or (t.startswith("-") and not t.startswith("--") and t.endswith("i")):
+                        skip_next = True
+                    continue
+                if t in ("-x", "--proxy"):
+                    expect_proxy = True
+                    continue
+                if t.startswith("--proxy="):
+                    h = _normalize_cli_host(t.split("=", 1)[1])
+                    if h:
+                        hosts.append(h)
+                    continue
+                if t in _CURL_VAL_FLAGS:
+                    skip_next = True
+                    continue
+                if t.startswith("-"):
+                    continue
+                h = _normalize_cli_host(t)
+                if h:
+                    hosts.append(h)
+        elif binary in ("ssh", "sftp"):
+            skip_next = False
+            for tok in args:
+                t = tok.strip('"').strip("'")
+                if skip_next:
+                    skip_next = False
+                    continue
+                if t in _SSH_VAL_FLAGS:
+                    skip_next = True
+                    continue
+                if t.startswith("-"):
+                    continue
+                h = _normalize_cli_host(t)
+                if h:
+                    hosts.append(h)
+                break
+        elif binary in ("scp", "rsync"):
+            skip_next = False
+            for tok in args:
+                t = tok.strip('"').strip("'")
+                if skip_next:
+                    skip_next = False
+                    continue
+                if t in _SSH_VAL_FLAGS:
+                    skip_next = True
+                    continue
+                if t.startswith("-"):
+                    continue
+                m = _rx(_REMOTE_COLON_PAT).match(t)
+                if m:
+                    hosts.append(m.group(1))
+        elif binary in ("nc", "ncat", "netcat", "telnet", "ftp"):
+            skip_next = False
+            for tok in args:
+                t = tok.strip('"').strip("'")
+                if skip_next:
+                    skip_next = False
+                    continue
+                if t in _NC_VAL_FLAGS:
+                    skip_next = True
+                    continue
+                if t.startswith("-"):
+                    continue
+                h = _normalize_cli_host(t)
+                if h:
+                    hosts.append(h)
+                break
+    return hosts, opaque_config
+
+
+def _extract_hosts(event, texts, command=""):
     hosts = []
     seen = set()
 
@@ -1317,7 +1550,10 @@ def _extract_hosts(event, texts):
         if "@" in text:
             for m in _rx(_SSH_HOST_PAT).finditer(text):
                 add_host(m.group(1))
-    return hosts
+    cli_hosts, opaque_config = _extract_cli_hosts(command)
+    for h in cli_hosts:
+        add_host(h)
+    return hosts, opaque_config
 
 
 def _strip_sql_comments(text):
@@ -1535,7 +1771,7 @@ def evaluate(event, payload):
     if "input" in event:
         _collect_strings(event["input"], extra_texts)
 
-    hosts = _extract_hosts(event, extra_texts)
+    hosts, opaque_net_config = _extract_hosts(event, extra_texts, command)
     operation = _infer_operation(event, tool_low, command, sql_text, raw_paths, hosts)
 
     is_write_op = operation == "write"
@@ -1808,6 +2044,16 @@ def evaluate(event, payload):
                 host_policy.get("unknown_host_hint", ""),
             )
             break
+    if host_verdict is None and opaque_net_config:
+        unknown_tier = host_policy.get("unknown_host_tier", "decision_engine")
+        unknown_decision = "deny" if unknown_tier == "deny" else _TIER_TO_DECISION[unknown_tier]
+        host_verdict = (
+            unknown_decision,
+            "human" if unknown_tier == "deny" else unknown_tier,
+            "host.unknown",
+            "Outbound host is hidden behind a curl/wget config file flag (-K/--config or -i/--input-file).",
+            host_policy.get("unknown_host_hint", ""),
+        )
     if hosts and host_verdict is None:
         all_ai = all(any(_match_host_pattern(h, p) for p in ai_hosts) for h in hosts)
         host_verdict = (
