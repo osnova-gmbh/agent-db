@@ -100,9 +100,26 @@ export function assertTransactionalModuleSql(sql: string, approvedMaintenance = 
     throw new ModuleContractError('protected core mutation requires a platform migration');
   if (sql.includes('{{') && /{{(?!tenantSchema}})/.test(sql))
     throw new ModuleContractError('unknown SQL placeholder');
+  // Opt in using only the platform's immutable trigger, on the selected tenant
+  // schema. Match a whole statement so this cannot hide a destructive command,
+  // a different trigger function, arguments, or a target in another schema.
+  const additive = sql
+    .replace(/(\$[a-z_0-9]*\$)[\s\S]*?\1/gi, ' body ')
+    .replace(/'(?:''|[^'])*'/g, ' literal ')
+    .replace(/--[^\r\n]*/g, ' ')
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .split(';')
+    .map((statement) =>
+      /^\s*CREATE\s+TRIGGER\s+[a-z_][a-z_0-9]*\s+BEFORE\s+TRUNCATE\s+ON\s+\{\{tenantSchema\}\}\.[a-z_][a-z_0-9]*\s+FOR\s+EACH\s+STATEMENT\s+EXECUTE\s+FUNCTION\s+core\.reject_immutable_mutation\s*\(\s*\)\s*$/i.test(
+        statement,
+      )
+        ? ''
+        : statement.replace(/\b(?:body|literal)\b/g, ' '),
+    )
+    .join(';');
   if (
     !approvedMaintenance &&
-    /\b(?:DROP|TRUNCATE)\b|\bALTER\s+TABLE[^;]*\b(?:DROP|RENAME)\b/i.test(stripped)
+    /\b(?:DROP|TRUNCATE)\b|\bALTER\s+TABLE[^;]*\b(?:DROP|RENAME)\b/i.test(additive)
   )
     throw new ModuleContractError('only additive module migrations are supported');
 }

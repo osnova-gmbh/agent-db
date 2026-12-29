@@ -267,6 +267,26 @@ describe('approved module contract boundaries', () => {
     'rejects extension DDL even during approved maintenance %#',
     (sql) => expect(() => assertTransactionalModuleSql(sql, true)).toThrow(),
   );
+  it('allows only the fixed tenant-local statement trigger for truncation protection', () => {
+    const guard =
+      'CREATE TRIGGER events_no_truncate BEFORE TRUNCATE ON {{tenantSchema}}.events FOR EACH STATEMENT EXECUTE FUNCTION core.reject_immutable_mutation();';
+    expect(() => assertTransactionalModuleSql(guard)).not.toThrow();
+    for (const sql of [
+      guard + 'TRUNCATE TABLE {{tenantSchema}}.events;',
+      guard + 'DROP TABLE {{tenantSchema}}.events;',
+      guard.replace('{{tenantSchema}}', 'core'),
+      guard.replace('{{tenantSchema}}', 'public'),
+      guard.replace('{{tenantSchema}}', 'tenant_t_other'),
+      guard.replace('core.reject_immutable_mutation', '{{tenantSchema}}.custom'),
+      guard.replace('()', "('argument')"),
+      guard.replace('BEFORE', 'AFTER'),
+      guard.replace('STATEMENT', 'ROW'),
+      guard.replace('TRUNCATE', 'UPDATE OR TRUNCATE'),
+      guard.replace('CREATE TRIGGER', 'CREATE OR REPLACE TRIGGER'),
+      guard.replace(';', ' WHEN (true);'),
+    ])
+      expect(() => assertTransactionalModuleSql(sql)).toThrow();
+  });
   it('allows transaction-local function bodies with safely quoted placeholders', () =>
     expect(() =>
       assertTransactionalModuleSql(
