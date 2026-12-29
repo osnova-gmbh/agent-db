@@ -238,10 +238,58 @@ export function tenantTableContractViolations(
   return violations;
 }
 
+export interface ModuleRoutineFacts {
+  readonly proname: string;
+  readonly prosecdef: boolean;
+  readonly owner: string;
+}
+
+export interface ModuleTriggerFacts {
+  readonly tgname: string;
+  readonly relname: string;
+  readonly fnName: string;
+  readonly fnSecdef: boolean;
+  readonly fnOwner: string;
+}
+
+/**
+ * Tenant-provisioner SQL executes as `agentdb_migration_executor`, which is granted temporary
+ * privileges only during apply. Reject any persisted SECURITY DEFINER function owned by that
+ * executor role (and any trigger invoking such a function) so module SQL cannot leave behind
+ * a privilege-elevating entry point in the tenant schema.
+ */
+export function tenantRoutineContractViolations(
+  schemaName: string,
+  routines: readonly ModuleRoutineFacts[],
+  triggers: readonly ModuleTriggerFacts[],
+): ModuleViolation[] {
+  const violations: ModuleViolation[] = [];
+  for (const routine of routines) {
+    if (routine.owner === MODULE_EXECUTOR_ROLE && routine.prosecdef) {
+      violations.push({
+        code: 'EXECUTOR_SECURITY_DEFINER_FUNCTION',
+        object: `${schemaName}.${routine.proname}`,
+        hint: `Tenant module function ${routine.proname} must be SECURITY INVOKER; SECURITY DEFINER routines owned by ${MODULE_EXECUTOR_ROLE} are not permitted.`,
+      });
+    }
+  }
+  for (const trigger of triggers) {
+    if (trigger.fnOwner === MODULE_EXECUTOR_ROLE && trigger.fnSecdef) {
+      violations.push({
+        code: 'EXECUTOR_SECURITY_DEFINER_TRIGGER',
+        object: `${schemaName}.${trigger.relname}.${trigger.tgname}`,
+        hint: `Trigger ${trigger.tgname} on ${trigger.relname} may not invoke a SECURITY DEFINER function owned by ${MODULE_EXECUTOR_ROLE} (${trigger.fnName}).`,
+      });
+    }
+  }
+  return violations;
+}
+
 /**
  * Verifies every ordinary or partitioned table in the tenant schema against
- * tenantTableContractViolations. The caller sets `search_path = pg_catalog, pg_temp` first, so
- * pg_get_expr renders the canonical predicate schema-qualified.
+ * tenantTableContractViolations, and checks pg_proc/pg_trigger against
+ * tenantRoutineContractViolations. The caller sets `search_path = pg_catalog, pg_temp`
+ * first, so pg_get_expr renders the canonical predicate schema-qualified.
  */
 export async function verifyTenantSchemaContract(
   client: SqlClient,
@@ -274,15 +322,49 @@ export async function verifyTenantSchemaContract(
       ORDER BY c.relname`,
     [schemaName],
   );
-  return tables.rows.flatMap((t) =>
-    tenantTableContractViolations(schemaName, {
-      relname: t.relname,
-      relrowsecurity: t.relrowsecurity,
-      relforcerowsecurity: t.relforcerowsecurity,
-      firstPk: t.first_pk,
-      policies: t.policies ?? [],
-    }),
+  const routines = await client.query<{
+    proname: string;
+    prosecdef: boolean;
+    owner: string;
+  }>(
+    `SELECT p.proname::text AS proname, p.prosecdef, pg_get_userbyid(p.proowner)::text AS owner
+       FROM pg_proc p
+       JOIN pg_namespace n ON n.oid = p.pronamespace
+      WHERE n.nspname = $1 AND p.prosecdef AND pg_get_userbyid(p.proowner) = $2
+      ORDER BY p.proname`,
+    [schemaName, MODULE_EXECUTOR_ROLE],
   );
+  const triggers = await client.query<{
+    tgname: string;
+    relname: string;
+    fnName: string;
+    fnSecdef: boolean;
+    fnOwner: string;
+  }>(
+    `SELECT t.tgname::text AS tgname, c.relname::text AS relname,
+            p.proname::text AS "fnName", p.prosecdef AS "fnSecdef",
+            pg_get_userbyid(p.proowner)::text AS "fnOwner"
+       FROM pg_trigger t
+       JOIN pg_class c ON c.oid = t.tgrelid
+       JOIN pg_namespace cn ON cn.oid = c.relnamespace
+       JOIN pg_proc p ON p.oid = t.tgfoid
+      WHERE cn.nspname = $1 AND NOT t.tgisinternal
+        AND p.prosecdef AND pg_get_userbyid(p.proowner) = $2
+      ORDER BY c.relname, t.tgname`,
+    [schemaName, MODULE_EXECUTOR_ROLE],
+  );
+  return [
+    ...tables.rows.flatMap((t) =>
+      tenantTableContractViolations(schemaName, {
+        relname: t.relname,
+        relrowsecurity: t.relrowsecurity,
+        relforcerowsecurity: t.relforcerowsecurity,
+        firstPk: t.first_pk,
+        policies: t.policies ?? [],
+      }),
+    ),
+    ...tenantRoutineContractViolations(schemaName, routines.rows, triggers.rows),
+  ];
 }
 
 async function authorize(

@@ -76,13 +76,13 @@ jobs:
       CAND: ${{ github.workspace }}/candidate
     steps:
       - name: Check out the candidate
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           path: candidate
           fetch-depth: 0
           persist-credentials: false
       - name: Check out the previous release
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           path: previous
           ref: ${{ inputs.from_ref || 'main' }}
@@ -100,10 +100,10 @@ jobs:
             rm -rf "$PREV"
             cp -a "$CAND" "$PREV"
           fi
-      - uses: pnpm/action-setup@v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
         with:
           version: 10.28.0
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24.23.0'
       - name: Build the lifecycle driver and backup tooling from the candidate

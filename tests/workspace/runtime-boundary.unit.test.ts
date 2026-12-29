@@ -221,4 +221,31 @@ describe('runtime boundary hardening', () => {
       code: 'not_found',
     });
   });
+
+  it('excludes env files, keys, secrets, and receipts from the service Docker build context', async () => {
+    const dockerignore = await readFile(join(root, '.dockerignore'), 'utf8');
+    for (const pattern of ['.env', '.env.*', '*.pem', '*.key', 'secrets', 'receipts']) {
+      expect(dockerignore.split(/\r?\n/)).toContain(pattern);
+    }
+  });
+
+  it('hardens every standalone compose service with init, read_only, cap_drop ALL, tmpfs, and no-new-privileges', async () => {
+    const compose = await readFile(join(root, 'infra/compose/standalone.yaml'), 'utf8');
+    expect(compose.match(/^\s+init: true$/gm)).toHaveLength(5);
+    expect(compose.match(/^\s+read_only: true$/gm)).toHaveLength(5);
+    expect(compose.match(/^\s+cap_drop:\r?\n\s+- ALL$/gm)).toHaveLength(5);
+    expect(compose.match(/^\s+security_opt:\r?\n\s+- no-new-privileges:true$/gm)).toHaveLength(5);
+    expect(compose).toContain('/var/run/postgresql:rw,nosuid,nodev,size=16m');
+  });
+
+  it('pins every third-party GitHub Action across workflows to a full 40-character commit SHA', async () => {
+    for (const name of ['ci.yml', 'staging.yml', 'images.yml', 'operator-lifecycle.yml']) {
+      const text = await readFile(join(root, '.github/workflows', name), 'utf8');
+      for (const match of text.matchAll(/uses:\s+([^\s#]+)/g)) {
+        const ref = match[1]!;
+        if (ref.startsWith('./')) continue;
+        expect(ref, `${name}: ${ref}`).toMatch(/@[0-9a-f]{40}$/);
+      }
+    }
+  });
 });

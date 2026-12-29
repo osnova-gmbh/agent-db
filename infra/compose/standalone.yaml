@@ -99,6 +99,21 @@ services:
       - '127.0.0.1:${POSTGRES_HOST_PORT}:5432'
     labels:
       <<: *agentdb-labels
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,size=128m
+      - /var/run/postgresql:rw,nosuid,nodev,size=16m
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETGID
+      - SETUID
+    security_opt:
+      - no-new-privileges:true
     healthcheck:
       # The temporary init server is socket-only; wait for the final TCP server.
       test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB']
@@ -126,6 +141,14 @@ services:
       - agentdb
     labels:
       <<: *agentdb-labels
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     restart: 'no'
 
   module-control:
@@ -145,6 +168,14 @@ services:
       - agentdb
     labels:
       <<: *agentdb-labels
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
 
   api:
     image: ${AGENTDB_SERVICE_IMAGE:?start the stack with node scripts/agentdb.mjs}
@@ -174,6 +205,14 @@ services:
       - agentdb
     labels:
       <<: *agentdb-labels
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     healthcheck:
       test:
         [
@@ -211,6 +250,14 @@ services:
       - agentdb
     labels:
       <<: *agentdb-labels
+    init: true
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=64m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     healthcheck:
       test:
         [

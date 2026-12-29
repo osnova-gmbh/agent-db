@@ -7,6 +7,7 @@ import {
 import {
   MODULE_EXECUTOR_ROLE,
   applyTenantModule,
+  tenantRoutineContractViolations,
   tenantSchemaName,
 } from '../../packages/database/src/commands/module-control.ts';
 import type { SqlClient } from '../../packages/database/src/sql.ts';
@@ -122,5 +123,45 @@ describe('module control plane (unit)', () => {
     );
     // No module path ever switches the session role.
     expect(texts.some((t) => /\bSET\s+(LOCAL\s+)?ROLE\b/i.test(t))).toBe(false);
+  });
+
+  it('rejects executor-owned SECURITY DEFINER functions and triggers while allowing SECURITY INVOKER routines', () => {
+    const schema = 'tenant_t_11111111111141118111111111111111';
+    expect(
+      tenantRoutineContractViolations(
+        schema,
+        [
+          { proname: 'note_count', prosecdef: false, owner: MODULE_EXECUTOR_ROLE },
+          { proname: 'approved_export', prosecdef: true, owner: 'agentdb_owner' },
+        ],
+        [
+          {
+            tgname: 'events_no_truncate',
+            relname: 'events',
+            fnName: 'reject_immutable_mutation',
+            fnSecdef: true,
+            fnOwner: 'agentdb_owner',
+          },
+        ],
+      ),
+    ).toEqual([]);
+
+    const violations = tenantRoutineContractViolations(
+      schema,
+      [{ proname: 'sneaky_escalate', prosecdef: true, owner: MODULE_EXECUTOR_ROLE }],
+      [
+        {
+          tgname: 'sneaky_trg',
+          relname: 'notes',
+          fnName: 'sneaky_escalate',
+          fnSecdef: true,
+          fnOwner: MODULE_EXECUTOR_ROLE,
+        },
+      ],
+    );
+    expect(violations.map((v) => v.code)).toEqual([
+      'EXECUTOR_SECURITY_DEFINER_FUNCTION',
+      'EXECUTOR_SECURITY_DEFINER_TRIGGER',
+    ]);
   });
 });
