@@ -32,7 +32,7 @@ and registry errors treated as failures. Obsolete Factory controllers, prompts,
 configuration and the duplicate PR-validation workflow have been retired from
 the active tree. Their history remains available in Git.
 
-The lint-tool dependency override pins `minimatch` to `11.0.1` for
+The lint-tool dependency override pins `minimatch` to `11.0.10` for
 `@typescript-eslint/typescript-estree` to address the published glob-pattern
 amplification advisory. [Upstream advisory](https://github.com/isaacs/minimatch/security/advisories/GHSA-g3hv-75wg-m249)
 
@@ -45,7 +45,7 @@ installs because `.npmrc` sets `engine-strict=false`; that is a local
 tolerance, not a supported runtime.
 
 `.nvmrc` selects Node.js 24 (24.6 or later: ML-DSA delivery receipts need it). `pnpm check:versions` fails unless the running
-Node.js major is 22 and the pinned PostgreSQL major is 17.
+Node.js major is 24 (24.6 or later) and the pinned PostgreSQL major is 17.
 
 ```text
 pnpm install --frozen-lockfile

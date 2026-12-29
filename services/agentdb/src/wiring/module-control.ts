@@ -1,7 +1,43 @@
-import { createServer, request, type Server } from 'node:http';
+import { createServer, request, type IncomingMessage, type Server } from 'node:http';
 import { chmod, lstat, stat, unlink } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { text } from 'node:stream/consumers';
+
+/** Explicit upper bound for replies from the local module-control Unix socket. */
+export const MAX_MODULE_CONTROL_RESPONSE_BYTES = 262_144;
+export const MODULE_CONTROL_TIMEOUT_MS = 120_000;
+
+function readBoundedSocketResponse(res: IncomingMessage, maxBytes: number): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let size = 0;
+    let settled = false;
+    const fail = (error: Error): void => {
+      if (settled) return;
+      settled = true;
+      reject(error);
+    };
+    res.on('data', (chunk: Buffer | string) => {
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      size += buf.byteLength;
+      if (size > maxBytes) {
+        res.destroy();
+        fail(new CommandError('internal_error', 'module control response exceeded byte limit'));
+        return;
+      }
+      chunks.push(buf);
+    });
+    res.on('error', (error) => fail(error));
+    res.on('aborted', () =>
+      fail(new CommandError('internal_error', 'module control response aborted')),
+    );
+    res.on('end', () => {
+      if (settled) return;
+      settled = true;
+      resolve(Buffer.concat(chunks, size).toString('utf8'));
+    });
+  });
+}
 import {
   adaptMigratorClient,
   applyTenantModule,
@@ -63,10 +99,14 @@ export function moduleControlRuntime(
             socketPath,
             path: '/apply',
             method: 'POST',
+            signal: AbortSignal.timeout(MODULE_CONTROL_TIMEOUT_MS),
             headers: { 'content-length': Buffer.byteLength(body) },
           },
           (res) => {
-            void text(res).then(resolve, reject);
+            void readBoundedSocketResponse(res, MAX_MODULE_CONTROL_RESPONSE_BYTES).then(
+              resolve,
+              reject,
+            );
           },
         );
         req.on('error', reject);
