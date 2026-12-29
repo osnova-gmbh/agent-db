@@ -193,6 +193,199 @@ afterAll(async () => {
 });
 
 describe('module deployment script on the timestamp baseline', () => {
+  it('protects packaged event history on fresh install and upgrade without blocking permitted writes', async () => {
+    const fresh = await createPurgeTenant('event-history-fresh');
+    const upgraded = await createPurgeTenant('event-history-upgrade');
+    const initial = `
+      CREATE TABLE {{tenantSchema}}.protected_events (
+        tenant_id uuid NOT NULL REFERENCES core.tenants(tenant_id),
+        event_id integer NOT NULL, PRIMARY KEY (tenant_id, event_id)
+      );
+      ALTER TABLE {{tenantSchema}}.protected_events OWNER TO agentdb_owner;
+      ALTER TABLE {{tenantSchema}}.protected_events ENABLE ROW LEVEL SECURITY;
+      ALTER TABLE {{tenantSchema}}.protected_events FORCE ROW LEVEL SECURITY;
+      CREATE POLICY event_tenant ON {{tenantSchema}}.protected_events TO agentdb_owner
+        USING (core.tenant_visible(tenant_id)) WITH CHECK (core.tenant_visible(tenant_id));
+      CREATE TRIGGER events_immutable BEFORE UPDATE OR DELETE ON {{tenantSchema}}.protected_events
+        FOR EACH ROW EXECUTE FUNCTION core.reject_immutable_mutation();
+      CREATE TABLE {{tenantSchema}}.mutable_records (
+        tenant_id uuid PRIMARY KEY REFERENCES core.tenants(tenant_id), value integer NOT NULL
+      );
+      ALTER TABLE {{tenantSchema}}.mutable_records OWNER TO agentdb_owner;
+      ALTER TABLE {{tenantSchema}}.mutable_records ENABLE ROW LEVEL SECURITY;
+      ALTER TABLE {{tenantSchema}}.mutable_records FORCE ROW LEVEL SECURITY;
+      CREATE POLICY mutable_tenant ON {{tenantSchema}}.mutable_records TO agentdb_owner
+        USING (core.tenant_visible(tenant_id)) WITH CHECK (core.tenant_visible(tenant_id));
+    `;
+    const protection = `CREATE TRIGGER events_no_truncate BEFORE TRUNCATE
+      ON {{tenantSchema}}.protected_events FOR EACH STATEMENT
+      EXECUTE FUNCTION core.reject_immutable_mutation();`;
+    const bundlePath = await mkdtemp(join(tmpdir(), 'module-event-protection-'));
+    async function apply(tenant: string, version: string, texts: string[]) {
+      const migrations = texts.map((sql, i) => ({
+        id: `00000${i + 1}__events`,
+        path: `migrations/00000${i + 1}__events.sql`,
+        sha256: createHash('sha256').update(sql).digest('hex'),
+      }));
+      const manifest = parseModuleManifest({
+        formatVersion: 2,
+        moduleKey: 'example.event-history',
+        version,
+        platform: { contract: { major: 2, minor: 1 } },
+        upgradeFrom: version === '1.0.0' ? [] : version === '1.1.0' ? ['1.0.0'] : ['1.1.0'],
+        retention: 'preserve',
+        migrations,
+        files: [],
+        exports: [],
+        resources: [],
+        policies: [],
+        evidence: [],
+      });
+      await mkdir(join(bundlePath, 'migrations'), { recursive: true });
+      for (const [i, migration] of migrations.entries())
+        await writeFile(join(bundlePath, migration.path), texts[i]!);
+      await writeFile(join(bundlePath, 'manifest.json'), JSON.stringify(manifest));
+      const digest = manifestDigest(manifest);
+      // Validate the actual on-disk bytes and approval, then use the packaged CLI.
+      expect((await loadModuleBundle(bundlePath, digest)).artifactSha256).toBe(digest);
+      const outcome = await deploy(
+        'apply',
+        { tenantId: tenant, bundlePath, approvedArtifactSha256: digest },
+        [{ moduleKey: manifest.moduleKey, artifactSha256: digest }],
+      );
+      return outcome;
+    }
+    async function asRole(role: string, tenant: string, sql: string) {
+      const client = new pg.Client(roleConfig(SUPERUSER.user, SUPERUSER.password));
+      await client.connect();
+      try {
+        await client.query(`SET ROLE ${role}`);
+        expect((await client.query('SELECT current_user AS role')).rows).toEqual([{ role }]);
+        await client.query(
+          "SELECT set_config('agentdb.scope','tenant',false), set_config('agentdb.tenant_id',$1,false)",
+          [tenant],
+        );
+        return await client.query(sql);
+      } finally {
+        await client.end();
+      }
+    }
+    const events = (tenant: string) => `"${schema(tenant)}".protected_events`;
+    try {
+      const installed = await apply(upgraded, '1.0.0', [initial]);
+      expect(installed.code, JSON.stringify(installed)).toBe(0);
+      await asRole(
+        'agentdb_owner',
+        upgraded,
+        `INSERT INTO ${events(upgraded)} VALUES ('${upgraded}',1)`,
+      );
+      expect(await apply(upgraded, '1.1.0', [initial, protection])).toMatchObject({ code: 0 });
+      expect(await apply(fresh, '1.1.0', [initial, protection])).toMatchObject({ code: 0 });
+      for (const tenant of [fresh, upgraded]) {
+        expect(await apply(tenant, '1.1.0', [initial, protection])).toMatchObject({ code: 0 });
+        await asRole(
+          'agentdb_owner',
+          tenant,
+          `INSERT INTO ${events(tenant)} VALUES ('${tenant}',2)`,
+        );
+        for (const sql of [
+          `TRUNCATE ${events(tenant)}`,
+          `TRUNCATE ${events(tenant)} RESTART IDENTITY CASCADE`,
+          `UPDATE ${events(tenant)} SET event_id=3`,
+          `DELETE FROM ${events(tenant)}`,
+        ])
+          await expect(asRole('agentdb_owner', tenant, sql)).rejects.toMatchObject({
+            code: '55000',
+          });
+        for (const worker of ['agentdb_api', 'agentdb_coordinator'])
+          await expect(asRole(worker, tenant, `TRUNCATE ${events(tenant)}`)).rejects.toMatchObject({
+            code: '42501',
+          });
+        // Both wrong-tenant reads and writes stay fenced under the non-superuser owner.
+        expect(
+          (
+            await asRole(
+              'agentdb_owner',
+              tenant === fresh ? upgraded : fresh,
+              `SELECT * FROM ${events(tenant)}`,
+            )
+          ).rows,
+        ).toEqual([]);
+        await expect(
+          asRole(
+            'agentdb_owner',
+            tenant,
+            `INSERT INTO ${events(tenant)} VALUES ('${tenant === fresh ? upgraded : fresh}',9)`,
+          ),
+        ).rejects.toMatchObject({ code: '42501' });
+        const mutable = `"${schema(tenant)}".mutable_records`;
+        await asRole(
+          'agentdb_owner',
+          tenant,
+          `INSERT INTO ${mutable} VALUES ('${tenant}',1); UPDATE ${mutable} SET value=2; DELETE FROM ${mutable};`,
+        );
+        expect(
+          (await observer.query(`SELECT event_id FROM ${events(tenant)} ORDER BY event_id`)).rows,
+        ).toEqual(tenant === upgraded ? [{ event_id: 1 }, { event_id: 2 }] : [{ event_id: 2 }]);
+        expect(
+          (
+            await observer.query(
+              'SELECT migration_id FROM core.approved_module_migrations WHERE tenant_id=$1 AND module_key=$2 ORDER BY migration_id',
+              [tenant, 'example.event-history'],
+            )
+          ).rows,
+        ).toEqual([{ migration_id: '000001__events' }, { migration_id: '000002__events' }]);
+      }
+      // No new arbitrary function/schema/argument escape is accepted by the real CLI.
+      for (const invalid of [
+        protection.replace('{{tenantSchema}}', 'core'),
+        protection.replace('{{tenantSchema}}', 'public'),
+        protection.replace('{{tenantSchema}}', schema(upgraded)),
+        protection.replace('core.reject_immutable_mutation', '{{tenantSchema}}.custom'),
+        protection.replace('()', "('argument')"),
+        protection + 'TRUNCATE {{tenantSchema}}.protected_events;',
+      ])
+        expect(await apply(fresh, '1.2.0', [initial, protection, invalid])).toMatchObject({
+          code: 1,
+        });
+      expect((await observer.query(`SELECT event_id FROM ${events(fresh)}`)).rows).toEqual([
+        { event_id: 2 },
+      ]);
+      await expect(
+        asRole(SUPERUSER.user, upgraded, `TRUNCATE ${events(upgraded)}`),
+      ).rejects.toMatchObject({ code: '55000' });
+      // Even a superuser fires enabled triggers by default, but can bypass them.
+      // Roll this demonstration back so the upgraded history stays intact.
+      await asRole(
+        SUPERUSER.user,
+        upgraded,
+        `BEGIN; SET LOCAL session_replication_role=replica; TRUNCATE ${events(upgraded)}; ROLLBACK;`,
+      );
+      expect(
+        (await observer.query(`SELECT event_id FROM ${events(upgraded)} ORDER BY event_id`)).rows,
+      ).toEqual([{ event_id: 1 }, { event_id: 2 }]);
+      // The guard is not a security boundary against an owner who deliberately disables it.
+      await asRole(
+        'agentdb_owner',
+        fresh,
+        `ALTER TABLE ${events(fresh)} DISABLE TRIGGER events_no_truncate; TRUNCATE ${events(fresh)}; ALTER TABLE ${events(fresh)} ENABLE TRIGGER events_no_truncate;`,
+      );
+      expect((await observer.query(`SELECT * FROM ${events(fresh)}`)).rows).toEqual([]);
+      // Preserve supported offboarding with the immutable row and statement guards installed.
+      for (const tenant of [fresh, upgraded]) {
+        await observer.query("UPDATE core.tenants SET lifecycle='suspended' WHERE tenant_id=$1", [
+          tenant,
+        ]);
+        expect(await purge(tenant)).toMatchObject({ lifecycle: 'deleted', complete: true });
+        expect(
+          (await observer.query('SELECT to_regnamespace($1) AS ns', [schema(tenant)])).rows,
+        ).toEqual([{ ns: null }]);
+      }
+    } finally {
+      await rm(bundlePath, { recursive: true, force: true });
+    }
+  }, 120_000);
+
   it('plans, applies, repeats and inspects an approved format-2 module', async () => {
     const bundlePath = fileURLToPath(new URL('./fixtures/reference-module-v2/', import.meta.url));
     const manifest = JSON.parse(readFileSync(join(bundlePath, 'manifest.json'), 'utf8'));

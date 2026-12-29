@@ -177,3 +177,30 @@ it('separates the timestamp module ABI from the immutable legacy platform contra
     ]),
   ).toThrow();
 });
+
+it('adds immutable event protection without changing either published contract', () => {
+  const old = MODULE_PLATFORM_CONTRACT_SNAPSHOTS.find((s) => s.major === 2 && s.minor === 0)!;
+  expect(platformContractDigest(old)).toBe(
+    'c38663060dde2ccc0616da009d2c9695f99161ae252984d8fd67acd314b673a4',
+  );
+  const current = MODULE_PLATFORM_CONTRACT_SNAPSHOTS.find((s) => s.major === 2 && s.minor === 1)!;
+  expect(current.functions).toEqual([
+    ...old.functions,
+    { name: 'reject_immutable_mutation', arguments: '', result: 'trigger' },
+  ]);
+  expect(current.relations).toEqual(old.relations);
+  expect(() =>
+    assertPlatformContractCompatible(
+      { major: 2, minor: 1 },
+      { major: 2, minor: 1, sha256: platformContractDigest(current) },
+      ['SELECT core.reject_immutable_mutation()'],
+    ),
+  ).not.toThrow();
+  expect(() =>
+    assertPlatformContractCompatible(
+      { major: 2, minor: 1 },
+      { major: 2, minor: 0, sha256: platformContractDigest(old) },
+      [],
+    ),
+  ).toThrow();
+});

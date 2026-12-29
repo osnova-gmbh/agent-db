@@ -137,20 +137,18 @@ async function moduleMaterials(
     return row?.result;
   }
   if (abi?.dispatch === true) {
-    // Approved ABI 2.0 rejects evidence and hooks at install time. Its three-argument
+    // Approved ABI 2.x rejects evidence and hooks at install time. Its three-argument
     // entry point executes commands; never call it to look up metadata. The real
     // command still authenticates, fences and checks the immutable module binding.
     const published = await queryOne<{ major: number; minor: number; sha256: string }>(
       client,
       'SELECT major,minor,sha256 FROM core.module_platform_contracts ORDER BY major DESC,minor DESC LIMIT 1',
     );
-    const supported = platformContractSnapshot({ major: 2, minor: 0 });
-    if (
-      supported &&
-      published?.major === 2 &&
-      published.minor === 0 &&
-      published.sha256 === platformContractDigest(supported)
-    )
+    const supported =
+      published?.major === 2
+        ? platformContractSnapshot({ major: published.major, minor: published.minor })
+        : undefined;
+    if (supported && published && published.sha256 === platformContractDigest(supported))
       return { materials: [], maxBytes: 1048576 };
   }
   throw new CommandError('internal_error', 'unsupported module evidence contract');
