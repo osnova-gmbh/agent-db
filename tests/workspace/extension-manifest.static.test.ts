@@ -141,13 +141,32 @@ describe('PostgreSQL extension release manifest', () => {
     expect(
       verify(
         [
-          { name: 'plpgsql', version: '1.0' },
-          { name: 'vector', version: '0.8.0' },
+          { name: 'plpgsql', version: '1.0', schema: 'pg_catalog' },
+          { name: 'vector', version: '0.8.0', schema: 'public' },
         ],
         ['derived/context-search'],
         false,
       ),
     ).toEqual({ ok: true, diagnostics: [] });
+    expect(
+      verify(
+        [
+          { name: 'plpgsql', version: '1.0', schema: 'pg_catalog' },
+          { name: 'vector', version: '0.8.0', schema: 'custom_ext' },
+        ],
+        ['derived/context-search'],
+        false,
+      ),
+    ).toEqual({
+      ok: false,
+      diagnostics: [
+        {
+          code: 'schema-mismatch',
+          extension: 'vector',
+          message: 'extension vector is installed in schema custom_ext; expected public',
+        },
+      ],
+    });
     expect(
       verify(
         [
@@ -184,6 +203,39 @@ describe('PostgreSQL extension release manifest', () => {
       /unsupported extension profile: unmanifested/,
     );
   });
+
+  it('keeps context-search policy local to each instance without enabling compliance', () => {
+    const contextCatalog = [...baseline, { name: 'vector', version: '0.8.0' }];
+    expect(verify(contextCatalog, ['derived/context-search'])).toEqual({
+      ok: true,
+      diagnostics: [],
+    });
+    expect(verify(baseline)).toEqual({ ok: true, diagnostics: [] });
+    expect(verify(contextCatalog).diagnostics).toContainEqual(
+      expect.objectContaining({ code: 'disabled-profile', extension: 'vector' }),
+    );
+    expect(
+      verify([...contextCatalog, { name: 'pgaudit', version: '17.1' }], ['derived/context-search'])
+        .diagnostics,
+    ).toContainEqual(expect.objectContaining({ code: 'disabled-profile', extension: 'pgaudit' }));
+  });
+
+  it.each(['pg_cron', 'file_fdw', 'plpython3u'])(
+    'still rejects %s when context-search is enabled',
+    (name) => {
+      const result = verify(
+        [...baseline, { name: 'vector', version: '0.8.0' }, { name, version: '1.0' }],
+        ['derived/context-search'],
+      );
+      expect(result.ok).toBe(false);
+      expect(result.diagnostics).toEqual([
+        expect.objectContaining({
+          extension: name,
+          code: name === 'pg_cron' ? 'prohibited-extension' : 'unmanifested-extension',
+        }),
+      ]);
+    },
+  );
 
   it('rejects prohibited and unmanifested extensions with deterministic named diagnostics', () => {
     const result = verify([

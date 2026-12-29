@@ -56,6 +56,7 @@ export interface ExtensionManifestPolicy {
 export interface InstalledExtensionCatalogRow {
   readonly name: string;
   readonly version: string;
+  readonly schema?: string;
 }
 
 export type ExtensionVerificationCode =
@@ -64,6 +65,7 @@ export type ExtensionVerificationCode =
   | 'missing-enabled-profile'
   | 'missing-required'
   | 'prohibited-extension'
+  | 'schema-mismatch'
   | 'unknown-profile'
   | 'unmanifested-extension'
   | 'version-mismatch';
@@ -88,6 +90,7 @@ export interface ExtensionVerificationInput {
 }
 
 const SYSTEM_EXTENSIONS = new Set(['plpgsql']);
+const OPTIONAL_EXTENSION_SCHEMA = 'public';
 const SAFE_EXTENSION_NAME = /^[a-z][a-z0-9_]*$/;
 const SAFE_EXTENSION_VERSION = /^[0-9]+(?:\.[0-9]+)*$/;
 
@@ -131,7 +134,7 @@ export function optionalExtensionInstallStatements(
     if (!SAFE_EXTENSION_VERSION.test(extension.version)) {
       throw new Error(`invalid extension version in manifest: ${extension.version}`);
     }
-    return `CREATE EXTENSION IF NOT EXISTS "${extension.name}" SCHEMA public VERSION '${extension.version}';`;
+    return `CREATE EXTENSION IF NOT EXISTS "${extension.name}" SCHEMA ${OPTIONAL_EXTENSION_SCHEMA} VERSION '${extension.version}';`;
   });
 }
 
@@ -202,6 +205,13 @@ export function verifyInstalledExtensions({
         code: 'disabled-profile',
         extension: row.name,
         message: `extension ${row.name} requires enabled profile ${optionalEntry.profile}`,
+      });
+    }
+    if (optionalEntry && row.schema !== undefined && row.schema !== OPTIONAL_EXTENSION_SCHEMA) {
+      diagnostics.push({
+        code: 'schema-mismatch',
+        extension: row.name,
+        message: `extension ${row.name} is installed in schema ${row.schema}; expected ${OPTIONAL_EXTENSION_SCHEMA}`,
       });
     }
     if (row.version !== manifestEntry.version) {
