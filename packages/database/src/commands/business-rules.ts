@@ -75,10 +75,33 @@ export type RuleDefinition =
       }>;
     };
 
+export interface BusinessRuleReviewEligible {
+  readonly principals?: readonly string[];
+  readonly groups?: readonly string[];
+  readonly capabilities?: readonly string[];
+}
+
+export interface BusinessRuleReviewObligation {
+  readonly eligible: BusinessRuleReviewEligible;
+  readonly exclude_actor?: boolean;
+}
+
+export interface BusinessRuleEvidenceObligation {
+  readonly kind: string;
+  readonly artifact_required?: boolean;
+}
+
+export interface BusinessRuleObligations {
+  readonly review?: BusinessRuleReviewObligation;
+  readonly evidence?: readonly BusinessRuleEvidenceObligation[];
+}
+
 const FIELD_PATH = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){0,5}$/;
 const DECIMAL = /^-?\d{1,20}(\.\d{1,18})?$/;
 const SET_KEY = /^[a-z][a-z0-9._-]{1,127}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const CAPABILITY = /^[a-z][a-z0-9._-]{1,127}$/;
+const EVIDENCE_KIND = /^[a-z][a-z0-9._-]{0,63}$/;
 
 function invalid(detail: string): never {
   throw new CommandError('validation_failed', detail);
@@ -453,6 +476,7 @@ export interface BusinessRulePublishInput {
   readonly ruleAst: unknown;
   readonly effect: BusinessRuleEffectName;
   readonly isWall?: boolean;
+  readonly obligations?: unknown;
   readonly rationale: string;
 }
 export interface BusinessRulePublishResult {
@@ -462,12 +486,87 @@ export interface BusinessRulePublishResult {
   readonly etag: string;
   readonly effect: BusinessRuleEffectName;
   readonly isWall: boolean;
+  readonly obligations: BusinessRuleObligations;
   readonly created: boolean;
 }
 
 function assertSetKey(setKey: unknown): string {
   if (typeof setKey !== 'string' || !SET_KEY.test(setKey)) invalid('bad setKey');
   return setKey;
+}
+
+/** Validates rule obligations against core.governance_obligations_valid. */
+export function validateRuleObligations(value: unknown): BusinessRuleObligations {
+  if (value === undefined) return {};
+  if (!isRecord(value)) invalid('obligations must be an object');
+  if (Buffer.byteLength(JSON.stringify(value), 'utf8') > 65536) invalid('obligations too large');
+  onlyKeys(value, ['review', 'evidence'], 'obligations');
+  const out: {
+    review?: BusinessRuleReviewObligation;
+    evidence?: BusinessRuleEvidenceObligation[];
+  } = {};
+  if (value['review'] !== undefined) {
+    const review = value['review'];
+    if (!isRecord(review)) invalid('obligations.review must be an object');
+    onlyKeys(review, ['eligible', 'exclude_actor'], 'obligations.review');
+    const eligible = review['eligible'];
+    if (!isRecord(eligible)) invalid('obligations.review.eligible must be an object');
+    onlyKeys(eligible, ['principals', 'groups', 'capabilities'], 'obligations.review.eligible');
+    const parsedEligible: {
+      principals?: string[];
+      groups?: string[];
+      capabilities?: string[];
+    } = {};
+    let total = 0;
+    for (const [key, pattern] of [
+      ['principals', UUID],
+      ['groups', UUID],
+      ['capabilities', CAPABILITY],
+    ] as const) {
+      if (eligible[key] !== undefined) {
+        const list = eligible[key];
+        if (!Array.isArray(list) || list.length > 64)
+          invalid(`obligations.review.eligible.${key} must be an array of at most 64 items`);
+        const items = list.map((item) => {
+          if (typeof item !== 'string' || !pattern.test(item))
+            invalid(`obligations.review.eligible.${key} contains an invalid entry`);
+          return item;
+        });
+        total += items.length;
+        parsedEligible[key] = items;
+      }
+    }
+    if (total === 0) invalid('obligations.review.eligible requires at least one eligible entry');
+    const parsedReview: { eligible: BusinessRuleReviewEligible; exclude_actor?: boolean } = {
+      eligible: parsedEligible,
+    };
+    if (review['exclude_actor'] !== undefined) {
+      if (typeof review['exclude_actor'] !== 'boolean')
+        invalid('obligations.review.exclude_actor must be a boolean');
+      parsedReview.exclude_actor = review['exclude_actor'];
+    }
+    out.review = parsedReview;
+  }
+  if (value['evidence'] !== undefined) {
+    const evidence = value['evidence'];
+    if (!Array.isArray(evidence) || evidence.length < 1 || evidence.length > 16)
+      invalid('obligations.evidence must be an array of 1..16 items');
+    out.evidence = evidence.map((entry, index) => {
+      if (!isRecord(entry)) invalid(`obligations.evidence[${index}] must be an object`);
+      onlyKeys(entry, ['kind', 'artifact_required'], `obligations.evidence[${index}]`);
+      const kind = entry['kind'];
+      if (typeof kind !== 'string' || !EVIDENCE_KIND.test(kind))
+        invalid(`obligations.evidence[${index}].kind is invalid`);
+      const parsed: { kind: string; artifact_required?: boolean } = { kind };
+      if (entry['artifact_required'] !== undefined) {
+        if (typeof entry['artifact_required'] !== 'boolean')
+          invalid(`obligations.evidence[${index}].artifact_required must be a boolean`);
+        parsed.artifact_required = entry['artifact_required'];
+      }
+      return parsed;
+    });
+  }
+  return out;
 }
 
 /** Publishes the next immutable version of a set; identical content republishes idempotently. */
@@ -484,14 +583,17 @@ export async function publishBusinessRule(
     input.ruleAst,
     input.effect,
   );
+  const obligations = validateRuleObligations(input.obligations);
   const isWall = input.isWall ?? false;
   const system = input.system ?? false;
+  const hasObligations = Object.keys(obligations).length > 0;
   const content = canonicalJson({
     factsSchema: schema,
     ruleAst: definition,
     effect: input.effect,
     isWall,
     rationale,
+    ...(hasObligations ? { obligations } : {}),
   });
   const contentSha = createHash('sha256').update(content, 'utf8').digest();
 
@@ -519,9 +621,11 @@ export async function publishBusinessRule(
     version: number;
     etag: string;
     sha: string;
+    obligations: BusinessRuleObligations;
   }>(
     client,
-    `SELECT version_id AS "versionId", version, etag, encode(content_sha256, 'hex') AS sha
+    `SELECT version_id AS "versionId", version, etag, encode(content_sha256, 'hex') AS sha,
+            obligations
        FROM core.business_rule_versions WHERE set_id = $1 ORDER BY version DESC LIMIT 1`,
     [set.setId],
   );
@@ -533,6 +637,7 @@ export async function publishBusinessRule(
       etag: latest.etag,
       effect: input.effect,
       isWall,
+      obligations: latest.obligations ?? {},
       created: false,
     };
   }
@@ -542,10 +647,11 @@ export async function publishBusinessRule(
     client,
     `INSERT INTO core.business_rule_versions (
        set_id, tenant_id, version, facts_schema, rule_ast, effect, is_wall, rationale,
-       etag, content_sha256, published_by
+       etag, content_sha256, published_by, obligations
      ) VALUES (
        $1, (SELECT tenant_id FROM core.business_rule_sets WHERE set_id = $1), $2, $3::jsonb,
-       $4::jsonb, $5, $6, $7, $8, $9, NULLIF(current_setting('agentdb.principal_id', true), '')::uuid
+       $4::jsonb, $5, $6, $7, $8, $9, NULLIF(current_setting('agentdb.principal_id', true), '')::uuid,
+       $10::jsonb
      ) RETURNING version_id AS "versionId"`,
     [
       set.setId,
@@ -557,6 +663,7 @@ export async function publishBusinessRule(
       rationale,
       etag,
       contentSha,
+      JSON.stringify(obligations),
     ],
   );
   if (!row)
@@ -568,6 +675,7 @@ export async function publishBusinessRule(
     etag,
     effect: input.effect,
     isWall,
+    obligations,
     created: true,
   };
 }
@@ -711,6 +819,7 @@ export interface ActiveBusinessRule {
   readonly rationale: string;
   readonly factsSchema: FactsSchema;
   readonly ruleAst: RuleDefinition;
+  readonly obligations: BusinessRuleObligations;
 }
 
 export interface BusinessRuleScopeQuery {
@@ -731,7 +840,7 @@ async function loadActive(
     client,
     `SELECT b.binding_id AS "bindingId", s.set_key AS "setKey", v.version, v.version_id AS "versionId",
             v.etag, b.scope_level AS "scopeLevel", v.effect, v.is_wall AS "isWall", v.rationale,
-            v.facts_schema AS "factsSchema", v.rule_ast AS "ruleAst"
+            v.facts_schema AS "factsSchema", v.rule_ast AS "ruleAst", v.obligations
        FROM core.business_rule_bindings b
        JOIN core.business_rule_versions v ON v.version_id = b.version_id
        JOIN core.business_rule_sets s ON s.set_id = v.set_id

@@ -254,6 +254,7 @@ class BusinessRuleVersionResource:
     effect: Literal['deny', 'require_review', 'require_decision', 'decide_and_report', 'allow', 'signal']
     isWall: bool
     created: bool
+    obligations: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -1213,6 +1214,7 @@ class PublishBusinessRuleRequest:
     displayName: str | None = None
     system: bool | None = None
     isWall: bool | None = None
+    obligations: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
