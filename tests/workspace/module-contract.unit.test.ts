@@ -257,8 +257,15 @@ describe('approved module contract boundaries', () => {
     'DROP TABLE t;',
     'CREATE TABLE core.injection(id int);',
     'GRANT ALL ON SCHEMA core TO PUBLIC;',
+    'CREATE EXTENSION vector;',
+    'ALTER EXTENSION vector UPDATE;',
+    'DROP EXTENSION vector;',
   ])('rejects nontransactional or privileged SQL %#', (sql) =>
     expect(() => assertTransactionalModuleSql(sql)).toThrow(),
+  );
+  it.each(['CREATE EXTENSION vector;', 'ALTER EXTENSION vector UPDATE;', 'DROP EXTENSION vector;'])(
+    'rejects extension DDL even during approved maintenance %#',
+    (sql) => expect(() => assertTransactionalModuleSql(sql, true)).toThrow(),
   );
   it('allows transaction-local function bodies with safely quoted placeholders', () =>
     expect(() =>

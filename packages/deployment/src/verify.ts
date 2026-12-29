@@ -61,8 +61,10 @@ export interface InstalledExtensionCatalogRow {
 export type ExtensionVerificationCode =
   | 'disabled-profile'
   | 'duplicate-extension'
+  | 'missing-enabled-profile'
   | 'missing-required'
   | 'prohibited-extension'
+  | 'unknown-profile'
   | 'unmanifested-extension'
   | 'version-mismatch';
 
@@ -81,18 +83,83 @@ export interface ExtensionVerificationInput {
   readonly policy: ExtensionManifestPolicy;
   readonly installedExtensions: readonly InstalledExtensionCatalogRow[];
   readonly enabledProfiles?: readonly string[];
+  /** When false, only checks installed extensions plus required optional-profile activations. */
+  readonly requireBaseline?: boolean;
 }
 
 const SYSTEM_EXTENSIONS = new Set(['plpgsql']);
+const SAFE_EXTENSION_NAME = /^[a-z][a-z0-9_]*$/;
+const SAFE_EXTENSION_VERSION = /^[0-9]+(?:\.[0-9]+)*$/;
+
+/** Resolves manifest-pinned optional extensions for the explicitly enabled profiles. */
+export function resolveOptionalProfileExtensions(
+  policy: ExtensionManifestPolicy,
+  enabledProfiles: readonly string[],
+): readonly OptionalExtensionManifestEntry[] {
+  const knownProfiles = new Set(policy.optional.map((extension) => extension.profile));
+  const enabled = new Set<string>();
+  for (const profile of enabledProfiles) {
+    if (!knownProfiles.has(profile)) {
+      throw new Error(`unsupported extension profile: ${profile}`);
+    }
+    enabled.add(profile);
+  }
+  const prohibited = new Set(policy.prohibited.names);
+  const selected: OptionalExtensionManifestEntry[] = [];
+  for (const extension of policy.optional) {
+    if (!enabled.has(extension.profile)) continue;
+    if (prohibited.has(extension.name)) {
+      throw new Error(`prohibited extension cannot be enabled: ${extension.name}`);
+    }
+    selected.push(extension);
+  }
+  return selected;
+}
+
+/**
+ * Generates deployment-authority SQL statements to activate manifest-pinned
+ * optional extensions for the explicitly enabled profiles.
+ */
+export function optionalExtensionInstallStatements(
+  policy: ExtensionManifestPolicy,
+  enabledProfiles: readonly string[],
+): string[] {
+  return resolveOptionalProfileExtensions(policy, enabledProfiles).map((extension) => {
+    if (!SAFE_EXTENSION_NAME.test(extension.name)) {
+      throw new Error(`invalid extension identifier in manifest: ${extension.name}`);
+    }
+    if (!SAFE_EXTENSION_VERSION.test(extension.version)) {
+      throw new Error(`invalid extension version in manifest: ${extension.version}`);
+    }
+    return `CREATE EXTENSION IF NOT EXISTS "${extension.name}" SCHEMA public VERSION '${extension.version}';`;
+  });
+}
 
 /** Deterministically verifies normalized installed-extension catalog data. */
 export function verifyInstalledExtensions({
   policy,
   installedExtensions,
   enabledProfiles = [],
+  requireBaseline = true,
 }: ExtensionVerificationInput): ExtensionVerificationResult {
   const diagnostics: ExtensionVerificationDiagnostic[] = [];
-  const enabled = new Set(enabledProfiles);
+  const knownProfiles = new Set(policy.optional.map((extension) => extension.profile));
+  const enabled = new Set<string>();
+  const unknownProfiles = new Set<string>();
+  for (const profile of enabledProfiles) {
+    if (!knownProfiles.has(profile)) {
+      if (!unknownProfiles.has(profile)) {
+        unknownProfiles.add(profile);
+        diagnostics.push({
+          code: 'unknown-profile',
+          extension: profile,
+          message: `extension profile ${profile} is not in the release manifest`,
+        });
+      }
+      continue;
+    }
+    enabled.add(profile);
+  }
   const required = new Map(policy.required.map((extension) => [extension.name, extension]));
   const optional = new Map(policy.optional.map((extension) => [extension.name, extension]));
   const prohibited = new Set(policy.prohibited.names);
@@ -146,12 +213,24 @@ export function verifyInstalledExtensions({
     }
   }
 
-  for (const extension of policy.required) {
-    if (!installed.has(extension.name)) {
+  if (requireBaseline) {
+    for (const extension of policy.required) {
+      if (!installed.has(extension.name)) {
+        diagnostics.push({
+          code: 'missing-required',
+          extension: extension.name,
+          message: `required extension ${extension.name} is not installed`,
+        });
+      }
+    }
+  }
+
+  for (const extension of policy.optional) {
+    if (enabled.has(extension.profile) && !installed.has(extension.name)) {
       diagnostics.push({
-        code: 'missing-required',
+        code: 'missing-enabled-profile',
         extension: extension.name,
-        message: `required extension ${extension.name} is not installed`,
+        message: `enabled profile ${extension.profile} requires extension ${extension.name}`,
       });
     }
   }

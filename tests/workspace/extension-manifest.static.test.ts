@@ -2,6 +2,8 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
+  optionalExtensionInstallStatements,
+  resolveOptionalProfileExtensions,
   verifyInstalledExtensions,
   type ExtensionManifestPolicy,
   type InstalledExtensionCatalogRow,
@@ -17,8 +19,14 @@ const baseline: InstalledExtensionCatalogRow[] = policy.required.map(({ name, ve
 function verify(
   installedExtensions: readonly InstalledExtensionCatalogRow[],
   enabledProfiles: readonly string[] = [],
+  requireBaseline = true,
 ) {
-  return verifyInstalledExtensions({ policy, installedExtensions, enabledProfiles });
+  return verifyInstalledExtensions({
+    policy,
+    installedExtensions,
+    enabledProfiles,
+    requireBaseline,
+  });
 }
 
 describe('PostgreSQL extension release manifest', () => {
@@ -51,6 +59,29 @@ describe('PostgreSQL extension release manifest', () => {
       'arbitrary-foreign-data-wrappers',
       'routine-runtime-superuser-authority',
     ]);
+  });
+
+  it('pins pgvector 0.8.0 with checksum, proxy CA secret support, and portable OPTFLAGS in the Postgres Dockerfile', async () => {
+    const dockerfile = await readFile(
+      fileURLToPath(new URL('../../infra/postgres/Dockerfile', import.meta.url)),
+      'utf8',
+    );
+    expect(dockerfile).toContain(
+      'https://codeload.github.com/pgvector/pgvector/tar.gz/refs/tags/v0.8.0',
+    );
+    expect(dockerfile).toContain(
+      '867a2c328d4928a5a9d6f052cd3bc78c7d60228a9b914ad32aa3db88e9de27b0',
+    );
+    expect(dockerfile).toMatch(
+      /RUN --mount=type=secret,id=proxy_ca[\s\S]*CURL_CA_BUNDLE=\/run\/secrets\/proxy_ca[\s\S]*pgvector\/tar\.gz\/refs\/tags\/v0\.8\.0/,
+    );
+    expect(dockerfile).toContain('OPTFLAGS=""');
+    expect(dockerfile).toMatch(
+      /COPY --from=build \/pgvector-stage\/usr\/lib\/postgresql\/17\/lib\/ \/usr\/lib\/postgresql\/17\/lib\//,
+    );
+    expect(dockerfile).toMatch(
+      /COPY --from=build \/pgvector-stage\/usr\/share\/postgresql\/17\/extension\/ \/usr\/share\/postgresql\/17\/extension\//,
+    );
   });
 
   it('accepts the pinned baseline and extensions for enabled optional profiles', () => {
@@ -89,6 +120,68 @@ describe('PostgreSQL extension release manifest', () => {
   it.each(policy.optional)('rejects $name when profile $profile is disabled', (extension) => {
     expect(verify([...baseline, extension]).diagnostics).toContainEqual(
       expect.objectContaining({ code: 'disabled-profile', extension: extension.name }),
+    );
+  });
+
+  it.each(policy.optional)(
+    'rejects missing $name when optional profile $profile is enabled',
+    (extension) => {
+      const result = verify(baseline, [extension.profile]);
+      expect(result.ok).toBe(false);
+      expect(result.diagnostics).toContainEqual(
+        expect.objectContaining({ code: 'missing-enabled-profile', extension: extension.name }),
+      );
+    },
+  );
+
+  it('rejects unknown optional profiles and supports optional-profile-only live verification', () => {
+    expect(verify(baseline, ['unknown-profile']).diagnostics).toContainEqual(
+      expect.objectContaining({ code: 'unknown-profile', extension: 'unknown-profile' }),
+    );
+    expect(
+      verify(
+        [
+          { name: 'plpgsql', version: '1.0' },
+          { name: 'vector', version: '0.8.0' },
+        ],
+        ['derived/context-search'],
+        false,
+      ),
+    ).toEqual({ ok: true, diagnostics: [] });
+    expect(
+      verify(
+        [
+          { name: 'plpgsql', version: '1.0' },
+          { name: 'vector', version: '0.8.0' },
+        ],
+        [],
+        false,
+      ).diagnostics,
+    ).toContainEqual(expect.objectContaining({ code: 'disabled-profile', extension: 'vector' }));
+    expect(
+      verify([{ name: 'plpgsql', version: '1.0' }], ['derived/context-search'], false).diagnostics,
+    ).toContainEqual(
+      expect.objectContaining({ code: 'missing-enabled-profile', extension: 'vector' }),
+    );
+  });
+
+  it('resolves pinned deployment SQL only for manifest optional profiles', () => {
+    expect(resolveOptionalProfileExtensions(policy, [])).toEqual([]);
+    expect(optionalExtensionInstallStatements(policy, [])).toEqual([]);
+    expect(
+      resolveOptionalProfileExtensions(policy, [
+        'derived/context-search',
+        'derived/context-search',
+      ]),
+    ).toEqual([{ name: 'vector', version: '0.8.0', profile: 'derived/context-search' }]);
+    expect(optionalExtensionInstallStatements(policy, ['derived/context-search'])).toEqual([
+      `CREATE EXTENSION IF NOT EXISTS "vector" SCHEMA public VERSION '0.8.0';`,
+    ]);
+    expect(() => optionalExtensionInstallStatements(policy, ['pg_cron'])).toThrow(
+      /unsupported extension profile: pg_cron/,
+    );
+    expect(() => optionalExtensionInstallStatements(policy, ['unmanifested'])).toThrow(
+      /unsupported extension profile: unmanifested/,
     );
   });
 
