@@ -136,6 +136,55 @@ describe('release images', () => {
     ).toThrow(/service has no successful PQ TLS fingerprint/);
   });
 
+  it('resolves an explicit 0.2.0 image version without changing product metadata', () => {
+    const directory = mkdtempSync(join(repoRoot, '.release-images-test-'));
+    try {
+      mkdirSync(join(directory, 'docs'));
+      writeFileSync(
+        join(directory, 'docs/release-manifest.json'),
+        JSON.stringify({ components: { product: '0.1.0' } }),
+      );
+      for (const [input, expected] of [
+        ['0.2.0', '0.2.0'],
+        ['', '0.1.0'],
+      ]) {
+        const output = join(directory, 'output');
+        writeFileSync(output, '');
+        const result = spawnSync(
+          'bash',
+          [
+            '--noprofile',
+            '--norc',
+            '-euo',
+            'pipefail',
+            '-c',
+            workflowShell('Resolve commit and version'),
+          ],
+          {
+            cwd: directory,
+            encoding: 'utf8',
+            env: {
+              ...process.env,
+              INPUT_REF: '',
+              INPUT_VERSION: input,
+              GITHUB_OUTPUT: output,
+              GIT_DIR: join(repoRoot, '.git'),
+              GIT_WORK_TREE: repoRoot,
+            },
+          },
+        );
+        expect(result.status, result.stderr).toBe(0);
+        expect(readFileSync(output, 'utf8')).toContain(`version=${expected}\n`);
+      }
+      expect(
+        JSON.parse(readFileSync(join(directory, 'docs/release-manifest.json'), 'utf8')).components
+          .product,
+      ).toBe('0.1.0');
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
   it('pins today PQ TLS policy and reports any fingerprint difference', () => {
     expect(EXPECTED_TLS).toMatchObject({
       negotiated: { protocol: 'TLSv1.3', group: 'X25519MLKEM768', certificateKey: 'ml-dsa-65' },

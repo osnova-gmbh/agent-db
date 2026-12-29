@@ -185,6 +185,39 @@ describe('PostgreSQL extension release manifest', () => {
     );
   });
 
+  it('keeps context-search policy local to each instance without enabling compliance', () => {
+    const contextCatalog = [...baseline, { name: 'vector', version: '0.8.0' }];
+    expect(verify(contextCatalog, ['derived/context-search'])).toEqual({
+      ok: true,
+      diagnostics: [],
+    });
+    expect(verify(baseline)).toEqual({ ok: true, diagnostics: [] });
+    expect(verify(contextCatalog).diagnostics).toContainEqual(
+      expect.objectContaining({ code: 'disabled-profile', extension: 'vector' }),
+    );
+    expect(
+      verify([...contextCatalog, { name: 'pgaudit', version: '17.1' }], ['derived/context-search'])
+        .diagnostics,
+    ).toContainEqual(expect.objectContaining({ code: 'disabled-profile', extension: 'pgaudit' }));
+  });
+
+  it.each(['pg_cron', 'file_fdw', 'plpython3u'])(
+    'still rejects %s when context-search is enabled',
+    (name) => {
+      const result = verify(
+        [...baseline, { name: 'vector', version: '0.8.0' }, { name, version: '1.0' }],
+        ['derived/context-search'],
+      );
+      expect(result.ok).toBe(false);
+      expect(result.diagnostics).toEqual([
+        expect.objectContaining({
+          extension: name,
+          code: name === 'pg_cron' ? 'prohibited-extension' : 'unmanifested-extension',
+        }),
+      ]);
+    },
+  );
+
   it('rejects prohibited and unmanifested extensions with deterministic named diagnostics', () => {
     const result = verify([
       { name: 'z_unknown', version: '1.0' },
