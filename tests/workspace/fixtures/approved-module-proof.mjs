@@ -366,8 +366,13 @@ try {
     }
     await admin.query('BEGIN');
     try {
+      const nextMajor2Minor =
+        Math.max(
+          ...MODULE_PLATFORM_CONTRACT_SNAPSHOTS.filter((s) => s.major === 2).map((s) => s.minor),
+        ) + 1;
       await admin.query(
-        "INSERT INTO core.module_platform_contracts(major, minor, sha256) VALUES(2, 1, repeat('0',64))",
+        "INSERT INTO core.module_platform_contracts(major, minor, sha256) VALUES(2, $1, repeat('0',64))",
+        [nextMajor2Minor],
       );
       await admin.query('SET LOCAL ROLE agentdb_api');
       await assert.rejects(
