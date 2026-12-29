@@ -44,3 +44,11 @@ table; a superuser can do these things and bypass ordinary controls. This guard
 prevents accidental truncation with the trigger enabled, not a malicious owner
 or administrator. A superuser still fires an enabled trigger by default but can
 bypass it with `session_replication_role=replica`. Tenant offboarding continues through the supported purge path.
+
+The schema-surface advance and regenerated release/client artifacts ship together.
+Existing format-2 packages declaring module platform contract 2.0 remain accepted
+by the additive 2.1 publication; their migration prefixes, artifact approvals and
+export signatures do not change. Generated HTTP operations and client methods
+are unchanged; only the advertised schema-surface literals and associated hashes
+advance. Release/claim compatibility still requires a matching release cohort;
+this does not make old and new exact schema-surface claims interchangeable.
