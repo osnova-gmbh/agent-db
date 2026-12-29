@@ -530,39 +530,26 @@ describe('pgvector 0.8.0 derived/context-search profile governance', () => {
         }
       }
 
-      // 4. Enabling derived/context-search fails verification before migration activates vector.
-      const profileEnv = deploymentEnv(port, password, artifactRoot, 'derived/context-search');
-      const profileVerifyConfig = assertValidDeploymentConfig(
-        loadDeploymentConfig({ env: profileEnv, scope: 'verify' }),
-      );
-      await runWithEnv(profileEnv, async () => {
-        const verifier = composeVerifier({ config: profileVerifyConfig });
-        if (verifier.state !== 'configured') throw new Error('verifier unconfigured');
-        await expect(verifier.run()).rejects.toThrow(/missing-enabled-profile\(vector\)/);
-      });
+      const installedExtensions = async () => {
+        const client = new pg.Client(adminConfig);
+        await client.connect();
+        try {
+          const { rows } = await client.query<{
+            name: string;
+            version: string;
+            schema: string;
+          }>(
+            `SELECT e.extname AS name, e.extversion AS version, n.nspname AS schema
+               FROM pg_catalog.pg_extension e
+               JOIN pg_catalog.pg_namespace n ON n.oid = e.extnamespace
+              ORDER BY e.extname`,
+          );
+          return rows;
+        } finally {
+          await client.end();
+        }
+      };
 
-      // 5. Running migrate with derived/context-search activates vector 0.8.0 cleanly and verify passes.
-      const profileMigrateConfig = assertValidDeploymentConfig(
-        loadDeploymentConfig({ env: profileEnv, scope: 'migrate' }),
-      );
-      await runWithEnv(profileEnv, async () => {
-        const migrator = composeMigrator({ config: profileMigrateConfig });
-        if (migrator.state !== 'configured') throw new Error('migrator unconfigured');
-        await migrator.run();
-        const verifier = composeVerifier({ config: profileVerifyConfig });
-        if (verifier.state !== 'configured') throw new Error('verifier unconfigured');
-        await verifier.run();
-      });
-
-      // 6. Disabling derived/context-search while vector is installed fails verify (disabled-profile).
-      await runWithEnv(baseEnv, async () => {
-        const verifier = composeVerifier({ config: baseVerifyConfig });
-        if (verifier.state !== 'configured') throw new Error('verifier unconfigured');
-        await expect(verifier.run()).rejects.toThrow(/disabled-profile\(vector\)/);
-      });
-
-      // 7. Tenant module SQL cannot execute extension DDL even through dynamic DO/EXECUTE,
-      //    while a governed tenant module can use public.vector + HNSW <=> under forced RLS.
       const tenantId = randomUUID();
       const actorPrincipalId = randomUUID();
       const migratorPgConfig: pg.ClientConfig = {
@@ -587,17 +574,115 @@ describe('pgvector 0.8.0 derived/context-search profile governance', () => {
           [tenantId, actorPrincipalId],
         );
       });
-
       const withMigrator = adaptMigratorClient(withMigratorClient);
+
+      // 4. Dynamic extension DDL via tenant module against the available vector extension
+      //    fails with PostgreSQL permission denial (SQLSTATE 42501) and leaves pg_extension unchanged.
+      const beforeDynamicCreate = await installedExtensions();
+      expect(beforeDynamicCreate.map((row) => row.name)).toEqual(['plpgsql']);
       await expect(
         applyTenantModule(withMigrator, migratorPgConfig, {
           tenantId,
           actorPrincipalId,
-          moduleKey: 'acme.badext',
+          moduleKey: 'acme.badvec',
           version: '1.0.0',
-          sql: "DO $$ BEGIN EXECUTE 'CREATE ' || 'EXTENSION pg_cron'; END $$;",
+          sql: "DO $$ BEGIN EXECUTE 'CREATE ' || 'EXTENSION vector SCHEMA public VERSION ''0.8.0'''; END $$;",
         }),
-      ).rejects.toMatchObject({ code: 'module_contract_violation' });
+      ).rejects.toMatchObject({
+        code: 'module_contract_violation',
+        detail: expect.stringMatching(/MODULE_SQL_REJECTED.*\(42501\):.*permission denied/i),
+      });
+      expect(await installedExtensions()).toEqual(beforeDynamicCreate);
+
+      // 5. Enabling derived/context-search fails verification before migration activates vector.
+      const profileEnv = deploymentEnv(port, password, artifactRoot, 'derived/context-search');
+      const profileVerifyConfig = assertValidDeploymentConfig(
+        loadDeploymentConfig({ env: profileEnv, scope: 'verify' }),
+      );
+      await runWithEnv(profileEnv, async () => {
+        const verifier = composeVerifier({ config: profileVerifyConfig });
+        if (verifier.state !== 'configured') throw new Error('verifier unconfigured');
+        await expect(verifier.run()).rejects.toThrow(/missing-enabled-profile\(vector\)/);
+      });
+
+      // 6. Installing vector 0.8.0 outside public is rejected by verify (schema-mismatch).
+      const wrongSchemaAdmin = new pg.Client(adminConfig);
+      await wrongSchemaAdmin.connect();
+      try {
+        await wrongSchemaAdmin.query('CREATE SCHEMA custom_ext');
+        await wrongSchemaAdmin.query("CREATE EXTENSION vector SCHEMA custom_ext VERSION '0.8.0'");
+      } finally {
+        await wrongSchemaAdmin.end();
+      }
+      await runWithEnv(profileEnv, async () => {
+        const verifier = composeVerifier({ config: profileVerifyConfig });
+        if (verifier.state !== 'configured') throw new Error('verifier unconfigured');
+        await expect(verifier.run()).rejects.toThrow(
+          /schema-mismatch\(vector\): extension vector is installed in schema custom_ext; expected public/,
+        );
+      });
+      const cleanupWrongSchema = new pg.Client(adminConfig);
+      await cleanupWrongSchema.connect();
+      try {
+        await cleanupWrongSchema.query('DROP EXTENSION vector');
+        await cleanupWrongSchema.query('DROP SCHEMA custom_ext');
+      } finally {
+        await cleanupWrongSchema.end();
+      }
+
+      // 7. Running migrate with derived/context-search activates vector 0.8.0 cleanly in public and verify passes.
+      const profileMigrateConfig = assertValidDeploymentConfig(
+        loadDeploymentConfig({ env: profileEnv, scope: 'migrate' }),
+      );
+      await runWithEnv(profileEnv, async () => {
+        const migrator = composeMigrator({ config: profileMigrateConfig });
+        if (migrator.state !== 'configured') throw new Error('migrator unconfigured');
+        await migrator.run();
+        const verifier = composeVerifier({ config: profileVerifyConfig });
+        if (verifier.state !== 'configured') throw new Error('verifier unconfigured');
+        await verifier.run();
+      });
+      const afterProfileActivate = await installedExtensions();
+      expect(afterProfileActivate).toEqual(
+        expect.arrayContaining([{ name: 'vector', version: '0.8.0', schema: 'public' }]),
+      );
+
+      // 8. Disabling derived/context-search while vector is installed fails verify (disabled-profile).
+      await runWithEnv(baseEnv, async () => {
+        const verifier = composeVerifier({ config: baseVerifyConfig });
+        if (verifier.state !== 'configured') throw new Error('verifier unconfigured');
+        await expect(verifier.run()).rejects.toThrow(/disabled-profile\(vector\)/);
+      });
+
+      // 9. Even after derived/context-search is active, dynamic extension DDL against another
+      //    available extension (pg_stat_statements) or dropping vector fails with SQLSTATE 42501
+      //    and leaves pg_extension unchanged; a governed tenant module can use public.vector + HNSW <=>.
+      for (const [moduleKey, sql, detailPattern] of [
+        [
+          'acme.badpgss',
+          "DO $$ BEGIN EXECUTE 'CREATE ' || 'EXTENSION pg_stat_statements SCHEMA public'; END $$;",
+          /MODULE_SQL_REJECTED.*\(42501\):.*permission denied/i,
+        ],
+        [
+          'acme.baddrop',
+          "DO $$ BEGIN EXECUTE 'DROP ' || 'EXTENSION vector'; END $$;",
+          /MODULE_SQL_REJECTED.*\(42501\):.*must be owner of extension vector/i,
+        ],
+      ] as const) {
+        await expect(
+          applyTenantModule(withMigrator, migratorPgConfig, {
+            tenantId,
+            actorPrincipalId,
+            moduleKey,
+            version: '1.0.0',
+            sql,
+          }),
+        ).rejects.toMatchObject({
+          code: 'module_contract_violation',
+          detail: expect.stringMatching(detailPattern),
+        });
+      }
+      expect(await installedExtensions()).toEqual(afterProfileActivate);
 
       const applied = await applyTenantModule(withMigrator, migratorPgConfig, {
         tenantId,
