@@ -77,6 +77,7 @@ const FOLLOW_UP_IDENTITIES = [
   '20261223001000__restrict_budget_settlement',
   '20261223001100__restrict_tenant_module_purge',
   '20261223001200__tenant_module_dependencies',
+  '20261223001300__module_event_protection_contract',
 ];
 // The hot-path split file lands with the worker claim slice; until then it may be absent.
 // CONTEXT 3.1 forbidden list, enforced on the reconciled corpus.
@@ -224,6 +225,8 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
           expect(lines).toBeLessThanOrEqual(37);
         } else if (migration.identity === '20261223001200__tenant_module_dependencies') {
           expect(lines).toBeLessThanOrEqual(94);
+        } else if (migration.identity === '20261223001300__module_event_protection_contract') {
+          expect(lines).toBeLessThanOrEqual(5);
         } else totalLoc += lines;
         expect(sql).not.toMatch(/pg_catalog\.(nullif|coalesce)\s*\(/i);
         expect(sql).not.toMatch(/\brl_signals\b/i);

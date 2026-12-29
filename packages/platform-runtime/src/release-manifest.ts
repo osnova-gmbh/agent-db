@@ -1,7 +1,7 @@
 export const RELEASE_MANIFEST = {
   core: {
     schema: 'core',
-    minRequiredVersion: '20261223001200',
+    minRequiredVersion: '20261223001300',
     migrations: [
       '20261218000100__extensions_roles_and_guc_context',
       '20261218000200__identity_tenants_groups_and_pq_principals',
@@ -35,11 +35,12 @@ export const RELEASE_MANIFEST = {
       '20261223001000__restrict_budget_settlement',
       '20261223001100__restrict_tenant_module_purge',
       '20261223001200__tenant_module_dependencies',
+      '20261223001300__module_event_protection_contract',
     ],
   },
   components: {
     product: '0.1.0',
-    schema: '20261223001200__tenant_module_dependencies',
+    schema: '20261223001300__module_event_protection_contract',
     api: '0.1.0',
     queue: '12.27.0/37',
     openapi: '942d60786e770c962a2c901e274ac9e54c01c794fad3224f035621a31d9b61db',
