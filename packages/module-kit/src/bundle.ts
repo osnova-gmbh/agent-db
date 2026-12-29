@@ -87,7 +87,7 @@ export function assertTransactionalModuleSql(sql: string, approvedMaintenance = 
     .replace(/--[^\r\n]*/g, ' ')
     .replace(/\/\*[\s\S]*?\*\//g, ' ');
   if (
-    /\b(?:BEGIN|START\s+TRANSACTION|COMMIT|ROLLBACK|SAVEPOINT|VACUUM|REINDEX|CREATE\s+(?:UNIQUE\s+)?INDEX\s+CONCURRENTLY|ALTER\s+SYSTEM|COPY\s+.*?PROGRAM|CREATE\s+(?:DATABASE|EXTENSION|ROLE|USER)|DROP\s+(?:DATABASE|SCHEMA|ROLE|USER)|GRANT\s+.*?\b(?:PUBLIC|agentdb_owner|agentdb_migrator)\b)\b/i.test(
+    /\b(?:BEGIN|START\s+TRANSACTION|COMMIT|ROLLBACK|SAVEPOINT|VACUUM|REINDEX|CREATE\s+(?:UNIQUE\s+)?INDEX\s+CONCURRENTLY|ALTER\s+(?:SYSTEM|EXTENSION)|COPY\s+.*?PROGRAM|CREATE\s+(?:DATABASE|EXTENSION|ROLE|USER)|DROP\s+(?:DATABASE|EXTENSION|SCHEMA|ROLE|USER)|GRANT\s+.*?\b(?:PUBLIC|agentdb_owner|agentdb_migrator)\b)\b/i.test(
       stripped.replace(/\bBEGIN(?=\s*(?:\r?\n|PERFORM|IF|RETURN|DECLARE))/gi, ''),
     )
   )

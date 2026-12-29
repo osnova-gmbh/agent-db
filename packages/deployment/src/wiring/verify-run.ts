@@ -12,6 +12,7 @@ import {
 } from '@agentdb/db-core';
 import { RELEASE_MANIFEST, pqPostgresTls } from '@agentdb/platform-runtime';
 import type { AgentDbDeploymentConfig } from '../config/types.js';
+import { verifyInstalledExtensions, type InstalledExtensionCatalogRow } from '../verify.js';
 import { artifactStoreSettingsFromConfig, assertArtifactStoreReady } from './artifact-store.js';
 import { runtimeEnvFromConfig, secretValue } from './env.js';
 
@@ -58,6 +59,23 @@ export async function runDeploymentVerify(config: AgentDbDeploymentConfig): Prom
       ]),
     );
     assertSecurityInvariants(normalizeSecuritySnapshot(Object.fromEntries(entries)));
+    const extensionRows = (
+      await client.query<InstalledExtensionCatalogRow>(
+        'SELECT extname AS name, extversion AS version FROM pg_catalog.pg_extension ORDER BY extname',
+      )
+    ).rows;
+    const extensionVerification = verifyInstalledExtensions({
+      policy: RELEASE_MANIFEST.postgres.extensions,
+      installedExtensions: extensionRows,
+      enabledProfiles: config.extensionProfiles,
+      requireBaseline: false,
+    });
+    if (!extensionVerification.ok) {
+      const summary = extensionVerification.diagnostics
+        .map((diagnostic) => `${diagnostic.code}(${diagnostic.extension}): ${diagnostic.message}`)
+        .join('; ');
+      throw new Error(`extension verification failed: ${summary}`);
+    }
     const compatibility = await loadSchemaCompatibility(
       client,
       RELEASE_MANIFEST.core.minRequiredVersion,
@@ -72,6 +90,9 @@ export async function runDeploymentVerify(config: AgentDbDeploymentConfig): Prom
       JSON.stringify(manifest.core.migrations) !== JSON.stringify(RELEASE_MANIFEST.core.migrations)
     ) {
       throw new Error('release manifest migration list mismatch');
+    }
+    if (JSON.stringify(manifest.postgres) !== JSON.stringify(RELEASE_MANIFEST.postgres)) {
+      throw new Error('release manifest postgres policy mismatch');
     }
   } finally {
     await client.end();

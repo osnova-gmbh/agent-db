@@ -1,4 +1,5 @@
 import { selectArtifactStoreBackend } from '@agentdb/artifact-store';
+import { RELEASE_MANIFEST } from '@agentdb/platform-runtime';
 import {
   parseCsv,
   parseDeploymentMode,
@@ -24,7 +25,13 @@ export interface LoadDeploymentConfigOptions {
   readonly scope?: DeploymentConfigScope;
 }
 
-const COMMON_SCOPE_PATHS = ['mode', 'core', 'artifactStore', 'objectStore'] as const;
+const COMMON_SCOPE_PATHS = [
+  'mode',
+  'core',
+  'artifactStore',
+  'objectStore',
+  'extensionProfiles',
+] as const;
 const SCOPE_PATHS: Record<Exclude<DeploymentConfigScope, 'all'>, readonly string[]> = {
   api: [...COMMON_SCOPE_PATHS, 'api', 'oidc', 'workerAuth', 'providerCallback', 'telemetry'],
   coordinator: [...COMMON_SCOPE_PATHS, 'queue', 'coordinator', 'telemetry'],
@@ -118,6 +125,25 @@ function buildConfig(
   }
 
   const artifactStore = parseArtifactStore(env, issues);
+  const allowedExtensionProfiles = new Set<string>(
+    RELEASE_MANIFEST.postgres.extensions.optional.map((entry) => entry.profile),
+  );
+  const extensionProfiles: string[] = [];
+  const seenExtensionProfiles = new Set<string>();
+  for (const profile of parseCsv(readEnv(env, 'AGENTDB_EXTENSION_PROFILES'))) {
+    if (!allowedExtensionProfiles.has(profile)) {
+      issues.push({
+        path: 'extensionProfiles',
+        code: 'invalid-extension-profile',
+        message: `unsupported extension profile ${profile}; allowed optional profiles: ${[...allowedExtensionProfiles].join(', ')}`,
+      });
+      continue;
+    }
+    if (!seenExtensionProfiles.has(profile)) {
+      seenExtensionProfiles.add(profile);
+      extensionProfiles.push(profile);
+    }
+  }
   const legacyDefaultPoolId = readEnv(env, 'AGENTDB_LEGACY_WORKER_POOL_ID');
   const validLegacyDefaultPoolId =
     legacyDefaultPoolId &&
@@ -218,6 +244,7 @@ function buildConfig(
       exporter: telemetryExporter ?? 'none',
       ...(telemetryEndpoint ? { endpoint: telemetryEndpoint } : {}),
     },
+    extensionProfiles,
   };
 }
 

@@ -1,7 +1,18 @@
+import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { adaptMigratorClient, applyTenantModule } from '@agentdb/database';
+import {
+  assertValidDeploymentConfig,
+  composeMigrator,
+  composeVerifier,
+  loadDeploymentConfig,
+  withMigratorClient,
+} from '@agentdb/deployment';
+import pg from 'pg';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   composeConfig,
@@ -9,6 +20,7 @@ import {
   composeQuery,
   composeReset,
   composeUp,
+  dockerBin,
   fixtureEnvironment,
   PREFLIGHT_ERROR,
   preflightDocker,
@@ -60,6 +72,19 @@ describe('compose profile contract', () => {
     expect(dockerfile).toMatch(new RegExp(`^FROM ${pinnedBase} AS build$`, 'm'));
     expect(dockerfile).toMatch(new RegExp(`^FROM ${pinnedBase}$`, 'm'));
     expect(dockerfile).toMatch(/^COPY pq-groups\.patch \/src\/pq-groups\.patch$/m);
+    expect(dockerfile).toContain(
+      'https://codeload.github.com/pgvector/pgvector/tar.gz/refs/tags/v0.8.0',
+    );
+    expect(dockerfile).toContain(
+      '867a2c328d4928a5a9d6f052cd3bc78c7d60228a9b914ad32aa3db88e9de27b0',
+    );
+    expect(dockerfile).toContain('OPTFLAGS=""');
+    expect(dockerfile).toMatch(
+      /^COPY --from=build \/pgvector-stage\/usr\/lib\/postgresql\/17\/lib\/ \/usr\/lib\/postgresql\/17\/lib\/$/m,
+    );
+    expect(dockerfile).toMatch(
+      /^COPY --from=build \/pgvector-stage\/usr\/share\/postgresql\/17\/extension\/ \/usr\/share\/postgresql\/17\/extension\/$/m,
+    );
     expect(dockerfile).toMatch(
       /^COPY --chmod=0644 postgresql-pq\.conf pg_hba-pq\.conf \/etc\/postgresql\/$/m,
     );
@@ -298,6 +323,21 @@ describe('compose lifecycle', () => {
       );
       expect(applied.stdout).toMatch(/external-sql-ok/);
 
+      const vectorAvailable = await composeQuery(
+        "SELECT name, default_version, COALESCE(installed_version, 'none') FROM pg_available_extensions WHERE name = 'vector';",
+        { paths, env: firstEnv },
+      );
+      expect(vectorAvailable.stdout).toMatch(/vector\s*\|\s*0\.8\.0\s*\|\s*none/);
+      const vectorQuery = await composeQuery(
+        `CREATE EXTENSION vector SCHEMA public VERSION '0.8.0';
+         CREATE TABLE public.vector_probe (id int PRIMARY KEY, embedding public.vector(3) NOT NULL);
+         CREATE INDEX vector_probe_hnsw ON public.vector_probe USING hnsw (embedding public.vector_cosine_ops);
+         INSERT INTO public.vector_probe (id, embedding) VALUES (1, '[1,0,0]'), (2, '[0,1,0]');
+         SELECT id FROM public.vector_probe ORDER BY embedding OPERATOR(public.<=>) '[0.9,0.1,0]'::public.vector LIMIT 1;`,
+        { paths, env: firstEnv },
+      );
+      expect(vectorQuery.stdout).toMatch(/\n\s*1\s*\n/);
+
       await composeReset({ paths, env: firstEnv });
       await composeUp({ paths, env: secondEnv });
       const isolated = await composeQuery(
@@ -311,6 +351,297 @@ describe('compose lifecycle', () => {
     } finally {
       await composeReset({ paths, env: firstEnv }).catch(() => undefined);
       await composeReset({ paths, env: secondEnv }).catch(() => undefined);
+    }
+  }, 180_000);
+});
+
+describe('pgvector 0.8.0 derived/context-search profile governance', () => {
+  const image = process.env['AGENTDB_POSTGRES_IMAGE'] ?? 'agentdb-postgres:17';
+
+  async function startFreshPostgres(name: string, password: string): Promise<number> {
+    await preflightDocker();
+    const docker = dockerBin();
+    try {
+      await runCommand(docker, ['image', 'inspect', image]);
+    } catch {
+      await runCommand(docker, ['build', '-t', image, imageDir]);
+    }
+    await runCommand(
+      docker,
+      [
+        'run',
+        '--detach',
+        '--name',
+        name,
+        '--network',
+        'bridge',
+        '--publish',
+        '127.0.0.1::5432',
+        '--env',
+        'POSTGRES_PASSWORD',
+        '--env',
+        'POSTGRES_USER=postgres',
+        '--env',
+        'POSTGRES_DB=agentdb',
+        image,
+      ],
+      { env: { ...process.env, POSTGRES_PASSWORD: password } },
+    );
+    const { stdout } = await runCommand(docker, ['port', name, '5432/tcp']);
+    const port = Number(/^127\.0\.0\.1:(\d+)$/m.exec(stdout.trim())?.[1]);
+    if (!Number.isSafeInteger(port) || port <= 0) throw new Error('PostgreSQL port unavailable');
+    return port;
+  }
+
+  async function waitForPostgres(config: pg.ClientConfig): Promise<void> {
+    for (let attempt = 0; attempt < 40; attempt += 1) {
+      const client = new pg.Client({ ...config, connectionTimeoutMillis: 1_000 });
+      try {
+        await client.connect();
+        await client.query('SELECT 1');
+        return;
+      } catch (error) {
+        if (attempt === 39) throw error;
+      } finally {
+        await client.end().catch(() => undefined);
+      }
+      await delay(500);
+    }
+  }
+
+  function deploymentEnv(
+    port: number,
+    password: string,
+    artifactRoot: string,
+    extensionProfiles?: string,
+  ): NodeJS.ProcessEnv {
+    return {
+      AGENTDB_DEPLOYMENT_MODE: 'test',
+      AGENTDB_PG_HOST: '127.0.0.1',
+      POSTGRES_HOST_PORT: String(port),
+      POSTGRES_DB: 'agentdb',
+      POSTGRES_USER: 'postgres',
+      POSTGRES_PASSWORD: password,
+      AGENTDB_API_PRODUCT_PORT: '18080',
+      AGENTDB_API_PROBE_PORT: '18081',
+      AGENTDB_COORDINATOR_PRODUCT_PORT: '18082',
+      AGENTDB_COORDINATOR_PROBE_PORT: '18083',
+      AGENTDB_OIDC_ISSUER: 'agentdb.local',
+      AGENTDB_OIDC_AUDIENCE: 'agentdb-api',
+      AGENTDB_OIDC_ALGORITHMS: 'ML-DSA-65',
+      AGENTDB_OIDC_JWKS_URI: 'http://127.0.0.1:0/unused-jwks',
+      AGENTDB_WORKER_CREDENTIAL: 'worker-secret',
+      AGENTDB_PROVIDER_CALLBACK_SECRET: 'callback-secret',
+      AGENTDB_ARTIFACT_STORE: 'filesystem',
+      AGENTDB_ARTIFACT_ROOT: artifactRoot,
+      AGENTDB_PASSWORD_agentdb_api: password,
+      AGENTDB_PASSWORD_agentdb_queue_api: password,
+      AGENTDB_PASSWORD_agentdb_coordinator: password,
+      AGENTDB_PASSWORD_agentdb_queue_coordinator: password,
+      AGENTDB_PASSWORD_agentdb_migrator: password,
+      AGENTDB_PASSWORD_agentdb_queue_migrator: password,
+      AGENTDB_PASSWORD_agentdb_health: password,
+      AGENTDB_TELEMETRY_EXPORTER: 'none',
+      ...(extensionProfiles ? { AGENTDB_EXTENSION_PROFILES: extensionProfiles } : {}),
+    };
+  }
+
+  async function runWithEnv<T>(env: NodeJS.ProcessEnv, fn: () => Promise<T>): Promise<T> {
+    const previous = new Map<string, string | undefined>();
+    for (const [key, value] of Object.entries(env)) {
+      previous.set(key, process.env[key]);
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    try {
+      return await fn();
+    } finally {
+      for (const [key, value] of previous.entries()) {
+        if (value === undefined) delete process.env[key];
+        else process.env[key] = value;
+      }
+    }
+  }
+
+  it('activates vector 0.8.0 only via deployment profile, verifies HNSW search, and blocks tenant extension bypasses', async () => {
+    const container = `agentdb-pgvector-${process.pid}-${Date.now()}`;
+    const password = `pgvec-${randomUUID()}`;
+    const artifactRoot = await mkdtemp(join(tmpdir(), 'agentdb-pgvector-artifacts-'));
+    scratch.add(artifactRoot);
+    const docker = dockerBin();
+    try {
+      const port = await startFreshPostgres(container, password);
+      const adminConfig: pg.ClientConfig = {
+        host: '127.0.0.1',
+        port,
+        database: 'agentdb',
+        user: 'postgres',
+        password,
+      };
+      await waitForPostgres(adminConfig);
+
+      // 1. Fresh image exposes pgvector 0.8.0 without pre-installing it.
+      const admin = new pg.Client(adminConfig);
+      await admin.connect();
+      try {
+        const available = await admin.query(
+          "SELECT name, default_version, installed_version FROM pg_available_extensions WHERE name = 'vector'",
+        );
+        expect(available.rows).toEqual([
+          { name: 'vector', default_version: '0.8.0', installed_version: null },
+        ]);
+      } finally {
+        await admin.end();
+      }
+
+      // 2. Default migrate + verify (without derived/context-search) leaves vector uninstalled.
+      const baseEnv = deploymentEnv(port, password, artifactRoot);
+      const baseMigrateConfig = assertValidDeploymentConfig(
+        loadDeploymentConfig({ env: baseEnv, scope: 'migrate' }),
+      );
+      const baseVerifyConfig = assertValidDeploymentConfig(
+        loadDeploymentConfig({ env: baseEnv, scope: 'verify' }),
+      );
+      await runWithEnv(baseEnv, async () => {
+        const migrator = composeMigrator({ config: baseMigrateConfig });
+        if (migrator.state !== 'configured') throw new Error('migrator unconfigured');
+        await migrator.run();
+        const verifier = composeVerifier({ config: baseVerifyConfig });
+        if (verifier.state !== 'configured') throw new Error('verifier unconfigured');
+        await verifier.run();
+      });
+
+      // 3. Non-superuser runtime and migrator roles cannot install vector themselves.
+      for (const role of ['agentdb_api', 'agentdb_migrator']) {
+        const roleClient = new pg.Client({
+          host: '127.0.0.1',
+          port,
+          database: 'agentdb',
+          user: role,
+          password,
+        });
+        await roleClient.connect();
+        try {
+          await expect(
+            roleClient.query("CREATE EXTENSION vector SCHEMA public VERSION '0.8.0'"),
+          ).rejects.toMatchObject({ code: '42501' });
+        } finally {
+          await roleClient.end();
+        }
+      }
+
+      // 4. Enabling derived/context-search fails verification before migration activates vector.
+      const profileEnv = deploymentEnv(port, password, artifactRoot, 'derived/context-search');
+      const profileVerifyConfig = assertValidDeploymentConfig(
+        loadDeploymentConfig({ env: profileEnv, scope: 'verify' }),
+      );
+      await runWithEnv(profileEnv, async () => {
+        const verifier = composeVerifier({ config: profileVerifyConfig });
+        if (verifier.state !== 'configured') throw new Error('verifier unconfigured');
+        await expect(verifier.run()).rejects.toThrow(/missing-enabled-profile\(vector\)/);
+      });
+
+      // 5. Running migrate with derived/context-search activates vector 0.8.0 cleanly and verify passes.
+      const profileMigrateConfig = assertValidDeploymentConfig(
+        loadDeploymentConfig({ env: profileEnv, scope: 'migrate' }),
+      );
+      await runWithEnv(profileEnv, async () => {
+        const migrator = composeMigrator({ config: profileMigrateConfig });
+        if (migrator.state !== 'configured') throw new Error('migrator unconfigured');
+        await migrator.run();
+        const verifier = composeVerifier({ config: profileVerifyConfig });
+        if (verifier.state !== 'configured') throw new Error('verifier unconfigured');
+        await verifier.run();
+      });
+
+      // 6. Disabling derived/context-search while vector is installed fails verify (disabled-profile).
+      await runWithEnv(baseEnv, async () => {
+        const verifier = composeVerifier({ config: baseVerifyConfig });
+        if (verifier.state !== 'configured') throw new Error('verifier unconfigured');
+        await expect(verifier.run()).rejects.toThrow(/disabled-profile\(vector\)/);
+      });
+
+      // 7. Tenant module SQL cannot execute extension DDL even through dynamic DO/EXECUTE,
+      //    while a governed tenant module can use public.vector + HNSW <=> under forced RLS.
+      const tenantId = randomUUID();
+      const actorPrincipalId = randomUUID();
+      const migratorPgConfig: pg.ClientConfig = {
+        host: '127.0.0.1',
+        port,
+        database: 'agentdb',
+        user: 'agentdb_migrator',
+        password,
+      };
+      await withMigratorClient(migratorPgConfig, async (client) => {
+        await client.query("SELECT set_config('agentdb.scope', 'platform', false)");
+        await client.query(
+          "INSERT INTO core.tenants (tenant_id, slug, display_name) VALUES ($1, $2, 'Vector Tenant')",
+          [tenantId, `vec-${tenantId.slice(0, 8)}`],
+        );
+        await client.query(
+          "INSERT INTO core.principals (principal_id, kind, display_name) VALUES ($1, 'agent', 'Provisioner')",
+          [actorPrincipalId],
+        );
+        await client.query(
+          "INSERT INTO core.tenant_provisioner_grants (tenant_id, principal_id, module_key_pattern, allow_replace_function) VALUES ($1, $2, '*', false)",
+          [tenantId, actorPrincipalId],
+        );
+      });
+
+      const withMigrator = adaptMigratorClient(withMigratorClient);
+      await expect(
+        applyTenantModule(withMigrator, migratorPgConfig, {
+          tenantId,
+          actorPrincipalId,
+          moduleKey: 'acme.badext',
+          version: '1.0.0',
+          sql: "DO $$ BEGIN EXECUTE 'CREATE ' || 'EXTENSION pg_cron'; END $$;",
+        }),
+      ).rejects.toMatchObject({ code: 'module_contract_violation' });
+
+      const applied = await applyTenantModule(withMigrator, migratorPgConfig, {
+        tenantId,
+        actorPrincipalId,
+        moduleKey: 'acme.context_search',
+        version: '1.0.0',
+        sql: `
+          CREATE TABLE context_chunks (
+            tenant_id uuid NOT NULL,
+            chunk_id uuid NOT NULL,
+            label text NOT NULL,
+            embedding public.vector(3) NOT NULL,
+            PRIMARY KEY (tenant_id, chunk_id)
+          );
+          ALTER TABLE context_chunks ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE context_chunks FORCE ROW LEVEL SECURITY;
+          CREATE POLICY context_chunks_iso ON context_chunks
+            USING (core.tenant_visible(tenant_id))
+            WITH CHECK (core.tenant_visible(tenant_id));
+          CREATE INDEX context_chunks_embedding_hnsw
+            ON context_chunks USING hnsw (embedding public.vector_cosine_ops);
+        `,
+      });
+      expect(applied.status).toBe('applied');
+
+      await withMigratorClient(migratorPgConfig, async (client) => {
+        await client.query("SELECT set_config('agentdb.scope', 'tenant', false)");
+        await client.query("SELECT set_config('agentdb.tenant_id', $1, false)", [tenantId]);
+        await client.query(
+          `INSERT INTO "${applied.schemaName}".context_chunks (tenant_id, chunk_id, label, embedding)
+           VALUES ($1, $2, 'alpha', '[1,0,0]'), ($1, $3, 'beta', '[0,1,0]')`,
+          [tenantId, randomUUID(), randomUUID()],
+        );
+        const result = await client.query<{ label: string; distance: number }>(
+          `SELECT label, (embedding OPERATOR(public.<=>) '[0.95,0.05,0]'::public.vector)::float8 AS distance
+             FROM "${applied.schemaName}".context_chunks
+            ORDER BY embedding OPERATOR(public.<=>) '[0.95,0.05,0]'::public.vector
+            LIMIT 1`,
+        );
+        expect(result.rows[0]?.label).toBe('alpha');
+        expect(result.rows[0]?.distance).toBeLessThan(0.01);
+      });
+    } finally {
+      await runCommand(docker, ['rm', '-f', '-v', container]).catch(() => undefined);
     }
   }, 180_000);
 });

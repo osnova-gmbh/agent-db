@@ -1,4 +1,4 @@
-﻿import type { AgentDbDeploymentConfig } from '../config/types.js';
+import type { AgentDbDeploymentConfig } from '../config/types.js';
 import { readEnv } from '../config/parse.js';
 
 export function secretValue(env: NodeJS.ProcessEnv, envVar: string): string {
@@ -23,6 +23,11 @@ export function runtimeEnvFromConfig(
     merged['AGENTDB_ARTIFACT_ROOT'] = config.artifactStore.root;
   } else {
     delete merged['AGENTDB_ARTIFACT_ROOT'];
+  }
+  if (config.extensionProfiles.length > 0) {
+    merged['AGENTDB_EXTENSION_PROFILES'] = config.extensionProfiles.join(',');
+  } else {
+    delete merged['AGENTDB_EXTENSION_PROFILES'];
   }
   const secrets: Array<[string, { envVar: string; configured: boolean }]> = [
     ['AGENTDB_PASSWORD_agentdb_migrator', config.migrator.password],

@@ -94,6 +94,34 @@ try {
       assert.equal(features.xml, '<pq/>');
       assert.equal(features.jit, true);
       assert.equal(client.connection.stream.getEphemeralKeyInfo().name, 'X25519MLKEM768');
+      const availableVector = (
+        await client.query(
+          "SELECT name, default_version, installed_version FROM pg_available_extensions WHERE name = 'vector'",
+        )
+      ).rows[0];
+      assert.deepEqual(availableVector, {
+        name: 'vector',
+        default_version: '0.8.0',
+        installed_version: null,
+      });
+      await client.query("CREATE EXTENSION vector SCHEMA public VERSION '0.8.0'");
+      await client.query(
+        'CREATE TEMP TABLE pq_vector_probe (id int PRIMARY KEY, embedding public.vector(3) NOT NULL)',
+      );
+      await client.query(
+        'CREATE INDEX pq_vector_probe_hnsw ON pq_vector_probe USING hnsw (embedding public.vector_cosine_ops)',
+      );
+      await client.query(
+        "INSERT INTO pq_vector_probe (id, embedding) VALUES (1, '[1,0,0]'), (2, '[0,1,0]')",
+      );
+      const nearest = (
+        await client.query(
+          "SELECT id FROM pq_vector_probe ORDER BY embedding OPERATOR(public.<=>) '[0.9,0.1,0]'::public.vector LIMIT 1",
+        )
+      ).rows[0];
+      assert.equal(nearest.id, 1);
+      await client.query('DROP TABLE pq_vector_probe');
+      await client.query('DROP EXTENSION vector');
       ready = true;
       break;
     } catch (error) {

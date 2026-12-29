@@ -44,19 +44,26 @@ describe('module control plane (unit)', () => {
   it('rejects privilege-changing SQL before touching the database', async () => {
     const tenantId = '11111111-1111-4111-8111-111111111111';
     expect(tenantSchemaName(tenantId)).toBe('tenant_t_11111111111141118111111111111111');
-    await expect(
-      applyTenantModule(
-        () => Promise.reject(new Error('must not connect')),
-        {},
-        {
-          tenantId,
-          actorPrincipalId: tenantId,
-          moduleKey: 'acme.notes',
-          version: '1',
-          sql: 'SET ROLE postgres;',
-        },
-      ),
-    ).rejects.toMatchObject({ code: 'validation_failed' });
+    for (const sql of [
+      'SET ROLE postgres;',
+      'CREATE EXTENSION IF NOT EXISTS vector;',
+      'ALTER EXTENSION vector UPDATE;',
+      'DROP EXTENSION IF EXISTS vector;',
+    ]) {
+      await expect(
+        applyTenantModule(
+          () => Promise.reject(new Error('must not connect')),
+          {},
+          {
+            tenantId,
+            actorPrincipalId: tenantId,
+            moduleKey: 'acme.notes',
+            version: '1',
+            sql,
+          },
+        ),
+      ).rejects.toMatchObject({ code: 'validation_failed' });
+    }
   });
 
   it('runs module SQL only as a bind parameter of the executor entry point, before any core write', async () => {
