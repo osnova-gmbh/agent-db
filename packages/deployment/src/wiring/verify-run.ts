@@ -61,7 +61,10 @@ export async function runDeploymentVerify(config: AgentDbDeploymentConfig): Prom
     assertSecurityInvariants(normalizeSecuritySnapshot(Object.fromEntries(entries)));
     const extensionRows = (
       await client.query<InstalledExtensionCatalogRow>(
-        'SELECT extname AS name, extversion AS version FROM pg_catalog.pg_extension ORDER BY extname',
+        `SELECT e.extname AS name, e.extversion AS version, n.nspname AS schema
+           FROM pg_catalog.pg_extension e
+           JOIN pg_catalog.pg_namespace n ON n.oid = e.extnamespace
+          ORDER BY e.extname`,
       )
     ).rows;
     const extensionVerification = verifyInstalledExtensions({
