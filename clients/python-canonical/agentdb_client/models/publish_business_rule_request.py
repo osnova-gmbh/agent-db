@@ -34,8 +34,9 @@ class PublishBusinessRuleRequest(BaseModel):
     rule_ast: Dict[str, Any] = Field(alias="ruleAst")
     effect: StrictStr
     is_wall: Optional[StrictBool] = Field(default=None, alias="isWall")
+    obligations: Optional[Dict[str, Any]] = None
     rationale: Annotated[str, Field(min_length=1, strict=True, max_length=4096)]
-    __properties: ClassVar[List[str]] = ["setKey", "displayName", "system", "factsSchema", "ruleAst", "effect", "isWall", "rationale"]
+    __properties: ClassVar[List[str]] = ["setKey", "displayName", "system", "factsSchema", "ruleAst", "effect", "isWall", "obligations", "rationale"]
 
     @field_validator('effect')
     def effect_validate_enum(cls, value):
@@ -105,6 +106,7 @@ class PublishBusinessRuleRequest(BaseModel):
             "ruleAst": obj.get("ruleAst"),
             "effect": obj.get("effect"),
             "isWall": obj.get("isWall"),
+            "obligations": obj.get("obligations"),
             "rationale": obj.get("rationale")
         })
         return _obj

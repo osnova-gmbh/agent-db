@@ -483,6 +483,122 @@ describe('PG typed deterministic business rules', () => {
           dispatchBusinessRuleCommand({ query: async () => ({ rows: [] }) }, 'other', {}),
         ).toBeUndefined();
 
+        // --- 8. Review obligations publish, version, read back, and enforce reviewer eligibility. ---
+        const reviewObligations = {
+          review: {
+            eligible: { capabilities: ['governance.review'] },
+            exclude_actor: true,
+          },
+        };
+        const bareReview = await publish({
+          setKey: 'order.review',
+          ruleAst: LIMIT,
+          effect: 'require_review',
+          rationale: 'initial empty obligations (test)',
+        });
+        expect(bareReview.version).toBe(1);
+        expect(bareReview.obligations).toEqual({});
+        const gatedReview = await publish({
+          setKey: 'order.review',
+          ruleAst: LIMIT,
+          effect: 'require_review',
+          obligations: reviewObligations,
+          rationale: 'initial empty obligations (test)',
+        });
+        expect(gatedReview.version).toBe(2);
+        expect(gatedReview.created).toBe(true);
+        expect(gatedReview.obligations).toEqual(reviewObligations);
+        expect(gatedReview.etag).not.toBe(bareReview.etag);
+        const gatedReplay = await publish({
+          setKey: 'order.review',
+          ruleAst: LIMIT,
+          effect: 'require_review',
+          obligations: reviewObligations,
+          rationale: 'initial empty obligations (test)',
+        });
+        expect(gatedReplay).toEqual({ ...gatedReview, created: false });
+        await inA((c) =>
+          bindBusinessRule(c, {
+            setKey: 'order.review',
+            version: gatedReview.version,
+            scopeLevel: 'agent',
+            scopeAgentId: agent,
+          }),
+        );
+        const activeReview = await readA((c) =>
+          getActiveBusinessRules(c, { setKey: 'order.review', agentId: agent }),
+        );
+        expect(activeReview.notModified).toBe(false);
+        if (!activeReview.notModified) {
+          expect(activeReview.rules).toHaveLength(1);
+          expect(activeReview.rules[0]?.obligations).toEqual(reviewObligations);
+        }
+        await expect(
+          publish({
+            setKey: 'order.review',
+            ruleAst: LIMIT,
+            effect: 'require_review',
+            obligations: { review: { eligible: { capabilities: [] } } },
+            rationale: 'invalid obligations (test)',
+          }),
+        ).rejects.toMatchObject({ code: 'validation_failed' });
+
+        // Enforce the published review obligation on a real governance decision:
+        // viewer without governance.review is denied; reviewer with governance.review succeeds.
+        const viewer = randomUUID();
+        const reviewer = randomUUID();
+        await withTenantGucTransaction(seedPool, { scope: 'platform' }, async (c) => {
+          await c.query(
+            `INSERT INTO core.principals (principal_id, kind, display_name)
+             VALUES ($1, 'user', 'Viewer'), ($2, 'user', 'Reviewer')`,
+            [viewer, reviewer],
+          );
+          await c.query(
+            `INSERT INTO core.capability_grants (tenant_id, principal_id, capability)
+             VALUES ($1, $2, 'governance.review')`,
+            [tenantA, reviewer],
+          );
+        });
+        const recorded = await inA((c) =>
+          c.query<{ r: { decisionId: string; status: string } }>(
+            `SELECT core.record_governance_decision($1::jsonb) AS r`,
+            [
+              JSON.stringify({
+                requestId: 'req-review-obligation-1',
+                ruleId: 'order.review',
+                bindingScope: { agent, groups: [] },
+              }),
+            ],
+          ),
+        );
+        const decisionId = recorded.rows[0]!.r.decisionId;
+        expect(recorded.rows[0]!.r.status).toBe('pending');
+        await expect(
+          withTenantGucTransaction(
+            pool,
+            { scope: 'tenant', tenantId: tenantA, principalId: viewer },
+            (c) =>
+              c.query(`SELECT core.record_governance_decision($1::jsonb) AS r`, [
+                JSON.stringify({ decisionId, humanResolution: { answer: 'approve' } }),
+              ]),
+          ),
+        ).rejects.toThrow(/permission_denied/);
+        const resolved = await withTenantGucTransaction(
+          pool,
+          { scope: 'tenant', tenantId: tenantA, principalId: reviewer },
+          (c) =>
+            c.query<{
+              r: { decisionId: string; status: string; humanResolution: { answer: string } };
+            }>(`SELECT core.record_governance_decision($1::jsonb) AS r`, [
+              JSON.stringify({ decisionId, humanResolution: { answer: 'approve' } }),
+            ]),
+        );
+        expect(resolved.rows[0]!.r).toMatchObject({
+          decisionId,
+          status: 'resolved',
+          humanResolution: { answer: 'approve' },
+        });
+
         // System rules need the platform scope.
         await expect(publish({ setKey: 'sys.rule', system: true })).rejects.toThrow();
       } finally {

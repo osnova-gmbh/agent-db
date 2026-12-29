@@ -3,12 +3,14 @@ import {
   canonicalJson,
   evaluateRuleDefinition,
   validateRuleDefinition,
+  validateRuleObligations,
   type RuleDefinition,
 } from '../../packages/database/src/commands/business-rules.ts';
 import {
   parseBusinessRuleActiveQuery,
   parseBusinessRuleBindRequest,
   parseBusinessRuleEvaluateRequest,
+  parseBusinessRuleObligations,
   parseBusinessRulePublishRequest,
 } from '../../packages/contracts/src/business-rules.ts';
 
@@ -262,5 +264,51 @@ describe('business rule request contracts', () => {
     expect(
       parseBusinessRuleActiveQuery({ groupIds: `${agent},${agent}`, ifNoneMatch: '"x"' }).groupIds,
     ).toHaveLength(2);
+  });
+
+  it('validates review and evidence obligations on publish requests', () => {
+    const reviewerId = '22222222-2222-4222-8222-222222222222';
+    const obligations = {
+      review: {
+        eligible: {
+          capabilities: ['governance.review'],
+          principals: [reviewerId],
+        },
+        exclude_actor: true,
+      },
+      evidence: [{ kind: 'approval.receipt', artifact_required: true }],
+    };
+    const parsed = parseBusinessRulePublishRequest({
+      setKey: 'dev.approval',
+      factsSchema: SCHEMA,
+      ruleAst: AMOUNT_AND_RATING,
+      effect: 'require_review',
+      obligations,
+      rationale: 'require eligible reviewer',
+    });
+    expect(parsed.obligations).toEqual(obligations);
+    expect(validateRuleObligations(obligations)).toEqual(obligations);
+    expect(validateRuleObligations(undefined)).toEqual({});
+    expect(parseBusinessRuleObligations({})).toEqual({});
+
+    for (const bad of [
+      null,
+      [],
+      { unknown: true },
+      { review: {} },
+      { review: { eligible: {} } },
+      { review: { eligible: { capabilities: [] } } },
+      { review: { eligible: { capabilities: ['Bad Cap'] } } },
+      { review: { eligible: { principals: ['not-a-uuid'] } } },
+      { review: { eligible: { groups: ['not-a-uuid'] } } },
+      { review: { eligible: { capabilities: ['governance.review'] }, exclude_actor: 'yes' } },
+      { review: { eligible: { capabilities: ['governance.review'] }, extra: 1 } },
+      { evidence: [] },
+      { evidence: [{ kind: 'Bad Kind' }] },
+      { evidence: [{ kind: 'receipt', artifact_required: 'yes' }] },
+    ]) {
+      expect(() => parseBusinessRuleObligations(bad)).toThrow();
+      expect(() => validateRuleObligations(bad)).toThrow();
+    }
   });
 });

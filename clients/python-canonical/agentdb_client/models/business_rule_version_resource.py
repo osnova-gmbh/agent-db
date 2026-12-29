@@ -18,7 +18,7 @@ import re  # noqa: F401
 import json
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, StrictStr, field_validator
-from typing import Any, ClassVar, Dict, List
+from typing import Any, ClassVar, Dict, List, Optional
 from typing_extensions import Annotated
 from uuid import UUID
 from typing import Optional, Set
@@ -34,9 +34,10 @@ class BusinessRuleVersionResource(BaseModel):
     etag: Annotated[str, Field(min_length=1, strict=True, max_length=128)]
     effect: StrictStr
     is_wall: StrictBool = Field(alias="isWall")
+    obligations: Optional[Dict[str, Any]] = None
     created: StrictBool
     additional_properties: Dict[str, Any] = {}
-    __properties: ClassVar[List[str]] = ["setKey", "versionId", "version", "etag", "effect", "isWall", "created"]
+    __properties: ClassVar[List[str]] = ["setKey", "versionId", "version", "etag", "effect", "isWall", "obligations", "created"]
 
     @field_validator('effect')
     def effect_validate_enum(cls, value):
@@ -109,6 +110,7 @@ class BusinessRuleVersionResource(BaseModel):
             "etag": obj.get("etag"),
             "effect": obj.get("effect"),
             "isWall": obj.get("isWall"),
+            "obligations": obj.get("obligations"),
             "created": obj.get("created")
         })
         # store additional fields in additional_properties

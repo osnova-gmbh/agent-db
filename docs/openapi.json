@@ -17768,6 +17768,11 @@
           "isWall": {
             "type": "boolean"
           },
+          "obligations": {
+            "type": "object",
+            "additionalProperties": true,
+            "maxProperties": 256
+          },
           "created": {
             "type": "boolean"
           }
@@ -24679,6 +24684,11 @@
           },
           "isWall": {
             "type": "boolean"
+          },
+          "obligations": {
+            "type": "object",
+            "additionalProperties": true,
+            "maxProperties": 256
           },
           "rationale": {
             "type": "string",
