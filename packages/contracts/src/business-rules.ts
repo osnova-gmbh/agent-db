@@ -98,6 +98,27 @@ export type BusinessRuleDefinition =
       }[];
     };
 
+export interface BusinessRuleReviewEligible {
+  readonly principals?: readonly string[];
+  readonly groups?: readonly string[];
+  readonly capabilities?: readonly string[];
+}
+
+export interface BusinessRuleReviewObligation {
+  readonly eligible: BusinessRuleReviewEligible;
+  readonly exclude_actor?: boolean;
+}
+
+export interface BusinessRuleEvidenceObligation {
+  readonly kind: string;
+  readonly artifact_required?: boolean;
+}
+
+export interface BusinessRuleObligations {
+  readonly review?: BusinessRuleReviewObligation;
+  readonly evidence?: readonly BusinessRuleEvidenceObligation[];
+}
+
 export interface BusinessRulePublishRequest {
   readonly setKey: string;
   readonly displayName?: string;
@@ -106,6 +127,7 @@ export interface BusinessRulePublishRequest {
   readonly ruleAst: BusinessRuleDefinition;
   readonly effect: BusinessRuleEffect;
   readonly isWall?: boolean;
+  readonly obligations?: BusinessRuleObligations;
   readonly rationale: string;
 }
 
@@ -143,6 +165,8 @@ export interface BusinessRuleActiveQuery {
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const SET_KEY = /^[a-z][a-z0-9._-]{1,127}$/;
+const CAPABILITY = /^[a-z][a-z0-9._-]{1,127}$/;
+const EVIDENCE_KIND = /^[a-z][a-z0-9._-]{0,63}$/;
 
 function fail(): never {
   throw new Error('validation_failed');
@@ -153,6 +177,10 @@ function uuid(value: unknown): string {
 }
 function setKey(value: unknown): string {
   if (typeof value !== 'string' || !SET_KEY.test(value)) fail();
+  return value;
+}
+function capability(value: unknown): string {
+  if (typeof value !== 'string' || !CAPABILITY.test(value)) fail();
   return value;
 }
 function boundedRecord(value: unknown, max: number): Record<string, unknown> {
@@ -171,6 +199,66 @@ function requestId(value: unknown): string {
   return value;
 }
 
+/** Validates business-rule obligations against core.governance_obligations_valid. */
+export function parseBusinessRuleObligations(value: unknown): BusinessRuleObligations {
+  const r = boundedRecord(value, 65536);
+  assertExactKeys(r, ['review', 'evidence']);
+  const out: {
+    review?: BusinessRuleReviewObligation;
+    evidence?: BusinessRuleEvidenceObligation[];
+  } = {};
+  if (r['review'] !== undefined) {
+    const review = asRecord(r['review']);
+    assertExactKeys(review, ['eligible', 'exclude_actor']);
+    const eligible = asRecord(review['eligible']);
+    assertExactKeys(eligible, ['principals', 'groups', 'capabilities']);
+    const parsedEligible: {
+      principals?: string[];
+      groups?: string[];
+      capabilities?: string[];
+    } = {};
+    let total = 0;
+    for (const [key, check] of [
+      ['principals', uuid],
+      ['groups', uuid],
+      ['capabilities', capability],
+    ] as const) {
+      if (eligible[key] !== undefined) {
+        if (!Array.isArray(eligible[key]) || eligible[key].length > 64) fail();
+        const items = eligible[key].map(check);
+        total += items.length;
+        parsedEligible[key] = items;
+      }
+    }
+    if (total === 0) fail();
+    const parsedReview: { eligible: BusinessRuleReviewEligible; exclude_actor?: boolean } = {
+      eligible: parsedEligible,
+    };
+    if (review['exclude_actor'] !== undefined) {
+      if (typeof review['exclude_actor'] !== 'boolean') fail();
+      parsedReview.exclude_actor = review['exclude_actor'];
+    }
+    out.review = parsedReview;
+  }
+  if (r['evidence'] !== undefined) {
+    const evidence = r['evidence'];
+    if (!Array.isArray(evidence) || evidence.length < 1 || evidence.length > 16) fail();
+    out.evidence = evidence.map((entry) => {
+      const item = asRecord(entry);
+      assertExactKeys(item, ['kind', 'artifact_required']);
+      const kind = item['kind'];
+      if (typeof kind !== 'string' || !EVIDENCE_KIND.test(kind)) fail();
+      const parsed: { kind: string; artifact_required?: boolean } = { kind };
+      if (item['artifact_required'] !== undefined) {
+        if (typeof item['artifact_required'] !== 'boolean') fail();
+        parsed.artifact_required = item['artifact_required'];
+      }
+      return parsed;
+    });
+  }
+  return out;
+}
+
 export function parseBusinessRulePublishRequest(value: unknown): BusinessRulePublishRequest {
   const r = asRecord(value);
   assertExactKeys(r, [
@@ -181,6 +269,7 @@ export function parseBusinessRulePublishRequest(value: unknown): BusinessRulePub
     'ruleAst',
     'effect',
     'isWall',
+    'obligations',
     'rationale',
   ]);
   const out: Record<string, unknown> = { setKey: setKey(r['setKey']) };
@@ -201,6 +290,9 @@ export function parseBusinessRulePublishRequest(value: unknown): BusinessRulePub
   if (r['isWall'] !== undefined) {
     if (typeof r['isWall'] !== 'boolean') fail();
     out['isWall'] = r['isWall'];
+  }
+  if (r['obligations'] !== undefined) {
+    out['obligations'] = parseBusinessRuleObligations(r['obligations']);
   }
   const rationale = r['rationale'];
   if (typeof rationale !== 'string' || rationale.length < 1 || rationale.length > 2048) fail();
