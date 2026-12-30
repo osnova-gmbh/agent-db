@@ -36,6 +36,11 @@ The lint-tool dependency override pins `minimatch` to `11.0.10` for
 `@typescript-eslint/typescript-estree` to address the published glob-pattern
 amplification advisory. [Upstream advisory](https://github.com/isaacs/minimatch/security/advisories/GHSA-g3hv-75wg-m249)
 
+Release security notes, deferred core migration items, and the static hook-gate
+guardrail boundary are recorded in
+[`docs/release-security-notes.md`](docs/release-security-notes.md) and
+[`packages/hook-compiler/README.md`](packages/hook-compiler/README.md).
+
 ## First run
 
 Prerequisites: Node 24.6 or later within 24 (`>=24.6 <25`), pnpm 10.28.0, Docker Engine, and the
