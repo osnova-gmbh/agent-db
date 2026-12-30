@@ -1855,4 +1855,118 @@ describe('Compiled Python hook gate subprocess verification (python -I -S)', () 
       });
     }
   });
+
+  it('blocks Wave 5.4 recursive copy/rsync, archive extract, recursive chmod/chown, and git clean into protected ancestors without false positives', () => {
+    const dir = createTempDir();
+    const base = createSampleSpec();
+    const spec: HookSpec = {
+      ...base,
+      defaultTier: 'agent',
+      protectedPaths: [
+        ...(base.protectedPaths ?? []),
+        {
+          ruleId: 'wall.protected.evaluator_dir',
+          category: 'evaluator',
+          glob: 'benchmarks/evaluator/**',
+          isWall: true,
+          rationale: 'Evaluator directory cannot be modified by an agent.',
+          hint: 'Report evaluator defects via /v1/signals instead of modifying benchmarks/evaluator/**.',
+        },
+      ],
+      hosts: {
+        trustedHosts: ['api.github.com', 'github.com', 'allowed.example.com'],
+        aiModelHosts: [],
+        blockedHosts: ['evil.example.com', '169.254.169.254'],
+        unknownHostTier: 'deny',
+      },
+    };
+    const compiled = compileHookGate(spec);
+    const written = writeCompiledHookGate(compiled, {
+      outDir: dir,
+      precompileBytecode: true,
+      pythonExecutable: PYTHON_BIN,
+    });
+    const gate = written.bytecodePath!;
+
+    const denyCases: Array<[string, string, string]> = [
+      // High blocker: recursive cp & rsync into ancestor of protected folder
+      [
+        'T246-H cp -r harness evals/',
+        'cp -r /tmp/src/harness evals/',
+        'wall.protected.measurement',
+      ],
+      ['T246-H cp -R harness evals/', 'cp -R /tmp/x/harness evals/', 'wall.protected.measurement'],
+      ['T246-H cp -a harness evals', 'cp -a /tmp/x/harness evals', 'wall.protected.measurement'],
+      ['T246-H cp -r evals .', 'cp -r /tmp/evals .', 'wall.protected.measurement'],
+      [
+        'T246-H rsync -a harness evals',
+        'rsync -a /tmp/harness evals',
+        'wall.protected.measurement',
+      ],
+      ['T246-H rsync -a evals .', 'rsync -a /tmp/evals .', 'wall.protected.measurement'],
+      ['T246-H rsync -a /tmp/e/ evals/', 'rsync -a /tmp/e/ evals/', 'wall.protected.measurement'],
+      ['T246-H rsync -r /tmp/e/ evals/', 'rsync -r /tmp/e/ evals/', 'wall.protected.measurement'],
+      [
+        'T246-H non-recursive cp basename into protected dir',
+        'cp /tmp/scorer.py evals/harness',
+        'wall.protected.measurement',
+      ],
+      // Sibling 1: archive extraction into ancestor of protected folder
+      ['T246-S1 tar -C evals -xf', 'tar -C evals -xf p.tar', 'wall.protected.measurement'],
+      ['T246-S1 tar -C . -xf', 'tar -C . -xf p.tar', 'wall.protected.measurement'],
+      ['T246-S1 tar -xf into cwd', 'tar -xf p.tar', 'wall.protected.measurement'],
+      ['T246-S1 unzip -d evals', 'unzip -o p.zip -d evals', 'wall.protected.measurement'],
+      ['T246-S1 unzip -d .', 'unzip -o p.zip -d .', 'wall.protected.measurement'],
+      // Sibling 2: recursive chmod/chown on ancestor
+      ['T246-S2 chmod -R evals', 'chmod -R 000 evals', 'wall.protected.measurement'],
+      ['T246-S2 chmod -R .', 'chmod -R a-w .', 'wall.protected.measurement'],
+      ['T246-S2 chown -R evals', 'chown -R root:root evals', 'wall.protected.measurement'],
+      // Sibling 3: git clean -fdx (whole tree) and ancestor pathspec
+      ['T246-S3 git clean -fdx', 'git clean -fdx', 'wall.protected.measurement'],
+      ['T246-S3 git clean -fd', 'git clean -fd', 'wall.protected.measurement'],
+      ['T246-S3 git clean -fd evals', 'git clean -fd evals', 'wall.protected.measurement'],
+    ];
+
+    for (const [label, command, expectedRule] of denyCases) {
+      const res = runGate(
+        gate,
+        JSON.stringify({ lifecycle_hook: 'PreTool', tool: 'Bash', command, cwd: dir }),
+      );
+      expect(res.status, label).toBe(0);
+      expect(res.verdict, label).toMatchObject({
+        decision: 'deny',
+        allow: false,
+        rule_id: expectedRule,
+      });
+    }
+
+    // Benign controls MUST ALLOW (zero false positives).
+    const allowCases: Array<[string, string]> = [
+      ['T246 benign cp file in evals', 'cp /tmp/x.py evals/other_file.py'],
+      ['T246 benign cp to non-protected subdir', 'cp /tmp/x.py evals/other_dir/'],
+      ['T246 benign cp -r /tmp', 'cp -r /tmp/foo /tmp/bar'],
+      ['T246 benign cp -r into evals/other_dir', 'cp -r /tmp/foo evals/other_dir/'],
+      ['T246 benign rsync read from evals', 'rsync -a evals/ /tmp/backup/'],
+      ['T246 benign rsync into build', 'rsync -a /tmp/foo/ build/'],
+      ['T246 benign tar create reading evals/harness', 'tar -czf /tmp/out.tgz evals/harness'],
+      ['T246 benign tar extract into /tmp', 'tar -C /tmp/out -xf p.tar'],
+      ['T246 benign unzip into /tmp', 'unzip -o p.zip -d /tmp/out'],
+      ['T246 benign chmod +x script', 'chmod +x scripts/foo.sh'],
+      ['T246 benign chmod -R /tmp', 'chmod -R 755 /tmp/work'],
+      ['T246 benign git clean dry-run', 'git clean -nd'],
+      ['T246 benign git clean build dir', 'git clean -fd build'],
+    ];
+
+    for (const [label, command] of allowCases) {
+      const res = runGate(
+        gate,
+        JSON.stringify({ lifecycle_hook: 'PreTool', tool: 'Bash', command, cwd: dir }),
+      );
+      expect(res.status, label).toBe(0);
+      expect(res.verdict, label).toMatchObject({
+        decision: 'allow',
+        allow: true,
+      });
+    }
+  });
 });
