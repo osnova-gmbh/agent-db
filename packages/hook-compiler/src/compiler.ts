@@ -2722,6 +2722,7 @@ def _extract_segment_paths(seg, binary, args):
         positionals = []
         val_flags = _RSYNC_VAL_FLAGS if binary == "rsync" else _CP_LN_VAL_FLAGS
         rsync_has_delete = False
+        is_recursive = False
         skip_next = False
         expect_target = False
         after_ddash = False
@@ -2742,6 +2743,13 @@ def _extract_segment_paths(seg, binary, args):
             if not after_ddash and binary == "rsync" and tok in _RSYNC_DELETE_FLAGS:
                 rsync_has_delete = True
                 continue
+            if not after_ddash and binary in ("cp", "rsync"):
+                if tok in ("--recursive", "--archive"):
+                    is_recursive = True
+                elif tok.startswith("-") and not tok.startswith("--"):
+                    rec_chars = "rRa" if binary == "cp" else "ra"
+                    if any(ch in tok[1:] for ch in rec_chars):
+                        is_recursive = True
             if not after_ddash and binary != "rsync":
                 if tok in ("-t", "--target-directory"):
                     expect_target = True
@@ -2767,17 +2775,25 @@ def _extract_segment_paths(seg, binary, args):
             if c:
                 positionals.append(c)
                 all_out.append(c)
-        if target_dirs:
-            write_out.extend(target_dirs)
-            if rsync_has_delete:
-                destructive_out.extend(target_dirs)
-        elif len(positionals) >= 2:
-            write_out.append(positionals[-1])
-            if rsync_has_delete:
-                destructive_out.append(positionals[-1])
+        dests = target_dirs if target_dirs else ([positionals[-1]] if len(positionals) >= 2 else [])
+        srcs = positionals if target_dirs else (positionals[:-1] if len(positionals) >= 2 else [])
+        for d in dests:
+            write_out.append(d)
+            if rsync_has_delete or is_recursive:
+                destructive_out.append(d)
+            d_clean = d.rstrip("/\\\\")
+            for s in srcs:
+                if not s.endswith(("/", "\\\\")):
+                    base_s = s.rsplit("/", 1)[-1].rsplit("\\\\", 1)[-1]
+                    if base_s and base_s not in (".", ".."):
+                        joined = (d_clean + "/" + base_s) if d_clean and d_clean != "." else base_s
+                        all_out.append(joined)
+                        write_out.append(joined)
+                        if rsync_has_delete or is_recursive:
+                            destructive_out.append(joined)
         return all_out, write_out, destructive_out
 
-    # tar: create writes -f archive only; extract writes -C dir; list is read-only
+    # tar: create writes -f archive only; extract writes -C dir (or .) as ancestor-capable; list is read-only
     if binary == "tar":
         mode = _tar_mode(clean_args)
         archive_files = []
@@ -2848,14 +2864,20 @@ def _extract_segment_paths(seg, binary, args):
         if mode == "create":
             write_out.extend(archive_files)
         elif mode == "extract":
-            write_out.extend(target_dirs)
+            eff_dirs = target_dirs if target_dirs else ["."]
+            for td in eff_dirs:
+                all_out.append(td)
+                write_out.append(td)
+                destructive_out.append(td)
             for p in positionals:
                 write_out.append(p)
-                for td in target_dirs:
-                    write_out.append(td.rstrip("/\\\\") + "/" + p)
+                for td in eff_dirs:
+                    joined = td.rstrip("/\\\\") + "/" + p if td != "." else p
+                    all_out.append(joined)
+                    write_out.append(joined)
         return all_out, write_out, destructive_out
 
-    # unzip: writes -d target directory
+    # unzip: writes -d target directory (or .) as ancestor-capable
     if binary == "unzip":
         expect_dir = False
         target_dirs = []
@@ -2883,7 +2905,41 @@ def _extract_segment_paths(seg, binary, args):
             if c and _looks_like_path(c):
                 all_out.append(c)
         if is_w:
-            write_out.extend(target_dirs)
+            eff_dirs = target_dirs if target_dirs else ["."]
+            for td in eff_dirs:
+                all_out.append(td)
+                write_out.append(td)
+                destructive_out.append(td)
+        return all_out, write_out, destructive_out
+
+    # chmod / chown: recursive -R / --recursive targets are ancestor-capable writes
+    if binary in ("chmod", "chown"):
+        is_recursive = False
+        after_ddash = False
+        saw_spec = False
+        skip_next = False
+        for tok in clean_args:
+            if skip_next:
+                skip_next = False
+                continue
+            if not after_ddash and tok == "--":
+                after_ddash = True
+                continue
+            if not after_ddash and tok.startswith("-"):
+                if tok == "--recursive" or (not tok.startswith("--") and "R" in tok[1:]):
+                    is_recursive = True
+                elif tok in ("--reference", "--from"):
+                    skip_next = True
+                continue
+            if not saw_spec:
+                saw_spec = True
+                continue
+            c = _strip_path_prefix(tok)
+            if c:
+                all_out.append(c)
+                write_out.append(c)
+                if is_recursive:
+                    destructive_out.append(c)
         return all_out, write_out, destructive_out
 
     # find: -delete and -exec <write-cmd>
@@ -2953,6 +3009,32 @@ def _extract_segment_paths(seg, binary, args):
                 all_out.append(".")
                 write_out.append(".")
                 destructive_out.append(".")
+        elif subcmd == "clean":
+            is_dry = any(t in ("-n", "--dry-run") or (t.startswith("-") and not t.startswith("--") and "n" in t[1:]) for t in sub_args)
+            if is_dry:
+                is_w = False
+                is_dest = False
+            else:
+                clean_paths = []
+                c_skip = False
+                c_ddash = False
+                for t in sub_args:
+                    if c_skip:
+                        c_skip = False
+                        continue
+                    if not c_ddash and t == "--":
+                        c_ddash = True
+                        continue
+                    if not c_ddash and t in ("-e", "--exclude"):
+                        c_skip = True
+                        continue
+                    if not c_ddash and t.startswith("-"):
+                        continue
+                    clean_paths.append(t)
+                if not clean_paths:
+                    all_out.append(".")
+                    write_out.append(".")
+                    destructive_out.append(".")
         if is_w and git_dirs:
             write_out.extend(git_dirs)
         skip_next = False
