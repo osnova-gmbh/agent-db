@@ -57,7 +57,7 @@ function escapePythonRegexChar(ch: string): string {
  *
  * Semantics:
  * - Leading or intermediate double-star + slash matches zero or more directory segments.
- * - Trailing slash + double-star matches anything strictly under that directory.
+ * - Trailing slash + double-star matches the directory itself and anything under it.
  * - Double-star matches across path separators (`.*`).
  * - Single star matches any characters except `/`.
  * - Question mark matches any single character except `/`.
@@ -69,6 +69,9 @@ export function globToPythonRegex(rawGlob: string): string {
   while (i < glob.length) {
     if (glob.startsWith('**/', i)) {
       out += '(?:.*/)?';
+      i += 3;
+    } else if (glob.startsWith('/**', i) && i > 0 && i + 3 === glob.length) {
+      out += '(?:/.*)?';
       i += 3;
     } else if (glob.startsWith('/**', i) && i + 3 === glob.length) {
       out += '/.*';

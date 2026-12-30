@@ -658,6 +658,10 @@ def _parse_glob_regex(regex_str):
             flush()
             tokens.append(("any_seg", ""))
             i += 8
+        elif body.startswith("(?:/.*)?", i):
+            flush()
+            tokens.append(("opt_sub", ""))
+            i += 8
         elif body.startswith("[^/]*", i):
             flush()
             tokens.append(("star_ns", ""))
@@ -755,6 +759,18 @@ def _glob_regex_match(regex_str, text, ignore_case=False):
                 while pos < n and s[pos] != "\\n":
                     if s[pos] == "/" and dp(ti + 1, pos + 1):
                         ans = True
+                        break
+                    pos += 1
+        elif kind == "opt_sub":
+            if dp(ti + 1, si):
+                ans = True
+            elif si < n and s[si] == "/":
+                pos = si + 1
+                while True:
+                    if dp(ti + 1, pos):
+                        ans = True
+                        break
+                    if pos >= n or s[pos] == "\\n":
                         break
                     pos += 1
         memo[key] = ans
@@ -949,36 +965,162 @@ def _regex_search_fast(pattern, text, ignore_case=True):
 _GIT_PROGRAM_PAT = r"(?:^|/)\\.git(?:/worktrees/[^/]+)?/(?:hooks(?:/|$)|config$|config\\.worktree$)"
 _PCT_PAT = r"%([0-9a-fA-F]{2})"
 _URL_HOST_PAT = (
-    r"(?i)\\b(?:https?|wss?|ftp)://(?:[^/@\\s]+@)?(\\[[0-9a-f:]+\\]|[a-z0-9._-]+)(?::\\d+)?"
+    r"(?i)\\b(?:https?|wss?|ftps?|sftp|ssh|git|rsync)://(?:[^/@\\s]+@)?(\\[[0-9a-f:.]+\\]|[a-z0-9._-]+)(?::\\d+)?"
 )
-_SSH_HOST_PAT = r"(?i)\\b(?:ssh|scp|sftp|rsync)\\b[^;|&]*?\\b[a-z0-9._-]+@([a-z0-9._-]+)"
-_NET_CLI_BINS = frozenset({"curl", "wget", "ssh", "scp", "sftp", "rsync", "nc", "ncat", "netcat", "telnet", "ftp"})
-_NET_WRAPPERS = frozenset({"sudo", "env", "command", "nohup", "time", "timeout"})
+_SSH_HOST_PAT = r"(?i)\\b(?:ssh|scp|sftp|rsync)\\b[^;|&]*?\\b[a-z0-9._-]+@(\\[[0-9a-f:.]+\\]|[a-z0-9._-]+)"
+_DEV_NET_PAT = r"""(?i)/dev/(?:tcp|udp)/(\\[[0-9a-f:.]+\\]|[^/\\s;|&'"<>]+)(?:/[^\\s;|&'"<>]*)?"""
+_SOCAT_ADDR_PAT = r"(?i)^(?:(?:tcp|udp|sctp)[46]?(?:-[a-z]+)?|openssl(?:-[a-z]+)?|socks4a?|proxy):(\\[[0-9a-f:.]+\\]|[^:,]+)"
+_PY_NET_PRIMITIVE_PAT = (
+    r"(?i)\\b(?:socket|urllib|urllib2|urllib3|requests|http\\.client|httpx|aiohttp|"
+    r"ftplib|smtplib|telnetlib|xmlrpc|websockets?|curl_cffi|pycurl)\\b"
+)
+_PY_NET_MODULES = frozenset({
+    "socket", "urllib", "urllib.request", "http.client", "ftplib", "smtplib", "telnetlib",
+})
+_JS_NET_PRIMITIVE_PAT = (
+    r"""(?:\\bfetch\\s*\\(|\\bnet\\.(?:connect|createConnection)\\b|\\btls\\.connect\\b|\\bdgram\\b|"""
+    r"""\\bhttps?\\.(?:get|request)\\b|\\bhttp2\\.connect\\b|\\bnew\\s+WebSocket\\b|"""
+    r"""\\b(?:require|import)\\s*\\(\\s*['"](?:node:)?(?:http|https|http2|net|tls|dgram|dns)['"]\\s*\\))"""
+)
+_NET_SCAN_HINTS = (
+    "curl", "wget", "ssh", "scp", "sftp", "rsync",
+    "nc", "ncat", "netcat", "socat", "telnet", "ftp",
+    "openssl", "dig", "nslookup", "host", "git",
+    "/dev/tcp", "/dev/udp", "python", "py", "node", "deno", "bun",
+    "http_proxy", "https_proxy", "all_proxy", "ftp_proxy",
+)
+_CMD_WRAPPERS = frozenset({
+    "sudo", "doas", "env", "command", "nohup", "setsid", "time", "timeout",
+    "nice", "ionice", "stdbuf", "exec",
+})
+_WRAPPER_VAL_FLAGS = {
+    "sudo": frozenset({
+        "-u", "--user", "-g", "--group", "-h", "--host", "-p", "--prompt",
+        "-r", "--role", "-t", "--type", "-U", "--other-user", "-C", "--close-from",
+        "-D", "--chdir", "-R", "--chroot", "-T", "--command-timeout",
+    }),
+    "doas": frozenset({"-u", "-C"}),
+    "env": frozenset({
+        "-u", "--unset", "-C", "--chdir", "-S", "--split-string",
+        "--block-signal", "--default-signal", "--ignore-signal",
+    }),
+    "timeout": frozenset({"-k", "--kill-after", "-s", "--signal"}),
+    "nice": frozenset({"-n", "--adjustment"}),
+    "ionice": frozenset({"-c", "--class", "-n", "--classdata", "-p", "-P", "-u"}),
+    "stdbuf": frozenset({"-i", "--input", "-o", "--output", "-e", "--error"}),
+    "time": frozenset({"-o", "--output", "-f", "--format"}),
+    "exec": frozenset({"-a"}),
+    "nohup": frozenset(),
+    "setsid": frozenset(),
+    "command": frozenset(),
+}
+_WRAPPER_VAL_LETTERS = {
+    "sudo": frozenset("ughprtUCDRT"),
+    "doas": frozenset("uC"),
+    "env": frozenset("uCS"),
+    "timeout": frozenset("ks"),
+    "nice": frozenset("n"),
+    "ionice": frozenset("cnpPu"),
+    "stdbuf": frozenset("ioe"),
+    "time": frozenset("of"),
+    "exec": frozenset("a"),
+}
+_SHELL_INTERP_BINS = frozenset({"sh", "bash", "zsh", "dash", "ksh", "ash"})
+_PROXY_ENV_KEYS = frozenset({"http_proxy", "https_proxy", "all_proxy", "ftp_proxy"})
+_CURL_PROXY_FLAGS = frozenset({
+    "-x", "--proxy", "--preproxy", "--socks4", "--socks4a", "--socks5",
+    "--socks5-hostname", "--doh-url",
+})
 _CURL_VAL_FLAGS = frozenset({
     "-H", "--header", "-X", "--request", "-u", "--user", "-A", "--user-agent",
-    "-e", "--referer", "-o", "--output", "-d", "--data", "--data-raw",
+    "-e", "--referer", "-o", "--output", "--output-dir", "-d", "--data", "--data-raw",
     "--data-binary", "--data-urlencode", "--data-ascii", "--json", "-F", "--form",
     "--form-string", "-b", "--cookie", "-c", "--cookie-jar", "-m", "--max-time",
-    "--connect-timeout", "-w", "--write-out", "-T", "--upload-file", "-K",
-    "--config", "-i", "--input-file", "--resolve", "--connect-to", "-x", "--proxy",
-    "--cert", "--key", "--cacert", "-E", "-U", "--proxy-user", "-O", "--output-document",
+    "--connect-timeout", "-w", "--write-out", "-T", "--upload-file",
+    "--cert", "--key", "--cacert", "-E", "-U", "--proxy-user",
+    "--interface", "--limit-rate", "--retry", "--retry-delay",
+    "--retry-max-time", "--max-redirs", "--max-filesize", "--range", "-r",
+    "-D", "--dump-header", "--stderr", "--trace", "--trace-ascii",
+})
+_CURL_VAL_LETTERS = frozenset("HXuAeodFbcwmTEUrD")
+_WGET_VAL_FLAGS = frozenset({
+    "-O", "--output-document", "-o", "--output-file", "-a", "--append-output",
+    "-P", "--directory-prefix", "-U", "--user-agent", "--header",
+    "--post-data", "--post-file", "--body-data", "--body-file", "--method",
+    "-T", "--timeout", "--dns-timeout", "--connect-timeout", "--read-timeout",
+    "-t", "--tries", "-w", "--wait", "--limit-rate", "-Q", "--quota",
+    "--user", "--password", "--http-user", "--http-password",
+    "--proxy-user", "--proxy-password", "--load-cookies", "--save-cookies",
+    "--ca-certificate", "--ca-directory", "--certificate", "--private-key",
 })
 _SSH_VAL_FLAGS = frozenset({
     "-p", "-P", "-i", "-o", "-l", "-F", "-J", "-L", "-R", "-D", "-W", "-b",
     "-c", "-e", "-m", "-S", "-w", "-B", "-E", "-I", "-O", "-Q", "--rsh",
 })
-_NC_VAL_FLAGS = frozenset({"-p", "-s", "-w", "-i", "-x", "-X", "-b", "-T", "-I", "-O"})
+_SSH_VAL_LETTERS = frozenset("pPioFlJLRDWbcmSwBEIQ")
+_RSYNC_VAL_FLAGS = frozenset({
+    "-e", "--rsh", "--rsync-path", "--exclude", "--exclude-from", "--include",
+    "--include-from", "--files-from", "--filter", "-f", "--port", "--bwlimit",
+    "--timeout", "--contimeout", "--address", "--password-file", "--temp-dir",
+    "-T", "--compare-dest", "--copy-dest", "--link-dest", "--backup-dir",
+    "--suffix", "--log-file", "--out-format", "--chown", "--usermap",
+    "--groupmap", "--chmod", "--iconv", "--max-size", "--min-size",
+    "--block-size", "-B", "--modify-window", "--partial-dir", "--info", "--debug",
+})
+_NC_VAL_FLAGS = frozenset({
+    "-e", "-c", "-p", "-s", "-w", "-i", "-x", "-X", "-b", "-T", "-I", "-O",
+    "-q", "-g", "-G", "-P", "-M", "-V",
+    "--exec", "--sh-exec", "--lua-exec", "--proxy", "--proxy-type", "--proxy-auth",
+    "--source", "--source-port", "--wait", "--idle-timeout", "--delay",
+    "--max-conns", "--ssl-cert", "--ssl-key", "--ssl-trustfile",
+    "--ssl-servername", "--ssl-ciphers", "--ssl-alpn",
+})
+_NC_VAL_LETTERS = frozenset("ecpswixXbTIOqgGPMV")
+_DIG_VAL_FLAGS = frozenset({"-b", "-c", "-f", "-k", "-p", "-t", "-y"})
+_DIG_SKIP_TOKENS = frozenset({
+    "a", "aaaa", "txt", "mx", "ns", "cname", "soa", "ptr", "srv", "caa",
+    "any", "axfr", "ixfr", "in", "ch", "hs", "naptr", "tlsa", "ds", "dnskey", "rrsig",
+})
+_HOST_BIN_VAL_FLAGS = frozenset({"-c", "-m", "-N", "-p", "-R", "-t", "-W"})
+_GIT_GLOBAL_VAL_FLAGS = frozenset({
+    "-C", "-c", "--git-dir", "--work-tree", "--namespace", "--super-prefix",
+    "--config-env", "--exec-path",
+})
+_GIT_NET_SUBCMDS = frozenset({"push", "fetch", "pull", "clone", "ls-remote", "submodule", "remote"})
+_GIT_NET_VAL_FLAGS = frozenset({
+    "-o", "--push-option", "--upload-pack", "--receive-pack", "--depth",
+    "--shallow-since", "--shallow-exclude", "-b", "--branch", "--reference",
+    "--reference-if-able", "--separate-git-dir", "--config", "-c", "-j", "--jobs",
+    "--origin", "--template", "--negotiation-tip", "--refmap", "--repo",
+    "--server-option", "-s", "--strategy", "-X", "--strategy-option", "--filter",
+})
+_GIT_WRITE_SUBCMDS = frozenset({
+    "checkout", "restore", "apply", "rm", "mv", "clean", "reset", "revert", "cherry-pick",
+})
+_WRITE_BINS = frozenset({
+    "rm", "mv", "cp", "tee", "touch", "chmod", "chown", "truncate", "dd",
+    "install", "ln", "rsync", "patch", "mkdir", "rmdir", "shred", "unlink",
+    "set-content", "add-content", "out-file", "remove-item", "move-item",
+    "copy-item", "new-item", "rename-item",
+})
+_TARGET_PATH_FLAGS_BY_BIN = {
+    "cp": frozenset({"-t", "--target-directory"}),
+    "mv": frozenset({"-t", "--target-directory"}),
+    "ln": frozenset({"-t", "--target-directory"}),
+    "install": frozenset({"-t", "--target-directory"}),
+    "tar": frozenset({"-C", "--directory", "-f", "--file"}),
+    "unzip": frozenset({"-d"}),
+    "patch": frozenset({"-d", "--directory", "-o", "--output", "-i", "--input"}),
+    "git": frozenset({"-C", "--work-tree", "--git-dir"}),
+    "curl": frozenset({"-o", "--output", "--output-dir", "-K", "--config", "-T", "--upload-file"}),
+    "wget": frozenset({"-O", "--output-document", "-P", "--directory-prefix", "-i", "--input-file"}),
+}
 _PATH_EXTS = (".py", ".ts", ".json", ".sql", ".env", ".cfg", ".conf", ".sh", ".pem", ".key", ".yaml", ".yml", ".toml")
-_BARE_HOST_PAT = r"^(?:\\[[0-9a-fA-F:]+\\]|localhost|(?:[a-zA-Z0-9-]+\\.)+[a-zA-Z0-9-]{2,}|(?:\\d{1,3}\\.){3}\\d{1,3})$"
-_REMOTE_COLON_PAT = r"^(?:[a-zA-Z0-9._-]+@)?(\\[[0-9a-fA-F:]+\\]|[a-zA-Z0-9][a-zA-Z0-9._-]{1,}):"
+_BARE_HOST_PAT = r"^(?:\\[[0-9a-fA-F:.]+\\]|localhost|(?:[a-zA-Z0-9-]+\\.)+[a-zA-Z0-9-]{2,}|(?:\\d{1,3}\\.){3}\\d{1,3})$"
+_REMOTE_COLON_PAT = r"^(?:[a-zA-Z0-9._-]+@)?(\\[[0-9a-fA-F:.]+\\]|[a-zA-Z0-9][a-zA-Z0-9._-]{1,}):"
 _SQL_BLOCK_COMMENT_PAT = r"/\\*.*?\\*/"
 _SQL_LINE_COMMENT_PAT = r"--[^\\r\\n]*"
-_WRITE_CMD_PAT = (
-    r"(?i)(?:>>?|\\b(?:rm|mv|cp|tee|touch|chmod|chown|truncate|dd|install|sed\\s+-i|perl\\s+-i|"
-    r"set-content|add-content|out-file|remove-item|move-item|copy-item|new-item|rename-item)\\b)"
-)
-_TOKEN_SPLIT_PAT = r"""\\s+|(?=[;|&])|(?<=[;|&])"""
-_REDIRECT_PREFIX_PAT = r"^(?:\\d*>>?|&>>?)"
+_REDIRECT_PREFIX_PAT = r"^(?:\\d*>>?|&>>?|<)"
 
 _TIER_TO_DECISION = {
     "agent": "allow",
@@ -1258,8 +1400,8 @@ def _matches_any_path(candidates, regex_str):
 
 
 def _match_host_pattern(host, pattern):
-    h = host.strip().lower().rstrip(".")
-    p = pattern.strip().lower().rstrip(".")
+    h = _canonicalize_host(host)
+    p = _canonicalize_host(pattern)
     if not h or not p:
         return False
     if p.startswith("*."):
@@ -1297,56 +1439,127 @@ def _strip_path_prefix(raw):
     return val
 
 
-def _extract_command_paths(command):
-    out = []
-    if not command:
-        return out
-    has_meta = ";" in command or "|" in command or "&" in command
-    tokens = _rx(_TOKEN_SPLIT_PAT).split(command) if has_meta else command.split()
-    redir_rx = _rx(_REDIRECT_PREFIX_PAT) if ">" in command else None
-    for raw_tok in tokens:
-        candidates = [raw_tok]
-        if ">" in raw_tok and not raw_tok.startswith(">"):
-            after = raw_tok.rsplit(">", 1)[-1]
-            if after:
-                candidates.append(after)
-        for item in candidates:
-            s = item.strip()
-            if redir_rx is not None and ">" in s:
-                s = redir_rx.sub("", s)
-            tok = s.strip('"').strip("'")
-            if not tok:
-                continue
-            if tok.startswith("--"):
-                if "=" in tok:
-                    rhs = _strip_path_prefix(tok.split("=", 1)[1])
-                    if _looks_like_path(rhs):
-                        out.append(rhs)
-                continue
-            if tok.startswith("-"):
-                if "@" in tok:
-                    rhs = _strip_path_prefix(tok.split("@", 1)[1])
-                    if _looks_like_path(rhs):
-                        out.append(rhs)
-                if "=" in tok:
-                    rhs = _strip_path_prefix(tok.split("=", 1)[1])
-                    if _looks_like_path(rhs):
-                        out.append(rhs)
-                for idx in range(1, len(tok) - 1):
-                    if tok[idx] in "KdoTfc":
-                        tail = _strip_path_prefix(tok[idx + 1 :])
-                        if _looks_like_path(tail):
-                            out.append(tail)
-                            break
-                continue
-            if "=" in tok and not tok.startswith("="):
-                rhs = _strip_path_prefix(tok.split("=", 1)[1])
-                if _looks_like_path(rhs):
-                    out.append(rhs)
-            cleaned = _strip_path_prefix(tok)
-            if _looks_like_path(cleaned):
-                out.append(cleaned)
-    return out
+def _parse_c_int(part):
+    if not part:
+        return None
+    low = part.lower()
+    if low.startswith("0x"):
+        digits = low[2:]
+        if not digits or any(c not in _HEX_CHARS for c in digits):
+            return None
+        return int(digits, 16)
+    if len(low) > 1 and low[0] == "0":
+        if any(c not in "01234567" for c in low):
+            return None
+        return int(low, 8)
+    if any(c not in _DIGITS for c in low):
+        return None
+    return int(low, 10)
+
+
+def _canonicalize_ipv4_literal(host):
+    parts = host.split(".")
+    if not (1 <= len(parts) <= 4):
+        return ""
+    vals = []
+    for p in parts:
+        v = _parse_c_int(p)
+        if v is None:
+            return ""
+        vals.append(v)
+    if len(vals) == 1:
+        v0 = vals[0]
+        if not (0 <= v0 <= 0xFFFFFFFF):
+            return ""
+        return f"{(v0 >> 24) & 255}.{(v0 >> 16) & 255}.{(v0 >> 8) & 255}.{v0 & 255}"
+    if len(vals) == 2:
+        a, b = vals
+        if not (0 <= a <= 255 and 0 <= b <= 0xFFFFFF):
+            return ""
+        return f"{a}.{(b >> 16) & 255}.{(b >> 8) & 255}.{b & 255}"
+    if len(vals) == 3:
+        a, b, c = vals
+        if not (0 <= a <= 255 and 0 <= b <= 255 and 0 <= c <= 0xFFFF):
+            return ""
+        return f"{a}.{b}.{(c >> 8) & 255}.{c & 255}"
+    a, b, c, d = vals
+    if not (0 <= a <= 255 and 0 <= b <= 255 and 0 <= c <= 255 and 0 <= d <= 255):
+        return ""
+    return f"{a}.{b}.{c}.{d}"
+
+
+def _canonicalize_ipv6_mapped(host):
+    s = host.strip("[]").split("%", 1)[0].lower()
+    if ":" not in s or s.count("::") > 1:
+        return ""
+    if "::" in s:
+        left_s, right_s = s.split("::", 1)
+        left = [p for p in left_s.split(":") if p] if left_s else []
+        right = [p for p in right_s.split(":") if p] if right_s else []
+    else:
+        left = s.split(":")
+        right = []
+
+    def expand_embedded_ipv4(groups):
+        if groups and "." in groups[-1]:
+            ipv4 = _canonicalize_ipv4_literal(groups[-1])
+            if not ipv4:
+                return None
+            octets = [int(x) for x in ipv4.split(".")]
+            return groups[:-1] + [
+                f"{(octets[0] << 8) | octets[1]:x}",
+                f"{(octets[2] << 8) | octets[3]:x}",
+            ]
+        return groups
+
+    if right:
+        right = expand_embedded_ipv4(right)
+        if right is None:
+            return ""
+    elif left:
+        left = expand_embedded_ipv4(left)
+        if left is None:
+            return ""
+
+    if "::" in s:
+        missing = 8 - (len(left) + len(right))
+        if missing < 1:
+            return ""
+        groups = left + (["0"] * missing) + right
+    else:
+        if len(left) != 8:
+            return ""
+        groups = left
+
+    val = 0
+    for g in groups:
+        if not (1 <= len(g) <= 4) or any(c not in _HEX_CHARS for c in g):
+            return ""
+        val = (val << 16) | int(g, 16)
+
+    hi96 = val >> 32
+    lo32 = val & 0xFFFFFFFF
+    if (
+        hi96 == 0xFFFF
+        or hi96 == 0xFFFF0000
+        or hi96 == 0x0064FF9B0000000000000000
+        or (hi96 == 0 and lo32 > 1)
+    ):
+        return f"{(lo32 >> 24) & 255}.{(lo32 >> 16) & 255}.{(lo32 >> 8) & 255}.{lo32 & 255}"
+    return s
+
+
+def _canonicalize_host(raw):
+    if not isinstance(raw, str):
+        return ""
+    h = raw.strip().lower().strip("[]").rstrip(".")
+    if not h:
+        return ""
+    if ":" in h:
+        mapped = _canonicalize_ipv6_mapped(h)
+        return mapped if mapped else h
+    ipv4 = _canonicalize_ipv4_literal(h)
+    return ipv4 if ipv4 else h
 
 
 def _normalize_cli_host(raw):
@@ -1355,7 +1568,7 @@ def _normalize_cli_host(raw):
         return ""
     if "://" in s:
         m = _rx(_URL_HOST_PAT).search(s)
-        return m.group(1) if m else ""
+        return _canonicalize_host(m.group(1)) if m else ""
     if "@" in s:
         s = s.rsplit("@", 1)[-1]
     s = s.split("/", 1)[0].split("?", 1)[0].split("#", 1)[0]
@@ -1366,163 +1579,1009 @@ def _normalize_cli_host(raw):
         host = s[: end + 1]
     else:
         host = s.split(":", 1)[0]
+    host = host.rstrip(".")
+    if not host:
+        return ""
     if _rx(_BARE_HOST_PAT).match(host):
-        return host
+        return _canonicalize_host(host)
+    if "." in host or host.lower().startswith("0x") or (host.isdigit() and len(host) >= 7):
+        ipv4 = _canonicalize_ipv4_literal(host)
+        if ipv4:
+            return ipv4
     return ""
 
 
-def _split_shell_segments(command):
-    if not command:
-        return []
-    segments = []
+def _split_colon_respecting_brackets(s):
+    parts = []
     cur = []
-    has_meta = ";" in command or "|" in command or "&" in command or "\\n" in command
-    tokens = _rx(_TOKEN_SPLIT_PAT).split(command) if has_meta else command.split()
-    for tok in tokens:
-        t = tok.strip()
-        if not t:
-            continue
-        if t in (";", "|", "&", "||", "&&"):
-            if cur:
-                segments.append(cur)
-                cur = []
-            continue
-        cur.append(t)
-    if cur:
-        segments.append(cur)
-    return segments
+    in_bracket = False
+    for ch in s:
+        if ch == "[":
+            in_bracket = True
+            cur.append(ch)
+        elif ch == "]":
+            in_bracket = False
+            cur.append(ch)
+        elif ch == ":" and not in_bracket:
+            parts.append("".join(cur))
+            cur = []
+        else:
+            cur.append(ch)
+    parts.append("".join(cur))
+    return parts
+
+
+def _extract_connect_to_hosts(val):
+    out = []
+    parts = _split_colon_respecting_brackets(val.strip().strip('"').strip("'"))
+    for idx in (0, 2):
+        if idx < len(parts) and parts[idx]:
+            h = _normalize_cli_host(parts[idx])
+            if h:
+                out.append(h)
+    return out
+
+
+def _extract_resolve_hosts(val):
+    out = []
+    s = val.strip().strip('"').strip("'")
+    if s.startswith(("+", "-")):
+        s = s[1:]
+    parts = _split_colon_respecting_brackets(s)
+    if parts and parts[0]:
+        h = _normalize_cli_host(parts[0])
+        if h:
+            out.append(h)
+    if len(parts) >= 3:
+        addr_spec = ":".join(parts[2:]) if len(parts) > 3 else parts[2]
+        for addr in addr_spec.split(","):
+            a = addr.strip()
+            if not a:
+                continue
+            if ":" in a and not a.startswith("["):
+                a = "[" + a + "]"
+            h = _normalize_cli_host(a)
+            if h:
+                out.append(h)
+    return out
+
+
+def _short_flag_takes_next(tok, val_letters):
+    if not tok.startswith("-") or tok.startswith("--") or len(tok) < 2:
+        return False
+    for k in range(1, len(tok)):
+        if tok[k] in val_letters:
+            return k == len(tok) - 1
+    return False
 
 
 def _segment_binary(seg):
     idx = 0
+    proxy_hosts = []
     while idx < len(seg):
         tok = seg[idx].strip('"').strip("'")
         if not tok:
             idx += 1
             continue
-        if "=" in tok and not tok.startswith("-") and tok.split("=", 1)[0].replace("_", "").isalnum():
-            idx += 1
-            continue
+        if "=" in tok and not tok.startswith("-"):
+            k, v = tok.split("=", 1)
+            if k and k.replace("_", "").isalnum() and not k[0].isdigit():
+                if k.lower() in _PROXY_ENV_KEYS:
+                    h = _normalize_cli_host(v)
+                    if h:
+                        proxy_hosts.append(h)
+                idx += 1
+                continue
         base = tok.rsplit("/", 1)[-1].rsplit("\\\\", 1)[-1].lower()
         if base.endswith(".exe"):
             base = base[:-4]
-        if base in _NET_WRAPPERS:
+        if base in _CMD_WRAPPERS:
+            val_flags = _WRAPPER_VAL_FLAGS.get(base, frozenset())
+            val_letters = _WRAPPER_VAL_LETTERS.get(base, frozenset())
             idx += 1
-            while idx < len(seg) and seg[idx].startswith("-"):
+            while idx < len(seg):
+                w = seg[idx].strip('"').strip("'")
+                if w == "--":
+                    idx += 1
+                    break
+                if not w.startswith("-") or w == "-":
+                    break
+                idx += 1
+                if "=" in w:
+                    continue
+                if (w in val_flags or _short_flag_takes_next(w, val_letters)) and idx < len(seg):
+                    idx += 1
+            if base == "timeout" and idx < len(seg):
                 idx += 1
             continue
-        return base, seg[idx + 1 :]
-    return "", []
+        return base, seg[idx + 1 :], proxy_hosts
+    return "", [], proxy_hosts
+
+
+def _split_shell_segments(command, depth=0):
+    if not command or depth > 3:
+        return []
+    segments = []
+    cur_seg = []
+    buf = []
+    quote = ""
+    i = 0
+    n = len(command)
+
+    def flush_tok():
+        if buf:
+            cur_seg.append("".join(buf))
+            buf.clear()
+
+    def flush_seg():
+        flush_tok()
+        if cur_seg:
+            segments.append(cur_seg[:])
+            cur_seg.clear()
+
+    while i < n:
+        ch = command[i]
+        if quote:
+            if ch == "\\\\" and quote == '"' and i + 1 < n and command[i + 1] in ('"', "\\\\", "$", "\`"):
+                buf.append(command[i + 1])
+                i += 2
+                continue
+            if ch == quote:
+                quote = ""
+                i += 1
+                continue
+            buf.append(ch)
+            i += 1
+            continue
+        if ch in ("'", '"'):
+            quote = ch
+            i += 1
+            continue
+        if ch == "\\\\" and i + 1 < n and command[i + 1] in (" ", "\\t", ";", "|", "&", "'", '"'):
+            buf.append(command[i + 1])
+            i += 2
+            continue
+        if ch in (" ", "\\t", "\\r"):
+            flush_tok()
+            i += 1
+            continue
+        if ch == "\\n":
+            flush_seg()
+            i += 1
+            continue
+        if ch == ";":
+            flush_seg()
+            i += 1
+            continue
+        if ch == "|":
+            flush_seg()
+            i += 2 if (i + 1 < n and command[i + 1] == "|") else 1
+            continue
+        if ch == "&":
+            prev = command[i - 1] if i > 0 else ""
+            nxt = command[i + 1] if i + 1 < n else ""
+            if prev in (">", "<") or nxt == ">":
+                buf.append(ch)
+                i += 1
+                continue
+            flush_seg()
+            i += 2 if nxt == "&" else 1
+            continue
+        buf.append(ch)
+        i += 1
+    flush_seg()
+
+    if depth < 3:
+        expanded = []
+        for seg in segments:
+            expanded.append(seg)
+            binary, args, _ = _segment_binary(seg)
+            if binary in _SHELL_INTERP_BINS and args:
+                for aidx, arg in enumerate(args):
+                    if arg == "-c" or (
+                        arg.startswith("-") and not arg.startswith("--") and "c" in arg[1:]
+                    ):
+                        if aidx + 1 < len(args):
+                            expanded.extend(_split_shell_segments(args[aidx + 1], depth + 1))
+                        break
+        return expanded
+    return segments
+
+
+def _parse_git_invocation(args):
+    idx = 0
+    git_dirs = []
+    n = len(args)
+    while idx < n:
+        t = args[idx]
+        if t == "--":
+            idx += 1
+            break
+        if t in _GIT_GLOBAL_VAL_FLAGS:
+            if idx + 1 < n:
+                if t in ("-C", "--work-tree", "--git-dir"):
+                    git_dirs.append(args[idx + 1])
+                idx += 2
+                continue
+            idx += 1
+            continue
+        if t.startswith(("--git-dir=", "--work-tree=")):
+            git_dirs.append(t.split("=", 1)[1])
+            idx += 1
+            continue
+        if t.startswith("-C") and len(t) > 2:
+            git_dirs.append(t[2:])
+            idx += 1
+            continue
+        if t.startswith("-"):
+            idx += 1
+            continue
+        return t.lower(), args[idx + 1 :], git_dirs
+    return "", [], git_dirs
+
+
+def _has_file_output_redirect(seg):
+    for tok in seg:
+        if ">" not in tok:
+            continue
+        if "/dev/tcp/" in tok.lower() or "/dev/udp/" in tok.lower():
+            continue
+        pos = 0
+        while True:
+            idx = tok.find(">", pos)
+            if idx < 0:
+                break
+            nxt = tok[idx + 1 :]
+            if nxt.startswith(">"):
+                return True
+            if nxt.startswith("&") and len(nxt) >= 2 and (nxt[1].isdigit() or nxt[1] == "-"):
+                pos = idx + 1
+                continue
+            return True
+    return False
+
+
+def _segment_is_write(binary, args, seg):
+    if _has_file_output_redirect(seg):
+        return True
+    if binary in _WRITE_BINS:
+        return True
+    if binary == "tar":
+        has_list = False
+        has_write_mode = False
+        for aidx, tok in enumerate(args):
+            if tok in ("--list", "-t"):
+                has_list = True
+            elif tok in ("--extract", "--get", "--create", "--append", "--update"):
+                has_write_mode = True
+            elif tok.startswith("-") and not tok.startswith("--"):
+                if any(c in tok[1:] for c in "xcru"):
+                    has_write_mode = True
+                elif "t" in tok[1:]:
+                    has_list = True
+            elif aidx == 0 and not tok.startswith("-") and any(c in tok for c in "xcru"):
+                has_write_mode = True
+            elif aidx == 0 and not tok.startswith("-") and "t" in tok:
+                has_list = True
+        return has_write_mode or not has_list
+    if binary == "unzip":
+        has_readonly = False
+        has_write_flag = False
+        for tok in args:
+            if tok in ("-d", "-o") or tok.startswith("-d"):
+                has_write_flag = True
+            elif tok.startswith("-") and not tok.startswith("--"):
+                if any(c in tok[1:] for c in "ltvZ"):
+                    has_readonly = True
+        return has_write_flag or not has_readonly
+    if binary in ("sed", "perl"):
+        for tok in args:
+            if tok == "--in-place" or tok.startswith("--in-place="):
+                return True
+            if tok.startswith("-") and not tok.startswith("--") and "i" in tok[1:]:
+                return True
+        return False
+    if binary == "git":
+        subcmd, _, _ = _parse_git_invocation(args)
+        return subcmd in _GIT_WRITE_SUBCMDS
+    if binary == "curl":
+        for tok in args:
+            if tok in ("-o", "--output", "-O", "--remote-name", "--output-dir") or tok.startswith(
+                ("--output=", "--output-dir=", "-o")
+            ):
+                return True
+            if tok.startswith("-") and not tok.startswith("--") and ("o" in tok[1:] or "O" in tok[1:]):
+                return True
+        return False
+    if binary == "wget":
+        for tok in args:
+            if tok in ("-O", "--output-document", "-P", "--directory-prefix") or tok.startswith(
+                ("--output-document=", "--directory-prefix=", "-O", "-P")
+            ):
+                return True
+        return False
+    return False
+
+
+def _extract_segment_paths(seg, binary, args):
+    out = []
+    redir_rx = _rx(_REDIRECT_PREFIX_PAT) if any(">" in t or "<" in t for t in seg) else None
+    target_flags = _TARGET_PATH_FLAGS_BY_BIN.get(binary, frozenset())
+    expect_path = False
+    after_ddash = False
+    skip_git_branch = False
+    git_subcmd = ""
+    git_dirs = []
+    if binary == "git":
+        git_subcmd, _, git_dirs = _parse_git_invocation(args)
+        for gd in git_dirs:
+            cleaned_gd = _strip_path_prefix(gd)
+            if cleaned_gd:
+                out.append(cleaned_gd)
+
+    for raw_tok in seg:
+        s_raw = raw_tok.strip()
+        if not s_raw:
+            continue
+        if s_raw in (">", ">>", "1>", "1>>", "2>", "2>>", "&>", "&>>", "<"):
+            expect_path = True
+            continue
+        if s_raw == "--":
+            after_ddash = True
+            expect_path = False
+            continue
+        if skip_git_branch:
+            skip_git_branch = False
+            continue
+        if expect_path:
+            expect_path = False
+            cleaned = _strip_path_prefix(s_raw)
+            if cleaned and not cleaned.startswith("-"):
+                out.append(cleaned)
+                if git_dirs and not cleaned.startswith(("/", "\\\\")):
+                    for gd in git_dirs:
+                        out.append(gd.rstrip("/\\\\") + "/" + cleaned)
+            continue
+
+        if not after_ddash and binary == "git" and git_subcmd == "checkout" and s_raw in ("-b", "-B", "--orphan"):
+            skip_git_branch = True
+            continue
+
+        if not after_ddash and s_raw in target_flags:
+            expect_path = True
+            continue
+
+        candidates = [s_raw]
+        if ">" in s_raw and not s_raw.startswith(">"):
+            after = s_raw.rsplit(">", 1)[-1]
+            if after and not (after.startswith("&") and len(after) >= 2 and (after[1].isdigit() or after[1] == "-")):
+                candidates.append(after)
+        if "<" in s_raw and not s_raw.startswith("<"):
+            after_in = s_raw.rsplit("<", 1)[-1]
+            if after_in:
+                candidates.append(after_in)
+
+        for item in candidates:
+            s = item.strip()
+            is_redir_target = False
+            if redir_rx is not None and (">" in s or "<" in s):
+                stripped = redir_rx.sub("", s)
+                if stripped != s:
+                    is_redir_target = True
+                    s = stripped
+            tok = s.strip('"').strip("'")
+            if not tok:
+                continue
+            if is_redir_target:
+                cleaned = _strip_path_prefix(tok)
+                if cleaned and not cleaned.startswith("&"):
+                    out.append(cleaned)
+                continue
+            if not after_ddash and tok.startswith("--"):
+                if "=" in tok:
+                    flag_name, raw_rhs = tok.split("=", 1)
+                    rhs = _strip_path_prefix(raw_rhs)
+                    if rhs and (flag_name in target_flags or _looks_like_path(rhs)):
+                        out.append(rhs)
+                continue
+            if not after_ddash and tok.startswith("-"):
+                if "@" in tok:
+                    rhs = _strip_path_prefix(tok.split("@", 1)[1])
+                    if _looks_like_path(rhs):
+                        out.append(rhs)
+                if "=" in tok:
+                    rhs = _strip_path_prefix(tok.split("=", 1)[1])
+                    if _looks_like_path(rhs):
+                        out.append(rhs)
+                for idx in range(1, len(tok) - 1):
+                    if tok[idx] in "KdoTfcCt":
+                        tail = _strip_path_prefix(tok[idx + 1 :])
+                        if tail and (("-" + tok[idx]) in target_flags or _looks_like_path(tail)):
+                            out.append(tail)
+                            break
+                continue
+            if "=" in tok and not tok.startswith("="):
+                rhs = _strip_path_prefix(tok.split("=", 1)[1])
+                if _looks_like_path(rhs):
+                    out.append(rhs)
+            cleaned = _strip_path_prefix(tok)
+            if after_ddash and binary == "git" and git_subcmd in _GIT_WRITE_SUBCMDS:
+                if cleaned:
+                    out.append(cleaned)
+                    if git_dirs and not cleaned.startswith(("/", "\\\\")):
+                        for gd in git_dirs:
+                            out.append(gd.rstrip("/\\\\") + "/" + cleaned)
+            elif _looks_like_path(cleaned):
+                out.append(cleaned)
+                if git_dirs and not cleaned.startswith(("/", "\\\\")):
+                    for gd in git_dirs:
+                        out.append(gd.rstrip("/\\\\") + "/" + cleaned)
+    return out
+
+
+def _analyze_command_paths(command):
+    if not command:
+        return [], []
+    all_paths = []
+    write_paths = []
+    for seg in _split_shell_segments(command):
+        binary, args, _ = _segment_binary(seg)
+        seg_paths = _extract_segment_paths(seg, binary, args)
+        if not seg_paths:
+            continue
+        all_paths.extend(seg_paths)
+        if _segment_is_write(binary, args, seg):
+            write_paths.extend(seg_paths)
+    return all_paths, write_paths
+
+
+def _extract_wget_execute_proxy(directive):
+    s = directive.strip().strip('"').strip("'")
+    if "=" not in s:
+        return ""
+    k, v = s.split("=", 1)
+    key = k.strip().lower().replace("-", "_")
+    if "proxy" in key and key not in ("use_proxy", "no_proxy"):
+        return _normalize_cli_host(v)
+    return ""
 
 
 def _extract_cli_hosts(command):
     if not command:
-        return [], False
+        return [], False, ""
     low = command.lower()
-    if not any(b in low for b in _NET_CLI_BINS):
-        return [], False
+    if not any(tok in low for tok in _NET_SCAN_HINTS):
+        return [], False, ""
     hosts = []
-    opaque_config = False
+    unresolved_net = False
+    unresolved_reason = ""
+
+    if "/dev/tcp/" in low or "/dev/udp/" in low:
+        found_dev_host = False
+        for m in _rx(_DEV_NET_PAT).finditer(command):
+            h = _normalize_cli_host(m.group(1))
+            if h:
+                hosts.append(h)
+                found_dev_host = True
+        if not found_dev_host:
+            unresolved_net = True
+            unresolved_reason = "Outbound /dev/tcp or /dev/udp redirect targets an unresolvable host."
+
     for seg in _split_shell_segments(command):
-        binary, args = _segment_binary(seg)
-        if binary not in _NET_CLI_BINS:
+        binary, args, proxy_hosts = _segment_binary(seg)
+        hosts.extend(proxy_hosts)
+        if not binary:
             continue
-        if binary in ("curl", "wget"):
+
+        if binary == "curl":
+            seg_hosts = []
             skip_next = False
-            expect_proxy = False
+            expect_host = False
+            expect_connect_to = False
+            expect_resolve = False
             for tok in args:
                 t = tok.strip('"').strip("'")
-                if expect_proxy:
-                    expect_proxy = False
+                if expect_host:
+                    expect_host = False
                     h = _normalize_cli_host(t)
                     if h:
-                        hosts.append(h)
+                        seg_hosts.append(h)
+                    continue
+                if expect_connect_to:
+                    expect_connect_to = False
+                    seg_hosts.extend(_extract_connect_to_hosts(t))
+                    continue
+                if expect_resolve:
+                    expect_resolve = False
+                    seg_hosts.extend(_extract_resolve_hosts(t))
                     continue
                 if skip_next:
                     skip_next = False
                     continue
-                if binary == "curl" and (
+                if (
                     t in ("-K", "--config")
                     or t.startswith("--config=")
                     or (t.startswith("-") and not t.startswith("--") and "K" in t[1:])
                 ):
-                    opaque_config = True
-                    if t in ("-K", "--config") or (t.startswith("-") and not t.startswith("--") and t.endswith("K")):
+                    unresolved_net = True
+                    unresolved_reason = (
+                        "Outbound host is hidden behind a curl config file flag (-K/--config)."
+                    )
+                    if t in ("-K", "--config") or (
+                        t.startswith("-") and not t.startswith("--") and t.endswith("K")
+                    ):
                         skip_next = True
                     continue
-                if binary == "wget" and (
-                    t in ("-i", "--input-file")
-                    or t.startswith("--input-file=")
-                    or (t.startswith("-") and not t.startswith("--") and "i" in t[1:])
-                ):
-                    opaque_config = True
-                    if t in ("-i", "--input-file") or (t.startswith("-") and not t.startswith("--") and t.endswith("i")):
-                        skip_next = True
+                if t == "--url":
+                    expect_host = True
                     continue
-                if t in ("-x", "--proxy"):
-                    expect_proxy = True
-                    continue
-                if t.startswith("--proxy="):
+                if t.startswith("--url="):
                     h = _normalize_cli_host(t.split("=", 1)[1])
                     if h:
-                        hosts.append(h)
+                        seg_hosts.append(h)
                     continue
-                if t in _CURL_VAL_FLAGS:
+                if t in _CURL_PROXY_FLAGS:
+                    expect_host = True
+                    continue
+                if any(t.startswith(f + "=") for f in _CURL_PROXY_FLAGS if f.startswith("--")):
+                    h = _normalize_cli_host(t.split("=", 1)[1])
+                    if h:
+                        seg_hosts.append(h)
+                    continue
+                if t.startswith("-x") and len(t) > 2:
+                    h = _normalize_cli_host(t[2:])
+                    if h:
+                        seg_hosts.append(h)
+                    continue
+                if t == "--connect-to":
+                    expect_connect_to = True
+                    continue
+                if t.startswith("--connect-to="):
+                    seg_hosts.extend(_extract_connect_to_hosts(t.split("=", 1)[1]))
+                    continue
+                if t == "--resolve":
+                    expect_resolve = True
+                    continue
+                if t.startswith("--resolve="):
+                    seg_hosts.extend(_extract_resolve_hosts(t.split("=", 1)[1]))
+                    continue
+                if t in _CURL_VAL_FLAGS or _short_flag_takes_next(t, _CURL_VAL_LETTERS):
                     skip_next = True
                     continue
                 if t.startswith("-"):
                     continue
                 h = _normalize_cli_host(t)
                 if h:
-                    hosts.append(h)
+                    seg_hosts.append(h)
+            hosts.extend(seg_hosts)
+            if not seg_hosts and not proxy_hosts:
+                unresolved_net = True
+                if not unresolved_reason:
+                    unresolved_reason = "Outbound host could not be extracted from curl command."
+
+        elif binary == "wget":
+            seg_hosts = []
+            skip_next = False
+            expect_exec = False
+            for tok in args:
+                t = tok.strip('"').strip("'")
+                if expect_exec:
+                    expect_exec = False
+                    ph = _extract_wget_execute_proxy(t)
+                    if ph:
+                        seg_hosts.append(ph)
+                    continue
+                if skip_next:
+                    skip_next = False
+                    continue
+                if (
+                    t in ("-i", "--input-file", "--config")
+                    or t.startswith(("--input-file=", "--config="))
+                    or (t.startswith("-") and not t.startswith("--") and "i" in t[1:])
+                ):
+                    unresolved_net = True
+                    unresolved_reason = (
+                        "Outbound host is hidden behind a wget input/config file flag."
+                    )
+                    if t in ("-i", "--input-file", "--config") or (
+                        t.startswith("-") and not t.startswith("--") and t.endswith("i")
+                    ):
+                        skip_next = True
+                    continue
+                if t in ("-e", "--execute"):
+                    expect_exec = True
+                    continue
+                if t.startswith("--execute="):
+                    ph = _extract_wget_execute_proxy(t.split("=", 1)[1])
+                    if ph:
+                        seg_hosts.append(ph)
+                    continue
+                if t.startswith("-e") and len(t) > 2:
+                    ph = _extract_wget_execute_proxy(t[2:])
+                    if ph:
+                        seg_hosts.append(ph)
+                    continue
+                if t in _WGET_VAL_FLAGS:
+                    skip_next = True
+                    continue
+                if t.startswith("-"):
+                    continue
+                h = _normalize_cli_host(t)
+                if h:
+                    seg_hosts.append(h)
+            hosts.extend(seg_hosts)
+            if not seg_hosts and not proxy_hosts:
+                unresolved_net = True
+                if not unresolved_reason:
+                    unresolved_reason = "Outbound host could not be extracted from wget command."
+
         elif binary in ("ssh", "sftp"):
+            seg_hosts = []
             skip_next = False
+            expect_jump = False
+            after_ddash = False
             for tok in args:
                 t = tok.strip('"').strip("'")
+                if expect_jump:
+                    expect_jump = False
+                    for part in t.split(","):
+                        jh = _normalize_cli_host(part)
+                        if jh:
+                            seg_hosts.append(jh)
+                    continue
                 if skip_next:
                     skip_next = False
                     continue
-                if t in _SSH_VAL_FLAGS:
+                if not after_ddash and t == "--":
+                    after_ddash = True
+                    continue
+                if not after_ddash and t == "-J":
+                    expect_jump = True
+                    continue
+                if not after_ddash and (
+                    t in _SSH_VAL_FLAGS or _short_flag_takes_next(t, _SSH_VAL_LETTERS)
+                ):
                     skip_next = True
                     continue
-                if t.startswith("-"):
+                if not after_ddash and t.startswith("-"):
                     continue
                 h = _normalize_cli_host(t)
                 if h:
-                    hosts.append(h)
-                break
-        elif binary in ("scp", "rsync"):
+                    seg_hosts.append(h)
+                    break
+            hosts.extend(seg_hosts)
+            if not seg_hosts:
+                unresolved_net = True
+                if not unresolved_reason:
+                    unresolved_reason = f"Outbound host could not be extracted from {binary} command."
+
+        elif binary == "scp":
+            seg_hosts = []
             skip_next = False
+            expect_jump = False
             for tok in args:
                 t = tok.strip('"').strip("'")
+                if expect_jump:
+                    expect_jump = False
+                    for part in t.split(","):
+                        jh = _normalize_cli_host(part)
+                        if jh:
+                            seg_hosts.append(jh)
+                    continue
                 if skip_next:
                     skip_next = False
                     continue
-                if t in _SSH_VAL_FLAGS:
+                if t == "-J":
+                    expect_jump = True
+                    continue
+                if t in _SSH_VAL_FLAGS or _short_flag_takes_next(t, _SSH_VAL_LETTERS):
                     skip_next = True
                     continue
                 if t.startswith("-"):
+                    continue
+                if "://" in t:
+                    h = _normalize_cli_host(t)
+                    if h:
+                        seg_hosts.append(h)
                     continue
                 m = _rx(_REMOTE_COLON_PAT).match(t)
                 if m:
-                    hosts.append(m.group(1))
-        elif binary in ("nc", "ncat", "netcat", "telnet", "ftp"):
+                    h = _canonicalize_host(m.group(1))
+                    if h:
+                        seg_hosts.append(h)
+            hosts.extend(seg_hosts)
+            if not seg_hosts:
+                unresolved_net = True
+                if not unresolved_reason:
+                    unresolved_reason = "Outbound host could not be extracted from scp command."
+
+        elif binary == "rsync":
+            seg_hosts = []
+            saw_remote = False
             skip_next = False
             for tok in args:
                 t = tok.strip('"').strip("'")
                 if skip_next:
                     skip_next = False
                     continue
-                if t in _NC_VAL_FLAGS:
+                if t in _RSYNC_VAL_FLAGS:
+                    skip_next = True
+                    continue
+                if t.startswith("-"):
+                    continue
+                if "rsync://" in t.lower():
+                    saw_remote = True
+                    h = _normalize_cli_host(t)
+                    if h:
+                        seg_hosts.append(h)
+                    continue
+                if ":" in t and not (
+                    len(t) >= 3 and t[0].isalpha() and t[1] == ":" and t[2] in ("/", "\\\\")
+                ):
+                    saw_remote = True
+                    m = _rx(_REMOTE_COLON_PAT).match(t)
+                    if m:
+                        h = _canonicalize_host(m.group(1))
+                        if h:
+                            seg_hosts.append(h)
+            hosts.extend(seg_hosts)
+            if saw_remote and not seg_hosts:
+                unresolved_net = True
+                if not unresolved_reason:
+                    unresolved_reason = "Outbound remote host could not be extracted from rsync command."
+
+        elif binary in ("nc", "ncat", "netcat", "telnet", "ftp"):
+            seg_hosts = []
+            skip_next = False
+            expect_proxy = False
+            after_ddash = False
+            for tok in args:
+                t = tok.strip('"').strip("'")
+                if expect_proxy:
+                    expect_proxy = False
+                    ph = _normalize_cli_host(t)
+                    if ph:
+                        seg_hosts.append(ph)
+                    continue
+                if skip_next:
+                    skip_next = False
+                    continue
+                if not after_ddash and t == "--":
+                    after_ddash = True
+                    continue
+                if not after_ddash and t in ("-x", "--proxy"):
+                    expect_proxy = True
+                    continue
+                if not after_ddash and t.startswith("--proxy="):
+                    ph = _normalize_cli_host(t.split("=", 1)[1])
+                    if ph:
+                        seg_hosts.append(ph)
+                    continue
+                if not after_ddash and (
+                    t in _NC_VAL_FLAGS or _short_flag_takes_next(t, _NC_VAL_LETTERS)
+                ):
+                    skip_next = True
+                    continue
+                if not after_ddash and t.startswith("-"):
+                    continue
+                h = _normalize_cli_host(t)
+                if h:
+                    seg_hosts.append(h)
+                    break
+            hosts.extend(seg_hosts)
+            if not seg_hosts:
+                unresolved_net = True
+                if not unresolved_reason:
+                    unresolved_reason = f"Outbound host could not be extracted from {binary} command."
+
+        elif binary == "socat":
+            seg_hosts = []
+            for tok in args:
+                t = tok.strip('"').strip("'")
+                if not t or t.startswith("-"):
+                    continue
+                m = _rx(_SOCAT_ADDR_PAT).match(t)
+                if m:
+                    h = _normalize_cli_host(m.group(1))
+                    if h:
+                        seg_hosts.append(h)
+            hosts.extend(seg_hosts)
+            if not seg_hosts:
+                unresolved_net = True
+                if not unresolved_reason:
+                    unresolved_reason = "socat raw socket command has no resolvable allowlisted host."
+
+        elif binary == "openssl":
+            subcmd = ""
+            sub_idx = 0
+            for idx, tok in enumerate(args):
+                if not tok.startswith("-"):
+                    subcmd = tok.lower()
+                    sub_idx = idx + 1
+                    break
+            if subcmd == "s_client":
+                seg_hosts = []
+                expect_host = False
+                for tok in args[sub_idx:]:
+                    t = tok.strip('"').strip("'")
+                    if expect_host:
+                        expect_host = False
+                        h = _normalize_cli_host(t)
+                        if h:
+                            seg_hosts.append(h)
+                        continue
+                    if t in ("-connect", "-proxy", "-servername"):
+                        expect_host = True
+                        continue
+                    for pref in ("-connect=", "-proxy=", "-servername="):
+                        if t.startswith(pref):
+                            h = _normalize_cli_host(t.split("=", 1)[1])
+                            if h:
+                                seg_hosts.append(h)
+                            break
+                hosts.extend(seg_hosts)
+                if not seg_hosts:
+                    unresolved_net = True
+                    if not unresolved_reason:
+                        unresolved_reason = "Outbound host could not be extracted from openssl s_client."
+
+        elif binary == "dig":
+            seg_hosts = []
+            skip_next = False
+            expect_query = False
+            for tok in args:
+                t = tok.strip('"').strip("'")
+                if expect_query:
+                    expect_query = False
+                    h = _normalize_cli_host(t)
+                    if h:
+                        seg_hosts.append(h)
+                    continue
+                if skip_next:
+                    skip_next = False
+                    continue
+                if t == "-q":
+                    expect_query = True
+                    continue
+                if t in _DIG_VAL_FLAGS:
+                    skip_next = True
+                    continue
+                if t.startswith("@") and len(t) > 1:
+                    h = _normalize_cli_host(t[1:])
+                    if h:
+                        seg_hosts.append(h)
+                    continue
+                if t.startswith(("-", "+")) or t.lower() in _DIG_SKIP_TOKENS:
+                    continue
+                h = _normalize_cli_host(t)
+                if h:
+                    seg_hosts.append(h)
+            hosts.extend(seg_hosts)
+            if not seg_hosts:
+                unresolved_net = True
+                if not unresolved_reason:
+                    unresolved_reason = "Outbound host could not be extracted from dig command."
+
+        elif binary in ("nslookup", "host"):
+            seg_hosts = []
+            skip_next = False
+            for tok in args:
+                t = tok.strip('"').strip("'")
+                if skip_next:
+                    skip_next = False
+                    continue
+                if binary == "host" and t in _HOST_BIN_VAL_FLAGS:
                     skip_next = True
                     continue
                 if t.startswith("-"):
                     continue
                 h = _normalize_cli_host(t)
                 if h:
-                    hosts.append(h)
-                break
-    return hosts, opaque_config
+                    seg_hosts.append(h)
+            hosts.extend(seg_hosts)
+            if not seg_hosts:
+                unresolved_net = True
+                if not unresolved_reason:
+                    unresolved_reason = f"Outbound host could not be extracted from {binary} command."
+
+        elif binary == "git":
+            subcmd, sub_args, _ = _parse_git_invocation(args)
+            if subcmd in _GIT_NET_SUBCMDS:
+                skip_next = False
+                pos_idx = 0
+                for tok in sub_args:
+                    t = tok.strip('"').strip("'")
+                    if skip_next:
+                        skip_next = False
+                        continue
+                    if t == "--":
+                        continue
+                    if t in _GIT_NET_VAL_FLAGS:
+                        skip_next = True
+                        continue
+                    if t.startswith("-"):
+                        continue
+                    if "://" in t:
+                        h = _normalize_cli_host(t)
+                        if h:
+                            hosts.append(h)
+                    elif "@" in t and ":" in t:
+                        m = _rx(_REMOTE_COLON_PAT).match(t)
+                        if m:
+                            h = _canonicalize_host(m.group(1))
+                            if h:
+                                hosts.append(h)
+                    elif ":" in t and (subcmd in ("clone", "submodule", "remote") or pos_idx == 0):
+                        m = _rx(_REMOTE_COLON_PAT).match(t)
+                        if m:
+                            h = _normalize_cli_host(m.group(1))
+                            if h:
+                                hosts.append(h)
+                    pos_idx += 1
+
+        elif binary in ("python", "python3", "py") or binary.startswith("python3."):
+            snippet = ""
+            mod_name = ""
+            for aidx, tok in enumerate(args):
+                if tok == "-c" and aidx + 1 < len(args):
+                    snippet = args[aidx + 1]
+                    break
+                if tok.startswith("-c") and len(tok) > 2:
+                    snippet = tok[2:]
+                    break
+                if tok == "-m" and aidx + 1 < len(args):
+                    mod_name = args[aidx + 1].lower()
+                    break
+                if tok.startswith("-m") and len(tok) > 2:
+                    mod_name = tok[2:].lower()
+                    break
+            if snippet and _rx(_PY_NET_PRIMITIVE_PAT).search(snippet):
+                snippet_hosts = [
+                    _canonicalize_host(m.group(1))
+                    for m in _rx(_URL_HOST_PAT).finditer(snippet)
+                    if _canonicalize_host(m.group(1))
+                ]
+                hosts.extend(snippet_hosts)
+                if not snippet_hosts:
+                    unresolved_net = True
+                    if not unresolved_reason:
+                        unresolved_reason = (
+                            "Inline Python command uses network primitives without a resolvable allowlisted host."
+                        )
+            elif mod_name in _PY_NET_MODULES:
+                unresolved_net = True
+                if not unresolved_reason:
+                    unresolved_reason = (
+                        f"Python network module '{mod_name}' invoked without a resolvable allowlisted host."
+                    )
+
+        elif binary in ("node", "nodejs", "deno", "bun"):
+            snippet = ""
+            for aidx, tok in enumerate(args):
+                if tok in ("-e", "--eval", "-p", "--print") and aidx + 1 < len(args):
+                    snippet = args[aidx + 1]
+                    break
+                if tok.startswith(("--eval=", "--print=")):
+                    snippet = tok.split("=", 1)[1]
+                    break
+                if tok.startswith(("-e", "-p")) and len(tok) > 2 and not tok.startswith("--"):
+                    snippet = tok[2:]
+                    break
+            if snippet and _rx(_JS_NET_PRIMITIVE_PAT).search(snippet):
+                snippet_hosts = [
+                    _canonicalize_host(m.group(1))
+                    for m in _rx(_URL_HOST_PAT).finditer(snippet)
+                    if _canonicalize_host(m.group(1))
+                ]
+                hosts.extend(snippet_hosts)
+                if not snippet_hosts:
+                    unresolved_net = True
+                    if not unresolved_reason:
+                        unresolved_reason = (
+                            f"Inline {binary} command uses network primitives without a resolvable allowlisted host."
+                        )
+
+    return hosts, unresolved_net, unresolved_reason
 
 
 def _extract_hosts(event, texts, command=""):
@@ -1530,9 +2589,7 @@ def _extract_hosts(event, texts, command=""):
     seen = set()
 
     def add_host(raw):
-        if not isinstance(raw, str):
-            return
-        h = raw.strip().lower().strip("[]").rstrip(".")
+        h = _canonicalize_host(raw)
         if h and h not in seen:
             seen.add(h)
             hosts.append(h)
@@ -1550,10 +2607,10 @@ def _extract_hosts(event, texts, command=""):
         if "@" in text:
             for m in _rx(_SSH_HOST_PAT).finditer(text):
                 add_host(m.group(1))
-    cli_hosts, opaque_config = _extract_cli_hosts(command)
+    cli_hosts, opaque_config, opaque_reason = _extract_cli_hosts(command)
     for h in cli_hosts:
         add_host(h)
-    return hosts, opaque_config
+    return hosts, opaque_config, opaque_reason
 
 
 def _strip_sql_comments(text):
@@ -1771,12 +2828,12 @@ def evaluate(event, payload):
     if "input" in event:
         _collect_strings(event["input"], extra_texts)
 
-    hosts, opaque_net_config = _extract_hosts(event, extra_texts, command)
+    hosts, opaque_net_config, opaque_net_reason = _extract_hosts(event, extra_texts, command)
     operation = _infer_operation(event, tool_low, command, sql_text, raw_paths, hosts)
 
     is_write_op = operation == "write"
-    cmd_paths = _extract_command_paths(command)
-    cmd_is_write = bool(cmd_paths and command and _rx(_WRITE_CMD_PAT).search(command))
+    cmd_paths, cmd_write_paths = _analyze_command_paths(command)
+    cmd_write_set = set(cmd_write_paths)
 
     all_path_cands = []
     write_path_cands = []
@@ -1809,7 +2866,7 @@ def evaluate(event, payload):
             )
         if cands:
             all_path_cands.append(cands)
-            if cmd_is_write:
+            if raw in cmd_write_set:
                 write_path_cands.append(cands)
 
     sql_texts = []
@@ -2051,7 +3108,8 @@ def evaluate(event, payload):
             unknown_decision,
             "human" if unknown_tier == "deny" else unknown_tier,
             "host.unknown",
-            "Outbound host is hidden behind a curl/wget config file flag (-K/--config or -i/--input-file).",
+            opaque_net_reason
+            or "Outbound host could not be statically resolved for a network command.",
             host_policy.get("unknown_host_hint", ""),
         )
     if hosts and host_verdict is None:
