@@ -32,9 +32,11 @@ and registry errors treated as failures. Obsolete Factory controllers, prompts,
 configuration and the duplicate PR-validation workflow have been retired from
 the active tree. Their history remains available in Git.
 
-The lint-tool dependency override pins `minimatch` to `11.0.10` for
+The lint-tool dependency override pins `minimatch` to `11.0.31` for
 `@typescript-eslint/typescript-estree` to address the published glob-pattern
-amplification advisory. [Upstream advisory](https://github.com/isaacs/minimatch/security/advisories/GHSA-g3hv-75wg-m249)
+amplification advisories
+([GHSA-g3hv-75wg-m249](https://github.com/isaacs/minimatch/security/advisories/GHSA-g3hv-75wg-m249),
+[GHSA-p9q2-3w37-w9wr](https://github.com/isaacs/minimatch/security/advisories/GHSA-p9q2-3w37-w9wr)).
 
 Release security notes, deferred core migration items, and the static hook-gate
 guardrail boundary are recorded in
