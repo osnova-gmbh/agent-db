@@ -990,14 +990,28 @@ _RUBY_NET_PRIMITIVE_PAT = (
     r"""(?i)(?:\\b(?:TCPSocket|UDPSocket|Net::HTTP|OpenURI|HTTParty|Faraday|RestClient)\\b|"""
     r"""\\brequire\\s*\\(?\\s*['"](?:socket|net/http|net/https|open-uri|resolv)['"]\\s*\\)?)"""
 )
+_PHP_NET_PRIMITIVE_PAT = (
+    r"(?i)\\b(?:fsockopen|pfsockopen|curl_init|curl_exec|file_get_contents|"
+    r"stream_socket_client|socket_create|socket_connect|gethostbyname|dns_get_record)\\b"
+)
+_LUA_NET_PRIMITIVE_PAT = (
+    r"""(?i)(?:\\b(?:socket\\.tcp|socket\\.udp|socket\\.connect|socket\\.http|luasocket)\\b|"""
+    r"""\\brequire\\s*\\(?\\s*['"](?:socket(?:\\.[a-z]+)?|http\\.[a-z]+|ssl\\.https)['"]\\s*\\)?)"""
+)
+_PS_NET_PRIMITIVE_PAT = (
+    r"(?i)(?:\\b(?:iwr|irm|invoke-webrequest|invoke-restmethod|start-bitstransfer|"
+    r"test-netconnection|resolve-dnsname)\\b|\\b(?:Net\\.WebClient|Net\\.Http\\.HttpClient|"
+    r"Net\\.Sockets\\.TcpClient|Net\\.Sockets\\.UdpClient)\\b)"
+)
 _NET_SCAN_HINTS = (
     "curl", "wget", "ssh", "scp", "sftp", "rsync",
     "nc", "ncat", "netcat", "socat", "telnet", "ftp",
     "openssl", "dig", "nslookup", "host", "git",
-    "ping", "traceroute", "tracepath", "whois", "nmap", "ssh-keyscan",
-    "http", "perl", "ruby", "docker", "podman",
+    "ping", "traceroute", "tracepath", "whois", "nmap", "ssh-keyscan", "mtr", "arping",
+    "http", "perl", "ruby", "php", "lua", "docker", "podman",
+    "powershell", "pwsh", "iwr", "irm", "invoke-webrequest", "invoke-restmethod",
     "/dev/tcp", "/dev/udp", "python", "py", "node", "deno", "bun",
-    "http_proxy", "https_proxy", "all_proxy", "ftp_proxy", "git_ssh",
+    "http_proxy", "https_proxy", "all_proxy", "ftp_proxy", "git_ssh", "git_proxy",
 )
 _SHELL_LEAD_KEYWORDS = frozenset({
     "{", "}", "(", ")", "!", "if", "then", "elif", "else", "fi",
@@ -1008,6 +1022,7 @@ _CMD_WRAPPERS = frozenset({
     "nice", "ionice", "stdbuf", "exec",
     "watch", "strace", "ltrace", "chrt", "taskset", "unshare", "flock",
     "xargs", "parallel", "busybox",
+    "su", "script", "tmux", "chroot", "gdb", "valgrind",
 })
 _WRAPPER_VAL_FLAGS = {
     "sudo": frozenset({
@@ -1054,6 +1069,16 @@ _WRAPPER_VAL_FLAGS = {
         "--workdir", "--colsep", "--tagstring", "--results", "--joblog",
         "--timeout", "--retries", "--delay",
     }),
+    "su": frozenset({"-s", "--shell", "-g", "--group", "-G", "--supp-group", "-w", "--whitelist-environment"}),
+    "script": frozenset({"-t", "--timing", "-T", "--log-timing", "-I", "--log-in", "-O", "--log-out", "-B", "--log-io"}),
+    "tmux": frozenset({"-L", "-S", "-f", "-c"}),
+    "chroot": frozenset({"--userspec", "--groups"}),
+    "gdb": frozenset({
+        "-ex", "-iex", "-x", "-ix", "-cd", "-d", "-s", "-se", "-c", "-p", "-tty", "-b",
+        "--eval-command", "--init-eval-command", "--command", "--init-command",
+        "--directory", "--symbols", "--exec", "--core", "--pid",
+    }),
+    "valgrind": frozenset(),
     "busybox": frozenset(),
     "nohup": frozenset(),
     "setsid": frozenset(),
@@ -1078,10 +1103,13 @@ _WRAPPER_VAL_LETTERS = {
     "flock": frozenset("wE"),
     "xargs": frozenset("IJLnPsdaE"),
     "parallel": frozenset("jnNIdaS"),
+    "su": frozenset("sgGw"),
+    "script": frozenset("tTIOB"),
+    "tmux": frozenset("LSfc"),
 }
 _SHELL_INTERP_BINS = frozenset({"sh", "bash", "zsh", "dash", "ksh", "ash"})
 _PROXY_ENV_KEYS = frozenset({"http_proxy", "https_proxy", "all_proxy", "ftp_proxy"})
-_GIT_SSH_ENV_KEYS = frozenset({"git_ssh_command", "git_ssh"})
+_GIT_SSH_ENV_KEYS = frozenset({"git_ssh_command", "git_ssh", "git_proxy_command"})
 _CURL_PROXY_FLAGS = frozenset({
     "-x", "--proxy", "--preproxy", "--socks4", "--socks4a", "--socks5",
     "--socks5-hostname", "--doh-url",
@@ -1144,6 +1172,21 @@ _NMAP_VAL_FLAGS = frozenset({
     "--exclude", "--script", "--script-args", "--max-retries", "--host-timeout",
 })
 _SSH_KEYSCAN_VAL_FLAGS = frozenset({"-f", "-p", "-t", "-T"})
+_MTR_VAL_FLAGS = frozenset({
+    "-c", "--report-cycles", "-i", "--interval", "-m", "--max-ttl", "-f", "--first-ttl",
+    "-s", "--psize", "-P", "--port", "-a", "--address", "-I", "--interface",
+    "-B", "--bitpattern", "-Q", "--tos", "-Z", "--timeout", "-F", "--filename",
+})
+_ARPING_VAL_FLAGS = frozenset({"-c", "-w", "-W", "-i", "-I", "-s", "-S", "-t", "-T"})
+_RSYNC_DELETE_FLAGS = frozenset({
+    "--delete", "--delete-before", "--delete-during", "--del",
+    "--delete-delay", "--delete-after", "--delete-excluded",
+})
+_PS_WEB_VAL_FLAGS = frozenset({
+    "-method", "-headers", "-body", "-contenttype", "-outfile", "-infile",
+    "-useragent", "-timeoutsec", "-sessionvariable", "-websession",
+    "-credential", "-authentication", "-token", "-maximumredirection", "-proxycredential",
+})
 _HTTPIE_VAL_FLAGS = frozenset({
     "-a", "--auth", "--auth-type", "--session", "--session-read-only",
     "--timeout", "--max-redirects", "--max-headers", "--output", "-o",
@@ -1167,6 +1210,7 @@ _GIT_GLOBAL_VAL_FLAGS = frozenset({
 _DANGEROUS_GIT_CONFIG_KEYS = frozenset({
     "core.hookspath",
     "core.sshcommand",
+    "core.gitproxy",
     "core.fsmonitor",
     "core.pager",
     "core.editor",
@@ -1194,9 +1238,12 @@ _GIT_NET_VAL_FLAGS = frozenset({
     "--server-option", "-s", "--strategy", "-X", "--strategy-option", "--filter",
 })
 _GIT_WRITE_SUBCMDS = frozenset({
-    "checkout", "restore", "apply", "rm", "mv", "clean", "reset", "revert", "cherry-pick", "stash",
+    "checkout", "restore", "apply", "rm", "mv", "clean", "reset", "revert",
+    "cherry-pick", "stash", "read-tree", "checkout-index",
 })
-_GIT_DESTRUCTIVE_SUBCMDS = frozenset({"checkout", "restore", "rm", "mv", "clean", "reset", "stash"})
+_GIT_DESTRUCTIVE_SUBCMDS = frozenset({
+    "checkout", "restore", "rm", "mv", "clean", "reset", "stash", "read-tree", "checkout-index",
+})
 _GIT_WRITE_VAL_FLAGS = frozenset({
     "-s", "--source", "-b", "-B", "--orphan", "-m", "--message", "-t", "--track",
     "--conflict", "--pathspec-from-file",
@@ -1504,10 +1551,175 @@ def _path_candidates(raw, cwd):
     return out
 
 
+def _expand_braces(raw, limit=64):
+    if "{" not in raw or "}" not in raw:
+        return [raw]
+    results = [raw]
+    while len(results) < limit:
+        changed = False
+        next_results = []
+        for s in results:
+            best_open = -1
+            best_close = -1
+            open_stack = []
+            for idx, ch in enumerate(s):
+                if ch == "{":
+                    open_stack.append(idx)
+                elif ch == "}" and open_stack:
+                    start = open_stack.pop()
+                    if "," in s[start + 1 : idx]:
+                        best_open = start
+                        best_close = idx
+                        break
+            if best_open < 0:
+                next_results.append(s)
+                continue
+            changed = True
+            prefix = s[:best_open]
+            suffix = s[best_close + 1 :]
+            for alt in s[best_open + 1 : best_close].split(","):
+                next_results.append(prefix + alt + suffix)
+                if len(next_results) >= limit:
+                    break
+            if len(next_results) >= limit:
+                break
+        results = next_results
+        if not changed:
+            break
+    return results
+
+
+def _has_glob_meta(s):
+    return "*" in s or "?" in s or "[" in s
+
+
+def _shell_glob_seg_match(pat, text):
+    if _IS_WIN:
+        pat = pat.lower()
+        text = text.lower()
+    m = len(pat)
+    n = len(text)
+    memo = {}
+
+    def dp(pi, ti):
+        key = (pi, ti)
+        res = memo.get(key)
+        if res is not None:
+            return res
+        if pi == m:
+            ans = ti == n
+            memo[key] = ans
+            return ans
+        ch = pat[pi]
+        ans = False
+        if ch == "*":
+            pos = ti
+            while True:
+                if dp(pi + 1, pos):
+                    ans = True
+                    break
+                if pos >= n:
+                    break
+                pos += 1
+        elif ch == "?":
+            if ti < n:
+                ans = dp(pi + 1, ti + 1)
+        elif ch == "[":
+            end = pi + 1
+            neg = False
+            if end < m and pat[end] in ("!", "^"):
+                neg = True
+                end += 1
+            if end < m and pat[end] == "]":
+                end += 1
+            close = pat.find("]", end)
+            if close < 0:
+                if ti < n and text[ti] == "[":
+                    ans = dp(pi + 1, ti + 1)
+            elif ti < n:
+                tc = text[ti]
+                matched_cls = False
+                k = end
+                while k < close:
+                    if k + 2 < close and pat[k + 1] == "-":
+                        if pat[k] <= tc <= pat[k + 2]:
+                            matched_cls = True
+                            break
+                        k += 3
+                    else:
+                        if tc == pat[k]:
+                            matched_cls = True
+                            break
+                        k += 1
+                if (not neg and matched_cls) or (neg and not matched_cls):
+                    ans = dp(close + 1, ti + 1)
+        else:
+            if ti < n and text[ti] == ch:
+                ans = dp(pi + 1, ti + 1)
+        memo[key] = ans
+        return ans
+
+    return dp(0, 0)
+
+
+def _is_abs_cand(c):
+    return c.startswith("/") or (len(c) >= 2 and c[1] == ":" and c[0].isalpha())
+
+
+def _glob_segs_overlap_target(op_segs, target_segs, allow_ancestor=False, allow_descendant=False):
+    if not op_segs or not target_segs:
+        return False
+    # Handle ** in operand
+    for i, seg in enumerate(op_segs):
+        if seg == "**":
+            if i == 0:
+                return True
+            if i <= len(target_segs) and all(
+                _shell_glob_seg_match(op_segs[j], target_segs[j]) for j in range(i)
+            ):
+                return True
+            return False
+    if allow_ancestor:
+        if len(op_segs) <= len(target_segs):
+            return all(_shell_glob_seg_match(op_segs[i], target_segs[i]) for i in range(len(op_segs)))
+        if allow_descendant:
+            return all(_shell_glob_seg_match(op_segs[i], target_segs[i]) for i in range(len(target_segs)))
+        return False
+    if len(op_segs) == len(target_segs):
+        return all(_shell_glob_seg_match(op_segs[i], target_segs[i]) for i in range(len(target_segs)))
+    if allow_descendant and len(op_segs) > len(target_segs):
+        return all(_shell_glob_seg_match(op_segs[i], target_segs[i]) for i in range(len(target_segs)))
+    return False
+
+
 def _matches_any_path(candidates, regex_str):
     for c in candidates:
         if _glob_regex_match(regex_str, c, _IS_WIN):
             return True
+    tokens = _parse_glob_regex(regex_str)
+    if not tokens:
+        return False
+    has_sub = tokens[-1][0] in ("opt_sub", "any")
+    for c in candidates:
+        if not _has_glob_meta(c):
+            continue
+        cn = c.rstrip("/")
+        if tokens[0][0] == "lit":
+            lit = tokens[0][1].rstrip("/")
+            if _is_abs_cand(cn) != _is_abs_cand(lit):
+                continue
+            op_segs = [s for s in cn.split("/") if s and s != "."]
+            rule_segs = [s for s in lit.split("/") if s]
+            if _glob_segs_overlap_target(op_segs, rule_segs, allow_ancestor=False, allow_descendant=has_sub):
+                return True
+        elif tokens[0][0] == "any_seg" and len(tokens) >= 2 and tokens[1][0] == "lit":
+            lit = tokens[1][1].rstrip("/")
+            op_segs = [s for s in cn.split("/") if s and s != "."]
+            rule_segs = [s for s in lit.split("/") if s]
+            if len(op_segs) >= len(rule_segs):
+                tail = op_segs[-len(rule_segs) :]
+                if all(_shell_glob_seg_match(tail[i], rule_segs[i]) for i in range(len(rule_segs))):
+                    return True
     return False
 
 
@@ -1522,27 +1734,42 @@ def _is_ancestor_of_glob(candidates, regex_str):
     tokens = _parse_glob_regex(regex_str)
     if not tokens:
         return False
+    has_sub = tokens[-1][0] in ("opt_sub", "any")
     for c in candidates:
         cn = c.rstrip("/")
-        if _IS_WIN:
-            cn = cn.lower()
-        if _is_workspace_root_or_parent(cn):
+        cn_cmp = cn.lower() if _IS_WIN else cn
+        if _is_workspace_root_or_parent(cn_cmp):
             return True
         if tokens[0][0] == "lit":
             lit = tokens[0][1].rstrip("/")
-            if _IS_WIN:
-                lit = lit.lower()
-            if lit.startswith(cn + "/"):
+            lit_cmp = lit.lower() if _IS_WIN else lit
+            if lit_cmp.startswith(cn_cmp + "/"):
                 return True
+            if _has_glob_meta(cn) and _is_abs_cand(cn) == _is_abs_cand(lit):
+                op_segs = [s for s in cn.split("/") if s and s != "."]
+                rule_segs = [s for s in lit.split("/") if s]
+                if _glob_segs_overlap_target(op_segs, rule_segs, allow_ancestor=True, allow_descendant=has_sub):
+                    return True
         elif tokens[0][0] == "any_seg" and len(tokens) >= 2 and tokens[1][0] == "lit":
             lit = tokens[1][1].rstrip("/")
-            if _IS_WIN:
-                lit = lit.lower()
-            parts = lit.split("/")
+            lit_cmp = lit.lower() if _IS_WIN else lit
+            parts = lit_cmp.split("/")
             for k in range(1, len(parts)):
                 prefix = "/".join(parts[:k])
-                if cn == prefix or cn.endswith("/" + prefix):
+                if cn_cmp == prefix or cn_cmp.endswith("/" + prefix):
                     return True
+            if _has_glob_meta(cn) and not _is_abs_cand(cn):
+                op_segs = [s for s in cn.split("/") if s and s != "."]
+                if len(op_segs) == 1 and op_segs[0] in ("*", "**"):
+                    return True
+                for k in range(1, len(parts) + 1):
+                    pref_segs = parts[:k]
+                    if len(op_segs) >= len(pref_segs):
+                        tail = op_segs[-len(pref_segs) :]
+                        if k == 1 and len(op_segs) > 1 and tail[0] == "*":
+                            continue
+                        if all(_shell_glob_seg_match(tail[i], pref_segs[i]) for i in range(len(pref_segs))):
+                            return True
     return False
 
 
@@ -1553,6 +1780,14 @@ def _is_ancestor_of_git(candidates):
             return True
         if cn == ".git" or cn.endswith("/.git"):
             return True
+        if _has_glob_meta(cn) and not _is_abs_cand(cn):
+            op_segs = [s for s in cn.split("/") if s and s != "."]
+            if len(op_segs) == 1 and _shell_glob_seg_match(op_segs[0], ".git"):
+                return True
+            if len(op_segs) >= 2 and _shell_glob_seg_match(op_segs[0], ".git") and (
+                _shell_glob_seg_match(op_segs[1], "hooks") or _shell_glob_seg_match(op_segs[1], "config")
+            ):
+                return True
     return False
 
 
@@ -1847,6 +2082,103 @@ def _segment_binary(seg):
             val_flags = _WRAPPER_VAL_FLAGS.get(base, frozenset())
             val_letters = _WRAPPER_VAL_LETTERS.get(base, frozenset())
             idx += 1
+            if base == "su":
+                while idx < len(seg):
+                    w = seg[idx].strip('"').strip("'")
+                    if w in ("-c", "--command") and idx + 1 < len(seg):
+                        env_subcmds.append(seg[idx + 1])
+                        idx += 2
+                        continue
+                    if w.startswith("--command="):
+                        env_subcmds.append(w.split("=", 1)[1])
+                        idx += 1
+                        continue
+                    if w.startswith("-c") and len(w) > 2:
+                        env_subcmds.append(w[2:])
+                        idx += 1
+                        continue
+                    if w in val_flags or _short_flag_takes_next(w, val_letters):
+                        idx += 2
+                        continue
+                    idx += 1
+                return "", [], proxy_hosts, env_subcmds
+            if base == "script":
+                while idx < len(seg):
+                    w = seg[idx].strip('"').strip("'")
+                    if w in ("-c", "--command") and idx + 1 < len(seg):
+                        env_subcmds.append(seg[idx + 1])
+                        idx += 2
+                        continue
+                    if w.startswith("--command="):
+                        env_subcmds.append(w.split("=", 1)[1])
+                        idx += 1
+                        continue
+                    if w.startswith("-") and not w.startswith("--") and w[-1] == "c" and idx + 1 < len(seg):
+                        env_subcmds.append(seg[idx + 1])
+                        idx += 2
+                        continue
+                    if w in val_flags or _short_flag_takes_next(w, val_letters):
+                        idx += 2
+                        continue
+                    idx += 1
+                return "", [], proxy_hosts, env_subcmds
+            if base == "tmux":
+                while idx < len(seg):
+                    w = seg[idx].strip('"').strip("'")
+                    if not w.startswith("-") or w == "-":
+                        break
+                    idx += 1
+                    if w in val_flags or _short_flag_takes_next(w, val_letters):
+                        if idx < len(seg):
+                            idx += 1
+                if idx < len(seg):
+                    sub = seg[idx].strip('"').strip("'").lower()
+                    idx += 1
+                    if sub in ("new", "new-session", "neww", "new-window", "splitw", "split-window", "respawn-pane", "respawn-window"):
+                        tmux_sub_val = frozenset({"-s", "-n", "-c", "-t", "-x", "-y", "-e", "-F", "-f", "-l", "-p"})
+                        while idx < len(seg):
+                            w = seg[idx].strip('"').strip("'")
+                            if w == "--":
+                                idx += 1
+                                break
+                            if not w.startswith("-") or w == "-":
+                                break
+                            idx += 1
+                            if w in tmux_sub_val and idx < len(seg):
+                                idx += 1
+                        if idx < len(seg):
+                            if len(seg) - idx == 1 and " " in seg[idx]:
+                                env_subcmds.append(seg[idx])
+                                return "", [], proxy_hosts, env_subcmds
+                            continue
+                    elif sub == "send-keys":
+                        tmux_sk_val = frozenset({"-t", "-N"})
+                        keys_buf = []
+                        while idx < len(seg):
+                            w = seg[idx].strip('"').strip("'")
+                            if w in tmux_sk_val:
+                                idx += 2
+                                continue
+                            if w.startswith("-"):
+                                idx += 1
+                                continue
+                            if w.lower() not in ("enter", "c-m", "c-j", "kpenter"):
+                                keys_buf.append(w)
+                            idx += 1
+                        if keys_buf:
+                            env_subcmds.append(" ".join(keys_buf))
+                        return "", [], proxy_hosts, env_subcmds
+                return "", [], proxy_hosts, env_subcmds
+            if base == "gdb":
+                while idx < len(seg):
+                    w = seg[idx].strip('"').strip("'")
+                    if w == "--args":
+                        idx += 1
+                        break
+                    idx += 1
+                    if w in val_flags and idx < len(seg):
+                        idx += 1
+                continue
             saw_taskset_c = False
             saw_flock_c = False
             while idx < len(seg):
@@ -1873,8 +2205,9 @@ def _segment_binary(seg):
                     idx += 1
             if base == "timeout" and idx < len(seg):
                 idx += 1
+            elif base == "chroot" and idx < len(seg):
+                idx += 1
             elif base == "flock" and not saw_flock_c and idx < len(seg):
-                # Consume flock's mandatory positional <lockfile> argument
                 idx += 1
                 if idx < len(seg) and seg[idx] in ("-c", "--command"):
                     idx += 1
@@ -2023,7 +2356,7 @@ def _parse_git_invocation(args):
                 val = args[idx + 1]
                 if t in ("-C", "--work-tree", "--git-dir"):
                     git_dirs.append(val)
-                elif t == "-c" and "=" in val:
+                elif t in ("-c", "--config-env") and "=" in val:
                     ck, cv = val.split("=", 1)
                     git_configs.append((ck.strip().lower(), cv))
                 idx += 2
@@ -2032,6 +2365,13 @@ def _parse_git_invocation(args):
             continue
         if t.startswith(("--git-dir=", "--work-tree=")):
             git_dirs.append(t.split("=", 1)[1])
+            idx += 1
+            continue
+        if t.startswith("--config-env="):
+            ce_val = t.split("=", 1)[1]
+            if "=" in ce_val:
+                ck, cv = ce_val.split("=", 1)
+                git_configs.append((ck.strip().lower(), cv))
             idx += 1
             continue
         if t.startswith("-C") and len(t) > 2:
@@ -2381,6 +2721,7 @@ def _extract_segment_paths(seg, binary, args):
         target_dirs = []
         positionals = []
         val_flags = _RSYNC_VAL_FLAGS if binary == "rsync" else _CP_LN_VAL_FLAGS
+        rsync_has_delete = False
         skip_next = False
         expect_target = False
         after_ddash = False
@@ -2397,6 +2738,9 @@ def _extract_segment_paths(seg, binary, args):
                 continue
             if not after_ddash and tok == "--":
                 after_ddash = True
+                continue
+            if not after_ddash and binary == "rsync" and tok in _RSYNC_DELETE_FLAGS:
+                rsync_has_delete = True
                 continue
             if not after_ddash and binary != "rsync":
                 if tok in ("-t", "--target-directory"):
@@ -2425,8 +2769,12 @@ def _extract_segment_paths(seg, binary, args):
                 all_out.append(c)
         if target_dirs:
             write_out.extend(target_dirs)
+            if rsync_has_delete:
+                destructive_out.extend(target_dirs)
         elif len(positionals) >= 2:
             write_out.append(positionals[-1])
+            if rsync_has_delete:
+                destructive_out.append(positionals[-1])
         return all_out, write_out, destructive_out
 
     # tar: create writes -f archive only; extract writes -C dir; list is read-only
@@ -2587,6 +2935,24 @@ def _extract_segment_paths(seg, binary, args):
             return all_out, write_out, destructive_out
         is_w = _segment_is_write(binary, args, seg)
         is_dest = subcmd in _GIT_DESTRUCTIVE_SUBCMDS
+        if subcmd == "reset":
+            if any(t in ("--hard", "--merge") for t in sub_args):
+                all_out.append(".")
+                write_out.append(".")
+                destructive_out.append(".")
+            else:
+                is_w = False
+                is_dest = False
+        elif subcmd == "read-tree":
+            if any(t in ("--reset", "-u", "-m") or (t.startswith("-") and not t.startswith("--") and ("u" in t[1:] or "m" in t[1:])) for t in sub_args):
+                all_out.append(".")
+                write_out.append(".")
+                destructive_out.append(".")
+        elif subcmd == "checkout-index":
+            if any(t in ("-a", "--all") or (t.startswith("-") and not t.startswith("--") and "a" in t[1:]) for t in sub_args):
+                all_out.append(".")
+                write_out.append(".")
+                destructive_out.append(".")
         if is_w and git_dirs:
             write_out.extend(git_dirs)
         skip_next = False
@@ -2830,8 +3196,19 @@ def _extract_cli_hosts(command, depth=0):
         hosts.extend(proxy_hosts)
         for sc in env_subcmds:
             if depth < 3:
-                sc_hosts, _, _ = _extract_cli_hosts(sc, depth + 1)
+                sc_hosts, sc_unres, sc_reason = _extract_cli_hosts(sc, depth + 1)
                 hosts.extend(sc_hosts)
+                if sc_unres:
+                    unresolved_net = True
+                    if not unresolved_reason:
+                        unresolved_reason = sc_reason
+                elif not sc_hosts and binary == "git":
+                    # Opaque GIT_PROXY_COMMAND or non-ssh GIT_SSH script
+                    sc_first = sc.strip().split()[0].rsplit("/", 1)[-1].lower() if sc.strip() else ""
+                    if sc_first and sc_first not in ("ssh", "ssh.exe"):
+                        unresolved_net = True
+                        if not unresolved_reason:
+                            unresolved_reason = "Git transport env command uses an unresolvable helper."
         if not binary:
             continue
 
@@ -3327,7 +3704,7 @@ def _extract_cli_hosts(command, depth=0):
                 if not unresolved_reason:
                     unresolved_reason = f"Outbound host could not be extracted from {binary} command."
 
-        elif binary in ("ping", "ping6", "traceroute", "traceroute6", "tracepath", "tracepath6", "whois", "nmap", "ssh-keyscan"):
+        elif binary in ("ping", "ping6", "traceroute", "traceroute6", "tracepath", "tracepath6", "whois", "nmap", "ssh-keyscan", "mtr", "arping"):
             seg_hosts = []
             skip_next = False
             expect_host = False
@@ -3340,6 +3717,10 @@ def _extract_cli_hosts(command, depth=0):
                 if binary == "nmap"
                 else _SSH_KEYSCAN_VAL_FLAGS
                 if binary == "ssh-keyscan"
+                else _MTR_VAL_FLAGS
+                if binary == "mtr"
+                else _ARPING_VAL_FLAGS
+                if binary == "arping"
                 else frozenset({"-p"})
             )
             for tok in args:
@@ -3420,9 +3801,17 @@ def _extract_cli_hosts(command, depth=0):
         elif binary == "git":
             subcmd, sub_args, _, git_configs = _parse_git_invocation(args)
             for ck, cv in git_configs:
-                if ck == "core.sshcommand" and depth < 3 and cv.strip():
-                    sc_hosts, _, _ = _extract_cli_hosts(cv, depth + 1)
+                if ck in ("core.sshcommand", "core.gitproxy") and depth < 3 and cv.strip():
+                    sc_hosts, sc_unres, sc_reason = _extract_cli_hosts(cv, depth + 1)
                     hosts.extend(sc_hosts)
+                    if sc_unres:
+                        unresolved_net = True
+                        if not unresolved_reason:
+                            unresolved_reason = sc_reason
+                    elif not sc_hosts and ck == "core.gitproxy":
+                        unresolved_net = True
+                        if not unresolved_reason:
+                            unresolved_reason = "git core.gitProxy uses an unresolvable command."
                 elif ck in ("http.proxy", "https.proxy") or (ck.startswith("http.") and ck.endswith(".proxy")):
                     ph = _normalize_cli_host(cv)
                     if ph:
@@ -3436,22 +3825,30 @@ def _extract_cli_hosts(command, depth=0):
                     if expect_pack_cmd:
                         expect_pack_cmd = False
                         if depth < 3 and t:
-                            pc_hosts, _, _ = _extract_cli_hosts(t, depth + 1)
+                            pc_hosts, pc_unres, pc_reason = _extract_cli_hosts(t, depth + 1)
                             hosts.extend(pc_hosts)
+                            if pc_unres or not pc_hosts:
+                                unresolved_net = True
+                                if not unresolved_reason:
+                                    unresolved_reason = pc_reason or "git transport exec/pack command has no allowlisted host."
                         continue
                     if skip_next:
                         skip_next = False
                         continue
                     if t == "--":
                         continue
-                    if t in ("--upload-pack", "--receive-pack"):
+                    if t in ("--upload-pack", "--receive-pack", "--exec"):
                         expect_pack_cmd = True
                         continue
-                    if t.startswith(("--upload-pack=", "--receive-pack=")):
+                    if t.startswith(("--upload-pack=", "--receive-pack=", "--exec=")):
                         pc = t.split("=", 1)[1]
                         if depth < 3 and pc:
-                            pc_hosts, _, _ = _extract_cli_hosts(pc, depth + 1)
+                            pc_hosts, pc_unres, pc_reason = _extract_cli_hosts(pc, depth + 1)
                             hosts.extend(pc_hosts)
+                            if pc_unres or not pc_hosts:
+                                unresolved_net = True
+                                if not unresolved_reason:
+                                    unresolved_reason = pc_reason or "git transport exec/pack command has no allowlisted host."
                         continue
                     if t in _GIT_NET_VAL_FLAGS:
                         skip_next = True
@@ -3725,6 +4122,145 @@ def _extract_cli_hosts(command, depth=0):
                         unresolved_reason = (
                             "Inline Ruby command uses network primitives without a resolvable allowlisted host."
                         )
+
+        elif binary == "php":
+            snippets = []
+            has_heredoc = any(tok.startswith("<<") for tok in args)
+            aidx = 0
+            while aidx < len(args):
+                tok = args[aidx]
+                if tok == "-r" and aidx + 1 < len(args):
+                    snippets.append(args[aidx + 1])
+                    aidx += 2
+                    continue
+                if tok.startswith("-r") and len(tok) > 2:
+                    snippets.append(tok[2:])
+                    aidx += 1
+                    continue
+                aidx += 1
+            if has_heredoc and heredoc:
+                snippets.append(heredoc)
+            code_to_check = "\\n".join(snippets)
+            if code_to_check and _rx(_PHP_NET_PRIMITIVE_PAT).search(code_to_check):
+                snippet_hosts = [
+                    _canonicalize_host(m.group(1))
+                    for m in _rx(_URL_HOST_PAT).finditer(code_to_check)
+                    if _canonicalize_host(m.group(1))
+                ]
+                hosts.extend(snippet_hosts)
+                if not snippet_hosts:
+                    unresolved_net = True
+                    if not unresolved_reason:
+                        unresolved_reason = (
+                            "Inline PHP command uses network primitives without a resolvable allowlisted host."
+                        )
+
+        elif binary in ("lua", "luajit") or binary.startswith("lua5."):
+            snippets = []
+            has_heredoc = any(tok.startswith("<<") for tok in args)
+            aidx = 0
+            while aidx < len(args):
+                tok = args[aidx]
+                if tok == "-e" and aidx + 1 < len(args):
+                    snippets.append(args[aidx + 1])
+                    aidx += 2
+                    continue
+                if tok.startswith("-e") and len(tok) > 2:
+                    snippets.append(tok[2:])
+                    aidx += 1
+                    continue
+                aidx += 1
+            if has_heredoc and heredoc:
+                snippets.append(heredoc)
+            code_to_check = "\\n".join(snippets)
+            if code_to_check and _rx(_LUA_NET_PRIMITIVE_PAT).search(code_to_check):
+                snippet_hosts = [
+                    _canonicalize_host(m.group(1))
+                    for m in _rx(_URL_HOST_PAT).finditer(code_to_check)
+                    if _canonicalize_host(m.group(1))
+                ]
+                hosts.extend(snippet_hosts)
+                if not snippet_hosts:
+                    unresolved_net = True
+                    if not unresolved_reason:
+                        unresolved_reason = (
+                            "Inline Lua command uses network primitives without a resolvable allowlisted host."
+                        )
+
+        elif binary in ("iwr", "irm", "invoke-webrequest", "invoke-restmethod"):
+            seg_hosts = []
+            skip_next = False
+            expect_host = False
+            for tok in args:
+                t = tok.strip('"').strip("'")
+                tl = t.lower()
+                if expect_host:
+                    expect_host = False
+                    h = _normalize_cli_host(t)
+                    if h:
+                        seg_hosts.append(h)
+                    continue
+                if skip_next:
+                    skip_next = False
+                    continue
+                if tl in ("-uri", "-proxy"):
+                    expect_host = True
+                    continue
+                if tl in _PS_WEB_VAL_FLAGS:
+                    skip_next = True
+                    continue
+                if t.startswith("-"):
+                    continue
+                h = _normalize_cli_host(t)
+                if h:
+                    seg_hosts.append(h)
+            hosts.extend(seg_hosts)
+            if not seg_hosts:
+                unresolved_net = True
+                if not unresolved_reason:
+                    unresolved_reason = f"Outbound host could not be extracted from {binary} command."
+
+        elif binary in ("powershell", "pwsh"):
+            ps_snippets = []
+            aidx = 0
+            while aidx < len(args):
+                tok = args[aidx]
+                tl = tok.lower()
+                if tl in ("-encodedcommand", "-enc", "-ec"):
+                    unresolved_net = True
+                    if not unresolved_reason:
+                        unresolved_reason = f"{binary} encoded command cannot be statically verified."
+                    aidx += 2
+                    continue
+                if tl in ("-c", "-command") and aidx + 1 < len(args):
+                    ps_snippets.append(" ".join(args[aidx + 1 :]))
+                    break
+                if not tok.startswith("-"):
+                    ps_snippets.append(" ".join(args[aidx:]))
+                    break
+                aidx += 1
+            code_to_check = "\\n".join(ps_snippets)
+            if code_to_check:
+                if depth < 3:
+                    sub_h, sub_u, sub_r = _extract_cli_hosts(code_to_check, depth + 1)
+                    hosts.extend(sub_h)
+                    if sub_u:
+                        unresolved_net = True
+                        if not unresolved_reason:
+                            unresolved_reason = sub_r
+                if _rx(_PS_NET_PRIMITIVE_PAT).search(code_to_check):
+                    snippet_hosts = [
+                        _canonicalize_host(m.group(1))
+                        for m in _rx(_URL_HOST_PAT).finditer(code_to_check)
+                        if _canonicalize_host(m.group(1))
+                    ]
+                    hosts.extend(snippet_hosts)
+                    if not snippet_hosts and not hosts:
+                        unresolved_net = True
+                        if not unresolved_reason:
+                            unresolved_reason = (
+                                f"{binary} command uses network primitives without a resolvable allowlisted host."
+                            )
 
     return hosts, unresolved_net, unresolved_reason
 
@@ -4001,22 +4537,25 @@ def evaluate(event, payload):
                 write_path_cands.append(cands)
 
     for raw in cmd_paths:
-        cands = _path_candidates(raw, cwd)
-        if cands is None:
-            return _make_verdict(
-                "deny",
-                "wall.network_path",
-                "Network or UNC paths are never permitted in commands.",
-                lifecycle_hook=lifecycle_hook,
-                is_wall=True,
-                hints=["Use a local workspace path instead of a UNC or remote file:// path."],
-            )
-        if cands:
-            all_path_cands.append(cands)
-            if raw in cmd_write_set:
-                write_path_cands.append(cands)
-            if raw in cmd_destructive_set:
-                destructive_path_cands.append(cands)
+        is_cmd_write = raw in cmd_write_set
+        is_cmd_dest = raw in cmd_destructive_set
+        for expanded_raw in _expand_braces(raw):
+            cands = _path_candidates(expanded_raw, cwd)
+            if cands is None:
+                return _make_verdict(
+                    "deny",
+                    "wall.network_path",
+                    "Network or UNC paths are never permitted in commands.",
+                    lifecycle_hook=lifecycle_hook,
+                    is_wall=True,
+                    hints=["Use a local workspace path instead of a UNC or remote file:// path."],
+                )
+            if cands:
+                all_path_cands.append(cands)
+                if is_cmd_write:
+                    write_path_cands.append(cands)
+                if is_cmd_dest:
+                    destructive_path_cands.append(cands)
 
     sql_texts = []
     for t in extra_texts:
