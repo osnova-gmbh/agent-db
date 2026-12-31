@@ -10,6 +10,11 @@ remains pinned for v0.2.2 so existing release/claim compatibility surfaces and
 generated artifacts stay stable. The following two database hardening items are
 explicitly deferred to the next planned core migration cohort:
 
+After v0.2.2 the schema head advanced to `20261231000100`
+(`20261231000100__lease_sweep_busy_queue_row`), a durability fix to
+`core.sweep_expired_leases` only. It does not address the two items below,
+which remain deferred.
+
 ### M1 — `agentdb.scope = 'platform'` session GUC (`core.tenant_visible`)
 
 - **Status:** Deferred to the next planned core migration cohort (schema stays
