@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Copies every artifact between the filesystem and S3-compatible backends with the
-// handles unchanged. See docs/runbooks/artifact-store-migration.md.
+// handles unchanged. See docs/operations.md#artifact-store-migration.
 import { createHash } from 'node:crypto';
 import { mkdir } from 'node:fs/promises';
 import { isAbsolute, resolve } from 'node:path';

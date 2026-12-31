@@ -6,8 +6,6 @@
 # Canonical authority and continuous integration
 /docs/normative/                                                          @dhosno @ai-enterpriseai
 /docs/normative-manifest.json                                             @dhosno @ai-enterpriseai
-/docs/sprints/001-agent-db-canonical-implementation/sprint-manifest.json  @dhosno @ai-enterpriseai
-/docs/sprints/001-agent-db-canonical-implementation/state.json            @dhosno @ai-enterpriseai
 /.github/workflows/                                                       @dhosno @ai-enterpriseai
 
 # Migrations, contracts, schemas, and canonical fixtures

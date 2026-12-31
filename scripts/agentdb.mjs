@@ -98,7 +98,7 @@ function migrateLegacyEnvText(text) {
   const header = [
     '# AgentDB settings, migrated from .env.standalone by agentdb init.',
     '# The existing stack keeps its names: Docker cannot rename volumes. To move to the',
-    '# standard names, follow "Move a stack to the standard names" in docs/runbooks/install.md.',
+    '# standard names, follow "Move a stack to the standard names" in docs/operations.md#install.',
     '',
     `AGENTDB_STACK=${legacy.COMPOSE_PROJECT_NAME}`,
     `AGENTDB_DATABASE=${database}`,

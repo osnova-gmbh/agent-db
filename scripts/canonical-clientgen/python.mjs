@@ -137,7 +137,7 @@ export async function generateCanonicalPythonClient(options = {}) {
       `Package: \`agentdb-client==${CANONICAL_PYTHON_PINS.pythonPackageVersion}\`; import: \`agentdb_client\`.`,
       'Unpublished candidate. This does not assert that the production release gates have passed.',
       'Regenerate with `node scripts/generate-python-client.mjs` from the repository root.',
-      'See `docs/python-client-candidate.md` for verification and Runtime integration.',
+      'See `docs/integration.md#python-client` for verification and Runtime integration.',
       '',
     ].join('\n'),
   );
