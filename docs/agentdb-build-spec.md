@@ -32,8 +32,8 @@ When code, old tickets, or older documents disagree with this specification:
 4. do not create another planning system or ticket expansion.
 
 The accepted `cogit-library/docs/plans/pgboss-job-ownership.md` direction makes
-pg-boss the sole job queue. `docs/db/pgboss-job-ownership-contract.md` records
-the pinned package proof and the P0 contract. Its queue ownership rules
+pg-boss the sole job queue. [Job ownership](normative-index.md#job-ownership) describes
+the transaction boundary. Its queue ownership rules
 supersede any older instruction here to publish through a separate outbox,
 claim an eligible core dispatch without a fetched pg-boss job, expire a core
 worker lease, compute a retry time, or create a replacement job on timeout.
@@ -72,9 +72,7 @@ before acknowledging delivery; no additional scheduler or canonical store.
 The versioned `universal-policy.v1` contract is separate from the legacy admitted
 `runtime.checkpoint.v1` contract. Authority-bearing decisions use strict bounded
 schemas, exact operation binding and complete per-binding coverage. Published
-legacy migrations and module artifacts remain immutable. The detailed contract
-and three owners are recorded in
-[the implementation context](parallel/universal-policy-enforcement/CONTEXT.md).
+legacy migrations and module artifacts remain immutable. See [settings and policies](normative-index.md#settings-and-policies).
 
 ### 1.1 Cogit integration scope (accepted)
 
@@ -91,31 +89,16 @@ adopt existing invoice storage, revoke historical bypass entry points and route
 domain operations through registered exports. Fresh tenant creation and logical
 specialization never instantiate optional invoice tables. The deployment ABI,
 approval boundary and compatibility rules are specified in
-`docs/db/optional-database-modules.md`. This scope supersedes earlier fixed invoice
+[database modules](normative-index.md#database-modules). This scope supersedes earlier fixed invoice
 API or platform-owned invoice module descriptions without weakening their data,
 proof or governance guarantees.
 
-On 2026-09-04, `docs/proposals/agentdb-cogit-integration-sprint.md` was
-accepted as the execution plan for additional release scope required to make
-AgentDb the durable coordination store for Cogit agents. That proposal
-supplements this specification; it does not replace it and does not restore the
-archived Sprint 001 factory execution graph, ticket corpus, scheduler, or repair
-workflow.
-
-Authority order for implementation work:
-
-1. this build specification controls release scope, locked decisions, and
-   delivery order;
-2. `docs/sprints/014-agentdb-production-readiness/014-agentdb-production-readiness.md`
-   controls standalone packaging, authentication, object storage, process
-   composition, observability, restore, and release reproducibility;
-3. the accepted Cogit integration proposal controls task decomposition and
-   cross-repository cutover sequencing for the admitted scope in §1.2;
-4. Specification 1.1 adjudicates product meaning only when this document is
-   silent.
-
-Sprint 014 remains a prerequisite for Cogit integration production gates. Do
-not duplicate Sprint 014 deliverables inside the Cogit integration workstreams.
+Standalone packaging, authentication, object storage, process composition,
+observability, restore and release reproducibility are prerequisites for
+production integration. Follow the [operations guide](operations.md) and
+the admitted scope below. Historical integration decisions and operation
+matrices cited in this specification refer to Git revision
+`4e1682bffa127cc87457de143de578b22cfd71f4`.
 
 ### 1.2 Admitted Cogit integration scope
 
@@ -1168,7 +1151,7 @@ Task settlement runs on work complete or fail when `work_items.task_id` is set
   Bind the attempt token to the fetched job and its delivery generation.
   Validate the current pg-boss row and deadlines atomically before heartbeat,
   evidence writes, action preparation, settlement, or cancellation. The exact
-  transaction/column contract is in `docs/db/pgboss-job-ownership-contract.md`.
+  transaction/column contract is in [job ownership](normative-index.md#job-ownership).
 - Save business admission or a stage result and enqueue its pg-boss job or
   successor in one short same-database transaction through the supported
   pg-boss `{ db }` option. Never hold this transaction during external I/O.

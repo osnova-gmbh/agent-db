@@ -1,5 +1,5 @@
 -- Run only from a trusted operator session with psql -X -v manifest=... -f ...
--- See docs/runbooks/tenant-module-ownership.md. Never accept this list from a tenant.
+-- See docs/operations.md#tenant-module-ownership. Never accept this list from a tenant.
 \set ON_ERROR_STOP on
 BEGIN;
 SET LOCAL ROLE agentdb_owner;

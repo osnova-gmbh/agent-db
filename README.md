@@ -22,7 +22,9 @@ that historical copy.
 
 Sprint plans, Factory instructions, Slice A documents, and split Proposal 012
 files are archived provenance. They do not define current implementation work.
-See [`docs/normative-index.md`](docs/normative-index.md) for the provenance map.
+See [`docs/normative-index.md`](docs/normative-index.md) for database roles, modules and policies.
+See [Operations](docs/operations.md) for deployment and recovery and
+[Integration](docs/integration.md) for clients and workers.
 
 Product CI runs unit, contract, architecture, database, object-store, backup and
 end-to-end suites. Its `validate` check requires every suite and the dependency
@@ -35,12 +37,12 @@ the active tree. Their history remains available in Git.
 The lint-tool dependency override pins `minimatch` to `11.0.31` for
 `@typescript-eslint/typescript-estree` to address the published glob-pattern
 amplification advisories
-([GHSA-g3hv-75wg-m249](https://github.com/isaacs/minimatch/security/advisories/GHSA-g3hv-75wg-m249),
-[GHSA-p9q2-3w37-w9wr](https://github.com/isaacs/minimatch/security/advisories/GHSA-p9q2-3w37-w9wr)).
+([GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249),
+[GHSA-p9q2-3w37-w9wr](https://github.com/advisories/GHSA-p9q2-3w37-w9wr)).
 
 Release security notes, deferred core migration items, and the static hook-gate
 guardrail boundary are recorded in
-[`docs/release-security-notes.md`](docs/release-security-notes.md) and
+[`docs/normative-index.md#release-security`](docs/normative-index.md#release-security) and
 [`packages/hook-compiler/README.md`](packages/hook-compiler/README.md).
 
 ## First run
@@ -93,7 +95,7 @@ the two service-specific `AGENTDB_PASSWORD_<role_name>` variables. The API also
 requires `AGENTDB_API_PROBE_PORT`; the coordinator requires
 `AGENTDB_COORDINATOR_PROBE_PORT`.
 
-Tenant deletion receipts (`docs/runbooks/tenant-purge.md`) are signed by the
+Tenant deletion receipts (`docs/operations.md#tenant-purge`) are signed by the
 coordinator with ML-DSA-65. Set `AGENTDB_TENANT_PURGE_RECEIPT_KID` (the key id
 written into each receipt) and `AGENTDB_TENANT_PURGE_RECEIPT_KEY_FILE` (path to
 the PKCS#8 PEM private key) together; setting only one stops the coordinator at
@@ -137,7 +139,7 @@ If `dist/` and `*.tsbuildinfo` disagree, `pnpm verify` starts with
 `verify:clean-build`) remain available; they are not the first-run path.
 
 For a disposable local deployment that accepts real agent work, use the
-[local end-to-end workflow](docs/local-e2e.md).
+[local end-to-end workflow](docs/operations.md#local-evaluation).
 
 ## Workspace
 

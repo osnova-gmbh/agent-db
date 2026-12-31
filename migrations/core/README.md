@@ -58,7 +58,7 @@ than a newly added one. That is why a closed block's gaps stay empty.
 
 A migration that changes an object listed in the module platform contract raises
 the contract version in the same migration; see
-[optional database modules](../../docs/db/optional-database-modules.md#module-platform-contract).
+[optional database modules](../../docs/normative-index.md#module-platform-contract).
 Any other migration needs no module release.
 
 ## v2 reconcile target (integration)

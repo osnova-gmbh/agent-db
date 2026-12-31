@@ -10,7 +10,7 @@
  * loaded into the local Docker engine as <registry>/<image>:<commit>, its PQ TLS
  * fingerprint is measured, and DIR/agentdb-images.json records the digest that
  * pushing that archive produces. Nothing is pushed: publishing copies these exact
- * archives (docs/release-images.md).
+ * archives (docs/operations.md#release-images).
  *
  * --platform defaults to the host platform. Each platform is built and verified natively
  * (no QEMU); .github/workflows/images.yml assembles the per-platform archives into one

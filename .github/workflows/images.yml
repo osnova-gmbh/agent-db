@@ -3,7 +3,7 @@
 # run: build, load, PQ TLS fingerprint, digest manifest; no registry credentials.
 # Each platform (linux/amd64, linux/arm64) is built and verified natively on its own
 # runner, then assembled into one multi-arch OCI index without rebuilding.
-# Publishing (docs/release-images.md) copies the exact archives the build job
+# Publishing (docs/operations.md#release-images) copies the exact archives the build job
 # verified, so the published digests are the ones the dry run reports.
 name: images
 
