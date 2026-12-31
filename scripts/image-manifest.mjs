@@ -16,6 +16,7 @@ export const IMAGE_NAMES = { postgres: 'agentdb-postgres', service: 'agentdb-ser
 const COMMIT = /^[0-9a-f]{40}$/;
 const VERSION = /^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$/;
 const DIGEST = /^sha256:[0-9a-f]{64}$/;
+const EXTENSION_VERSION = /^[0-9]+\.[0-9]+\.[0-9]+$/;
 const REGISTRY = /^[a-z0-9.-]+(?::[0-9]+)?(?:\/[a-z0-9._-]+)+$/;
 
 /** The digest a registry push of this OCI layout produces: its single top-level entry. */
@@ -47,6 +48,14 @@ export function createManifest({ commit, version, registry, digests, fingerprint
       reference: `${repository}@${digest}`,
       tags: [commit, version],
     };
+    if (key === 'postgres') {
+      // Verified on the booted image by scripts/pq-tls-fingerprint.mjs. Consumers
+      // (cogit-cli require_pgvector_support) reject a manifest without it.
+      const vector = fingerprint.postgres.extensions?.vector;
+      if (!EXTENSION_VERSION.test(vector ?? ''))
+        throw new Error('postgres has no verified vector extension version in the fingerprint.');
+      images.postgres.extensions = { vector };
+    }
   }
   return {
     schemaVersion: 1,

@@ -16,9 +16,9 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// The same immutable Node 24 image that infra/service/Dockerfile builds on.
+// The same immutable multi-arch (linux/amd64 + linux/arm64) OCI index of the Node 24 image that infra/service/Dockerfile builds on.
 export const PROBE_IMAGE =
-  'node@sha256:8e12e31d005d7c14673383bdc64449a483168ec397230792c493fce5c28013e8';
+  'node@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f';
 // Today's policy: TLS 1.3 only, X25519MLKEM768 only, OpenSSL's default TLS 1.3 suites.
 export const EXPECTED_TLS = {
   negotiated: {
@@ -39,6 +39,38 @@ export const EXPECTED_TLS = {
 
 const scripts = fileURLToPath(new URL('.', import.meta.url));
 
+/** The pgvector version docs/release-manifest.json pins for the PostgreSQL image. */
+export function pinnedVectorVersion(
+  manifest = JSON.parse(readFileSync(join(scripts, '..', 'docs', 'release-manifest.json'), 'utf8')),
+) {
+  const entries = [
+    ...(manifest?.postgres?.extensions?.required ?? []),
+    ...(manifest?.postgres?.extensions?.optional ?? []),
+  ].filter((entry) => entry?.name === 'vector');
+  if (entries.length !== 1 || !/^\d+\.\d+\.\d+$/.test(entries[0].version ?? ''))
+    throw new Error('docs/release-manifest.json must pin exactly one vector extension version.');
+  return entries[0].version;
+}
+
+/**
+ * Parse `SELECT name, default_version FROM pg_available_extensions WHERE name = 'vector'`
+ * (psql -At output, `name|version`). Fails closed when vector is missing or not the pin.
+ */
+export function parseVectorExtension(output, pinned = pinnedVectorVersion()) {
+  const rows = String(output ?? '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => line.split('|'));
+  if (rows.length !== 1 || rows[0].length !== 2 || rows[0][0] !== 'vector' || !rows[0][1])
+    throw new Error('The vector extension is not available in the PostgreSQL image.');
+  if (rows[0][1] !== pinned)
+    throw new Error(
+      `The PostgreSQL image ships vector ${rows[0][1]}, but docs/release-manifest.json pins ${pinned}.`,
+    );
+  return { vector: rows[0][1] };
+}
+
 export function compareFingerprints(left, right) {
   const differences = [];
   const walk = (a, b, path) => {
@@ -52,6 +84,7 @@ export function compareFingerprints(left, right) {
   };
   for (const image of ['postgres', 'service'])
     walk(left[image]?.tls, right[image]?.tls, `${image}.tls`);
+  walk(left.postgres?.extensions, right.postgres?.extensions, 'postgres.extensions');
   return differences;
 }
 
@@ -146,6 +179,18 @@ export function fingerprint({ postgresImage, serviceImage }) {
     );
     try {
       result.postgres.tls = runProbe(pg, 'postgres', 5432, dir);
+      result.postgres.extensions = parseVectorExtension(
+        docker(
+          'exec',
+          pg,
+          'psql',
+          '-U',
+          'postgres',
+          '-At',
+          '-c',
+          "SELECT name, default_version FROM pg_available_extensions WHERE name = 'vector'",
+        ),
+      );
     } catch (error) {
       keep(error, pg);
     }
@@ -235,7 +280,10 @@ function main(argv) {
   const text = JSON.stringify(result, null, 2) + '\n';
   if (options.out) writeFileSync(options.out, text);
   process.stdout.write(text);
-  const expected = { postgres: { tls: EXPECTED_TLS }, service: { tls: EXPECTED_TLS } };
+  const expected = {
+    postgres: { tls: EXPECTED_TLS, extensions: { vector: pinnedVectorVersion() } },
+    service: { tls: EXPECTED_TLS },
+  };
   if (!options.serviceImage) delete expected.service;
   const differences = compareFingerprints(result, expected);
   if (differences.length) {
