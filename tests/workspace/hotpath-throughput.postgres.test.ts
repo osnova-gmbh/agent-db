@@ -98,14 +98,14 @@ describe('hot-path pool sizing, zero-WAL reads, GUC RLS, auth cache invalidation
         database: 'agentdb',
       });
 
-      // 1. Verify runtime pool defaults (max = 48) and configurable override against PG 17.
+      // 1. Verify runtime pool defaults (core 48, queue 16) and configurable override against PG 17.
       const runtimePools = createRuntimePools({ service: 'api', env });
       try {
         expect((runtimePools.core as unknown as { options?: { max?: number } }).options?.max).toBe(
           48,
         );
         expect((runtimePools.queue as unknown as { options?: { max?: number } }).options?.max).toBe(
-          48,
+          16,
         );
         const coreClient = await runtimePools.core.connect();
         try {
