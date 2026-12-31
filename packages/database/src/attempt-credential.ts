@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
 import type { AttemptCredentialPort, VerifiedAttemptCredentialContext } from '@agentdb/application';
 import { CommandError, postgresRequestFailure, queryOne, type SqlClient } from './sql.js';
+import { runFrame } from './internal/frame.js';
 import { hasUnknownQueryOutcome, rollbackForReuse } from './connection-recovery.js';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -51,6 +52,27 @@ const TOKEN_ATTEMPT_SQL = `SELECT wa.attempt_id AS "attemptId", wa.generation, w
       )
     )
   LIMIT 2`;
+
+const EXECUTION_ATTEMPT_SQL = `SELECT wa.attempt_id AS "attemptId", wa.generation
+               FROM core.executions e
+               JOIN core.work_attempts wa
+                 ON wa.tenant_id = e.tenant_id
+                AND wa.attempt_id = e.attempt_id
+               LEFT JOIN core.pool_workers pw
+                 ON pw.tenant_id = wa.tenant_id
+                AND pw.worker_id = wa.worker_id
+              WHERE e.execution_id = $1::uuid
+                AND wa.attempt_token_sha256 = $2::bytea
+                AND wa.lifecycle = 'active'
+                AND wa.lease_expires_at > clock_timestamp()
+                AND (
+                  wa.worker_id IS NULL
+                  OR (
+                    pw.principal_id = $3::uuid
+                    AND pw.revoked_at IS NULL
+                    AND pw.status <> 'revoked'
+                  )
+                )`;
 
 function requireAttemptCredential(code: string, detail?: string): never {
   throw new CommandError(code, detail);
@@ -171,48 +193,22 @@ export function createAttemptCredentialVerifier(pool?: Pool): AttemptCredentialP
       const client = await pool.connect();
       let discard = false;
       try {
-        const results = await Promise.allSettled([
-          client.query('BEGIN TRANSACTION READ ONLY'),
-          client.query("SELECT set_config('agentdb.scope', 'platform', true)"),
+        const [, , lookup] = await runFrame(client, [
+          { text: 'BEGIN TRANSACTION READ ONLY', describe: false },
+          { text: "SELECT set_config('agentdb.scope', 'platform', true)", prepare: true },
           executionId === undefined
-            ? client.query<ExecutionAttemptRow>(TOKEN_ATTEMPT_SQL, [
-                hashAttemptToken(trimmedToken),
-                input.workerPrincipalId,
-              ])
-            : client.query<ExecutionAttemptRow>(
-                `SELECT wa.attempt_id AS "attemptId", wa.generation
-               FROM core.executions e
-               JOIN core.work_attempts wa
-                 ON wa.tenant_id = e.tenant_id
-                AND wa.attempt_id = e.attempt_id
-               LEFT JOIN core.pool_workers pw
-                 ON pw.tenant_id = wa.tenant_id
-                AND pw.worker_id = wa.worker_id
-              WHERE e.execution_id = $1::uuid
-                AND wa.attempt_token_sha256 = $2::bytea
-                AND wa.lifecycle = 'active'
-                AND wa.lease_expires_at > clock_timestamp()
-                AND (
-                  wa.worker_id IS NULL
-                  OR (
-                    pw.principal_id = $3::uuid
-                    AND pw.revoked_at IS NULL
-                    AND pw.status <> 'revoked'
-                  )
-                )`,
-                [executionId, hashAttemptToken(trimmedToken), input.workerPrincipalId],
-              ),
+            ? {
+                text: TOKEN_ATTEMPT_SQL,
+                values: [hashAttemptToken(trimmedToken), input.workerPrincipalId],
+                prepare: true,
+              }
+            : {
+                text: EXECUTION_ATTEMPT_SQL,
+                values: [executionId, hashAttemptToken(trimmedToken), input.workerPrincipalId],
+                prepare: true,
+              },
         ]);
-        for (const res of results) {
-          if (res.status === 'rejected') {
-            throw res.reason;
-          }
-        }
-        const queryResult = results[2];
-        const rows =
-          queryResult && queryResult.status === 'fulfilled'
-            ? (queryResult.value as { rows: ExecutionAttemptRow[] }).rows
-            : [];
+        const rows = (lookup?.rows ?? []) as unknown as ExecutionAttemptRow[];
         const row = rows.length === 1 ? rows[0] : undefined;
         await client.query('COMMIT');
         if (!row) {
