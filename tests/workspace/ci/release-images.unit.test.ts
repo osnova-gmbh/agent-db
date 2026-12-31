@@ -5,16 +5,23 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { buildArgs } from '../../../scripts/build-release-images.mjs';
+import { buildArgs, hostPlatform } from '../../../scripts/build-release-images.mjs';
 import { createManifest, ociLayoutDigest } from '../../../scripts/image-manifest.mjs';
-import { EXPECTED_TLS, compareFingerprints } from '../../../scripts/pq-tls-fingerprint.mjs';
+import {
+  EXPECTED_TLS,
+  compareFingerprints,
+  parseVectorExtension,
+  pinnedVectorVersion,
+  PROBE_IMAGE,
+} from '../../../scripts/pq-tls-fingerprint.mjs';
+import { assemble, mergeDescriptors } from '../../../scripts/assemble-oci-index.mjs';
 
 const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
 const commit = 'a'.repeat(40);
 const digest = (char: string) => 'sha256:' + char.repeat(64);
 const fingerprint = {
   probeImage: 'node@' + digest('0'),
-  postgres: { tls: structuredClone(EXPECTED_TLS) },
+  postgres: { tls: structuredClone(EXPECTED_TLS), extensions: { vector: '0.8.0' } },
   service: { tls: structuredClone(EXPECTED_TLS) },
 };
 
@@ -119,6 +126,7 @@ describe('release images', () => {
           repository: 'ghcr.io/example/agentdb-postgres',
           reference: 'ghcr.io/example/agentdb-postgres@' + digest('1'),
           tags: [commit, '0.1.0'],
+          extensions: { vector: '0.8.0' },
         },
         service: { reference: 'ghcr.io/example/agentdb-service@' + digest('2') },
       },
@@ -142,6 +150,135 @@ describe('release images', () => {
         fingerprint: { ...fingerprint, service: { tls: { negotiated: { ok: false } } } },
       }),
     ).toThrow(/service has no successful PQ TLS fingerprint/);
+    expect(manifest.images.service).not.toHaveProperty('extensions');
+  });
+
+  it('fails closed when the fingerprint lacks a valid verified vector extension', () => {
+    const base = {
+      commit,
+      version: '0.1.0',
+      registry: 'ghcr.io/example',
+      digests: { postgres: digest('1'), service: digest('2') },
+    };
+    for (const extensions of [undefined, {}, { vector: '' }, { vector: 'latest' }]) {
+      expect(() =>
+        createManifest({
+          ...base,
+          fingerprint: {
+            ...fingerprint,
+            postgres: { tls: structuredClone(EXPECTED_TLS), extensions },
+          },
+        }),
+      ).toThrow(/verified vector extension/);
+    }
+  });
+
+  it('verifies pgvector against the version pinned in the release manifest', () => {
+    expect(pinnedVectorVersion()).toBe('0.8.0');
+    expect(parseVectorExtension('vector|0.8.0\n')).toEqual({ vector: '0.8.0' });
+    expect(() => parseVectorExtension('')).toThrow(/not available/);
+    expect(() => parseVectorExtension('other|1.0\n')).toThrow(/not available/);
+    expect(() => parseVectorExtension('vector|0.7.4\n')).toThrow(/pins 0\.8\.0/);
+    expect(() => pinnedVectorVersion({ postgres: { extensions: { optional: [] } } })).toThrow(
+      /exactly one vector/,
+    );
+    const other = structuredClone(fingerprint);
+    other.postgres.extensions = { vector: '0.7.4' };
+    expect(compareFingerprints(fingerprint, other)).toEqual([
+      'postgres.extensions.vector: "0.8.0" != "0.7.4"',
+    ]);
+  });
+
+  it('pins multi-arch OCI index digests for every base image', () => {
+    const service = readFileSync(join(repoRoot, 'infra/service/Dockerfile'), 'utf8');
+    const nodeDigest = PROBE_IMAGE.split('@')[1];
+    expect(service.match(/^FROM node@(sha256:[0-9a-f]{64})/gm)).toHaveLength(2);
+    expect(service.split(nodeDigest).length - 1).toBe(2);
+  });
+
+  it('assembles per-platform OCI archives into one multi-arch index', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'agentdb-oci-index-test-'));
+    try {
+      const sha = (data: string) => createHash('sha256').update(data).digest('hex');
+      const archive = (arch: string) => {
+        const root = join(dir, arch);
+        mkdirSync(join(root, 'blobs/sha256'), { recursive: true });
+        const put = (data: string) => {
+          writeFileSync(join(root, 'blobs/sha256', sha(data)), data);
+          return { digest: 'sha256:' + sha(data), size: data.length };
+        };
+        const image = put(JSON.stringify({ arch }));
+        const attestation = put(JSON.stringify({ attestation: arch }));
+        const inner = put(
+          JSON.stringify({
+            schemaVersion: 2,
+            mediaType: 'application/vnd.oci.image.index.v1+json',
+            manifests: [
+              {
+                mediaType: 'application/vnd.oci.image.manifest.v1+json',
+                ...image,
+                platform: { architecture: arch, os: 'linux' },
+              },
+              {
+                mediaType: 'application/vnd.oci.image.manifest.v1+json',
+                ...attestation,
+                platform: { architecture: 'unknown', os: 'unknown' },
+              },
+            ],
+          }),
+        );
+        writeFileSync(join(root, 'oci-layout'), '{"imageLayoutVersion":"1.0.0"}');
+        writeFileSync(
+          join(root, 'index.json'),
+          JSON.stringify({
+            schemaVersion: 2,
+            manifests: [{ mediaType: 'application/vnd.oci.image.index.v1+json', ...inner }],
+          }),
+        );
+        const file = join(dir, `${arch}.oci.tar`);
+        expect(
+          spawnSync('tar', ['-cf', file, '-C', root, 'oci-layout', 'index.json', 'blobs']).status,
+        ).toBe(0);
+        return { file, image: image.digest };
+      };
+      const amd64 = archive('amd64');
+      const arm64 = archive('arm64');
+      const out = join(dir, 'merged.oci.tar');
+      const result = assemble({
+        archives: [amd64.file, arm64.file],
+        out,
+        required: ['linux/amd64', 'linux/arm64'],
+      });
+      expect(result.platforms).toEqual(['linux/amd64', 'linux/arm64']);
+      const layout = JSON.parse(
+        spawnSync('tar', ['-xOf', out, 'index.json'], { encoding: 'utf8' }).stdout,
+      );
+      expect(layout.manifests).toHaveLength(1);
+      expect(ociLayoutDigest(layout)).toBe(result.digest);
+      const top = JSON.parse(
+        spawnSync('tar', ['-xOf', out, `blobs/sha256/${result.digest.slice(7)}`], {
+          encoding: 'utf8',
+        }).stdout,
+      );
+      expect(top.manifests).toHaveLength(4);
+      expect(top.manifests.map((entry: { digest: string }) => entry.digest)).toEqual(
+        expect.arrayContaining([amd64.image, arm64.image]),
+      );
+      expect(() =>
+        assemble({ archives: [amd64.file], out, required: ['linux/amd64', 'linux/arm64'] }),
+      ).toThrow(/missing: linux\/arm64/);
+
+      expect(() =>
+        mergeDescriptors([
+          [
+            { digest: digest('1'), platform: { os: 'linux', architecture: 'amd64' } },
+            { digest: digest('2'), platform: { os: 'linux', architecture: 'amd64' } },
+          ],
+        ]),
+      ).toThrow(/appears twice/);
+    } finally {
+      cleanupTempDir(dir);
+    }
   });
 
   it('resolves an explicit 0.2.0 image version without changing product metadata', () => {
@@ -230,8 +367,41 @@ describe('release images', () => {
         `type=oci,dest=/out/postgres.oci.tar,name=ghcr.io/example/agentdb-postgres:${commit},rewrite-timestamp=true`,
       ]),
     );
+    expect(args[args.indexOf('--platform') + 1]).toBe(hostPlatform());
     expect(args).not.toContain('--push');
     expect(args.join(' ')).not.toMatch(/type=registry|push=true/);
+  });
+
+  it('builds for an explicit release platform and rejects any other', () => {
+    const base = {
+      key: 'service',
+      commit,
+      version: '0.1.0',
+      epoch: 1_700_000_000,
+      registry: 'ghcr.io/example',
+      archive: '/out/service.oci.tar',
+    };
+    for (const platform of ['linux/amd64', 'linux/arm64']) {
+      const args = buildArgs({ ...base, platform });
+      expect(args[args.indexOf('--platform') + 1]).toBe(platform);
+    }
+    expect(() => buildArgs({ ...base, platform: 'linux/arm/v7' })).toThrow(/platform must be/);
+    expect(hostPlatform('x64')).toBe('linux/amd64');
+    expect(hostPlatform('arm64')).toBe('linux/arm64');
+    expect(() => hostPlatform('ppc64')).toThrow(/--platform/);
+  });
+
+  it('builds natively per platform and assembles one index before publishing', () => {
+    expect(workflow).toMatch(/runner: ubuntu-latest\n/);
+    expect(workflow).toMatch(/runner: ubuntu-24\.04-arm\n/);
+    expect(workflow).not.toMatch(/qemu/i);
+    expect(workflow).toContain("--platform '${{ matrix.platform }}'");
+    expect(workflow).toContain('node tests/transport/pq.integration.mjs');
+    const shell = workflowShell('Assemble the multi-arch OCI indexes and the manifest');
+    expect(shell).toContain('--require linux/amd64,linux/arm64');
+    expect(shell).toContain('pq-tls-fingerprint.mjs --compare');
+    expect(shell).toContain('scripts/image-manifest.mjs');
+    expect(workflow).toMatch(/^ {4}needs: assemble$/m);
   });
 
   it.each(['postgres', 'service'])(
@@ -316,10 +486,11 @@ describe('release images', () => {
     const [buildText, publishText] = jobs.split(/^ {2}publish:\n/m);
     expect(buildText).not.toMatch(/permissions|login|--push|skopeo copy|packages:/);
     expect(buildText).toContain('tests/transport/pq.integration.mjs');
+    expect(buildText).toContain('ubuntu-24.04-arm');
     expect(publishText).toContain(
       "if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'",
     );
-    expect(publishText).toMatch(/^ {4}needs: build$/m);
+    expect(publishText).toMatch(/^ {4}needs: assemble$/m);
     expect(publishText).toMatch(/^ {4}environment: agentdb-release$/m);
     expect(publishText).toContain('skopeo copy --all --preserve-digests');
     expect(publishText).toContain('actions/attest-build-provenance');

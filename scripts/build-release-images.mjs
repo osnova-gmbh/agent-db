@@ -2,6 +2,7 @@
  * Build the AgentDb PostgreSQL image and service image for one clean commit, once.
  *
  *   node scripts/build-release-images.mjs --version X.Y.Z [--registry REGISTRY/OWNER] [--out DIR]
+ *     [--platform linux/amd64|linux/arm64]
  *
  * Each image is written as an OCI archive (DIR/<image>.oci.tar) with a max-mode
  * BuildKit provenance attestation, OCI labels for the commit and version, and
@@ -10,6 +11,10 @@
  * fingerprint is measured, and DIR/agentdb-images.json records the digest that
  * pushing that archive produces. Nothing is pushed: publishing copies these exact
  * archives (docs/release-images.md).
+ *
+ * --platform defaults to the host platform. Each platform is built and verified natively
+ * (no QEMU); .github/workflows/images.yml assembles the per-platform archives into one
+ * multi-arch OCI index with scripts/assemble-oci-index.mjs.
  *
  * AGENTDB_BUILD_CA=<pem> passes a TLS-intercepting proxy's CA as a build secret.
  * AGENTDB_BUILDX_BUILDER selects a buildx builder that supports the OCI exporter.
@@ -38,7 +43,29 @@ export const BUILDS = {
   service: { context: '.', dockerfile: 'infra/service/Dockerfile' },
 };
 
-export function buildArgs({ key, commit, version, epoch, registry, archive, ca, builder }) {
+export const PLATFORMS = ['linux/amd64', 'linux/arm64'];
+
+/** The release platform of this machine, or an error when it is not a release platform. */
+export function hostPlatform(arch = process.arch) {
+  const platform = { x64: 'linux/amd64', arm64: 'linux/arm64' }[arch];
+  if (!platform)
+    throw new Error(`No release platform for host architecture ${arch}; pass --platform.`);
+  return platform;
+}
+
+export function buildArgs({
+  key,
+  commit,
+  version,
+  epoch,
+  registry,
+  archive,
+  ca,
+  builder,
+  platform = hostPlatform(),
+}) {
+  if (!PLATFORMS.includes(platform))
+    throw new Error(`platform must be one of ${PLATFORMS.join(', ')} (got ${platform}).`);
   const { context, dockerfile } = BUILDS[key];
   const name = `${registry}/${IMAGE_NAMES[key]}`;
   const labels = {
@@ -53,7 +80,7 @@ export function buildArgs({ key, commit, version, epoch, registry, archive, ca, 
     'build',
     ...(builder ? ['--builder', builder] : []),
     '--platform',
-    'linux/amd64',
+    platform,
     '--provenance',
     'mode=max',
     '--build-arg',
@@ -72,18 +99,26 @@ function options(argv) {
   const parsed = {
     registry: 'ghcr.io/osnova-gmbh',
     out: join(root, '.release-images'),
+    platform: hostPlatform(),
   };
   for (let index = 0; index < argv.length; index += 2) {
-    const key = { '--version': 'version', '--registry': 'registry', '--out': 'out' }[argv[index]];
+    const key = {
+      '--version': 'version',
+      '--registry': 'registry',
+      '--out': 'out',
+      '--platform': 'platform',
+    }[argv[index]];
     if (!key || !argv[index + 1]) throw new Error('Unknown or incomplete ' + argv[index]);
     parsed[key] = argv[index + 1];
   }
+  if (!PLATFORMS.includes(parsed.platform))
+    throw new Error(`--platform must be one of ${PLATFORMS.join(', ')}.`);
   if (!parsed.version) throw new Error('--version is required');
   return parsed;
 }
 
 function main(argv) {
-  const { version, registry, out } = options(argv);
+  const { version, registry, out, platform } = options(argv);
   const commit = run('git', ['rev-parse', 'HEAD']);
   if (run('git', ['status', '--porcelain=v1', '--untracked-files=normal']))
     throw new Error('Build release images from a clean checkout of the commit.');
@@ -93,7 +128,7 @@ function main(argv) {
   const references = {};
   for (const key of Object.keys(BUILDS)) {
     const archive = join(dir, `${key}.oci.tar`);
-    process.stderr.write(`Building ${IMAGE_NAMES[key]} for ${commit}\n`);
+    process.stderr.write(`Building ${IMAGE_NAMES[key]} for ${commit} (${platform})\n`);
     run(
       docker,
       buildArgs({
@@ -103,6 +138,7 @@ function main(argv) {
         epoch,
         registry,
         archive,
+        platform,
         ca: process.env.AGENTDB_BUILD_CA,
         builder: process.env.AGENTDB_BUILDX_BUILDER,
       }),

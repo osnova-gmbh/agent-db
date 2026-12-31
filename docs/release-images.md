@@ -7,6 +7,11 @@ Each agent-db release publishes two images, built once from the release commit:
 | `ghcr.io/osnova-gmbh/agentdb-postgres` | `infra/postgres` (PostgreSQL 17.12, OpenSSL 3.5, `pq-groups.patch`) |
 | `ghcr.io/osnova-gmbh/agentdb-service`  | `infra/service/Dockerfile`                                          |
 
+Each image is a multi-arch OCI index covering `linux/amd64` and `linux/arm64`, so one
+digest pulls natively on either architecture with no local build. The registry
+packages are public and the repository is public: the images contain no secrets, and
+pulling needs no credentials.
+
 Each image is tagged with the full commit and the release version. Consumers pull by
 digest only. The digests are in `agentdb-images.json`, which is attached to the GitHub
 release `v<version>`.
@@ -16,9 +21,42 @@ reference from the manifest, for example
 `ghcr.io/osnova-gmbh/agentdb-postgres@sha256:<digest>`. This is the variable read by
 `infra/compose/standalone.yaml`.
 
+## Manifest schema
+
+`images.postgres.extensions` records the extensions verified on the booted PostgreSQL
+image, for consumers that fail closed without them (cogit-cli `require_pgvector_support`):
+
+```json
+"images": { "postgres": { "repository": "...", "digest": "sha256:...",
+  "reference": "...@sha256:...", "tags": ["<commit>", "<version>"],
+  "extensions": { "vector": "0.8.0" } } }
+```
+
+`scripts/pq-tls-fingerprint.mjs` runs
+`SELECT name, default_version FROM pg_available_extensions WHERE name = 'vector'` in
+the booted container and records `postgres.extensions.vector` in `pq-tls.json`. It
+fails if `vector` is missing or differs from the version pinned in
+`docs/release-manifest.json` (0.8.0). `scripts/image-manifest.mjs` refuses to write a
+manifest without a valid `postgres.extensions.vector`. `images.service` has no
+`extensions`.
+
+## Multi-arch builds
+
+`images-build` is a matrix of native runners: `ubuntu-latest` for `linux/amd64` and
+`ubuntu-24.04-arm` for `linux/arm64`. There is no QEMU emulation, so PostgreSQL and
+pgvector compile natively. Each platform builds both images, runs the PQ TLS and
+pgvector fingerprint and `tests/transport/pq.integration.mjs` on its own architecture.
+`images-index` then fails unless both fingerprints are equal, and merges the two
+archives of each image with `scripts/assemble-oci-index.mjs` into one OCI index
+(`linux/amd64` and `linux/arm64` plus their provenance attestations, bytes unchanged).
+The manifest records that index digest. Publishing pushes it with
+`skopeo copy --all --preserve-digests` and checks that the registry's raw index has the
+same digest. All base images in `infra/postgres/Dockerfile`, `infra/service/Dockerfile`
+and the PQ probe image are pinned by multi-arch OCI index digest.
+
 ## Build (dry run)
 
-`.github/workflows/images.yml`, job `images-build`, runs for every pull request that
+`.github/workflows/images.yml`, jobs `images-build` (per platform) and `images-index`, run for every pull request that
 changes the images or their scripts. It also runs on `workflow_dispatch` with
 `publish` unset. The job has no registry credentials. It builds, loads and
 fingerprints both images and uploads the OCI archives and `agentdb-images.json` as a
@@ -28,6 +66,8 @@ To run the same build locally from a clean checkout of the commit:
 
 ```sh
 node scripts/build-release-images.mjs --version 0.1.0 --out .release-images
+# --platform defaults to the host (linux/amd64 or linux/arm64); build the other one natively on its host:
+node scripts/build-release-images.mjs --version 0.1.0 --platform linux/arm64
 # Behind a TLS-intercepting proxy, pass its CA as a build secret:
 AGENTDB_BUILD_CA=/path/to/proxy-ca.pem node scripts/build-release-images.mjs --version 0.1.0
 ```
@@ -97,10 +137,10 @@ reachable from `main`. It refuses publication if release `v<version>` already ha
 | `id-token: write`, `attestations: write` | `actions/attest-build-provenance`                                    |
 | `contents: write`                        | attaching `agentdb-images.json` to the release                       |
 
-The packages are created under the organisation on the first push. Keep them private or
-internal, and grant the agent-db repository write access to them under the package
-settings ("Manage Actions access"). Developers need `read:packages` to pull. They log
-in with `docker login ghcr.io` using a token that has that scope.
+The packages are created under the organisation on the first push. Set them public (the
+repository is public and the layers hold no secrets) so consumers pull without a token,
+and grant the agent-db repository write access to them under the package
+settings ("Manage Actions access").
 
 **What it does:**
 
