@@ -1,6 +1,7 @@
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
@@ -17,7 +18,10 @@ const fingerprint = {
   service: { tls: structuredClone(EXPECTED_TLS) },
 };
 
-const workflow = readFileSync(join(repoRoot, '.github/workflows/images.yml'), 'utf8');
+const workflow = readFileSync(join(repoRoot, '.github/workflows/images.yml'), 'utf8').replaceAll(
+  '\r\n',
+  '\n',
+);
 function workflowShell(stepName: string) {
   const step = workflow.split(`      - name: ${stepName}\n`)[1];
   if (!step) throw new Error(`Missing workflow step: ${stepName}`);
@@ -29,8 +33,12 @@ function workflowShell(stepName: string) {
     .join('\n');
 }
 
+function cleanupTempDir(directory: string): void {
+  rmSync(directory, { recursive: true, force: true, maxRetries: 5, retryDelay: 50 });
+}
+
 function runWorkflowShell(stepName: string, fixtures: string, env: Record<string, string> = {}) {
-  const directory = mkdtempSync(join(repoRoot, '.release-images-test-'));
+  const directory = mkdtempSync(join(tmpdir(), 'agentdb-release-images-test-'));
   try {
     mkdirSync(join(directory, 'release-images'));
     const raw = 'verified registry manifest';
@@ -76,7 +84,7 @@ function runWorkflowShell(stepName: string, fixtures: string, env: Record<string
     );
     return { status: result.status, output: result.stdout + result.stderr };
   } finally {
-    rmSync(directory, { recursive: true, force: true });
+    cleanupTempDir(directory);
   }
 }
 
@@ -137,7 +145,7 @@ describe('release images', () => {
   });
 
   it('resolves an explicit 0.2.0 image version without changing product metadata', () => {
-    const directory = mkdtempSync(join(repoRoot, '.release-images-test-'));
+    const directory = mkdtempSync(join(tmpdir(), 'agentdb-release-images-test-'));
     try {
       mkdirSync(join(directory, 'docs'));
       writeFileSync(
@@ -181,7 +189,7 @@ describe('release images', () => {
           .product,
       ).toBe('0.1.0');
     } finally {
-      rmSync(directory, { recursive: true, force: true });
+      cleanupTempDir(directory);
     }
   });
 
