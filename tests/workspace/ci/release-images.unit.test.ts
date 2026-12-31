@@ -395,6 +395,9 @@ describe('release images', () => {
     expect(workflow).toMatch(/runner: ubuntu-latest\n/);
     expect(workflow).toMatch(/runner: ubuntu-24\.04-arm\n/);
     expect(workflow).not.toMatch(/qemu/i);
+    expect(workflow.indexOf('containerd-snapshotter')).toBeLessThan(
+      workflow.indexOf('docker/setup-buildx-action'),
+    );
     expect(workflow).toContain("--platform '${{ matrix.platform }}'");
     expect(workflow).toContain('node tests/transport/pq.integration.mjs');
     const shell = workflowShell('Assemble the multi-arch OCI indexes and the manifest');
