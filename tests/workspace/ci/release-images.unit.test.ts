@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -204,9 +204,12 @@ describe('release images', () => {
         const root = join(dir, arch);
         mkdirSync(join(root, 'blobs/sha256'), { recursive: true });
         const put = (data: string) => {
-          writeFileSync(join(root, 'blobs/sha256', sha(data)), data);
+          const file = join(root, 'blobs/sha256', sha(data));
+          writeFileSync(file, data);
+          chmodSync(file, 0o444);
           return { digest: 'sha256:' + sha(data), size: data.length };
         };
+        put('shared layer');
         const image = put(JSON.stringify({ arch }));
         const attestation = put(JSON.stringify({ attestation: arch }));
         const inner = put(

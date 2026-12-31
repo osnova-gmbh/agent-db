@@ -14,6 +14,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
+  chmodSync,
   copyFileSync,
   existsSync,
   mkdirSync,
@@ -98,8 +99,14 @@ export function assemble({ archives, out, required = [] }) {
       execFileSync('tar', ['-xf', resolve(archive), '-C', dir]);
       const blobs = join(dir, 'blobs', 'sha256');
       if (!existsSync(blobs)) throw new Error(`${archive} has no OCI blobs.`);
-      for (const name of readdirSync(blobs))
-        copyFileSync(join(blobs, name), join(merged, 'blobs', 'sha256', name));
+      for (const name of readdirSync(blobs)) {
+        // Blobs are content-addressed, so a name already present is the same bytes (and may
+        // be read-only). The archives' blobs are read-only too: make ours writable.
+        const target = join(merged, 'blobs', 'sha256', name);
+        if (existsSync(target)) continue;
+        copyFileSync(join(blobs, name), target);
+        chmodSync(target, 0o644);
+      }
       return layoutDescriptors(dir);
     });
     const index = mergeDescriptors(lists, required);
