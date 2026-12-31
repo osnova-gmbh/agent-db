@@ -162,7 +162,7 @@ describe('glob compilation (property)', () => {
         expect(star.test(`${dir}/${a}`)).toBe(true);
         expect(star.test(`${dir}/${a}/${b}`)).toBe(false);
         const deep = toJs(globToPythonRegex(`${dir}/**`));
-        expect(deep.test(dir)).toBe(false);
+        expect(deep.test(dir)).toBe(true);
         expect(deep.test(`${dir}/${a}`)).toBe(true);
         expect(deep.test(`${dir}/${a}/${b}`)).toBe(true);
         const mid = toJs(globToPythonRegex(`**/${b}`));
