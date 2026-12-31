@@ -130,18 +130,24 @@ production calls `send/fetch/complete`, and messaging claims from `core.message_
 One constraint shapes the split. A new migration moves the schema surface pinned in
 `docs/release-manifest.json`, `packages/platform-runtime/src/release-manifest.ts`,
 `packages/contracts/src/catalog.ts`, the generated SDK and the Python client, and needs a slot
-block in `migrations/slots.json`. So **only PR-1 adds a migration in Wave 2**; PR-5 is the
+block in `migrations/slots.json`, reserved and merged to `main` beforehand. So **only PR-1 adds a migration in Wave 2**; PR-5 is the
 follow-up migration and waits for PR-1. The other PRs change TypeScript only and own disjoint files.
 
 ### PR-1 — Claim and run-admission SQL hot path (opus, highest ROI)
 
+- **Prerequisite, separate from this PR:** reserve PR-1's migration slot block in
+  `migrations/slots.json` (`node scripts/migration-slots.mjs reserve --work NAME --owner NAME`)
+  and merge that one-line change to `main` before PR-1 starts, as `migrations/core/README.md`
+  requires. PR-1 itself does not edit `migrations/slots.json`.
+- **Tenant-lock fix:** item 1 below (candidate `01`) is owned by separate, already started
+  work. PR-1 must not duplicate it; it rebases on that change, and its benchmark baseline
+  includes it.
 - **Files:**
   - one new `migrations/core/<reserved slot>__claim_hot_path.sql`;
-  - `migrations/slots.json`;
   - the schema-surface files listed above, plus regenerated `docs/openapi.json` / SDK / Python client (`pnpm check:generated-contracts`);
   - a new `tests/workspace/claim-hot-path.postgres.test.ts`.
 - **Change**, as `CREATE OR REPLACE` or `pg_get_functiondef` + `replace` with exact-anchor checks, as existing migrations do. Candidates `01`, `02`, `03`, `04` in `scripts/bench/candidates/` are the measured bodies:
-  1. `lock_approved_module_admission` takes `pg_advisory_xact_lock_shared`.
+  1. `lock_approved_module_admission` takes `pg_advisory_xact_lock_shared` (owned by the separate tenant-lock change; listed for completeness).
   2. `cmd_claim_work`:
      - resolve the pool's active pairs into arrays once, and pick with `installation_id = ANY(..) AND definition_id = ANY(..)`;
      - split the `p_dispatch` branch into its own exact-item query;
