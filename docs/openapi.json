@@ -19297,7 +19297,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "20261231000100__claim_hot_path"
+            "const": "20261231000200__lease_sweep_busy_queue_row"
           },
           "queueSurface": {
             "type": "string",
@@ -26586,7 +26586,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "20261231000100__claim_hot_path"
+            "const": "20261231000200__lease_sweep_busy_queue_row"
           },
           "api": {
             "type": "string",
