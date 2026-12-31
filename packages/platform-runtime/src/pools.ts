@@ -18,7 +18,10 @@ export type RuntimeSchema = 'core' | 'pgboss';
 
 export type PoolHandle = Pick<Pool, 'connect' | 'end'> & {
   query(queryText: string): Promise<unknown>;
-  on?(event: 'error', listener: (error: Error) => void): unknown;
+  on?(
+    event: 'error' | 'connect',
+    listener: (value: Error & { on?(event: 'error', listener: () => void): unknown }) => void,
+  ): unknown;
 };
 export type PoolConstructor = new (config: PoolConfig) => PoolHandle;
 
@@ -165,6 +168,11 @@ export function createRuntimePools(options: {
   for (const pool of [core, queue]) {
     pool.on?.('error', () => {
       options.onError?.();
+    });
+    // A checked-out client has no pool error listener: a severed connection would emit an
+    // unhandled 'error' and crash the process. The failed query still rejects.
+    pool.on?.('connect', (client) => {
+      client.on?.('error', () => undefined);
     });
   }
 

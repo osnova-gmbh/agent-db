@@ -1,5 +1,6 @@
 import type { Pool } from 'pg';
 import type { MaintenanceSweepBackend, MaintenanceSweepStep } from '@agentdb/coordinator';
+import { guardCheckedOutClient } from '@agentdb/database';
 
 /** One fixed statement per step: no SQL text is built from input. */
 const STEP_SQL: Readonly<Record<MaintenanceSweepStep, string>> = {
@@ -24,7 +25,7 @@ export function createPgMaintenanceSweepBackend(
     async runStep(step: MaintenanceSweepStep, batchSize: number) {
       const sql = Object.hasOwn(STEP_SQL, step) ? STEP_SQL[step] : undefined;
       if (!sql) throw new Error(`unknown maintenance sweep step ${String(step)}`);
-      const client = await pool.connect();
+      const client = guardCheckedOutClient(await pool.connect());
       let discard = false;
       try {
         await client.query('BEGIN');

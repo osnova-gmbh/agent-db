@@ -2,7 +2,11 @@ import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
 import type { AttemptCredentialPort, VerifiedAttemptCredentialContext } from '@agentdb/application';
 import { CommandError, postgresRequestFailure, queryOne, type SqlClient } from './sql.js';
-import { hasUnknownQueryOutcome, rollbackForReuse } from './connection-recovery.js';
+import {
+  guardCheckedOutClient,
+  hasUnknownQueryOutcome,
+  rollbackForReuse,
+} from './connection-recovery.js';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -168,7 +172,7 @@ export function createAttemptCredentialVerifier(pool?: Pool): AttemptCredentialP
       if (executionId === undefined && !UUID_PATTERN.test(input.workerPrincipalId)) {
         requireAttemptCredential('authentication_required', 'invalid attempt credential');
       }
-      const client = await pool.connect();
+      const client = guardCheckedOutClient(await pool.connect());
       let discard = false;
       try {
         const results = await Promise.allSettled([

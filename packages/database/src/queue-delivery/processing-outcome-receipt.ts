@@ -1,7 +1,7 @@
 import type { Pool } from 'pg';
 import { hashAttemptToken } from '../attempt-credential.js';
 import { asProcessingItemResource } from '../commands/processing.js';
-import { rollbackForReuse } from '../connection-recovery.js';
+import { guardCheckedOutClient, rollbackForReuse } from '../connection-recovery.js';
 import {
   pipelineTransactionContext,
   postgresRequestFailure,
@@ -31,7 +31,7 @@ export async function readProcessingOutcomeReceipt(
     !idempotencyKey
   )
     return undefined;
-  const client = await pool.connect();
+  const client = guardCheckedOutClient(await pool.connect());
   let discard = false;
   try {
     await pipelineTransactionContext(client, identity, { readOnly: true });

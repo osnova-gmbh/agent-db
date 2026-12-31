@@ -24,3 +24,23 @@ export async function rollbackForReuse(client: PoolClient, error: unknown): Prom
     return false;
   }
 }
+
+const guardedClients = new WeakSet<object>();
+
+/**
+ * node-postgres emits 'error' on a client whose connection is severed (backend terminated,
+ * socket reset, network cut). pg-pool listens only while the client is idle; a checked-out
+ * client has no listener, so the emit throws and crashes the process along with every other
+ * in-flight request. The failed query still rejects, and the next query on the dead client
+ * fails as not queryable, so the request path sees the loss; this listener only keeps the
+ * process alive. The caller releases the client with discard.
+ */
+export function guardCheckedOutClient<
+  T extends { on(event: 'error', listener: () => void): unknown },
+>(client: T): T {
+  if (!guardedClients.has(client)) {
+    guardedClients.add(client);
+    client.on('error', () => undefined);
+  }
+  return client;
+}

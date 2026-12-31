@@ -1,6 +1,7 @@
 import { performance } from 'node:perf_hooks';
 import type { Pool, PoolClient } from 'pg';
 import type { TelemetryPort } from '@agentdb/application';
+import { guardCheckedOutClient } from './connection-recovery.js';
 
 type Lane = 'identity' | 'memberships' | 'request';
 type Phase = 'pool' | 'begin' | 'context' | 'sql' | 'commit' | 'rollback';
@@ -63,7 +64,7 @@ export async function checkoutTimed(
   const started = performance.now();
   let client: PoolClient;
   try {
-    client = await pool.connect();
+    client = guardCheckedOutClient(await pool.connect());
   } catch (error) {
     record(telemetry, lane, 'pool', started, 'error');
     throw error;
