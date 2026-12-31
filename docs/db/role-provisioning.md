@@ -30,12 +30,21 @@ specification §22.2.
   identifier not on the compile-time allowlist. `assertNoForbiddenAlias`
   rejects `agentdb_deploy` and `agentdb_queue`.
 - `provision.ts` — idempotent `provisionRoleStatements()` (guarded
-  `CREATE ROLE` + `ALTER ROLE` attributes + `PASSWORD` for login roles +
-  `GRANT` memberships), password resolution from `AGENTDB_PASSWORD_<ROLE>`
-  or a shared `AGENTDB_ROLE_CANARY`, and `redactSecrets()` that strips the
+  `CREATE ROLE`, which sets `LOGIN PASSWORD` only when a login role is
+  created, + `ALTER ROLE` attributes + `GRANT` memberships; no statement
+  runs `ALTER ROLE ... PASSWORD`, so an existing role keeps its password),
+  password resolution from `AGENTDB_PASSWORD_<ROLE>` or a shared
+  `AGENTDB_ROLE_CANARY`, and `redactSecrets()` that strips the
   canary and any per-role password from output. `VERIFY_ROLE_SQL` and
   `VERIFY_MEMBERSHIP_SQL` read the real `pg_roles` / `pg_auth_members`
   catalog.
+- `authenticate.ts` — `assertLoginRolesAuthenticate()` connects as each login
+  role with the supplied password and fails closed, naming only roles,
+  SQLSTATEs and environment variable names, when PostgreSQL refuses one at
+  authentication (SQLSTATE class `28`). `agentdb migrate` runs it for the
+  existing login roles before it changes anything, and for every login role
+  after provisioning. A run with passwords that differ from the existing
+  roles therefore stops before roles, schema or queue are touched.
 - `scripts/provision-roles.mjs` — cluster-bootstrap-only `provision` /
   `verify` CLI that runs statements through the existing Compose driver and
   redacts secrets from any error output.

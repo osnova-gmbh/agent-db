@@ -36,9 +36,15 @@ when artifacts use an external S3-compatible bucket (`AGENTDB_ARTIFACT_STORE=s3`
 
 ## Database role passwords
 
-1. Rotate passwords in the secret store and `agentdb.env`.
-2. Restart migrator is not required for runtime roles; restart API and coordinator.
-3. Run `agentdb verify` to confirm role grants and compatibility surfaces.
+`agentdb migrate` never changes the password of an existing role. It checks that every
+existing login role accepts the password in `agentdb.env` and stops, before any change, when
+one does not. Rotate a role password deliberately:
+
+1. As a database administrator, set the new password with `ALTER ROLE <role> PASSWORD ...`
+   (for example with `\password <role>` in `psql`, which does not echo or log it).
+2. Store the new password in the secret store and `agentdb.env`.
+3. Restart API and coordinator; a restart of the migrator is not required for runtime roles.
+4. Run `agentdb verify` to confirm role grants and compatibility surfaces.
 
 ## Limitations
 
