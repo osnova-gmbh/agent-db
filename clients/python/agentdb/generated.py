@@ -416,7 +416,7 @@ class ClaimInputCommitment:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['20261231000100__lease_sweep_busy_queue_row']
+    schemaSurface: Literal['20261231000100__claim_hot_path']
     queueSurface: Literal['12.27.0/37']
     sdkSurface: Literal['1/0.1.12']
     claimPayloadVersion: Literal[2]
@@ -1555,7 +1555,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['20261231000100__lease_sweep_busy_queue_row']
+    schema: Literal['20261231000100__claim_hot_path']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str

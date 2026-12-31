@@ -556,20 +556,16 @@ items, and defense-in-depth scope boundaries for `agent.db`.
 
 ### Deferred Core Migration Items (v0.2.2)
 
-Schema version `20261223001300` (`20261223001300__module_event_protection_contract`)
-remains pinned for v0.2.2 so existing release/claim compatibility surfaces and
-generated artifacts stay stable. The following two database hardening items are
-explicitly deferred to the next planned core migration cohort:
-
-After v0.2.2 the schema head advanced to `20261231000100`
-(`20261231000100__lease_sweep_busy_queue_row`), a durability fix to
-`core.sweep_expired_leases` only. It does not address the two items below,
-which remain deferred.
+Schema version `20261231000100` (`20261231000100__claim_hot_path`) changes only
+the claim and run-admission hot path (performance; no new authority). Schema
+version `20261231000200` (`20261231000200__lease_sweep_busy_queue_row`) changes
+only `core.sweep_expired_leases` (durability; no new authority). The following
+two database hardening items remain deferred to the next planned core migration
+cohort:
 
 #### M1 — `agentdb.scope = 'platform'` session GUC (`core.tenant_visible`)
 
-- **Status:** Deferred to the next planned core migration cohort (schema stays
-  pinned at `20261223001300`).
+- **Status:** Deferred to the next planned core migration cohort.
 - **Context:** `core.tenant_visible(uuid)` honors the session-level PostgreSQL
   GUC `agentdb.scope = 'platform'` (used by operator/maintenance flows such as
   tenant purge).
@@ -581,8 +577,7 @@ which remain deferred.
 
 #### ADB-04 — `BEFORE TRUNCATE` triggers on `core.*` tables
 
-- **Status:** Deferred to the next planned core migration cohort (schema stays
-  pinned at `20261223001300`).
+- **Status:** Deferred to the next planned core migration cohort.
 - **Context:** Packaged tenant event tables support `BEFORE TRUNCATE` triggers
   via `core.reject_immutable_mutation()` (`docs/normative-index.md#module-events`),
   while `core.*` tables do not yet carry `BEFORE TRUNCATE` triggers.
