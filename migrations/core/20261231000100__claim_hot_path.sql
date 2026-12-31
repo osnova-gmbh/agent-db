@@ -22,7 +22,8 @@ SET LOCAL check_function_bodies = off;
 --    the lock fails on the primary key, as before.
 -- 6. core.cmd_claim_work_batch claims up to 64 rows in one transaction under one idempotency
 --    key; cmd_claim_work keeps its signature and answers.
--- 7. Attempt lookups get the indexes they filter on: executions (tenant_id, attempt_id) and a
+-- 7. live_worker_attempt reads the attempt by its primary key and checks the rest after.
+-- 8. Attempt lookups get the indexes they filter on: executions (tenant_id, attempt_id) and a
 --    unique work_attempts (attempt_id) (attempt ids are server-minted UUIDs).
 
 CREATE OR REPLACE FUNCTION core.lock_approved_module_admission()
@@ -307,6 +308,32 @@ ALTER FUNCTION core.cmd_claim_work_batch(integer, text, bytea) OWNER TO agentdb_
 REVOKE ALL ON FUNCTION core.claim_ready_work(core.pool_workers, uuid, uuid),
   core.cmd_claim_work_batch(integer, text, bytea) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION core.cmd_claim_work_batch(integer, text, bytea) TO agentdb_api;
+
+-- The live attempt by its primary key, then the same checks as before: the attempt GUC, the
+-- generation, an active unexpired lease, the worker GUC when set, and an active unrevoked pool
+-- membership of the caller. Any mismatch is the same stale_attempt; the join it replaces could
+-- keep a generic plan that scanned work_attempts.
+CREATE OR REPLACE FUNCTION core.live_worker_attempt(p_attempt uuid, p_generation integer)
+RETURNS core.work_attempts LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE a core.work_attempts; t uuid := core.current_tenant_id(); actor uuid := core.current_principal_id();
+  expected_attempt uuid := nullif(current_setting('agentdb.attempt_id', true), '')::uuid;
+  expected_worker uuid := nullif(current_setting('agentdb.worker_id', true), '')::uuid;
+BEGIN
+  PERFORM core.require_scope('worker');
+  IF t IS NULL OR p_attempt IS NULL OR p_attempt IS DISTINCT FROM expected_attempt THEN
+    PERFORM core.fail_closed('stale_attempt', 'worker lease');
+  END IF;
+  SELECT wa.* INTO a FROM core.work_attempts wa
+   WHERE wa.tenant_id = t AND wa.attempt_id = p_attempt FOR UPDATE;
+  IF NOT FOUND OR a.generation IS DISTINCT FROM p_generation OR a.lifecycle <> 'active'
+     OR NOT (a.lease_expires_at > clock_timestamp())
+     OR (expected_worker IS NOT NULL AND a.worker_id IS DISTINCT FROM expected_worker)
+     OR NOT EXISTS (SELECT FROM core.pool_workers w WHERE w.tenant_id = t AND w.worker_id = a.worker_id
+       AND w.principal_id = actor AND w.revoked_at IS NULL AND w.status = 'active') THEN
+    PERFORM core.fail_closed('stale_attempt', 'worker lease');
+  END IF;
+  RETURN a;
+END $$;
 
 CREATE OR REPLACE FUNCTION core.cmd_complete_attempt(p_attempt uuid, p_generation integer, p_sha text, p_key text, p_hash bytea)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$

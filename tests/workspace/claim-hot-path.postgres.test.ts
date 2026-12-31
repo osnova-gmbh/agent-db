@@ -586,15 +586,44 @@ describe('claim and run-admission hot path on PostgreSQL 17', () => {
               ORDER BY q.priority DESC, q.available_at ASC LIMIT 1 FOR UPDATE OF q SKIP LOCKED`,
             [ids.tenant, [ids.instA, ids.instB], [ids.defA, ids.defB]],
           );
+          // 5,000 finished attempts: the generic plan of live_worker_attempt's lookup is the
+          // unique one-row lookup, not a scan of work_attempts.
+          await client.query(
+            `INSERT INTO core.work_attempts (tenant_id, attempt_id, work_item_id, run_id, worker_id,
+                 generation, attempt_token_sha256, lifecycle, lease_expires_at)
+             SELECT $1, gen_random_uuid(), q.item_id, $2, $3, 1, sha256(convert_to(q.item_id::text, 'UTF8')),
+                    'completed', clock_timestamp()
+               FROM core.queue q WHERE q.tenant_id = $1 AND q.state = 'ready' AND q.run_id IS NULL
+                AND q.attempt_count = 0 LIMIT 5000`,
+            [ids.tenant, runId, ids.worker],
+          );
+          await client.query('ANALYZE core.work_attempts');
+          await client.query("SET LOCAL plan_cache_mode = 'force_generic_plan'");
+          await client.query(
+            `PREPARE live_attempt(uuid, uuid) AS SELECT wa.* FROM core.work_attempts wa
+              WHERE wa.tenant_id = $1 AND wa.attempt_id = $2 FOR UPDATE`,
+          );
+          const attemptPlan = await client.query<{ 'QUERY PLAN': unknown }>(
+            `EXPLAIN (FORMAT JSON) EXECUTE live_attempt('${ids.tenant}', '${randomUUID()}')`,
+          );
+          await client.query('DEALLOCATE live_attempt');
           await client.query('ROLLBACK');
-          return JSON.stringify(rows[0]!['QUERY PLAN']);
+          return {
+            pick: JSON.stringify(rows[0]!['QUERY PLAN']),
+            attempt: JSON.stringify(attemptPlan.rows[0]!['QUERY PLAN']),
+          };
         } finally {
           client.release();
         }
       })();
-      expect(plan).toContain('queue_ready_head_idx');
-      expect(plan).not.toContain('"Node Type":"Sort"');
-      expect(plan).not.toContain('"Node Type":"Seq Scan"');
+      // A one-row unique lookup: the primary key or the unique attempt_id index.
+      expect(plan.attempt).toMatch(
+        /"Node Type":"Index Scan".*"Index Name":"work_attempts_(pkey|attempt_uidx)"/,
+      );
+      expect(plan.attempt).not.toContain('"Node Type":"Seq Scan"');
+      expect(plan.pick).toContain('queue_ready_head_idx');
+      expect(plan.pick).not.toContain('"Node Type":"Sort"');
+      expect(plan.pick).not.toContain('"Node Type":"Seq Scan"');
 
       // The new indexes exist.
       const { rows: indexes } = await admin.query<{ indexname: string }>(
@@ -626,10 +655,68 @@ describe('claim and run-admission hot path on PostgreSQL 17', () => {
         expect(rows[0], fn).toEqual({ api: false, pub: false });
       }
       const { rows: batchAcl } = await admin.query<{ api: boolean; pub: boolean }>(
-        `SELECT has_function_privilege('agentdb_api', 'core.cmd_claim_work_batch(integer, text, bytea)', 'EXECUTE') AS api,
+        `SELECT has_function_privilege('agentdb_api', 'core.cmd_claim_work_batch(integer, text, bytea)', 'EXECUTE')
+                  AND NOT has_function_privilege('agentdb_api', 'core.live_worker_attempt(uuid, integer)', 'EXECUTE') AS api,
                 has_function_privilege('public', 'core.cmd_claim_work_batch(integer, text, bytea)', 'EXECUTE') AS pub`,
       );
       expect(batchAcl[0]).toEqual({ api: true, pub: false });
+
+      // live_worker_attempt (through cmd_heartbeat_attempt; agentdb_api cannot call it directly)
+      // still refuses every mismatch with the same stale_attempt, and passes only when all checks
+      // hold. The attempt GUC is set directly, so the SQL checks run without the TypeScript
+      // credential check in front of them.
+      const live = c2.claim!;
+      const liveAttempt = (gucs: [string, string][], attempt: unknown, generation: unknown) =>
+        withQueueTransaction(api, worker, async ({ client }) => {
+          for (const [name, value] of gucs)
+            await client.query('SELECT set_config($1, $2, true)', [name, value]);
+          return (
+            await client.query<{ id: string }>(
+              "SELECT core.cmd_heartbeat_attempt($1, $2)->>'attemptId' AS id",
+              [attempt, generation],
+            )
+          ).rows[0]!.id;
+        });
+      const attemptGuc: [string, string] = ['agentdb.attempt_id', live['attemptId'] as string];
+      await expect(liveAttempt([attemptGuc], live['attemptId'], live['generation'])).resolves.toBe(
+        live['attemptId'],
+      );
+      for (const [gucs, attempt, generation] of [
+        [[], live['attemptId'], live['generation']], // no attempt GUC
+        [[attemptGuc], live['attemptId'], (live['generation'] as number) + 1], // stale generation
+        [[attemptGuc], c1.claim!['attemptId'], c1.claim!['generation']], // another attempt than the GUC
+        [
+          [['agentdb.attempt_id', c1.claim!['attemptId'] as string]],
+          c1.claim!['attemptId'],
+          c1.claim!['generation'],
+        ], // finished
+        [[attemptGuc, ['agentdb.worker_id', randomUUID()]], live['attemptId'], live['generation']], // wrong worker
+      ] as [[string, string][], unknown, unknown][])
+        await expect(liveAttempt(gucs, attempt, generation)).rejects.toThrow(/stale_attempt/);
+      // An expired lease and a revoked pool membership are refused the same way.
+      await platform(
+        `UPDATE core.work_attempts SET lease_expires_at = clock_timestamp() - interval '1 second'
+          WHERE tenant_id = $1 AND attempt_id = $2`,
+        [ids.tenant, live['attemptId']],
+      );
+      await expect(
+        liveAttempt([attemptGuc], live['attemptId'], live['generation']),
+      ).rejects.toThrow(/stale_attempt/);
+      await platform(
+        `UPDATE core.work_attempts SET lease_expires_at = clock_timestamp() + interval '5 minutes'
+          WHERE tenant_id = $1 AND attempt_id = $2`,
+        [ids.tenant, live['attemptId']],
+      );
+      await expect(liveAttempt([attemptGuc], live['attemptId'], live['generation'])).resolves.toBe(
+        live['attemptId'],
+      );
+      await platform(
+        'UPDATE core.pool_workers SET revoked_at = clock_timestamp() WHERE tenant_id = $1 AND worker_id = $2',
+        [ids.tenant, ids.worker],
+      );
+      await expect(
+        liveAttempt([attemptGuc], live['attemptId'], live['generation']),
+      ).rejects.toThrow(/stale_attempt|permission_denied|authentication_required/);
     } finally {
       await api.end().catch(() => undefined);
       await admin.end().catch(() => undefined);
