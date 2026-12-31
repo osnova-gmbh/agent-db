@@ -1,5 +1,5 @@
 import pg, { type ClientConfig, type Pool, type PoolClient } from 'pg';
-import { guardCheckedOutClient, rollbackForReuse } from './connection-recovery.js';
+import { connectGuarded, rollbackForReuse } from './connection-recovery.js';
 import { postgresRequestFailure } from './sql.js';
 import {
   SIGNAL_NOTIFY_CHANNEL,
@@ -110,7 +110,7 @@ export async function withTenantGucTransaction<T>(
   ctx: TenantGucContext,
   work: (client: PoolClient) => Promise<T>,
 ): Promise<T> {
-  const client = guardCheckedOutClient(await pool.connect());
+  const client = await connectGuarded(pool);
   let discard = false;
   try {
     await client.query('BEGIN');
@@ -136,7 +136,7 @@ export async function withReadOnlyTenantGucTransaction<T>(
   ctx: TenantGucContext,
   work: (client: PoolClient) => Promise<T>,
 ): Promise<T> {
-  const client = guardCheckedOutClient(await pool.connect());
+  const client = await connectGuarded(pool);
   // Never inherit a transaction or return a partially submitted setup to the pool.
   let discard = true;
   try {

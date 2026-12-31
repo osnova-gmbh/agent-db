@@ -1,4 +1,4 @@
-import type { PoolClient } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { CommandError, postgresConnectionLost } from './sql.js';
 
 /**
@@ -42,4 +42,33 @@ export function guardCheckedOutClient<T extends object>(client: T): T {
     on.call(client, 'error', () => undefined);
   }
   return client;
+}
+
+const guardedPools = new WeakSet<object>();
+
+/** A pool whose 'connect' event, when it has one, announces each new client. */
+type GuardablePool = Pick<Pool, 'connect'> & {
+  on?(event: 'connect', listener: (client: PoolClient) => void): unknown;
+};
+
+/**
+ * Attaches the checked-out client listener to every client the pool creates, from its
+ * 'connect' event. A listener added after `await pool.connect()` is too late in one case:
+ * when PostgreSQL terminates a backend just as it becomes ready, ReadyForQuery and the
+ * FATAL error (57P01) arrive in one read. pg-pool removes its idle listener and resolves
+ * the checkout, and the parser emits the error in the same synchronous pass, before any
+ * continuation runs. 'connect' fires before that removal.
+ */
+export function guardPoolConnections(pool: GuardablePool): void {
+  if (guardedPools.has(pool) || typeof pool.on !== 'function') return;
+  guardedPools.add(pool);
+  pool.on('connect', (client) => {
+    guardCheckedOutClient(client);
+  });
+}
+
+/** Checks out a client whose severed connection can never crash the process. */
+export async function connectGuarded(pool: GuardablePool): Promise<PoolClient> {
+  guardPoolConnections(pool);
+  return guardCheckedOutClient(await pool.connect());
 }

@@ -1,6 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import type { MessageIntent, RequestIdentity } from '@agentdb/application';
-import { guardCheckedOutClient, rollbackForReuse } from '../connection-recovery.js';
+import { connectGuarded, rollbackForReuse } from '../connection-recovery.js';
 import {
   CommandError,
   postgresRequestFailure,
@@ -103,7 +103,7 @@ export async function withOutboxTransaction<T>(
   if (context.scope !== 'tenant' && context.scope !== 'platform') {
     throw new CommandError('validation_failed', 'request identity');
   }
-  const client = guardCheckedOutClient(await pool.connect());
+  const client = await connectGuarded(pool);
   let discard = false;
   try {
     try {

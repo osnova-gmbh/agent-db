@@ -2,6 +2,7 @@ import { EventEmitter } from 'node:events';
 import type { Pool, PoolClient } from 'pg';
 import { describe, expect, it, vi } from 'vitest';
 import {
+  connectGuarded,
   guardCheckedOutClient,
   hasUnknownQueryOutcome,
 } from '../../packages/database/src/connection-recovery.ts';
@@ -69,6 +70,25 @@ describe('a severed PostgreSQL connection', () => {
       client.emit('error', new Error('Connection terminated unexpectedly')),
     ).not.toThrow();
     expect(guardCheckedOutClient({ query: vi.fn() })).toEqual({ query: expect.any(Function) });
+  });
+
+  it('guards a new client before checkout resolves, for an error in the same read', async () => {
+    // pg-pool emits 'connect', drops its idle listener and resolves the checkout; a FATAL
+    // 57P01 parsed in the same read is emitted before any continuation can add a listener.
+    const pool = new EventEmitter() as EventEmitter & { connect(): Promise<PoolClient> };
+    const fatal = Object.assign(new Error('terminating connection due to administrator command'), {
+      code: '57P01',
+    });
+    pool.connect = async () => {
+      const client = Object.assign(new EventEmitter(), { query: vi.fn(), release: vi.fn() });
+      pool.emit('connect', client);
+      expect(() => client.emit('error', fatal)).not.toThrow();
+      return client as unknown as PoolClient;
+    };
+    const client = await connectGuarded(pool as unknown as Pool);
+    expect((client as unknown as EventEmitter).listenerCount('error')).toBe(1);
+    await connectGuarded(pool as unknown as Pool);
+    expect(pool.listenerCount('connect')).toBe(1);
   });
 
   for (const [name, run] of [

@@ -5,7 +5,7 @@
 import { randomUUID } from 'node:crypto';
 import net from 'node:net';
 import pg from 'pg';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { parseClaimResource } from '../../packages/contracts/src/claim-resource-parse.ts';
 import {
   createApiQueueDelivery,
@@ -23,6 +23,9 @@ type Claim = ReturnType<typeof parseClaimResource> & { subject: string };
 
 const RESULT_SHA = 'a'.repeat(64);
 const COMMIT_QUERY = Buffer.from('COMMIT\0', 'utf8');
+// Enough concurrent admissions that terminations land on backends that are starting up,
+// mid-statement and around release.
+const BURST = 48;
 
 async function waitUntil(
   predicate: () => boolean | Promise<boolean>,
@@ -133,6 +136,14 @@ describe('agent run durability under live chaos on PostgreSQL 17', () => {
     );
     expect(Math.floor(Number(version.rows[0]!.v) / 10_000)).toBe(17);
   }, 600_000);
+
+  // Failures never bleed across scenarios, and every scenario ends with none.
+  beforeEach(() => {
+    processFailures.length = 0;
+  });
+  afterEach(() => {
+    expect(processFailures).toEqual([]);
+  });
 
   afterAll(async () => {
     process.off('uncaughtException', onProcessFailure);
@@ -556,13 +567,13 @@ describe('agent run durability under live chaos on PostgreSQL 17', () => {
 
   it('converges a burst of admissions through repeated backend terminations', async () => {
     const before = await queueCount();
-    const keys = Array.from({ length: 12 }, () => randomUUID());
+    const keys = Array.from({ length: BURST }, () => randomUUID());
     let terminating = true;
     let terminated = 0;
     const chaos = (async () => {
       while (terminating) {
         terminated += await terminateApiBackends().catch(() => 0);
-        await new Promise((resolve) => setTimeout(resolve, 15));
+        await new Promise((resolve) => setTimeout(resolve, 5));
       }
     })();
     const first = await Promise.all(keys.map((key, i) => admit(`burst ${i}`, key)));
@@ -578,8 +589,8 @@ describe('agent run durability under live chaos on PostgreSQL 17', () => {
       expect(result.status, JSON.stringify(result.body)).toBe(202);
       if (first[i]!.status === 202) expect(result.body).toEqual(first[i]!.body);
     }
-    expect(new Set(replays.map((result) => String(result.body['itemId']))).size).toBe(12);
-    expect(await queueCount()).toBe(before + 12);
+    expect(new Set(replays.map((result) => String(result.body['itemId']))).size).toBe(BURST);
+    expect(await queueCount()).toBe(before + BURST);
     expect(await pendingIdempotency(keys)).toBe(0);
     expect(processFailures).toEqual([]);
   });

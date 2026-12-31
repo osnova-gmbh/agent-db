@@ -12,7 +12,7 @@ import {
   buildVerifyAttemptTokenQuery,
   type VerifiedAttemptRow,
 } from '../attempt-credential.js';
-import { guardCheckedOutClient, rollbackForReuse } from '../connection-recovery.js';
+import { connectGuarded, rollbackForReuse } from '../connection-recovery.js';
 
 export interface QueueTransaction {
   readonly client: PoolClient;
@@ -46,7 +46,7 @@ export async function withQueueTransaction<T>(
     throw new CommandError('authentication_required', 'attempt token');
   }
 
-  const client = guardCheckedOutClient(await pool.connect());
+  const client = await connectGuarded(pool);
   let discard = false;
   try {
     let verifiedAttempt: VerifiedAttemptRow | undefined;
@@ -164,7 +164,7 @@ export async function withBatchTransaction<T>(
   if (identity.scope !== 'tenant' && identity.scope !== 'platform') {
     throw new CommandError('validation_failed', 'request identity');
   }
-  const client = guardCheckedOutClient(await pool.connect());
+  const client = await connectGuarded(pool);
   let discard = false;
   try {
     await pipelineTransactionContext(client, identity, {
