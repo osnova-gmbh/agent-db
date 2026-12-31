@@ -5,11 +5,17 @@ import {
   asPrincipal,
   authorize,
   authorizeRead,
+  admissionPrincipal,
+  bindAndRecord,
+  findAuthorized,
+  findForAdmission,
   readTaskBinding,
-  find,
   nativeRun,
+  readNative,
   taskBinding,
+  versionedTaskBinding,
   project as projectNative,
+  projectTask,
   type Binding,
 } from './native-support.js';
 import { createHash, randomUUID } from 'node:crypto';
@@ -24,6 +30,7 @@ import {
   rfc8785,
   type MessageIntent,
   type MessageRequestContext,
+  type MessageTask,
 } from '@agentdb/application';
 import { CommandError, queryOne, type SqlClient } from '../sql.js';
 import { readOnlyUnitOfWork } from '../unit-of-work.js';
@@ -80,19 +87,25 @@ export function createApiMessaging(
   const transact = messageTransactions(pool, limits);
   const registry = new Map(recipients.map((r) => [r.id, r]));
   if (registry.size !== recipients.length) throw new Error('duplicate message recipient');
-  const project = async (db: SqlClient, row: Binding, identity: RequestIdentity) => {
-    const task = await projectNative(
-      db,
-      row,
-      identity,
-      registry.get(String(row['recipient_id']))?.projectResult,
-    );
+  const bounded = (task: MessageTask): MessageTask => {
     if (
       task.result !== undefined &&
       Buffer.byteLength(JSON.stringify(task.result)) > limits.maxPayloadBytes
     )
       throw new CommandError('validation_failed', 'projected result too large');
     return task;
+  };
+  const projector = (row: Binding) => registry.get(String(row['recipient_id']))?.projectResult;
+  const project = async (db: SqlClient, row: Binding, identity: RequestIdentity) =>
+    bounded(await projectNative(db, row, identity, projector(row)));
+  /** Projects a binding whose native work was already read in the right principal frame. */
+  const projectRead = (row: Binding, native: Readonly<Record<string, unknown>>) =>
+    bounded(projectTask(row, row.task_version, native, projector(row)));
+  const checkContinuation = (intent: MessageIntent, current: MessageTask) => {
+    if (intent.contextId !== undefined && intent.contextId !== current.contextId)
+      throw new CommandError('idempotency_conflict', 'task context');
+    if (current.state !== 'waiting' || current.version !== intent.expectedVersion)
+      throw new CommandError('version_conflict', 'continuation state');
   };
   const noteTrace = (row: Binding, context?: MessageRequestContext): Binding => {
     if (context && typeof row['traceparent'] === 'string')
@@ -130,13 +143,17 @@ export function createApiMessaging(
           throw new CommandError('validation_failed', 'message too large');
         const hash = createHash('sha256').update(encoded).digest();
         const replay = await read(identity, async (db) => {
-          await authorize(db, intent.recipientId, 'send');
-          await authorize(db, intent.recipientId, 'read');
-          const row = await find(db, intent.recipientId, intent.messageId);
+          const row = await findAuthorized(
+            db,
+            intent.recipientId,
+            intent.messageId,
+            'send',
+            'read',
+          );
           if (row && !row.intent_sha256.equals(hash))
             throw new CommandError('idempotency_conflict', 'message changed');
           return row
-            ? project(db, await taskBinding(db, intent.recipientId, row.task_id), identity)
+            ? project(db, await versionedTaskBinding(db, intent.recipientId, row.task_id), identity)
             : undefined;
         });
         if (replay) {
@@ -154,15 +171,14 @@ export function createApiMessaging(
         if (intent.taskId)
           await read(identity, async (db) => {
             await authorize(db, intent.recipientId, 'read');
-            const current = await project(
-              db,
-              await taskBinding(db, intent.recipientId, intent.taskId!),
-              identity,
+            checkContinuation(
+              intent,
+              await project(
+                db,
+                await versionedTaskBinding(db, intent.recipientId, intent.taskId!),
+                identity,
+              ),
             );
-            if (intent.contextId !== undefined && intent.contextId !== current.contextId)
-              throw new CommandError('idempotency_conflict', 'task context');
-            if (current.state !== 'waiting' || intent.expectedVersion !== current.version)
-              throw new CommandError('version_conflict', 'continuation state');
           });
         const prepared = await (intent.taskId ? recipient.continue! : recipient.prepare)(
           identity,
@@ -186,43 +202,47 @@ export function createApiMessaging(
           >;
         if (prepared.input['installationId'] !== recipient.installationId)
           throw new CommandError('permission_denied', 'recipient route');
+        // The admission transaction holds the per-(tenant, caller, recipient) advisory lock,
+        // and from the native admission on the run-admission lock, until COMMIT. Only
+        // statements that need the lock run after it: authority and the admission principal
+        // are resolved before it, and the native work is read in the admission principal's
+        // frame rather than in a second principal switch after binding.
         return transact(identity, async (tx) => {
           const db = tx.client;
-          await authorize(db, intent.recipientId, 'send');
+          // core.message_admission_principal requires the send and read capabilities.
+          const delegated = await admissionPrincipal(
+            db,
+            intent.recipientId,
+            recipient.installationId,
+            prepared.command,
+          );
           await queryOne(db, 'SELECT pg_advisory_xact_lock(hashtextextended($1,217))', [
             rfc8785([identity.tenantId, identity.principalId, intent.recipientId]),
           ]);
-          const existing = await find(db, intent.recipientId, intent.messageId);
+          const { existing, pending } = await findForAdmission(
+            db,
+            intent.recipientId,
+            intent.messageId,
+          );
           if (existing) {
             if (!existing.intent_sha256.equals(hash))
               throw new CommandError('idempotency_conflict', 'message changed');
             if (messageContext) messageContext.replay = true;
             return project(
               db,
-              await taskBinding(db, intent.recipientId, existing.task_id),
+              await versionedTaskBinding(db, intent.recipientId, existing.task_id),
               identity,
             );
           }
           if (Date.parse(intent.expiresAt) <= Date.now())
             throw new CommandError('validation_failed', 'message expired');
-          if (intent.taskId) {
-            const current = await project(
-              db,
-              await taskBinding(db, intent.recipientId, intent.taskId),
-              identity,
-            );
-            if (intent.contextId !== undefined && intent.contextId !== current.contextId)
-              throw new CommandError('idempotency_conflict', 'task context');
-            if (current.state !== 'waiting' || current.version !== intent.expectedVersion)
-              throw new CommandError('version_conflict', 'continuation state');
-          }
-          const pending = await queryOne<{ count: string }>(
-            db,
-            'SELECT core.message_pending_count($1)::text AS count',
-            [intent.recipientId],
-          );
-          if (Number(pending?.count ?? 0) >= limits.maxPendingPerCaller)
-            throw new CommandError('overloaded', 'message backlog');
+          const current = intent.taskId
+            ? await versionedTaskBinding(db, intent.recipientId, intent.taskId)
+            : undefined;
+          // A continuation whose task was admitted by another principal is checked in that
+          // principal's frame first; otherwise the check shares the admission frame.
+          if (current && current.admission_principal_id !== delegated)
+            checkContinuation(intent, await project(db, current, identity));
           const key =
             'message-' +
             createHash('sha256')
@@ -235,51 +255,46 @@ export function createApiMessaging(
                 ]),
               )
               .digest('hex');
-          const delegated = await queryOne<{ principal: string }>(
-            db,
-            'SELECT core.message_admission_principal($1,$2::uuid,$3) AS principal',
-            [intent.recipientId, recipient.installationId, prepared.command],
-          );
-          if (!delegated?.principal)
-            throw new CommandError('permission_denied', 'recipient admission principal');
-          const native = (await asPrincipal(db, identity, delegated.principal, () =>
-            admitQueueWorkInTransaction(tx, prepared.command, nativeInput, key),
-          )) as Record<string, unknown>;
-          const runId = String(native['runId'] ?? '');
-          if (!runId) throw new CommandError('invalid_transition', 'native run missing');
-          const root = intent.taskId ?? runId;
-          const context =
-            intent.contextId ??
-            (intent.taskId
-              ? (await taskBinding(db, intent.recipientId, root)).context_id
-              : randomUUID());
-          const row = await queryOne<Binding>(
-            db,
-            'SELECT * FROM core.bind_message($1::uuid,$2::uuid,$3,$4,$5,$6::uuid,$7,$8::uuid,$9::uuid,$10::uuid,$11::timestamptz,$12::integer,$13::uuid,$14::text)',
-            [
-              identity.tenantId,
-              identity.principalId,
-              intent.recipientId,
-              intent.messageId,
-              hash,
-              root,
-              context,
+          const admitted = await asPrincipal(db, identity, delegated, async () => {
+            if (current && current.admission_principal_id === delegated)
+              checkContinuation(intent, projectRead(current, await readNative(db, current)));
+            if (pending >= limits.maxPendingPerCaller)
+              throw new CommandError('overloaded', 'message backlog');
+            const native = (await admitQueueWorkInTransaction(
+              tx,
+              prepared.command,
+              nativeInput,
+              key,
+            )) as Record<string, unknown>;
+            const runId = String(native['runId'] ?? '');
+            if (!runId) throw new CommandError('invalid_transition', 'native run missing');
+            const processingId = (native['processingId'] as string | null | undefined) ?? null;
+            return {
               runId,
-              native['processingId'] ?? null,
-              recipient.installationId,
-              intent.expiresAt,
-              limits.retentionSeconds,
-              delegated.principal,
-              messageContext?.traceparent ?? null,
-            ],
-          );
-          if (!row) throw new CommandError('internal_error');
-          if (messageContext) messageContext.replay = false;
-          await queryOne(db, 'SELECT core.record_message_admission($1,$2)', [
+              processingId,
+              work: await readNative(db, { run_id: runId, processing_id: processingId }),
+            };
+          });
+          const root = intent.taskId ?? admitted.runId;
+          const context = intent.contextId ?? current?.context_id ?? randomUUID();
+          const row = await bindAndRecord(db, [
+            identity.tenantId,
+            identity.principalId,
             intent.recipientId,
             intent.messageId,
+            hash,
+            root,
+            context,
+            admitted.runId,
+            admitted.processingId,
+            recipient.installationId,
+            intent.expiresAt,
+            limits.retentionSeconds,
+            delegated,
+            messageContext?.traceparent ?? null,
           ]);
-          return project(db, row, identity);
+          if (messageContext) messageContext.replay = false;
+          return projectRead(row, admitted.work);
         });
       },
       get: (identity, recipientId, taskId, context) =>
@@ -320,8 +335,7 @@ export function createApiMessaging(
         }),
       async cancel(identity, recipientId, taskId, messageId, context) {
         const current = await read(identity, async (db) => {
-          await authorize(db, recipientId, 'cancel');
-          await authorize(db, recipientId, 'read');
+          await authorize(db, recipientId, 'cancel', 'read');
           const row = await taskBinding(db, recipientId, taskId);
           const native = await asPrincipal(db, identity, row.admission_principal_id, () =>
             nativeRun(db, row.run_id),
@@ -352,8 +366,7 @@ export function createApiMessaging(
             timeoutMs: limits.admissionTimeoutMs,
             authorize: (db) =>
               asPrincipal(db, effectIdentity, identity.principalId, async () => {
-                await authorize(db, recipientId, 'cancel');
-                await authorize(db, recipientId, 'read');
+                await authorize(db, recipientId, 'cancel', 'read');
                 await queryOne(db, 'SELECT pg_advisory_xact_lock(hashtextextended($1,217))', [
                   rfc8785([identity.tenantId, identity.principalId, recipientId]),
                 ]);
