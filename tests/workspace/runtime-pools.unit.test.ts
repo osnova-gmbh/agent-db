@@ -79,6 +79,10 @@ describe('runtime dual pools', () => {
         user: 'agentdb_api',
         password: 'api-secret',
         max: DEFAULT_PG_POOL_MAX,
+        min: 2,
+        idleTimeoutMillis: 300_000,
+        keepAlive: true,
+        keepAliveInitialDelayMillis: 10_000,
         options: '-c search_path=core,pg_catalog',
         connectionTimeoutMillis: 5_000,
         query_timeout: 2_000,
@@ -90,7 +94,11 @@ describe('runtime dual pools', () => {
         database: 'agentdb',
         user: 'agentdb_queue_api',
         password: 'queue-api-secret',
-        max: DEFAULT_PG_POOL_MAX,
+        max: 16,
+        min: 0,
+        idleTimeoutMillis: 300_000,
+        keepAlive: true,
+        keepAliveInitialDelayMillis: 10_000,
         options: '-c search_path=pgboss,pg_catalog',
         connectionTimeoutMillis: 5_000,
         query_timeout: 2_000,
@@ -323,5 +331,40 @@ describe('runtime dual pools', () => {
     expect(settled).toBe(false);
     finishQueue();
     await expect(closing).rejects.toThrow('runtime pool shutdown failed');
+  });
+
+  it('keeps idle connections for at least a minute and rejects shorter settings', () => {
+    const fake = fakePoolFactory();
+    createRuntimePools({
+      service: 'api',
+      env: { ...passwords, AGENTDB_PG_IDLE_TIMEOUT_MS: '90000', AGENTDB_PG_CORE_POOL_MIN: '4' },
+      PoolClass: fake.PoolClass,
+    });
+    expect(fake.configs[0]).toMatchObject({ idleTimeoutMillis: 90_000, min: 4 });
+    expect(() =>
+      createRuntimePools({
+        service: 'api',
+        env: { ...passwords, AGENTDB_PG_IDLE_TIMEOUT_MS: '10000' },
+        PoolClass: fake.PoolClass,
+      }),
+    ).toThrow(/AGENTDB_PG_IDLE_TIMEOUT_MS/);
+  });
+
+  it('refuses pool sizes that cannot fit the server connection budget', () => {
+    const fake = fakePoolFactory();
+    expect(() =>
+      createRuntimePools({
+        service: 'api',
+        env: { ...passwords, AGENTDB_PG_MAX_CONNECTIONS: '60' },
+        PoolClass: fake.PoolClass,
+      }),
+    ).toThrow(/exceed AGENTDB_PG_MAX_CONNECTIONS/);
+    expect(() =>
+      createRuntimePools({
+        service: 'api',
+        env: { ...passwords, AGENTDB_PG_MAX_CONNECTIONS: '100' },
+        PoolClass: fake.PoolClass,
+      }),
+    ).not.toThrow();
   });
 });

@@ -31,10 +31,14 @@ export async function claimQueueWork(
   return withQueueTransaction(pool, identity, async ({ client }) => {
     const key = claimKey(`${poolId}:${idempotencyKey}`);
     const hash = createHash('sha256').update(`queue-claim-v2:${poolId}`).digest();
-    // Serialize one key so a concurrent retry replays the committed claim.
-    await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
-      `${identity.principalId}:${key}`,
-    ]);
-    return (await claimQueueItem(client, { idempotencyKey: key, requestHash: hash })) ?? undefined;
+    // Lock, replay and claim go out as one statement; the lock serializes one key so a
+    // concurrent retry replays the committed claim.
+    return (
+      (await claimQueueItem(client, {
+        idempotencyKey: key,
+        requestHash: hash,
+        lockKey: `${identity.principalId}:${key}`,
+      })) ?? undefined
+    );
   });
 }

@@ -1,8 +1,8 @@
 import type { Pool, PoolClient } from 'pg';
 import type { QueueSqlExecutor } from '@agentdb/application';
 import {
-  buildTransactionContextQuery,
   CommandError,
+  openTransactionFrame,
   pipelineTransactionContext,
   postgresRequestFailure,
   type TransactionContextIdentity,
@@ -52,11 +52,6 @@ export async function withQueueTransaction<T>(
     let verifiedAttempt: VerifiedAttemptRow | undefined;
     if (workerAttemptId && workerAttemptToken) {
       const bindTenantContext = !identity.tenantId;
-      const { beginSql, gucSql, gucValues } = buildTransactionContextQuery(identity, {
-        ...(options?.timeoutMs !== undefined ? { statementTimeoutMs: options.timeoutMs } : {}),
-        ...(options?.extraGucs ? { extraGucs: options.extraGucs } : {}),
-        ...(bindTenantContext ? { scopeOverride: 'platform' } : {}),
-      });
       const verifyQuery = buildVerifyAttemptTokenQuery({
         attemptId: workerAttemptId,
         attemptToken: workerAttemptToken,
@@ -66,23 +61,19 @@ export async function withQueueTransaction<T>(
           : {}),
         bindTenantContext,
       });
-      // Round trip 1: pipeline BEGIN + transaction-local GUC context + single
-      // in-transaction SHA-256 attempt-token verification on the same wire flush.
-      const results = await Promise.allSettled([
-        client.query(beginSql),
-        client.query(gucSql, gucValues),
-        client.query<VerifiedAttemptRow>(verifyQuery.text, verifyQuery.values),
-      ]);
-      for (const res of results) {
-        if (res.status === 'rejected') {
-          throw postgresRequestFailure(res.reason) ?? res.reason;
-        }
-      }
-      const verifyResult = results[2];
-      const row =
-        verifyResult && verifyResult.status === 'fulfilled'
-          ? (verifyResult.value as { rows: VerifiedAttemptRow[] }).rows[0]
-          : undefined;
+      // One corked frame, one Sync: BEGIN + transaction-local GUC context + the in-transaction
+      // attempt-token verification, verified before any step runs.
+      const rows = await openTransactionFrame<VerifiedAttemptRow>(
+        client,
+        identity,
+        {
+          ...(options?.timeoutMs !== undefined ? { statementTimeoutMs: options.timeoutMs } : {}),
+          ...(options?.extraGucs ? { extraGucs: options.extraGucs } : {}),
+          ...(bindTenantContext ? { scopeOverride: 'platform' as const } : {}),
+        },
+        verifyQuery,
+      );
+      const row = rows[0];
       verifiedAttempt = assertVerifiedAttemptRow(
         row,
         options?.expectedGeneration,

@@ -201,7 +201,7 @@ async function startLocalHost(stack, delivery = {}) {
       .join(','),
     AGENTDB_OIDC_ISSUER: 'https://idp.load.invalid',
     AGENTDB_OIDC_AUDIENCE: 'agentdb',
-    AGENTDB_OIDC_ALGORITHMS: 'ES256',
+    AGENTDB_OIDC_ALGORITHMS: 'ML-DSA-65',
     AGENTDB_OIDC_JWKS_URI: 'https://idp.load.invalid/jwks',
     AGENTDB_PG_HOST: stack.connection.host,
     POSTGRES_HOST_PORT: String(stack.connection.port),
