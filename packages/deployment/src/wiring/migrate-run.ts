@@ -3,8 +3,11 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import pg from 'pg';
 import {
+  assertLoginRolesAuthenticate,
   databaseHardenStatements,
+  existingLoginRoles,
   provisionRoleStatements,
+  type RoleConnectionTarget,
   runCoreMigrations,
 } from '@agentdb/db-core';
 import {
@@ -77,9 +80,23 @@ async function migrateDatabase(
   adminConfig: pg.ClientConfig,
   roleStatements: string[],
 ): Promise<void> {
+  const ssl = pqPostgresTls(env);
+  const roleTarget: RoleConnectionTarget = {
+    ...(ssl ? { ssl } : {}),
+    host: config.core.host,
+    port: config.core.port,
+    database: config.core.database,
+  };
+  // Provisioning never changes the password of an existing role. Prove first that
+  // every existing login role accepts the supplied password, before any change.
+  const existing = await withAdminClient(adminConfig, (client) => existingLoginRoles(client));
+  await assertLoginRolesAuthenticate(roleTarget, env, existing);
   for (const sql of roleStatements) {
     await execSql(adminConfig, sql);
   }
+  // A role created now got the supplied password; this also catches a role that
+  // existed without login and therefore without a usable password.
+  await assertLoginRolesAuthenticate(roleTarget, env);
   for (const sql of databaseHardenStatements()) {
     await execSql(adminConfig, sql);
   }
@@ -89,7 +106,6 @@ async function migrateDatabase(
   )) {
     await execSql(adminConfig, sql);
   }
-  const ssl = pqPostgresTls(env);
   const migratorConfig: pg.ClientConfig = {
     ...(ssl ? { ssl } : {}),
     host: config.core.host,

@@ -18,16 +18,27 @@ export function resolveRolePassword(name: ExactRoleName, env = process.env): str
   return value;
 }
 
+/**
+ * Idempotent role provisioning. A login role receives its password only in the
+ * `CREATE ROLE` branch, when the role does not exist yet. An existing role keeps
+ * its password: running these statements again (for example on every `migrate`)
+ * never resets it. Attributes and memberships are re-asserted every time.
+ * Use {@link assertLoginRolesAuthenticate} to prove that the supplied passwords
+ * match the existing roles before relying on them.
+ */
 export function provisionRoleStatements(env = process.env): string[] {
   const statements: string[] = [];
   for (const role of rolePlan()) {
     assertNoForbiddenAlias(role.name);
     const ident = quoteIdent(role.name);
+    const create = role.login
+      ? `CREATE ROLE ${ident} LOGIN PASSWORD ${literal(resolveRolePassword(role.name, env))};`
+      : `CREATE ROLE ${ident};`;
     statements.push(`
 DO $role$
 BEGIN
   IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = ${literal(role.name)}) THEN
-    CREATE ROLE ${ident};
+    ${create}
   END IF;
 END
 $role$;
@@ -35,11 +46,6 @@ $role$;
     statements.push(
       `ALTER ROLE ${ident} ${role.login ? 'LOGIN' : 'NOLOGIN'} NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS INHERIT;`,
     );
-    if (role.login) {
-      statements.push(
-        `ALTER ROLE ${ident} PASSWORD ${literal(resolveRolePassword(role.name, env))};`,
-      );
-    }
   }
   // Memberships run after every role exists, so plan order does not matter.
   for (const role of rolePlan()) {

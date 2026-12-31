@@ -77,8 +77,12 @@ export {
   ROLE_CANARY_ENV,
   VERIFY_MEMBERSHIP_SQL,
   VERIFY_ROLE_SQL,
+  assertLoginRolesAuthenticate,
   assertNoForbiddenAlias,
+  checkLoginRolePasswords,
+  existingLoginRoles,
   loginPasswordEnv,
+  loginRoleNames,
   provisionRoleStatements,
   quoteIdent,
   redactSecrets,
@@ -86,6 +90,8 @@ export {
   rolePlan,
   type ExactRoleName,
   type RoleAttributes,
+  type RoleAuthenticationFailure,
+  type RoleConnectionTarget,
 } from './roles/index.js';
 
 export {

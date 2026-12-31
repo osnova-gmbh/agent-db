@@ -16,3 +16,11 @@ export {
   redactSecrets,
   resolveRolePassword,
 } from './provision.js';
+export {
+  assertLoginRolesAuthenticate,
+  checkLoginRolePasswords,
+  existingLoginRoles,
+  loginRoleNames,
+  type RoleAuthenticationFailure,
+  type RoleConnectionTarget,
+} from './authenticate.js';
