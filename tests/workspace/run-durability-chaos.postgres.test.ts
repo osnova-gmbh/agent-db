@@ -128,7 +128,9 @@ describe('agent run durability under live chaos on PostgreSQL 17', () => {
     killer = new pg.Client({ ...stack.apiConnection });
     killer.on('error', () => undefined);
     await killer.connect();
-    const version = await killer.query<{ v: string }>('SHOW server_version_num');
+    const version = await killer.query<{ v: string }>(
+      "SELECT current_setting('server_version_num') AS v",
+    );
     expect(Math.floor(Number(version.rows[0]!.v) / 10_000)).toBe(17);
   }, 600_000);
 
@@ -139,7 +141,11 @@ describe('agent run durability under live chaos on PostgreSQL 17', () => {
   }, 300_000);
 
   const admit = async (text: string, key = randomUUID()): Promise<Response> =>
-    stack.post('/v1/queries', { installationId: ids.installationA, input: { text } }, stack.ada(key));
+    stack.post(
+      '/v1/queries',
+      { installationId: ids.installationA, input: { text } },
+      stack.ada(key),
+    );
 
   const admitted = async (text: string): Promise<string> => {
     const result = await admit(text);
@@ -375,20 +381,19 @@ describe('agent run durability under live chaos on PostgreSQL 17', () => {
           WHERE attempt_id = $1::uuid`,
         [work.attemptId],
       );
-      const busy = await stack.coordinatorQuery(
-        'SELECT core.sweep_expired_leases(1000) AS n',
-      );
+      const busy = await stack.coordinatorQuery('SELECT core.sweep_expired_leases(1000) AS n');
       expect(busy.rows[0]!['n']).toBe(0);
       // Not swept, yet fenced: the lapsed lease admits no write from the stalled worker.
-      expect(await queueRow(itemId)).toMatchObject({ state: 'claimed', generation: work.generation });
+      expect(await queueRow(itemId)).toMatchObject({
+        state: 'claimed',
+        generation: work.generation,
+      });
       expect(await orphanedLeases()).toBe(0);
       expect((await attempt(work, 'heartbeat', {})).status).toBe(401);
     } finally {
       await release();
     }
-    const swept = await stack.coordinatorQuery(
-      'SELECT core.sweep_expired_leases(1000) AS n',
-    );
+    const swept = await stack.coordinatorQuery('SELECT core.sweep_expired_leases(1000) AS n');
     expect(swept.rows[0]!['n']).toBe(1);
     expect(await queueRow(itemId)).toMatchObject({
       state: 'ready',
@@ -436,9 +441,10 @@ describe('agent run durability under live chaos on PostgreSQL 17', () => {
     const key = randomUUID();
     const done = await attempt(work, 'complete', { resultSha256: RESULT_SHA }, key);
     expect(done.status).toBe(200);
-    const version = await stack.ownerQuery('SELECT version FROM core.runs WHERE run_id = $1::uuid', [
-      work.runId,
-    ]);
+    const version = await stack.ownerQuery(
+      'SELECT version FROM core.runs WHERE run_id = $1::uuid',
+      [work.runId],
+    );
     await stack.restartApi();
     const replay = await attempt(work, 'complete', { resultSha256: RESULT_SHA }, key);
     expect(replay.status).toBe(200);
@@ -601,7 +607,11 @@ describe('agent run durability under live chaos on PostgreSQL 17', () => {
       const failure = await withQueueTransaction(proxied, tenantIdentity(), async ({ client }) => {
         await createCommandPort(client).execute({
           name: 'queries.accept',
-          input: { installationId: ids.installationA, inputText: 'tcp cut', idempotencyKey: cutKey },
+          input: {
+            installationId: ids.installationA,
+            inputText: 'tcp cut',
+            idempotencyKey: cutKey,
+          },
         });
         expect(proxy.cutAll()).toBeGreaterThan(0);
         await client.query('SELECT 1');

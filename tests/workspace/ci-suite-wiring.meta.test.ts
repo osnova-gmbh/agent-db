@@ -146,7 +146,7 @@ describe('verification and CI wiring contract', () => {
   it('does not suppress tests with skip, todo, or only', async () => {
     const workspace = join(repoRoot, 'tests', 'workspace');
     const sources = (await readdir(workspace)).filter((name) => name.endsWith('.test.ts')).sort();
-    expect(sources).toHaveLength(174);
+    expect(sources).toHaveLength(176);
     for (const foundation of [
       'business-rules.postgres.test.ts',
       'compose-foundation.postgres.test.ts',
@@ -167,6 +167,7 @@ describe('verification and CI wiring contract', () => {
       'backup-restore.postgres.test.ts',
       'roles-provision.postgres.test.ts',
       'routes-wave1.postgres.test.ts',
+      'run-durability-chaos.postgres.test.ts',
       'runtime-pools.postgres.test.ts',
       'tenant-fair-dispatch.unit.test.ts',
       'queue-payload-contract.unit.test.ts',

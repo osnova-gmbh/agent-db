@@ -35,12 +35,11 @@ const guardedClients = new WeakSet<object>();
  * fails as not queryable, so the request path sees the loss; this listener only keeps the
  * process alive. The caller releases the client with discard.
  */
-export function guardCheckedOutClient<
-  T extends { on(event: 'error', listener: () => void): unknown },
->(client: T): T {
-  if (!guardedClients.has(client)) {
+export function guardCheckedOutClient<T extends object>(client: T): T {
+  const on = (client as { on?: (event: 'error', listener: () => void) => unknown }).on;
+  if (typeof on === 'function' && !guardedClients.has(client)) {
     guardedClients.add(client);
-    client.on('error', () => undefined);
+    on.call(client, 'error', () => undefined);
   }
   return client;
 }
