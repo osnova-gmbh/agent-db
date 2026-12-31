@@ -465,6 +465,89 @@ describe('claim and run-admission hot path on PostgreSQL 17', () => {
       );
       expect(records.map((r) => r.status)).toEqual(['completed']);
 
+      // Batch claim: one transaction, the same priority and FIFO order, one idempotency record.
+      const batchB = randomUUID();
+      const batchA1 = randomUUID();
+      const batchA2 = randomUUID();
+      await platform(
+        `INSERT INTO core.queue (tenant_id, item_id, definition_id, installation_id, kind, priority, available_at)
+         VALUES ($1, $2, $3, $4, 'work', 300, clock_timestamp() - interval '1 minute'),
+                ($1, $5, $6, $7, 'work', 300, clock_timestamp() - interval '2 minutes'),
+                ($1, $8, $6, $7, 'work', 100, clock_timestamp() - interval '3 minutes')`,
+        [ids.tenant, batchB, ids.defB, ids.instB, batchA1, ids.defA, ids.instA, batchA2],
+      );
+      const batchHash = createHash('sha256').update('batch').digest();
+      const batch = (limit: number, key: string, hash = batchHash) =>
+        withQueueTransaction(api, worker, async ({ client }) => {
+          const { value, stats } = await writesOf(client, () =>
+            client.query<{ r: Record<string, unknown> }>(
+              'SELECT core.cmd_claim_work_batch($1, $2, $3) AS r',
+              [limit, key, hash],
+            ),
+          );
+          const xid = await client.query<{ x: string | null }>(
+            'SELECT txid_current_if_assigned()::text AS x',
+          );
+          return { result: value.rows[0]!.r, stats, xid: xid.rows[0]!.x };
+        });
+      const b1 = await batch(2, 'batch-1');
+      const b1Claims = b1.result['claims'] as Record<string, unknown>[];
+      expect(b1Claims.map((c) => c['workItemId'])).toEqual([batchA1, batchB]);
+      expect(b1.result['attemptIds']).toEqual(b1Claims.map((c) => c['attemptId']));
+      for (const c of b1Claims) {
+        expect(c).toMatchObject({ contractVersion: 'agentdb.claim-resource.v2', kind: 'work' });
+        expect(typeof c['token']).toBe('string');
+      }
+      expect(b1.stats['idempotency_records']).toEqual({ ins: 1, upd: 0, del: 0 });
+      expect(b1.stats['work_attempts']).toEqual({ ins: 2, upd: 0, del: 0 });
+      // Replay returns the same list of attempts, without tokens, and claims nothing more.
+      const b1Again = await batch(2, 'batch-1');
+      expect(b1Again.result['attemptIds']).toEqual(b1.result['attemptIds']);
+      expect(b1Again.result['claims']).toEqual(
+        b1Claims.map((c) => Object.fromEntries(Object.entries(c).filter(([k]) => k !== 'token'))),
+      );
+      expect(b1Again.stats['work_attempts']).toEqual({ ins: 0, upd: 0, del: 0 });
+      await expect(batch(2, 'batch-1', createHash('sha256').update('z').digest())).rejects.toThrow(
+        /idempotency_conflict/,
+      );
+      await expect(batch(3, 'batch-1')).resolves.toBeTruthy(); // same hash: replay, limit ignored
+      // A batch of 1 claims the next row only.
+      const b2 = await batch(1, 'batch-2');
+      expect(
+        (b2.result['claims'] as Record<string, unknown>[]).map((c) => c['workItemId']),
+      ).toEqual([batchA2]);
+      expect(b2.result['attemptIds']).toHaveLength(1);
+      // An empty batch answers an empty list and writes nothing.
+      const b3 = await batch(5, 'batch-3');
+      expect(b3.result).toMatchObject({ claims: [], attemptIds: [] });
+      expect(b3.xid).toBeNull();
+      expect(b3.stats['idempotency_records']).toEqual({ ins: 0, upd: 0, del: 0 });
+      for (const limit of [0, 65])
+        await expect(batch(limit, `batch-bad-${limit}`)).rejects.toThrow(/validation_failed/);
+      // Batch attempts settle like single ones.
+      const settled = await withQueueTransaction(
+        api,
+        {
+          ...worker,
+          attemptId: b1Claims[0]!['attemptId'] as string,
+          attemptToken: b1Claims[0]!['token'] as string,
+        },
+        async ({ client }) =>
+          (
+            await client.query<{ r: Record<string, unknown> }>(
+              'SELECT core.cmd_complete_attempt($1, $2, $3, $4, $5) AS r',
+              [
+                b1Claims[0]!['attemptId'],
+                b1Claims[0]!['generation'],
+                'b'.repeat(64),
+                'batch-done',
+                completeHash,
+              ],
+            )
+          ).rows[0]!.r,
+      );
+      expect(settled).toMatchObject({ lifecycle: 'completed' });
+
       // The new indexes exist and the claim plan reads the ready head index.
       const { rows: indexes } = await admin.query<{ indexname: string }>(
         `SELECT indexname FROM pg_indexes WHERE schemaname = 'core'
@@ -485,7 +568,7 @@ describe('claim and run-admission hot path on PostgreSQL 17', () => {
         { proname: 'worker_installation_ready', lang: 'plpgsql' },
         { proname: 'worker_module_grants', lang: 'plpgsql' },
       ]);
-      for (const fn of ['replay_idempotency', 'record_idempotency']) {
+      for (const fn of ['replay_idempotency', 'record_idempotency', 'claim_ready_work']) {
         const { rows } = await admin.query<{ api: boolean; pub: boolean }>(
           `SELECT has_function_privilege('agentdb_api', p.oid, 'EXECUTE') AS api,
                   has_function_privilege('public', p.oid, 'EXECUTE') AS pub
@@ -494,6 +577,11 @@ describe('claim and run-admission hot path on PostgreSQL 17', () => {
         );
         expect(rows[0], fn).toEqual({ api: false, pub: false });
       }
+      const { rows: batchAcl } = await admin.query<{ api: boolean; pub: boolean }>(
+        `SELECT has_function_privilege('agentdb_api', 'core.cmd_claim_work_batch(integer, text, bytea)', 'EXECUTE') AS api,
+                has_function_privilege('public', 'core.cmd_claim_work_batch(integer, text, bytea)', 'EXECUTE') AS pub`,
+      );
+      expect(batchAcl[0]).toEqual({ api: true, pub: false });
     } finally {
       await api.end().catch(() => undefined);
       await admin.end().catch(() => undefined);

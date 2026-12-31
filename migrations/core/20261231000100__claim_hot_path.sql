@@ -20,7 +20,9 @@ SET LOCAL check_function_bodies = off;
 --    per-key lock (lock_request_key, the claim's per-key advisory lock, the attempt row lock),
 --    replays and conflicts are answered from the same read first, and a racing writer without
 --    the lock fails on the primary key, as before.
--- 6. Attempt lookups get the indexes they filter on: executions (tenant_id, attempt_id) and a
+-- 6. core.cmd_claim_work_batch claims up to 64 rows in one transaction under one idempotency
+--    key; cmd_claim_work keeps its signature and answers.
+-- 7. Attempt lookups get the indexes they filter on: executions (tenant_id, attempt_id) and a
 --    unique work_attempts (attempt_id) (attempt ids are server-minted UUIDs).
 
 CREATE OR REPLACE FUNCTION core.lock_approved_module_admission()
@@ -116,22 +118,17 @@ BEGIN
     AND NOT EXISTS (SELECT FROM core.worker_module_grants(t, inst) w WHERE NOT w.allowed);
 END $$;
 
-CREATE OR REPLACE FUNCTION core.cmd_claim_work(p_attempt uuid, p_dispatch uuid, p_key text, p_hash bytea)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
-DECLARE t uuid := core.current_tenant_id(); actor uuid := core.current_principal_id();
-  worker uuid := nullif(current_setting('agentdb.worker_id', true), '')::uuid; w core.pool_workers;
+-- The claim of one ready row for a verified pool worker: the head of the pool's ready set, or
+-- the named row; NULL when none is ready. Shared by the single and the batch claim, which check
+-- scope, membership and idempotency first and record the answer.
+CREATE FUNCTION core.claim_ready_work(w core.pool_workers, p_attempt uuid, p_dispatch uuid)
+RETURNS jsonb LANGUAGE plpgsql SET search_path = pg_catalog, pg_temp AS $$
+DECLARE t uuid := w.tenant_id; worker uuid := w.worker_id;
   item core.queue; inst core.agent_installations; route jsonb; grants jsonb; result jsonb;
   task_only boolean; new_run boolean := false; v_defs uuid[]; v_insts uuid[];
   token text := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
   deadline timestamptz := clock_timestamp() + core.queue_lease_interval();
 BEGIN
-  PERFORM core.require_scope('worker');
-  SELECT * INTO w FROM core.pool_workers
-   WHERE tenant_id = t AND worker_id = worker AND principal_id = actor
-     AND status = 'active' AND revoked_at IS NULL;
-  IF NOT FOUND THEN PERFORM core.fail_closed('permission_denied', 'pool membership'); END IF;
-  result := core.replay_idempotency(t, actor, 'queue_claim', p_key, p_hash);
-  IF result IS NOT NULL THEN RETURN result; END IF;
   IF p_dispatch IS NULL THEN
     -- An installation has one definition, so the exact pair check is a per-row filter.
     SELECT array_agg(d.definition_id), array_agg(d.installation_id) INTO v_defs, v_insts
@@ -235,10 +232,67 @@ BEGIN
       jsonb_build_object('parentShape', 'run_plus_task', 'runId', item.run_id,
         'caseId', item.case_id, 'taskId', item.task_id));
   END IF;
+  RETURN result;
+END $$;
+CREATE OR REPLACE FUNCTION core.cmd_claim_work(p_attempt uuid, p_dispatch uuid, p_key text, p_hash bytea)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE t uuid := core.current_tenant_id(); actor uuid := core.current_principal_id();
+  worker uuid := nullif(current_setting('agentdb.worker_id', true), '')::uuid; w core.pool_workers;
+  result jsonb;
+BEGIN
+  PERFORM core.require_scope('worker');
+  SELECT * INTO w FROM core.pool_workers
+   WHERE tenant_id = t AND worker_id = worker AND principal_id = actor
+     AND status = 'active' AND revoked_at IS NULL;
+  IF NOT FOUND THEN PERFORM core.fail_closed('permission_denied', 'pool membership'); END IF;
+  result := core.replay_idempotency(t, actor, 'queue_claim', p_key, p_hash);
+  IF result IS NOT NULL THEN RETURN result; END IF;
+  result := core.claim_ready_work(w, p_attempt, p_dispatch);
+  IF result IS NULL THEN RETURN NULL; END IF;
   PERFORM core.record_idempotency(t, actor, 'queue_claim', p_key, p_hash, 201, result - 'token',
     'attempt', p_attempt);
   RETURN result;
 END $$;
+-- Claims up to p_limit (1..64) ready rows in one transaction, each exactly as cmd_claim_work
+-- would, in the same priority and FIFO order. One idempotency key covers the batch: its one
+-- completed record holds the claims without tokens and their attempt ids, a replay returns
+-- that list, and a different request under the key fails closed. An empty batch writes nothing.
+CREATE FUNCTION core.cmd_claim_work_batch(p_limit integer, p_key text, p_hash bytea)
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$
+DECLARE t uuid := core.current_tenant_id(); actor uuid := core.current_principal_id();
+  worker uuid := nullif(current_setting('agentdb.worker_id', true), '')::uuid; w core.pool_workers;
+  result jsonb; claim jsonb; claims jsonb := '[]'; attempts jsonb := '[]'; attempt uuid;
+BEGIN
+  PERFORM core.require_scope('worker');
+  IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 64 THEN
+    PERFORM core.fail_closed('validation_failed', 'batch limit must be 1 to 64');
+  END IF;
+  SELECT * INTO w FROM core.pool_workers
+   WHERE tenant_id = t AND worker_id = worker AND principal_id = actor
+     AND status = 'active' AND revoked_at IS NULL;
+  IF NOT FOUND THEN PERFORM core.fail_closed('permission_denied', 'pool membership'); END IF;
+  result := core.replay_idempotency(t, actor, 'queue_claim_batch', p_key, p_hash);
+  IF result IS NOT NULL THEN RETURN result; END IF;
+  FOR i IN 1 .. p_limit LOOP
+    attempt := gen_random_uuid();
+    claim := core.claim_ready_work(w, attempt, NULL);
+    EXIT WHEN claim IS NULL;
+    claims := claims || jsonb_build_array(claim);
+    attempts := attempts || to_jsonb(attempt);
+  END LOOP;
+  result := jsonb_build_object('contractVersion', 'agentdb.claim-batch.v1', 'tenantId', t,
+    'limit', p_limit, 'attemptIds', attempts, 'claims', claims);
+  IF jsonb_array_length(claims) = 0 THEN RETURN result; END IF;
+  PERFORM core.record_idempotency(t, actor, 'queue_claim_batch', p_key, p_hash, 201,
+    result || jsonb_build_object('claims', (SELECT jsonb_agg(c - 'token' ORDER BY n)
+      FROM jsonb_array_elements(claims) WITH ORDINALITY AS x(c, n))), 'attempt', NULL);
+  RETURN result;
+END $$;
+ALTER FUNCTION core.claim_ready_work(core.pool_workers, uuid, uuid) OWNER TO agentdb_owner;
+ALTER FUNCTION core.cmd_claim_work_batch(integer, text, bytea) OWNER TO agentdb_owner;
+REVOKE ALL ON FUNCTION core.claim_ready_work(core.pool_workers, uuid, uuid),
+  core.cmd_claim_work_batch(integer, text, bytea) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION core.cmd_claim_work_batch(integer, text, bytea) TO agentdb_api;
 
 CREATE OR REPLACE FUNCTION core.cmd_complete_attempt(p_attempt uuid, p_generation integer, p_sha text, p_key text, p_hash bytea)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, pg_temp AS $$

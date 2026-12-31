@@ -229,7 +229,7 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
         } else if (migration.identity === '20261223001300__module_event_protection_contract') {
           expect(lines).toBeLessThanOrEqual(5);
         } else if (migration.identity === '20261231000100__claim_hot_path') {
-          expect(lines).toBeLessThanOrEqual(431);
+          expect(lines).toBeLessThanOrEqual(485);
         } else totalLoc += lines;
         expect(sql).not.toMatch(/pg_catalog\.(nullif|coalesce)\s*\(/i);
         expect(sql).not.toMatch(/\brl_signals\b/i);
