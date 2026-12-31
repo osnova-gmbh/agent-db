@@ -145,7 +145,7 @@ jobs:
           node "$CAND/scripts/operator-lifecycle.mjs" grant --stack "$PREV" --state "$LIFECYCLE"
           node "$CAND/scripts/operator-lifecycle.mjs" snapshot --label 1-previous --stack "$PREV" --state "$LIFECYCLE" | tee -a "$LIFECYCLE/log.txt"
 
-      # 3. Upgrade to the candidate: the runbook sequence in docs/runbooks/operations-lifecycle.md.
+      # 3. Upgrade to the candidate: the runbook sequence in docs/operations.md#operations-lifecycle.
       # The candidate's launcher migrates an older .env.standalone into agentdb.env, keeping the
       # stack's names, volumes and database.
       - name: 3. Upgrade to the candidate (stop, rebuild images, migrator, start, verify)
@@ -199,7 +199,7 @@ jobs:
 
       # 6. Restore into a fresh installation: everything removed, new credentials, empty volumes.
       # This is the documented move to the standard names: the dump of the old stack is restored
-      # into a new stack agentdb with database db (docs/runbooks/install.md).
+      # into a new stack agentdb with database db (docs/operations.md#install).
       - name: 6. Restore into a fresh installation and verify service health
         run: |
           set -euo pipefail

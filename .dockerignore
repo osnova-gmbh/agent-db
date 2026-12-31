@@ -21,6 +21,5 @@ node_modules
 **/tsconfig.tsbuildinfo
 **/*.test.ts
 tests
-docs/sprints
 .agent
 coverage
