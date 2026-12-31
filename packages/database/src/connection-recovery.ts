@@ -1,12 +1,16 @@
 import type { PoolClient } from 'pg';
-import { CommandError } from './sql.js';
+import { CommandError, postgresConnectionLost } from './sql.js';
 
-/** A response deadline does not cancel the query still executing on PostgreSQL. */
+/**
+ * A response deadline does not cancel the query still executing on PostgreSQL, and a
+ * severed connection may have lost the acknowledgement of a COMMIT the server applied.
+ */
 export function hasUnknownQueryOutcome(error: unknown): boolean {
   return (
     error instanceof Error &&
     (error.message === 'Query read timeout' ||
-      (error instanceof CommandError && error.code === 'database_response_timeout'))
+      (error instanceof CommandError && error.code === 'database_response_timeout') ||
+      postgresConnectionLost(error))
   );
 }
 
