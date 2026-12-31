@@ -1,4 +1,6 @@
+import type { PoolClient } from 'pg';
 import { isErrorCode, type RequestIdentity } from '@agentdb/application';
+import { runFrame } from './internal/frame.js';
 
 export interface SqlClient {
   query<T extends Record<string, unknown> = Record<string, unknown>>(
@@ -215,23 +217,38 @@ export function buildTransactionContextQuery(
 }
 
 /**
- * Pipelines BEGIN (or BEGIN TRANSACTION READ ONLY) with the transaction-local
- * GUC context statement on the same wire flush so transaction setup takes one
- * round trip without touching core.request_contexts.
+ * Opens a transaction: BEGIN (or BEGIN TRANSACTION READ ONLY) and the transaction-local GUC
+ * context statement, optionally followed by one `first` statement, as a single corked frame
+ * with one Sync (internal/frame.ts), so setup takes one round trip and no `client.query` is
+ * issued while another runs. Returns the rows of `first`. A failing statement aborts the
+ * frame; the caller rolls back before reusing the connection.
  */
+export async function openTransactionFrame<T extends Record<string, unknown>>(
+  client: SqlClient,
+  identity: TransactionContextIdentity,
+  options: PipelineTransactionOptions = {},
+  first?: { readonly text: string; readonly values?: readonly unknown[] },
+): Promise<T[]> {
+  const { beginSql, gucSql, gucValues } = buildTransactionContextQuery(identity, options);
+  try {
+    const results = await runFrame(client as unknown as Pick<PoolClient, 'query'>, [
+      { text: beginSql, describe: false },
+      { text: gucSql, values: gucValues, prepare: true },
+      ...(first
+        ? [{ text: first.text, ...(first.values ? { values: first.values } : {}), prepare: true }]
+        : []),
+    ]);
+    return (first ? (results[2]?.rows ?? []) : []) as T[];
+  } catch (error) {
+    throw postgresRequestFailure(error) ?? error;
+  }
+}
+
+/** BEGIN plus the GUC context in one frame; see openTransactionFrame. */
 export async function pipelineTransactionContext(
   client: SqlClient,
   identity: TransactionContextIdentity,
   options: PipelineTransactionOptions = {},
 ): Promise<void> {
-  const { beginSql, gucSql, gucValues } = buildTransactionContextQuery(identity, options);
-  const results = await Promise.allSettled([
-    client.query(beginSql),
-    client.query(gucSql, gucValues),
-  ]);
-  for (const result of results) {
-    if (result.status === 'rejected') {
-      throw postgresRequestFailure(result.reason) ?? result.reason;
-    }
-  }
+  await openTransactionFrame(client, identity, options);
 }

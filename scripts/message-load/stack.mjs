@@ -173,6 +173,8 @@ export async function up({ name, port, callers, through, dockerArgs = [] }) {
   try {
     await client.query('SET ROLE agentdb_owner');
     await client.query('BEGIN');
+    // agentdb_owner does not bypass row-level security; the seed writes as platform scope.
+    await client.query("SELECT set_config('agentdb.scope', 'platform', true)");
     await client.query(
       "INSERT INTO core.tenants(tenant_id,slug,display_name,lifecycle,version) VALUES($1,'load','Load harness','active',1)",
       [tenantId],

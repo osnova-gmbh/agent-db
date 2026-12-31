@@ -17,6 +17,7 @@ import { createPgBossAdapters } from '@agentdb/queue-pgboss';
 import {
   createRuntimePools,
   createProbeServer,
+  parsePoolMax,
   pqServerTls,
   pqPostgresTls,
 } from '@agentdb/platform-runtime';
@@ -93,6 +94,9 @@ export function buildApiRuntime(
     database: config.core.database,
     user: config.api.queueRole,
     password: env[config.api.queuePassword.envVar] ?? '',
+    // The API only touches pg-boss through occasional enqueue calls; keep its pool small so
+    // the service's connections stay under the server's max_connections.
+    max: parsePoolMax(env['AGENTDB_PGBOSS_API_POOL_MAX'] ?? '4', 'AGENTDB_PGBOSS_API_POOL_MAX'),
   });
   const queue = queueAdapters.createTransactionalApiQueue();
   const directory = createPrincipalMembershipDirectory(
@@ -106,12 +110,13 @@ export function buildApiRuntime(
     '11111111-1111-1111-1111-111111111111';
   const testMappings = parseTestIdentityMappings(env);
   const adminBinding = platformAdminBinding(env);
+  const workerResolver = createWorkerResolver(pools.core as Pool, { listenRevocations: true });
   const productionAuth = createProductionAuthAdapters({
     config,
     env,
     directory,
     workerPrincipalId,
-    resolveWorker: createWorkerResolver(pools.core as Pool),
+    resolveWorker: workerResolver,
     ...(adminBinding ? { platformAdminBinding: adminBinding } : {}),
   });
   const requestAuthentication =
@@ -146,7 +151,8 @@ export function buildApiRuntime(
       ) {
         await bootstrapLocalTestAdmin(pools.core as Pool);
       }
-      await queue.start();
+      // pg-boss starts on the first queue call (every call awaits it), so an API that never
+      // enqueues opens no pg-boss connection.
       await artifactStore.assertReady();
       probes = createProbeServer({
         service: 'api',
@@ -202,6 +208,7 @@ export function buildApiRuntime(
       await apiServer?.close().catch(() => undefined);
       await probes?.close().catch(() => undefined);
       await artifacts.close?.().catch(() => undefined);
+      await workerResolver.close().catch(() => undefined);
       await pools.close().catch(() => undefined);
       await queueAdapters.stop().catch(() => undefined);
       await stopServiceTelemetry(telemetryRuntime).catch(() => undefined);
