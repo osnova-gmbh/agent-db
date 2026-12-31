@@ -522,6 +522,23 @@ describe('claim and run-admission hot path on PostgreSQL 17', () => {
       expect(b3.result).toMatchObject({ claims: [], attemptIds: [] });
       expect(b3.xid).toBeNull();
       expect(b3.stats['idempotency_records']).toEqual({ ins: 0, upd: 0, del: 0 });
+
+      // A row whose definition is not its installation's matches no deployment of the pool:
+      // it heads the ready set, yet no claim takes it (it is locked, then passed over).
+      const mismatched = randomUUID();
+      await platform(
+        `INSERT INTO core.queue (tenant_id, item_id, definition_id, installation_id, kind, priority)
+         VALUES ($1, $2, $3, $4, 'work', 999)`,
+        [ids.tenant, mismatched, ids.defB, ids.instA],
+      );
+      const passedOver = await batch(5, 'batch-mismatch');
+      expect(passedOver.result).toMatchObject({ claims: [], attemptIds: [] });
+      expect((await claimSql('claim-mismatch')).claim).toBeNull();
+      const { rows: stillReady } = await platform<{ state: string }>(
+        'SELECT state FROM core.queue WHERE tenant_id = $1 AND item_id = $2',
+        [ids.tenant, mismatched],
+      );
+      expect(stillReady[0]!.state).toBe('ready');
       for (const limit of [0, 65])
         await expect(batch(limit, `batch-bad-${limit}`)).rejects.toThrow(/validation_failed/);
       // Batch attempts settle like single ones.
@@ -548,7 +565,38 @@ describe('claim and run-admission hot path on PostgreSQL 17', () => {
       );
       expect(settled).toMatchObject({ lifecycle: 'completed' });
 
-      // The new indexes exist and the claim plan reads the ready head index.
+      // With a real backlog, the claim's pick reads the head of queue_ready_head_idx under the
+      // planner's own choice: no sequential scan and no sort of the ready set.
+      const plan = await (async () => {
+        const client = await admin.connect();
+        try {
+          await client.query('BEGIN');
+          await client.query("SELECT set_config('agentdb.scope', 'platform', true)");
+          await client.query(
+            `INSERT INTO core.queue (tenant_id, item_id, definition_id, installation_id, kind, priority, available_at)
+             SELECT $1, gen_random_uuid(), $2, $3, 'work', (g % 3) * 100, clock_timestamp() - g * interval '1 second'
+               FROM generate_series(1, 5000) g`,
+            [ids.tenant, ids.defA, ids.instA],
+          );
+          await client.query('ANALYZE core.queue');
+          const { rows } = await client.query<{ 'QUERY PLAN': unknown }>(
+            `EXPLAIN (FORMAT JSON) SELECT q.* FROM core.queue q
+              WHERE q.tenant_id = $1 AND q.state = 'ready' AND q.available_at <= clock_timestamp()
+                AND q.installation_id = ANY ($2::uuid[]) AND q.definition_id = ANY ($3::uuid[])
+              ORDER BY q.priority DESC, q.available_at ASC LIMIT 1 FOR UPDATE OF q SKIP LOCKED`,
+            [ids.tenant, [ids.instA, ids.instB], [ids.defA, ids.defB]],
+          );
+          await client.query('ROLLBACK');
+          return JSON.stringify(rows[0]!['QUERY PLAN']);
+        } finally {
+          client.release();
+        }
+      })();
+      expect(plan).toContain('queue_ready_head_idx');
+      expect(plan).not.toContain('"Node Type":"Sort"');
+      expect(plan).not.toContain('"Node Type":"Seq Scan"');
+
+      // The new indexes exist.
       const { rows: indexes } = await admin.query<{ indexname: string }>(
         `SELECT indexname FROM pg_indexes WHERE schemaname = 'core'
            AND indexname IN ('queue_ready_head_idx', 'executions_attempt_idx', 'work_attempts_attempt_uidx')

@@ -130,19 +130,33 @@ DECLARE t uuid := w.tenant_id; worker uuid := w.worker_id;
   deadline timestamptz := clock_timestamp() + core.queue_lease_interval();
 BEGIN
   IF p_dispatch IS NULL THEN
-    -- An installation has one definition, so the exact pair check is a per-row filter.
     SELECT array_agg(d.definition_id), array_agg(d.installation_id) INTO v_defs, v_insts
       FROM core.agent_deployments d JOIN core.agent_installations i ON i.tenant_id = d.tenant_id
        AND i.installation_id = d.installation_id AND i.definition_id = d.definition_id
      WHERE d.tenant_id = t AND d.pool_id = w.pool_id AND d.lifecycle = 'active' AND i.lifecycle = 'active';
     IF v_insts IS NULL THEN RETURN NULL; END IF;
+    -- Plain = ANY filters keep the planner on queue_ready_head_idx (no sort of the backlog).
     SELECT q.* INTO item FROM core.queue q
      WHERE q.tenant_id = t AND q.state = 'ready' AND q.available_at <= clock_timestamp()
        AND q.installation_id = ANY (v_insts) AND q.definition_id = ANY (v_defs)
-       AND q.definition_id = v_defs[array_position(v_insts, q.installation_id)]
      ORDER BY q.priority DESC, q.available_at ASC
      LIMIT 1
      FOR UPDATE OF q SKIP LOCKED;
+    -- An installation has one definition, so a row whose definition is not its installation's
+    -- matches no deployment; only then does the claim take the exact pair pick.
+    IF FOUND AND item.definition_id IS DISTINCT FROM v_defs[array_position(v_insts, item.installation_id)] THEN
+      SELECT q.* INTO item FROM core.queue q
+       WHERE q.tenant_id = t AND q.state = 'ready' AND q.available_at <= clock_timestamp()
+         AND (q.definition_id, q.installation_id) IN (
+           SELECT d.definition_id, d.installation_id FROM core.agent_deployments d
+             JOIN core.agent_installations i ON i.tenant_id = d.tenant_id
+              AND i.installation_id = d.installation_id AND i.definition_id = d.definition_id
+            WHERE d.tenant_id = t AND d.pool_id = w.pool_id
+              AND d.lifecycle = 'active' AND i.lifecycle = 'active')
+       ORDER BY q.priority DESC, q.available_at ASC
+       LIMIT 1
+       FOR UPDATE OF q SKIP LOCKED;
+    END IF;
   ELSE
     SELECT q.* INTO item FROM core.queue q
      WHERE q.tenant_id = t AND q.item_id = p_dispatch AND q.state = 'ready'
