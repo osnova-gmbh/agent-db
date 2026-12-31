@@ -30,6 +30,33 @@ export function postgresTransactionConflict(error: unknown): CommandError | unde
   return new CommandError('version_conflict', undefined, true);
 }
 
+/**
+ * node-postgres reports a severed stream without a SQLSTATE; these fixed driver messages
+ * are matched, never logged or returned.
+ */
+const DRIVER_CONNECTION_LOST =
+  /^(Connection terminated|Client has encountered a connection error|Client was closed and is not queryable)/;
+/** SQLSTATE class 08 and the server-side terminations (57P01 admin, 57P02 crash, 57P03 starting). */
+const SERVER_CONNECTION_LOST = /^(08[0-9A-Z]{3}|57P0[123])$/;
+const SOCKET_CONNECTION_LOST = new Set(['ECONNRESET', 'EPIPE', 'ECONNABORTED', 'ETIMEDOUT']);
+
+/**
+ * The connection to PostgreSQL was lost while a request was in flight. A statement before
+ * COMMIT was rolled back by the server, but a lost COMMIT acknowledgement leaves the outcome
+ * unknown: like a response deadline, the caller reconciles by replaying the same idempotency
+ * key, and the connection is never reused.
+ */
+export function postgresConnectionLost(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) return false;
+  const record = error as { code?: unknown; message?: unknown };
+  if (typeof record.code === 'string') {
+    if (SERVER_CONNECTION_LOST.test(record.code) || SOCKET_CONNECTION_LOST.has(record.code)) {
+      return true;
+    }
+  }
+  return typeof record.message === 'string' && DRIVER_CONNECTION_LOST.test(record.message);
+}
+
 /** Narrow classification shared by command, queue and COMMIT boundaries. */
 export function postgresRequestFailure(error: unknown): CommandError | undefined {
   if (error instanceof CommandError) return error;
@@ -49,7 +76,7 @@ export function postgresRequestFailure(error: unknown): CommandError | undefined
   ) {
     return new CommandError('database_timeout', undefined, true);
   }
-  if (record.message === 'Query read timeout') {
+  if (record.message === 'Query read timeout' || postgresConnectionLost(error)) {
     return new CommandError('database_response_timeout');
   }
   // Malformed input text (for example a non-UUID identifier) is a caller error.

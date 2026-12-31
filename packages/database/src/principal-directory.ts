@@ -3,7 +3,7 @@ import type { TelemetryPort } from '@agentdb/application';
 import { checkoutTimed } from './request-timing.js';
 import { queryRows, throwIfPostgres, type SqlClient } from './sql.js';
 import { runFrame } from './internal/frame.js';
-import { hasUnknownQueryOutcome, rollbackForReuse } from './connection-recovery.js';
+import { connectGuarded, hasUnknownQueryOutcome, rollbackForReuse } from './connection-recovery.js';
 
 export const DEFAULT_AUTH_CACHE_TTL_MS = 3_000;
 export const DEFAULT_AUTH_CACHE_MAX_ENTRIES = 10_000;
@@ -535,7 +535,7 @@ export async function openDefaultListenerClient(pool: Pool): Promise<RevocationL
     await client.connect();
     return client;
   }
-  return pool.connect();
+  return connectGuarded(pool);
 }
 
 export async function disposeListenerClient(

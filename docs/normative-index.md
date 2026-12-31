@@ -557,9 +557,11 @@ items, and defense-in-depth scope boundaries for `agent.db`.
 ### Deferred Core Migration Items (v0.2.2)
 
 Schema version `20261231000100` (`20261231000100__claim_hot_path`) changes only
-the claim and run-admission hot path (performance; no new authority). The
-following two database hardening items remain deferred to the next planned core
-migration cohort:
+the claim and run-admission hot path (performance; no new authority). Schema
+version `20261231000200` (`20261231000200__lease_sweep_busy_queue_row`) changes
+only `core.sweep_expired_leases` (durability; no new authority). The following
+two database hardening items remain deferred to the next planned core migration
+cohort:
 
 #### M1 — `agentdb.scope = 'platform'` session GUC (`core.tenant_visible`)
 

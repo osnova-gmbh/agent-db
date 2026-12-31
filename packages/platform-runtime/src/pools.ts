@@ -237,6 +237,14 @@ export function createRuntimePools(options: {
     pool.on?.('error', () => {
       options.onError?.();
     });
+    // A checked-out client has no pool error listener: a severed connection would emit an
+    // unhandled 'error' and crash the process. The failed query still rejects.
+    pool.on?.('connect', (client) => {
+      (client as { on?(event: 'error', listener: () => void): unknown }).on?.(
+        'error',
+        () => undefined,
+      );
+    });
   }
 
   const close = (): Promise<void> => {

@@ -126,6 +126,27 @@ processing attempt. Both terminal completion and settlement check the wait, incl
 completion before the pause transaction. Automatic recovery records
 processing.action_resumed and preserves the canonical run/work identity.
 
+### Connection loss and lease recovery
+
+A severed PostgreSQL connection (backend termination, SQLSTATE class 08, socket reset,
+or a driver "connection terminated" error) answers `database_response_timeout` (504,
+not retryable as-is): a statement before COMMIT was rolled back, but a lost COMMIT
+acknowledgement leaves the outcome unknown, so the caller replays the same idempotency
+key. The connection is discarded, and every checked-out client carries an error listener
+so the loss never crashes the API or coordinator process. A repeated fail settlement,
+like complete, park and processing outcomes, returns its committed receipt.
+
+The expired-lease sweep skips, and retries on its next pass, an attempt whose claimed
+queue row another transaction briefly holds; the lapsed lease already fences the worker.
+
+PostgreSQL chaos coverage (`tests/workspace/run-durability-chaos.postgres.test.ts`):
+racing admissions and claims, lease takeover with a fenced zombie worker, a busy lease
+sweep, lost fail and completion responses across API restarts, run cancellation without
+zombie commits, `pg_terminate_backend` during a step and during an admission burst, a
+TCP proxy cut inside a transaction and after a COMMIT the client never saw, the LISTEN
+revocation flush on a cut, a PostgreSQL restart with a live lease, and lease recovery by
+a restarted coordinator.
+
 ## Provider dispatch
 
 Migration 000114 adds a generic provider bridge for immutable artifact-backed actions. Invoice/provider behavior remains in the library package.
