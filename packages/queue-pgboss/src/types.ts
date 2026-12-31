@@ -12,6 +12,8 @@ export interface PgBossConnection {
   user: string;
   password: string;
   ssl?: ConnectionOptions;
+  /** Upper bound of each pg-boss instance's connection pool (pg-boss defaults to 10). */
+  max?: number;
 }
 
 export interface PgBossAdapterFactories {

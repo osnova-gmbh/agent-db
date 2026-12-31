@@ -1,4 +1,4 @@
-import { createPublicKey, verify as cryptoVerify } from 'node:crypto';
+import { createPublicKey, verify as cryptoVerify, type KeyObject } from 'node:crypto';
 import type { JwkPublicKey } from './types.js';
 import { base64UrlDecode } from './crypto-utils.js';
 import { authenticationRequired } from './errors.js';
@@ -140,6 +140,39 @@ function normalizeAudience(aud: string | readonly string[] | undefined): readonl
   return [...aud];
 }
 
+/** Most parsed public keys held at once; a JWKS holds a handful of kids. */
+const MAX_PARSED_KEYS = 64;
+const parsedKeys = new Map<string, { readonly pub: string; readonly key: KeyObject }>();
+
+/**
+ * The KeyObject for one JWKS key. Parsing an ML-DSA SubjectPublicKeyInfo is the dominant
+ * cost of a verification, so it is kept per (algorithm, kid). The entry is used only while
+ * the key material is byte-identical to what was parsed: a rotated key under a reused kid
+ * parses again and replaces it. A key without a kid is parsed every time.
+ */
+function publicKeyFor(jwk: JwkPublicKey, algorithm: string, spki: () => Buffer): KeyObject {
+  const kid = typeof jwk.kid === 'string' && jwk.kid ? jwk.kid : undefined;
+  const cacheKey = kid === undefined ? undefined : `${algorithm}\u0000${kid}`;
+  if (cacheKey !== undefined) {
+    const hit = parsedKeys.get(cacheKey);
+    if (hit && hit.pub === jwk.pub) return hit.key;
+  }
+  const key = createPublicKey({ key: spki(), format: 'der', type: 'spki' });
+  if (cacheKey !== undefined) {
+    if (!parsedKeys.has(cacheKey) && parsedKeys.size >= MAX_PARSED_KEYS) {
+      const oldest = parsedKeys.keys().next().value;
+      if (oldest !== undefined) parsedKeys.delete(oldest);
+    }
+    parsedKeys.set(cacheKey, { pub: jwk.pub, key });
+  }
+  return key;
+}
+
+/** Drops every parsed public key (tests and key-revocation hooks). */
+export function clearParsedJwtKeys(): void {
+  parsedKeys.clear();
+}
+
 // RFC 9964 AKP public keys use the raw FIPS 204 encoding. OpenSSL accepts
 // these keys as SubjectPublicKeyInfo (NIST OIDs 2.16.840.1.101.3.4.3.18/19).
 export function verifyJwtSignature(
@@ -167,11 +200,7 @@ export function verifyJwtSignature(
   );
   let valid = false;
   try {
-    const key = createPublicKey({
-      key: Buffer.concat([prefix, publicKey]),
-      format: 'der',
-      type: 'spki',
-    });
+    const key = publicKeyFor(jwk, algorithm, () => Buffer.concat([prefix, publicKey]));
     valid = cryptoVerify(null, Buffer.from(signingInput, 'utf8'), key, signature);
   } catch {
     valid = false;

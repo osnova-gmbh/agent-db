@@ -173,6 +173,8 @@ export async function up({ name, port, callers, through, dockerArgs = [] }) {
   try {
     await client.query('SET ROLE agentdb_owner');
     await client.query('BEGIN');
+    // agentdb_owner does not bypass row-level security; the seed writes as platform scope.
+    await client.query("SELECT set_config('agentdb.scope', 'platform', true)");
     await client.query(
       "INSERT INTO core.tenants(tenant_id,slug,display_name,lifecycle,version) VALUES($1,'load','Load harness','active',1)",
       [tenantId],
@@ -180,12 +182,6 @@ export async function up({ name, port, callers, through, dockerArgs = [] }) {
     await client.query(
       "INSERT INTO core.workspaces(tenant_id,workspace_id,slug,display_name,is_default,lifecycle) VALUES($1,$2,'default','Default',true,'active')",
       [tenantId, workspaceId],
-    );
-    // core.cmd_create_tenant opens the tenant's audit stream; audited commands such as
-    // module installation and application binding fail closed without it.
-    await client.query(
-      "INSERT INTO core.event_streams(tenant_id,stream_id,stream_key,current_position,current_hash) VALUES($1,gen_random_uuid(),'tenant-audit',0,decode(repeat('00',32),'hex'))",
-      [tenantId],
     );
     for (let i = 0; i < callers; i++) {
       const principalId = randomUUID();
@@ -195,7 +191,7 @@ export async function up({ name, port, callers, through, dockerArgs = [] }) {
         [principalId, subject],
       );
       await client.query(
-        'INSERT INTO core.principal_identities(identity_id,principal_id,issuer,subject) VALUES(gen_random_uuid(),$1,$2,$3)',
+        "INSERT INTO core.principal_identities(identity_id,principal_id,issuer,subject,key_id,key_algorithm) VALUES(gen_random_uuid(),$1,$2,$3,$3,'ML-DSA-65')",
         [principalId, ISSUER, subject],
       );
       await client.query(

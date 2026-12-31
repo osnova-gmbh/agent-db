@@ -2,7 +2,8 @@ import pg, { type ClientConfig, type Notification, type Pool, type PoolClient } 
 import type { TelemetryPort } from '@agentdb/application';
 import { checkoutTimed } from './request-timing.js';
 import { queryRows, throwIfPostgres, type SqlClient } from './sql.js';
-import { hasUnknownQueryOutcome, rollbackForReuse } from './connection-recovery.js';
+import { runFrame } from './internal/frame.js';
+import { connectGuarded, hasUnknownQueryOutcome, rollbackForReuse } from './connection-recovery.js';
 
 export const DEFAULT_AUTH_CACHE_TTL_MS = 3_000;
 export const DEFAULT_AUTH_CACHE_MAX_ENTRIES = 10_000;
@@ -151,23 +152,16 @@ async function runReadOnlyPlatformQuery<T extends Record<string, unknown>>(
   tenantId = '',
 ): Promise<T[]> {
   try {
-    const results = await Promise.allSettled([
-      client.query('BEGIN TRANSACTION READ ONLY'),
-      client.query(
-        `SELECT set_config('agentdb.scope', $1, true), set_config('agentdb.tenant_id', $2, true)`,
-        [scope, tenantId],
-      ),
-      client.query<T>(sql, values),
+    const [, , result] = await runFrame(client, [
+      { text: 'BEGIN TRANSACTION READ ONLY', describe: false },
+      {
+        text: `SELECT set_config('agentdb.scope', $1, true), set_config('agentdb.tenant_id', $2, true)`,
+        values: [scope, tenantId],
+        prepare: true,
+      },
+      { text: sql, values, prepare: true },
     ]);
-    for (const res of results) {
-      if (res.status === 'rejected') {
-        throw res.reason;
-      }
-    }
-    const rows =
-      results[2] && results[2].status === 'fulfilled'
-        ? (results[2].value as { rows: T[] }).rows
-        : [];
+    const rows = (result?.rows ?? []) as unknown as T[];
     await client.query('COMMIT');
     return rows;
   } catch (error) {
@@ -523,7 +517,7 @@ class AuthGrantCache {
   }
 }
 
-async function openDefaultListenerClient(pool: Pool): Promise<RevocationListenerClient> {
+export async function openDefaultListenerClient(pool: Pool): Promise<RevocationListenerClient> {
   const poolOptions = (pool as unknown as { options?: ClientConfig }).options;
   if (poolOptions && typeof poolOptions === 'object') {
     const config: ClientConfig = {
@@ -541,10 +535,10 @@ async function openDefaultListenerClient(pool: Pool): Promise<RevocationListener
     await client.connect();
     return client;
   }
-  return pool.connect();
+  return connectGuarded(pool);
 }
 
-async function disposeListenerClient(
+export async function disposeListenerClient(
   client: RevocationListenerClient,
   unlisten: boolean,
 ): Promise<void> {

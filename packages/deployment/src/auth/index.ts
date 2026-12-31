@@ -62,6 +62,7 @@ export {
   normalizeIssuer,
   normalizeSubject,
   verifyJwtSignature,
+  clearParsedJwtKeys,
   type VerifiedJwtClaims,
 } from './jwt.js';
 export { parseBearerAuthorization } from './bearer.js';

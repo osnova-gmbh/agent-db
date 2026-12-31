@@ -152,7 +152,8 @@ describe('principal directory resolution', () => {
   });
 
   it('surfaces any database error without a second lookup', async () => {
-    const f = directoryFixture(() => {
+    const f = directoryFixture((sql) => {
+      if (!sql.includes('core.principal_identities')) return [];
       throw Object.assign(new Error('permission denied'), { code: '42501' });
     });
     await expect(f.directory.resolvePrincipal('issuer', 'subject')).rejects.toMatchObject({

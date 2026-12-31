@@ -20,17 +20,15 @@ const identity = {
   correlationId: '33333333-3333-4333-8333-333333333333',
 };
 
-type Boundary = { name: string; run: (pool: Pool) => Promise<unknown>; pipelinedQueries?: number };
+type Boundary = { name: string; run: (pool: Pool) => Promise<unknown> };
 const transactions: Boundary[] = [
   {
     name: 'API request',
     run: (pool) => createApiRequestUnitOfWork(pool).run(identity, async () => 1),
-    pipelinedQueries: 2,
   },
   {
     name: 'worker delivery',
     run: (pool) => withQueueTransaction(pool, identity, async () => 1),
-    pipelinedQueries: 2,
   },
 ];
 const reads: Boundary[] = [
@@ -44,7 +42,6 @@ const reads: Boundary[] = [
         requestId: identity.requestId,
         correlationId: identity.correlationId,
       }),
-    pipelinedQueries: 3,
   },
   {
     name: 'principal identity',
@@ -54,12 +51,10 @@ const reads: Boundary[] = [
     name: 'principal memberships',
     run: (pool) =>
       createPrincipalMembershipDirectory(pool).listActiveMemberships(identity.principalId),
-    pipelinedQueries: 3,
   },
   {
     name: 'combined principal lookup',
     run: (pool) => lookupPrincipalMemberships(pool, 'test', 'test'),
-    pipelinedQueries: 3,
   },
 ];
 
@@ -89,7 +84,7 @@ describe('uncertain PostgreSQL connection disposal', () => {
     expect(hasUnknownQueryOutcome(undefined)).toBe(false);
   });
 
-  for (const { name, run, pipelinedQueries = 1 } of [...transactions, ...reads]) {
+  for (const { name, run } of [...transactions, ...reads]) {
     it.each([
       ['raw', new Error('Query read timeout')],
       ['translated', new CommandError('database_response_timeout')],
@@ -99,7 +94,9 @@ describe('uncertain PostgreSQL connection disposal', () => {
         const fixture = failingConnection(error as Error);
         await expect(run(fixture.pool)).rejects.toThrow();
         expect(fixture.release).toHaveBeenCalledExactlyOnceWith(true);
-        expect(fixture.query).toHaveBeenCalledTimes(pipelinedQueries);
+        // A client that is not a node-postgres wire client gets one statement at a time, so
+        // the first failure stops the frame; nothing else is sent before the connection is dropped.
+        expect(fixture.query).toHaveBeenCalledTimes(1);
         expect(fixture.query).not.toHaveBeenCalledWith('ROLLBACK');
       },
     );

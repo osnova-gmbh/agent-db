@@ -3,25 +3,55 @@ import { CommandError, queryOne, type SqlClient } from '../sql.js';
 import { completeIntakeClaim } from './intake-claim.js';
 
 /**
+ * Replay first, claim only when there is nothing to replay, in one statement.
+ *
+ * - `_lock` (only with a lock key) takes the transaction-scoped advisory lock that
+ *   serializes one claim key, so a concurrent retry waits for the first claim to commit.
+ * - `_replay` reads `_lock`, so it runs after the lock is held. Both functions are VOLATILE
+ *   plpgsql: their queries take a fresh READ COMMITTED snapshot, so a claim committed while
+ *   this statement waited for the lock is seen. `_replay` is MATERIALIZED and runs once.
+ * - `core.cmd_claim_work` sits behind an uncorrelated `WHERE (SELECT claim FROM _replay) IS
+ *   NULL`, an InitPlan evaluated before the row scan: on a replay the function is never called.
+ */
+function claimSql(withLock: boolean): string {
+  const lock = withLock
+    ? '_lock AS MATERIALIZED (SELECT pg_advisory_xact_lock(hashtextextended($5::text, 0)) AS locked), '
+    : '';
+  const from = withLock ? ' FROM _lock' : '';
+  return (
+    `WITH ${lock}_replay AS MATERIALIZED ` +
+    `(SELECT core.queue_replay_claim($1::text, $2::bytea) AS claim${from}) ` +
+    `SELECT COALESCE((SELECT claim FROM _replay), ` +
+    `(SELECT core.cmd_claim_work($3::uuid, $4::uuid, $1::text, $2::bytea)${from} ` +
+    `WHERE (SELECT claim FROM _replay) IS NULL)) AS claim`
+  );
+}
+
+/**
  * Claims one ready core.queue row for the worker's pool (core.cmd_claim_work). A key whose
  * claim already committed replays that claim with a freshly minted attempt token
  * (core.queue_replay_claim). Returns null when nothing is ready. The claim of a managed
- * intake row is completed to a full ClaimResource (completeIntakeClaim).
+ * intake row is completed to a full ClaimResource (completeIntakeClaim), which sends no
+ * query for any other kind of claim.
+ *
+ * Lock, replay and claim are one round trip. With `lockKey` the statement first takes the
+ * advisory lock that serializes that key for the rest of the transaction.
  */
 export async function claimQueueItem(
   client: SqlClient,
-  input: { dispatchId?: string; idempotencyKey: string; requestHash: Buffer },
+  input: { dispatchId?: string; idempotencyKey: string; requestHash: Buffer; lockKey?: string },
 ): Promise<Record<string, unknown> | null> {
-  const replay = await queryOne<{ claim: Record<string, unknown> | null }>(
-    client,
-    'SELECT core.queue_replay_claim($1, $2) AS claim',
-    [input.idempotencyKey, input.requestHash],
-  );
-  if (replay?.claim) return completeIntakeClaim(client, replay.claim);
+  const withLock = input.lockKey !== undefined;
   const row = await queryOne<{ claim: Record<string, unknown> | null }>(
     client,
-    'SELECT core.cmd_claim_work($1::uuid, $2::uuid, $3, $4) AS claim',
-    [randomUUID(), input.dispatchId ?? null, input.idempotencyKey, input.requestHash],
+    claimSql(withLock),
+    [
+      input.idempotencyKey,
+      input.requestHash,
+      randomUUID(),
+      input.dispatchId ?? null,
+      ...(withLock ? [input.lockKey] : []),
+    ],
   );
   return row?.claim ? completeIntakeClaim(client, row.claim) : null;
 }

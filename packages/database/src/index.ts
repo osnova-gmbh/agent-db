@@ -44,6 +44,11 @@ export {
 } from './queue-delivery/index.js';
 export { beginRequest, switchRequestPrincipal } from './commands/begin-request.js';
 export { createCommandPort, createQueryPort, requestHash } from './commands/dispatch.js';
+export {
+  connectGuarded,
+  guardCheckedOutClient,
+  guardPoolConnections,
+} from './connection-recovery.js';
 export { createCoordinatorCommandPort } from './commands/coordinator.js';
 export {
   AUTH_REVOCATION_CHANNEL,
