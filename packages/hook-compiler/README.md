@@ -20,4 +20,4 @@ boundaries at the OS/container and network egress layers whenever executing
 untrusted or adversarial code.
 
 For release-level security notes and deferred core migration items, see
-[`docs/release-security-notes.md`](../../docs/release-security-notes.md).
+[`docs/normative-index.md#release-security`](../../docs/normative-index.md#release-security).

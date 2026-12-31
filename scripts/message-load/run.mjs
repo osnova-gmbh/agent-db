@@ -9,7 +9,7 @@
 //   node scripts/message-load/stack.mjs up --callers 4
 //   node scripts/message-load/run.mjs --ladder 4,16,64 --step-ms 20000 --out .message-load/before
 //
-// Against an already running message host (pilot VM; see docs/agent-messaging.md,
+// Against an already running message host (pilot VM; see docs/integration.md#addressed-messaging,
 // "Load testing the batched outbox"):
 //   node scripts/message-load/run.mjs --base http://127.0.0.1:8081 --tokens tokens.json \
 //     --recipient <id> --operation <op> --input '{"...":"..."}' \
