@@ -1,0 +1,22 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "testRunner": "vitest",
+  "plugins": ["@stryker-mutator/vitest-runner"],
+  "vitest": { "configFile": "vitest.mutation.config.ts" },
+  "coverageAnalysis": "perTest",
+  "mutate": [
+    "packages/contracts/src/parse.ts",
+    "packages/contracts/src/normalized-code.ts",
+    "packages/contracts/src/errors.ts",
+    "packages/hook-compiler/src/canonical.ts",
+    "packages/artifact-store/src/errors.ts:1-80",
+    "packages/artifact-store/src/tenant-prefix.ts:1-21"
+  ],
+  "ignorePatterns": ["reports", ".stryker-tmp", "vendor", "clients", "infra", "docs"],
+  "reporters": ["clear-text", "progress", "json"],
+  "jsonReporter": { "fileName": "reports/mutation/mutation.json" },
+  "thresholds": { "high": 90, "low": 80, "break": 80 },
+  "tempDirName": ".stryker-tmp",
+  "concurrency": 2,
+  "timeoutMS": 10000
+}

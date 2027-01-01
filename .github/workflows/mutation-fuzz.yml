@@ -1,0 +1,74 @@
+# Property/fuzz suites (fast-check, Hypothesis) and the Stryker mutation gate.
+# Both run on focused pure-logic modules so the job stays well under five minutes.
+name: mutation-fuzz
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-fuzz-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  property-fuzz:
+    name: property and fuzz suites
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.23.0'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: fast-check property suites
+        run: pnpm test:property
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Hypothesis property suites for the canonical Python client
+        run: |
+          python -m venv .venv-property
+          .venv-property/bin/python -m pip install ./clients/python-canonical -r clients/python-canonical-property-tests/requirements.txt
+          .venv-property/bin/python -m pytest -q -p no:cacheprovider clients/python-canonical-property-tests
+
+  mutation:
+    name: stryker mutation gate
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.28.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.23.0'
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Mutation score must stay at or above the break threshold
+        run: pnpm test:mutation
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stryker-mutation-report
+          path: reports/mutation/mutation.json
+          if-no-files-found: ignore
+          retention-days: 14
