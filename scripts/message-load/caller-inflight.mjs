@@ -2,7 +2,7 @@
 // Per-caller concurrency of message sends, from the cogit-core gateway's JSON request log
 // (requestLog "all": one INFO line per request with time, principal_id, message_id and
 // duration_ms). It answers the question that decides gateway->AgentDB batching
-// (docs/proposals/gateway-agentdb-batching.md): how many sends does one caller have in
+// (docs/integration.md#batched-outbox): how many sends does one caller have in
 // flight, and how large would a per-caller batch be for a given window?
 //
 //   journalctl -u cogit-messaging -o cat --since "<start>" --until "<end>" \

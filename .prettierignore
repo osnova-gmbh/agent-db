@@ -13,8 +13,6 @@ coverage
 /.tmp/
 docs/openapi.json
 docs/normative
-docs/sprints/*/state.json
-docs/sprints/*/sprint-manifest.json
 *.tsbuildinfo
 packages/sdk/src/generated.ts
 packages/contracts/src/catalog-operations.ts

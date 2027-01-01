@@ -17,7 +17,6 @@ const privateMessage = 'internal-error-fixture-secret: ' + 'x'.repeat(2_000);
 describe('unexpected internal fault boundary', () => {
   it.each([
     Object.assign(new Error(privateMessage), { code: '42P01', detail: privateMessage }),
-    Object.assign(new Error(privateMessage), { code: 'ECONNRESET', detail: privateMessage }),
     { message: privateMessage, detail: privateMessage },
     { message: 'conflict' },
     { code: 'P0002', message: 'conflict' },
@@ -29,6 +28,22 @@ describe('unexpected internal fault boundary', () => {
       await expect(query(client, 'SELECT fixture()')).rejects.toMatchObject({
         code: 'internal_error',
         message: 'internal_error',
+        detail: undefined,
+        retryable: false,
+      });
+    }
+  });
+
+  it('reports a severed connection as an unknown outcome, sanitized and not safe to retry', async () => {
+    const error = Object.assign(new Error(privateMessage), {
+      code: 'ECONNRESET',
+      detail: privateMessage,
+    });
+    const client = { query: async (): Promise<never> => Promise.reject(error) };
+    for (const query of [queryOne, queryRows]) {
+      await expect(query(client, 'SELECT fixture()')).rejects.toMatchObject({
+        code: 'database_response_timeout',
+        message: 'database_response_timeout',
         detail: undefined,
         retryable: false,
       });

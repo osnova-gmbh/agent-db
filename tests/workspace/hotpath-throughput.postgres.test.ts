@@ -98,14 +98,14 @@ describe('hot-path pool sizing, zero-WAL reads, GUC RLS, auth cache invalidation
         database: 'agentdb',
       });
 
-      // 1. Verify runtime pool defaults (max = 48) and configurable override against PG 17.
+      // 1. Verify runtime pool defaults (core 48, queue 16) and configurable override against PG 17.
       const runtimePools = createRuntimePools({ service: 'api', env });
       try {
         expect((runtimePools.core as unknown as { options?: { max?: number } }).options?.max).toBe(
           48,
         );
         expect((runtimePools.queue as unknown as { options?: { max?: number } }).options?.max).toBe(
-          48,
+          16,
         );
         const coreClient = await runtimePools.core.connect();
         try {
@@ -481,39 +481,47 @@ describe('hot-path pool sizing, zero-WAL reads, GUC RLS, auth cache invalidation
       expect(edgeVerified.attemptId).toBe(attemptId);
       expect(edgeCheckoutCount).toBe(0);
 
-      // Measure actual wire round trips (distinct flush cycles) for executeWorkerStep.
+      // Count real wire flushes for executeWorkerStep: every extended-protocol Sync and every
+      // simple-protocol Query message the connection writes ends one PostgreSQL round trip.
+      // (Counting client.query calls or microtask batches would miss that node-postgres sends
+      // each query only after the previous ReadyForQuery.)
       let roundTrips = 0;
-      let batchOpen = false;
       const executedSql: string[] = [];
       const rtInstrumentedPool = new Proxy(apiPool, {
         get(target, prop) {
           if (prop === 'connect') {
             return async () => {
               const client = await target.connect();
-              const originalQuery = client.query.bind(client);
-              return new Proxy(client, {
-                get(cTarget, cProp) {
-                  if (cProp === 'query') {
-                    return (...args: unknown[]) => {
-                      const text =
-                        typeof args[0] === 'string'
-                          ? args[0]
-                          : ((args[0] as { text?: string })?.text ?? '');
-                      executedSql.push(text);
-                      if (!batchOpen) {
-                        batchOpen = true;
-                        roundTrips += 1;
-                        queueMicrotask(() => {
-                          batchOpen = false;
-                        });
-                      }
-                      return Reflect.apply(originalQuery, cTarget, args);
-                    };
-                  }
-                  const val: unknown = Reflect.get(cTarget, cProp, cTarget);
-                  return typeof val === 'function' ? val.bind(cTarget) : val;
-                },
-              });
+              const wire = (
+                client as unknown as {
+                  connection: {
+                    sync: () => void;
+                    query: (text: string) => void;
+                    parse: (message: { text: string }) => void;
+                    syncCounted?: boolean;
+                  };
+                }
+              ).connection;
+              if (!wire.syncCounted) {
+                wire.syncCounted = true;
+                const sync = wire.sync.bind(wire);
+                const simple = wire.query.bind(wire);
+                const parse = wire.parse.bind(wire);
+                wire.sync = () => {
+                  roundTrips += 1;
+                  sync();
+                };
+                wire.query = (text: string) => {
+                  roundTrips += 1;
+                  executedSql.push(text);
+                  simple(text);
+                };
+                wire.parse = (message: { text: string }) => {
+                  executedSql.push(message.text);
+                  parse(message as never);
+                };
+              }
+              return client;
             };
           }
           const value: unknown = Reflect.get(target, prop, target);
@@ -550,11 +558,15 @@ describe('hot-path pool sizing, zero-WAL reads, GUC RLS, auth cache invalidation
 
       expect(stepOutcome.result).toEqual({ heartbeat: 'ok' });
       expect(stepOutcome.dispatchesCreated).toBe(0);
+      // One corked frame (BEGIN + context + verification, one Sync), the step, COMMIT.
       expect(roundTrips).toBeLessThanOrEqual(3);
       expect(executedSql.some((s) => s.includes('to_regprocedure'))).toBe(false);
       expect(executedSql.some((s) => s.includes('bind_worker_attempt'))).toBe(false);
       expect(executedSql.some((s) => s.includes('begin_request'))).toBe(false);
-      expect(executedSql.filter((s) => s.includes('core.verify_worker_attempt'))).toHaveLength(1);
+      // A prepared frame statement is parsed once per connection, so a reused connection sends none.
+      expect(
+        executedSql.filter((s) => s.includes('core.verify_worker_attempt')).length,
+      ).toBeLessThanOrEqual(1);
 
       // Invalid attempt token fails closed in-transaction with stale_attempt.
       await expect(

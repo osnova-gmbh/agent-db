@@ -1,7 +1,9 @@
 # Release images: the PostgreSQL image and the service image for one commit.
 # Pull requests that touch the images, and a dispatch without `publish`, are a dry
 # run: build, load, PQ TLS fingerprint, digest manifest; no registry credentials.
-# Publishing (docs/release-images.md) copies the exact archives the build job
+# Each platform (linux/amd64, linux/arm64) is built and verified natively on its own
+# runner, then assembled into one multi-arch OCI index without rebuilding.
+# Publishing (docs/operations.md#release-images) copies the exact archives the build job
 # verified, so the published digests are the ones the dry run reports.
 name: images
 
@@ -13,6 +15,7 @@ on:
       - infra/service/**
       - scripts/build-release-images.mjs
       - scripts/image-manifest.mjs
+      - scripts/assemble-oci-index.mjs
       - scripts/pq-tls-fingerprint.mjs
       - scripts/pq-tls-probe.mjs
       - .github/workflows/images.yml
@@ -38,9 +41,19 @@ concurrency:
 
 jobs:
   build:
-    name: images-build
-    runs-on: ubuntu-latest
+    name: images-build (${{ matrix.platform }})
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux/amd64
+            arch: amd64
+            runner: ubuntu-latest
+          - platform: linux/arm64
+            arch: arm64
+            runner: ubuntu-24.04-arm
     outputs:
       commit: ${{ steps.source.outputs.commit }}
       version: ${{ steps.source.outputs.version }}
@@ -70,15 +83,29 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24.23.0'
+      # `docker load` of an OCI archive needs the containerd image store. Hosted
+      # runners differ by architecture (the arm64 image ships Docker with overlay2).
+      - name: Use the containerd image store
+        run: |
+          if ! docker info --format '{{ .DriverStatus }}' | grep -q containerd; then
+            sudo mkdir -p /etc/docker
+            [ -s /etc/docker/daemon.json ] || echo '{}' | sudo tee /etc/docker/daemon.json >/dev/null
+            sudo jq '.features["containerd-snapshotter"] = true' /etc/docker/daemon.json \
+              | sudo tee /etc/docker/daemon.json.new >/dev/null
+            sudo mv /etc/docker/daemon.json.new /etc/docker/daemon.json
+            sudo systemctl restart docker
+          fi
+          docker info --format '{{ .Driver }} {{ .DriverStatus }}'
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
         id: buildx
-      - name: Build both images once (no push)
+      - name: Build both images once for ${{ matrix.platform }} (no push)
         env:
           AGENTDB_BUILDX_BUILDER: ${{ steps.buildx.outputs.name }}
         run: >-
           node scripts/build-release-images.mjs
           --version '${{ steps.source.outputs.version }}'
           --registry 'ghcr.io/${{ github.repository_owner }}'
+          --platform '${{ matrix.platform }}'
           --out "$RUNNER_TEMP/release-images"
       - name: Verify native PostgreSQL and API post-quantum transport on the built image
         run: |
@@ -89,35 +116,89 @@ jobs:
         env:
           COREPACK_ENABLE_DOWNLOAD_PROMPT: '0'
           AGENTDB_PQ_TEST_IMAGE: ghcr.io/${{ github.repository_owner }}/agentdb-postgres:${{ steps.source.outputs.commit }}
-      - name: Report digests
-        run: |
-          {
-            echo "### AgentDb images for \`${{ steps.source.outputs.commit }}\` (dry run, not pushed)"
-            echo
-            echo '| image | digest |'
-            echo '| --- | --- |'
-            jq -r '.images | to_entries[] | "| \(.value.repository) | `\(.value.digest)` |"' "$RUNNER_TEMP/release-images/agentdb-images.json"
-            echo
-            echo '```json'
-            cat "$RUNNER_TEMP/release-images/agentdb-images.json"
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          cat "$RUNNER_TEMP/release-images/agentdb-images.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: agentdb-images-${{ steps.source.outputs.commit }}
+          name: agentdb-images-${{ steps.source.outputs.commit }}-${{ matrix.arch }}
           path: |
             ${{ runner.temp }}/release-images/postgres.oci.tar
             ${{ runner.temp }}/release-images/service.oci.tar
             ${{ runner.temp }}/release-images/pq-tls.json
-            ${{ runner.temp }}/release-images/agentdb-images.json
+          retention-days: 14
+          if-no-files-found: error
+
+  assemble:
+    name: images-index
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      commit: ${{ needs.build.outputs.commit }}
+      version: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ needs.build.outputs.commit }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24.23.0'
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          pattern: agentdb-images-${{ needs.build.outputs.commit }}-*
+          path: platform-images
+      - name: Assemble the multi-arch OCI indexes and the manifest
+        env:
+          COMMIT: ${{ needs.build.outputs.commit }}
+          VERSION: ${{ needs.build.outputs.version }}
+          REGISTRY: ghcr.io/${{ github.repository_owner }}
+        run: |
+          mkdir -p release-images
+          # Both platforms must show the same PQ TLS policy and the same pgvector version.
+          node scripts/pq-tls-fingerprint.mjs --compare \
+            "platform-images/agentdb-images-$COMMIT-amd64/pq-tls.json" \
+            "platform-images/agentdb-images-$COMMIT-arm64/pq-tls.json"
+          for key in postgres service; do
+            node scripts/assemble-oci-index.mjs --require linux/amd64,linux/arm64 \
+              --out "release-images/$key.oci.tar" \
+              "platform-images/agentdb-images-$COMMIT-amd64/$key.oci.tar" \
+              "platform-images/agentdb-images-$COMMIT-arm64/$key.oci.tar"
+          done
+          cp "platform-images/agentdb-images-$COMMIT-amd64/pq-tls.json" release-images/pq-tls.json
+          node scripts/image-manifest.mjs --commit "$COMMIT" --version "$VERSION" \
+            --registry "$REGISTRY" \
+            --postgres-oci release-images/postgres.oci.tar \
+            --service-oci release-images/service.oci.tar \
+            --fingerprint release-images/pq-tls.json \
+            --out release-images/agentdb-images.json
+      - name: Report digests
+        run: |
+          {
+            echo "### AgentDb images for \`${{ needs.build.outputs.commit }}\` (linux/amd64 + linux/arm64, dry run, not pushed)"
+            echo
+            echo '| image | digest |'
+            echo '| --- | --- |'
+            jq -r '.images | to_entries[] | "| \(.value.repository) | `\(.value.digest)` |"' release-images/agentdb-images.json
+            echo
+            echo '```json'
+            cat release-images/agentdb-images.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          cat release-images/agentdb-images.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: agentdb-images-${{ needs.build.outputs.commit }}
+          path: |
+            release-images/postgres.oci.tar
+            release-images/service.oci.tar
+            release-images/pq-tls.json
+            release-images/agentdb-images.json
           retention-days: 14
           if-no-files-found: error
 
   publish:
     # Only an explicit dispatch with publish=true, from main, after the build job passed.
     if: github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main'
-    needs: build
+    needs: assemble
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: agentdb-release
@@ -131,13 +212,13 @@ jobs:
       attestations: write
     env:
       INPUT_REF: ${{ inputs.ref }}
-      COMMIT: ${{ needs.build.outputs.commit }}
-      VERSION: ${{ needs.build.outputs.version }}
+      COMMIT: ${{ needs.assemble.outputs.commit }}
+      VERSION: ${{ needs.assemble.outputs.version }}
       REGISTRY: ghcr.io/${{ github.repository_owner }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
-          ref: ${{ needs.build.outputs.commit }}
+          ref: ${{ needs.assemble.outputs.commit }}
           fetch-depth: 0
           persist-credentials: false
       - name: Refuse unsafe release publication
@@ -170,7 +251,7 @@ jobs:
           fi
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: agentdb-images-${{ needs.build.outputs.commit }}
+          name: agentdb-images-${{ needs.assemble.outputs.commit }}
           path: release-images
       - name: Push the verified archives by digest, tagged commit and version
         env:

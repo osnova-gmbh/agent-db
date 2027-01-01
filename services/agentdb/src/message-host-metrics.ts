@@ -26,7 +26,13 @@ export function hostErrorClass(error: unknown): HostErrorClass {
     return error instanceof Error && DRIVER_CONNECTION_ERROR.test(error.message)
       ? 'database'
       : 'other';
-  if (/^[0-9A-Z]{5}$/.test(code.code) || code.code === 'ECONNREFUSED' || code.code === 'ETIMEDOUT')
+  if (
+    /^[0-9A-Z]{5}$/.test(code.code) ||
+    code.code === 'ECONNREFUSED' ||
+    code.code === 'ETIMEDOUT' ||
+    code.code === 'database_timeout' ||
+    code.code === 'database_response_timeout'
+  )
     return 'database';
   if ((HOST_ERROR_CLASSES as readonly string[]).includes(code.code))
     return code.code as HostErrorClass;
