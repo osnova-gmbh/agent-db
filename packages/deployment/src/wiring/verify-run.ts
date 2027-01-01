@@ -12,6 +12,7 @@ import {
 } from '@agentdb/db-core';
 import { RELEASE_MANIFEST, pqPostgresTls } from '@agentdb/platform-runtime';
 import type { AgentDbDeploymentConfig } from '../config/types.js';
+import { assertStorageEncryptionReady } from '../storage-encryption.js';
 import { verifyInstalledExtensions, type InstalledExtensionCatalogRow } from '../verify.js';
 import { artifactStoreSettingsFromConfig, assertArtifactStoreReady } from './artifact-store.js';
 import { runtimeEnvFromConfig, secretValue } from './env.js';
@@ -21,6 +22,7 @@ function repoRoot(): string {
 }
 
 export async function runDeploymentVerify(config: AgentDbDeploymentConfig): Promise<void> {
+  assertStorageEncryptionReady(config);
   const env = runtimeEnvFromConfig(config);
   const ssl = pqPostgresTls(env);
   const client = new pg.Client({

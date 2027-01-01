@@ -53,7 +53,22 @@ export {
   type DeploymentConfigScope,
   type DeploymentMode,
   type LoadedDeploymentConfig,
+  type StorageEncryptionConfig,
+  type StorageEncryptionMode,
 } from './config/load.js';
+export {
+  assertStorageEncryptionReady,
+  findMountForPath,
+  isDmCryptMountSource,
+  parseMountInfo,
+  verifyStorageEncryption,
+  type CheckedStoragePath,
+  type MountInfoEntry,
+  type StorageEncryptionFs,
+  type StorageEncryptionInput,
+  type StorageEncryptionVerification,
+  type VerifyStorageEncryptionOptions,
+} from './storage-encryption.js';
 export {
   artifactStoreSettingsFromConfig,
   assertArtifactStoreReady,

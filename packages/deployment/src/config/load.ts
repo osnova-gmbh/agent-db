@@ -1,10 +1,13 @@
 import { selectArtifactStoreBackend } from '@agentdb/artifact-store';
+import { isAbsolute, join } from 'node:path';
 import { RELEASE_MANIFEST } from '@agentdb/platform-runtime';
 import {
+  cmkKeyRefProblem,
   parseCsv,
   parseDeploymentMode,
   parsePort,
   parsePositiveInt,
+  parseStorageEncryptionMode,
   parseTelemetryExporter,
   readEnv,
   rejectTestIdentityInProduction,
@@ -18,6 +21,7 @@ import type {
   ConfigValidationIssue,
   DeploymentConfigScope,
   LoadedDeploymentConfig,
+  StorageEncryptionConfig,
 } from './types.js';
 
 export interface LoadDeploymentConfigOptions {
@@ -31,6 +35,7 @@ const COMMON_SCOPE_PATHS = [
   'artifactStore',
   'objectStore',
   'extensionProfiles',
+  'storageEncryption',
 ] as const;
 const SCOPE_PATHS: Record<Exclude<DeploymentConfigScope, 'all'>, readonly string[]> = {
   api: [...COMMON_SCOPE_PATHS, 'api', 'oidc', 'workerAuth', 'providerCallback', 'telemetry'],
@@ -69,6 +74,76 @@ function parseArtifactStore(
     requireEnv(env, 'AGENTDB_OBJECT_STORE_BUCKET', 'objectStore.bucket', issues);
   }
   return { backend: 's3' };
+}
+
+export const DEFAULT_STORAGE_ENCRYPTION_MARKER_NAME = '.cogit-unlock-marker.json';
+
+/**
+ * Storage encryption applies to every command: api, coordinator, migrate and
+ * verify all touch data at rest. Production defaults to dm-crypt and refuses
+ * `disabled`; test mode defaults to `disabled`.
+ */
+function parseStorageEncryption(
+  env: NodeJS.ProcessEnv,
+  deploymentMode: 'production' | 'test' | undefined,
+  artifactStore: ArtifactStoreConfig,
+  issues: ConfigValidationIssue[],
+): StorageEncryptionConfig {
+  const mode = parseStorageEncryptionMode(
+    readEnv(env, 'AGENTDB_STORAGE_ENCRYPTION_MODE'),
+    deploymentMode,
+    'storageEncryption.mode',
+    issues,
+  );
+  const checkPaths = parseCsv(readEnv(env, 'AGENTDB_STORAGE_ENCRYPTION_CHECK_PATHS'));
+  for (const entry of checkPaths) {
+    if (!isAbsolute(entry)) {
+      issues.push({
+        path: 'storageEncryption.checkPaths',
+        code: 'invalid-path',
+        message: `AGENTDB_STORAGE_ENCRYPTION_CHECK_PATHS entries must be absolute paths: ${entry}`,
+      });
+    }
+  }
+  const config: { -readonly [K in keyof StorageEncryptionConfig]: StorageEncryptionConfig[K] } = {
+    mode,
+    checkPaths,
+  };
+  if (mode === 'dm-crypt') {
+    const rawMarker = readEnv(env, 'AGENTDB_STORAGE_ENCRYPTION_MARKER_PATH')?.trim();
+    if (rawMarker) {
+      if (!isAbsolute(rawMarker)) {
+        issues.push({
+          path: 'storageEncryption.markerPath',
+          code: 'invalid-path',
+          message: 'AGENTDB_STORAGE_ENCRYPTION_MARKER_PATH must be an absolute path',
+        });
+      }
+      config.markerPath = rawMarker;
+    } else if (artifactStore.backend === 'filesystem' && isAbsolute(artifactStore.root)) {
+      config.markerPath = join(artifactStore.root, DEFAULT_STORAGE_ENCRYPTION_MARKER_NAME);
+    } else if (artifactStore.backend === 's3') {
+      issues.push({
+        path: 'storageEncryption.markerPath',
+        code: 'missing-required',
+        message:
+          'AGENTDB_STORAGE_ENCRYPTION_MARKER_PATH is required in dm-crypt mode with the s3 artifact store',
+      });
+    }
+  }
+  if (mode === 'managed-cloud-cmk') {
+    const keyRef = readEnv(env, 'AGENTDB_STORAGE_CMK_KEY_REF');
+    const problem = cmkKeyRefProblem(keyRef);
+    if (problem) {
+      issues.push({
+        path: 'storageEncryption.cmkKeyRef',
+        code: keyRef?.trim() ? 'invalid-value' : 'missing-required',
+        message: `AGENTDB_STORAGE_CMK_KEY_REF ${problem} when AGENTDB_STORAGE_ENCRYPTION_MODE=managed-cloud-cmk`,
+      });
+    }
+    if (keyRef?.trim()) config.cmkKeyRef = keyRef.trim();
+  }
+  return config;
 }
 
 function buildConfig(
@@ -125,6 +200,7 @@ function buildConfig(
   }
 
   const artifactStore = parseArtifactStore(env, issues);
+  const storageEncryption = parseStorageEncryption(env, mode, artifactStore, issues);
   const allowedExtensionProfiles = new Set<string>(
     RELEASE_MANIFEST.postgres.extensions.optional.map((entry) => entry.profile),
   );
@@ -244,6 +320,7 @@ function buildConfig(
       exporter: telemetryExporter ?? 'none',
       ...(telemetryEndpoint ? { endpoint: telemetryEndpoint } : {}),
     },
+    storageEncryption,
     extensionProfiles,
   };
 }
@@ -344,4 +421,6 @@ export type {
   DeploymentConfigScope,
   DeploymentMode,
   LoadedDeploymentConfig,
+  StorageEncryptionConfig,
+  StorageEncryptionMode,
 } from './types.js';

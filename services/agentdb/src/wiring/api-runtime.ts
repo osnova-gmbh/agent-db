@@ -21,7 +21,7 @@ import {
   pqServerTls,
   pqPostgresTls,
 } from '@agentdb/platform-runtime';
-import type { AgentDbDeploymentConfig } from '@agentdb/deployment';
+import { assertStorageEncryptionReady, type AgentDbDeploymentConfig } from '@agentdb/deployment';
 import {
   createProductionAuthAdapters,
   createTestRequestAuthenticator,
@@ -140,6 +140,8 @@ export function buildApiRuntime(
   let probes: ReturnType<typeof createProbeServer> | undefined;
   return {
     async start() {
+      // Refuse to serve before anything connects unless storage is proven encrypted.
+      assertStorageEncryptionReady(config);
       await startServiceTelemetry(telemetryRuntime);
       await pools.connect();
       if (
