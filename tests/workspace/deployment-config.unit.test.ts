@@ -126,6 +126,32 @@ describe('deployment configuration loader', () => {
     expect(redacted.api.corePassword.configured).toBe(false);
   });
 
+  it('defaults storage encryption by mode and redacts the key reference', () => {
+    expect(loadDeploymentConfig({ env: validEnv() }).config.storageEncryption.mode).toBe(
+      'disabled',
+    );
+    const production = loadDeploymentConfig({
+      env: validEnv({ AGENTDB_DEPLOYMENT_MODE: 'production' }),
+      scope: 'migrate',
+    });
+    expect(production.config.storageEncryption.mode).toBe('dm-crypt');
+    expect(production.diagnostics).toContainEqual(
+      expect.objectContaining({ path: 'storageEncryption.markerPath', code: 'missing-required' }),
+    );
+    const cmk = loadDeploymentConfig({
+      env: validEnv({
+        AGENTDB_DEPLOYMENT_MODE: 'production',
+        AGENTDB_STORAGE_ENCRYPTION_MODE: 'managed-cloud-cmk',
+        AGENTDB_STORAGE_CMK_KEY_REF: 'kms://example.com/keys/agentdb-data',
+      }),
+    });
+    expect(cmk.diagnostics.filter((issue) => issue.path.startsWith('storageEncryption'))).toEqual(
+      [],
+    );
+    expect(cmk.config.storageEncryption.cmkKeyRef).toBe('kms://example.com/keys/agentdb-data');
+    expect(redactDeploymentConfig(cmk.config).storageEncryption.cmkKeyRef).toBe('[configured]');
+  });
+
   it('rejects test-only OIDC issuer configuration in production mode', () => {
     const loaded = loadDeploymentConfig({
       env: validEnv({
