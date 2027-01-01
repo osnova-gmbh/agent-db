@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import {
+  assertStorageEncryptionReady,
   assertValidDeploymentConfig,
   composeApi,
   composeCoordinator,
@@ -28,6 +29,8 @@ async function main(): Promise<void> {
   }
   const loaded = loadDeploymentConfig({ scope: command });
   const config = assertValidDeploymentConfig(loaded);
+  // Fail closed before serving, migrating or connecting to anything.
+  assertStorageEncryptionReady(config);
   if (command === 'migrate') {
     const migrator = composeMigrator({ config });
     if (migrator.state !== 'configured') throw new Error('migrate composition unavailable');

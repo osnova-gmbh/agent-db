@@ -81,6 +81,27 @@ export type ArtifactStoreConfig =
   | { readonly backend: 'filesystem'; readonly root: string }
   | { readonly backend: 's3' };
 
+/**
+ * How data at rest is proven encrypted before a production process starts.
+ *
+ * - `dm-crypt`: every checked data directory lives on a `/dev/mapper/*` mount and
+ *   the unlock marker written by `cogit-unlock.service` proves this boot unlocked it.
+ * - `managed-cloud-cmk`: the provider encrypts the volume with a customer-managed key
+ *   named by `cmkKeyRef`.
+ * - `disabled`: no proof; accepted only in test mode.
+ */
+export type StorageEncryptionMode = 'disabled' | 'dm-crypt' | 'managed-cloud-cmk';
+
+export interface StorageEncryptionConfig {
+  readonly mode: StorageEncryptionMode;
+  /** Absolute path of the unlock marker; set in dm-crypt mode. */
+  readonly markerPath?: string;
+  /** Extra absolute data directories that must be on an encrypted mount. */
+  readonly checkPaths: readonly string[];
+  /** Customer-managed key reference; set in managed-cloud-cmk mode. */
+  readonly cmkKeyRef?: string;
+}
+
 export interface TelemetryConfig {
   readonly exporter: TelemetryExporterKind;
   readonly endpoint?: string;
@@ -101,6 +122,7 @@ export interface AgentDbDeploymentConfig {
   /** S3-compatible settings; required and used only when `artifactStore.backend` is s3. */
   readonly objectStore: ObjectStoreConfig;
   readonly telemetry: TelemetryConfig;
+  readonly storageEncryption: StorageEncryptionConfig;
   /** Optional PostgreSQL extension profiles explicitly enabled by deployment configuration. */
   readonly extensionProfiles: readonly string[];
 }

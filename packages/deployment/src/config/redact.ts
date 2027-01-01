@@ -50,6 +50,10 @@ export function redactDeploymentConfig(config: AgentDbDeploymentConfig): AgentDb
       accessKey: redactSecret(config.objectStore.accessKey),
       secretKey: redactSecret(config.objectStore.secretKey),
     },
+    storageEncryption: {
+      ...config.storageEncryption,
+      ...(config.storageEncryption.cmkKeyRef !== undefined ? { cmkKeyRef: '[configured]' } : {}),
+    },
   };
 }
 

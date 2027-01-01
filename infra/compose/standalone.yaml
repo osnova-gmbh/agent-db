@@ -38,6 +38,12 @@ x-agentdb-core-env: &agentdb-core-env
   AGENTDB_TELEMETRY_ENDPOINT: ${AGENTDB_TELEMETRY_ENDPOINT:-}
   AGENTDB_RECOVERY_MODE: ${AGENTDB_RECOVERY_MODE:-active}
   AGENTDB_ROLE_CANARY: ${AGENTDB_ROLE_CANARY}
+  # Storage encryption startup gate. Empty values take the mode default: dm-crypt in
+  # production, disabled in test. See infra/compose/agentdb.env.example.
+  AGENTDB_STORAGE_ENCRYPTION_MODE: ${AGENTDB_STORAGE_ENCRYPTION_MODE:-}
+  AGENTDB_STORAGE_ENCRYPTION_MARKER_PATH: ${AGENTDB_STORAGE_ENCRYPTION_MARKER_PATH:-}
+  AGENTDB_STORAGE_ENCRYPTION_CHECK_PATHS: ${AGENTDB_STORAGE_ENCRYPTION_CHECK_PATHS:-}
+  AGENTDB_STORAGE_CMK_KEY_REF: ${AGENTDB_STORAGE_CMK_KEY_REF:-}
 
 x-agentdb-migrator-env: &agentdb-migrator-env
   <<: *agentdb-core-env

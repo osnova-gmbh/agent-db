@@ -18,6 +18,7 @@ import {
 import { ensureS3Bucket, type ObjectStoreConnectionConfig } from '@agentdb/artifact-store';
 import type { AgentDbDeploymentConfig } from '../config/types.js';
 import { readEnv } from '../config/parse.js';
+import { assertStorageEncryptionReady } from '../storage-encryption.js';
 import { optionalExtensionInstallStatements } from '../verify.js';
 import {
   checkDatabaseName,
@@ -41,6 +42,7 @@ async function execSql(config: pg.ClientConfig, sql: string): Promise<void> {
 export async function runDeploymentMigrate(
   config: AgentDbDeploymentConfig,
 ): Promise<DatabaseNameCheck | void> {
+  assertStorageEncryptionReady(config);
   const env = runtimeEnvFromConfig(config);
   const adminPassword =
     readEnv(env, 'POSTGRES_PASSWORD') ?? readEnv(env, 'AGENTDB_POSTGRES_SUPERUSER_PASSWORD');

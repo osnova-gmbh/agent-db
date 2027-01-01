@@ -9,7 +9,7 @@ import {
   DEFAULT_MAINTENANCE_SWEEP_INTERVAL_MS,
 } from '@agentdb/coordinator';
 import { createRuntimePools, createProbeServer } from '@agentdb/platform-runtime';
-import type { AgentDbDeploymentConfig } from '@agentdb/deployment';
+import { assertStorageEncryptionReady, type AgentDbDeploymentConfig } from '@agentdb/deployment';
 import {
   artifactStoreReadinessCheck,
   buildArtifactStoreRuntime,
@@ -71,6 +71,8 @@ export function buildCoordinatorRuntime(config: AgentDbDeploymentConfig): Coordi
   let probes: ReturnType<typeof createProbeServer> | undefined;
   return {
     async start() {
+      // Refuse to schedule before anything connects unless storage is proven encrypted.
+      assertStorageEncryptionReady(config);
       await startServiceTelemetry(telemetryRuntime);
       await pools.connect();
       await artifactStore.assertReady();
