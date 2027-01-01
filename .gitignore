@@ -56,3 +56,7 @@ scripts/tmp-*.mjs
 /.venv-canonical/
 /infra/compose/*.env
 /infra/compose/.env.standalone
+
+# Stryker mutation run output
+.stryker-tmp/
+reports/
