@@ -11,11 +11,13 @@ import { afterEach, expect, it } from 'vitest';
 import {
   connectPayloadRelay,
   createPayloadRelay,
+  MAX_RELAY_HELLO_BYTES,
   type PayloadRelayConnection,
   type PayloadRelayOptions,
   type RelayMessage,
   type RelayRole,
 } from '../../packages/platform-runtime/src/payload-relay.ts';
+import { PQ_TLS_POLICY } from '../../packages/platform-runtime/src/pq-tls.ts';
 import {
   joinPayloadSession,
   offerPayloadSession,
@@ -505,4 +507,154 @@ it('refuses connections over the handshake cap and bounds the key lookups they s
   for (const connection of held) if (connection) await closedWithin(connection);
   await open();
   await until(() => lookups === 3);
+});
+
+/** Opens a bare hybrid TLS connection to the relay, below the relay protocol. */
+async function rawTls(relay: Relay): Promise<TLSSocket> {
+  const socket = connect({
+    ...PQ_TLS_POLICY,
+    host: '127.0.0.1',
+    port: relay.port,
+    ca,
+    servername: 'example.com',
+  });
+  cleanup.push(() => socket.destroy());
+  await once(socket, 'secureConnect');
+  return socket;
+}
+
+async function until(condition: () => boolean) {
+  for (let i = 0; i < 300 && !condition(); i++)
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  expect(condition()).toBe(true);
+}
+
+it('refuses a hello larger than 4 KiB before buffering it or looking up keys', async () => {
+  let lookups = 0;
+  const relay = await startRelay({
+    resolveKeys: async () => {
+      lookups++;
+      return keys;
+    },
+  });
+  // Only the 4-byte length header: the relay refuses on the announced size, so an
+  // unauthenticated peer cannot make it hold up to the 1 MiB frame limit.
+  const header = Buffer.alloc(4);
+  header.writeUInt32BE(MAX_RELAY_HELLO_BYTES + 1);
+  const oversized = await rawTls(relay);
+  oversized.write(header);
+  await once(oversized, 'close');
+  expect(relay.refused).toEqual([{ reason: 'Relay frame size refused', role: undefined }]);
+  expect(lookups).toBe(0);
+  // A hello padded to exactly the limit is still read (and refused only as malformed).
+  const padded = Buffer.from(
+    JSON.stringify({ protocol: 'agentdb-relay-v1', role: 'client', pad: '' }),
+  );
+  const atLimit = Buffer.alloc(MAX_RELAY_HELLO_BYTES, 0x20);
+  padded.copy(atLimit);
+  header.writeUInt32BE(atLimit.length);
+  const exact = await rawTls(relay);
+  exact.write(Buffer.concat([header, atLimit]));
+  await once(exact, 'close');
+  expect(relay.refused.at(-1)).toEqual({ reason: 'Malformed relay hello', role: undefined });
+  // Real endpoints are unaffected.
+  await established(relay);
+  expect(lookups).toBe(2);
+});
+
+it('refuses hellos beyond the concurrent key lookup limit while real endpoints still pair', async () => {
+  const other = { ...route, clientId: 'client-b' };
+  let inFlight = 0;
+  let peak = 0;
+  const blocked: (() => void)[] = [];
+  const relay = await startRelay({
+    maxConcurrentLookups: 2,
+    resolveKeys: async (candidate) => {
+      inFlight++;
+      peak = Math.max(peak, inFlight);
+      try {
+        if (candidate.clientId === other.clientId)
+          await new Promise<void>((resolve) => blocked.push(resolve));
+        return keys;
+      } finally {
+        inFlight--;
+      }
+    },
+  });
+  // Two slow lookups fill the limit; the third hello is refused with a reason.
+  const slow = [
+    await enter(relay, 'client', client.privateKey, other),
+    await enter(relay, 'client', client.privateKey, other),
+  ];
+  await until(() => blocked.length === 2);
+  const refusedLookup = await enter(relay, 'client', client.privateKey, other);
+  await closedWithin(refusedLookup);
+  expect(relay.refused).toEqual([{ reason: 'Relay key lookup limit reached', role: 'client' }]);
+  // One slot frees; a real agent and client pair through it while the other lookup hangs.
+  blocked.shift()!();
+  await closedWithin(slow[0]!); // No agent waits on that route.
+  const { agentSide, clientSide, agentChannel, clientChannel } = await established(relay);
+  const payload = Buffer.from('still pairing');
+  agentSide.post({ type: 'frame', frame: agentChannel.seal(payload) });
+  expect(clientChannel.open((await expectMessage(clientSide, 'frame')).frame)).toEqual(payload);
+  expect(peak).toBe(2);
+  blocked.shift()!();
+  await closedWithin(slow[1]!);
+});
+
+it('caps open connections and reports the dropped ones', async () => {
+  const relay = await startRelay({ maxConnections: 2 });
+  const held = [await rawTls(relay), await rawTls(relay)];
+  const dropped = connectTcp({ host: '127.0.0.1', port: relay.port });
+  cleanup.push(() => dropped.destroy());
+  await once(dropped, 'close');
+  await until(() => relay.refused.length === 1);
+  expect(relay.refused).toEqual([{ reason: 'Relay connection limit reached', role: undefined }]);
+  for (const socket of held) socket.destroy();
+});
+
+it('looks keys up through its own pool, never the core pool it is given', async () => {
+  let coreUsed = 0;
+  const corePool = {
+    // Settings only: the relay copies them into a pool of its own. Nothing listens on port 9.
+    options: { host: '127.0.0.1', port: 9, user: 'agentdb_api', database: 'agentdb', min: 2 },
+    connect: () => {
+      coreUsed++;
+      throw new Error('core pool used');
+    },
+    query: () => {
+      coreUsed++;
+      throw new Error('core pool used');
+    },
+  } as unknown as Pool;
+  const reasons: string[] = [];
+  const runtime = await startPayloadRelay(
+    {
+      AGENTDB_PAYLOAD_RELAY_PORT: '0',
+      AGENTDB_API_HOST: '127.0.0.1',
+      AGENTDB_TLS_CERT_FILE: certFile,
+      AGENTDB_TLS_KEY_FILE: keyFile,
+    },
+    corePool,
+    { log: (entry) => reasons.push(String(entry.attributes?.['reason'])) } as never,
+  );
+  if (!runtime) throw new Error('relay not started');
+  const uuid = '00000000-0000-4000-8000-00000000000';
+  const connection = await enter(
+    { port: runtime.address().port } as Relay,
+    'client',
+    client.privateKey,
+    { tenantId: `${uuid}1`, agentId: `${uuid}2`, clientId: `${uuid}3` },
+  );
+  await closedWithin(connection);
+  await runtime.close();
+  expect(coreUsed).toBe(0);
+  expect(reasons).toHaveLength(1);
+  expect(reasons[0]).not.toBe('core pool used');
+  await expect(
+    startPayloadRelay(
+      { AGENTDB_PAYLOAD_RELAY_PORT: '0', AGENTDB_PAYLOAD_RELAY_POOL_MAX: '0' },
+      corePool,
+    ),
+  ).rejects.toThrow('AGENTDB_PAYLOAD_RELAY_POOL_MAX');
 });
