@@ -1,5 +1,6 @@
 [Unit]
 Description=AgentDB ${name}
+RequiresMountsFor=/srv/agentdb
 Requires=${after}
 After=${after}
 
@@ -8,7 +9,16 @@ Image=${image}
 ContainerName=agentdb-${name}
 Network=agentdb.network
 Exec=${command}
-Volume=agentdb-artifacts.volume:/var/lib/agentdb/artifacts
+Volume=/srv/agentdb/unlock.json:/run/unlock.json:ro
+Environment=AGENTDB_STORAGE_ENCRYPTION_MARKER_PATH=/run/unlock.json
+Volume=/srv/agentdb/tls/db/server.crt:/run/pg-ca.crt:ro
+Environment=AGENTDB_PG_TLS_CA_FILE=/run/pg-ca.crt
+%{ if command == "api" ~}
+Volume=/srv/agentdb/tls/api:/run/agentdb-tls:ro
+Environment=AGENTDB_TLS_CERT_FILE=/run/agentdb-tls/server.crt
+Environment=AGENTDB_TLS_KEY_FILE=/run/agentdb-tls/server.key
+%{ endif ~}
+Volume=/srv/agentdb/artifacts:/var/lib/agentdb/artifacts
 EnvironmentFile=/etc/agentdb/agentdb.env
 %{ if command == "migrate" ~}
 Environment=AGENTDB_DATABASE_SETUP=manage
@@ -23,7 +33,9 @@ DropCapability=ALL
 NoNewPrivileges=true
 
 [Service]
+ExecStartPre=/usr/local/sbin/agentdb-prepare check
 %{ if oneshot ~}
+ExecStartPre=/usr/bin/timeout 120 sh -c 'until podman exec agentdb-db pg_isready -h 127.0.0.1 -U postgres; do sleep 2; done'
 Type=oneshot
 RemainAfterExit=yes
 %{ else ~}

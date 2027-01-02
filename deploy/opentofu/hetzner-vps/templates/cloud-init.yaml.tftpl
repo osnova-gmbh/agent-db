@@ -2,7 +2,12 @@
 package_update: true
 packages:
   - podman
+  - cryptsetup
 write_files:
+  - path: /usr/local/sbin/agentdb-prepare
+    permissions: '0700'
+    encoding: b64
+    content: ${prepare_b64}
   - path: /etc/agentdb/agentdb.env
     permissions: '0600'
     owner: root:root
@@ -16,4 +21,4 @@ write_files:
 %{ endfor ~}
 runcmd:
   - systemctl daemon-reload
-  - systemctl start agentdb-coordinator.service
+  - if mountpoint -q /srv/agentdb; then systemctl start agentdb-coordinator.service; fi

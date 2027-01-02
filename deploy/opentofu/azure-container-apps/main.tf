@@ -26,6 +26,7 @@ locals {
   common_env = {
     AGENTDB_DEPLOYMENT_MODE          = "production"
     AGENTDB_PG_HOST                  = local.db_host
+    AGENTDB_PG_TLS_CA_FILE           = "/run/pg-ca/ca.crt"
     POSTGRES_HOST_PORT               = "5432"
     POSTGRES_DB                      = "agentdb"
     AGENTDB_OIDC_ISSUER              = var.oidc_issuer
@@ -116,9 +117,16 @@ resource "azurerm_storage_share" "artifacts" {
 }
 
 resource "azurerm_container_app_environment" "this" {
+  lifecycle {
+    precondition {
+      condition     = !var.external_ingress || var.infrastructure_subnet_id != null
+      error_message = "External TCP ingress requires a dedicated infrastructure subnet."
+    }
+  }
   name                       = "${var.name}-env"
   location                   = azurerm_resource_group.this.location
   resource_group_name        = azurerm_resource_group.this.name
+  infrastructure_subnet_id   = var.infrastructure_subnet_id
   log_analytics_workspace_id = azurerm_log_analytics_workspace.this.id
   tags                       = var.tags
 }
@@ -153,6 +161,19 @@ resource "azurerm_container_app" "db" {
     value = random_password.secret["postgres-password"].result
   }
 
+  identity {
+    type         = "UserAssigned"
+    identity_ids = [var.db_tls_identity_id]
+  }
+  dynamic "secret" {
+    for_each = toset(["pg-cert", "pg-key"])
+    content {
+      name                = secret.value
+      identity            = var.db_tls_identity_id
+      key_vault_secret_id = var.tls_secret_ids[secret.value]
+    }
+  }
+
   ingress {
     external_enabled = false
     target_port      = 5432
@@ -175,7 +196,49 @@ resource "azurerm_container_app" "db" {
       mount_options = "uid=999,gid=999,dir_mode=0700,file_mode=0600,nobrl"
     }
 
+    volume {
+      name         = "server-tls"
+      storage_type = "EmptyDir"
+    }
+
+    init_container {
+      # A version change must create a new revision to rerun this init container.
+      env {
+        name  = "TLS_REVISION"
+        value = sha256(jsonencode(var.tls_secret_ids))
+      }
+      name   = "install-tls"
+      image  = local.postgres_image
+      cpu    = 0.25
+      memory = "0.5Gi"
+      command = ["sh", "-ec", <<-SCRIPT
+        umask 077
+        cd /run/agentdb-tls
+        printf '%s\n' "$CERT" > server.crt
+        printf '%s\n' "$KEY" > server.key
+        chown 999:999 server.crt server.key
+      SCRIPT
+      ]
+      env {
+        name        = "CERT"
+        secret_name = "pg-cert"
+      }
+      env {
+        name        = "KEY"
+        secret_name = "pg-key"
+      }
+      volume_mounts {
+        name = "server-tls"
+        path = "/run/agentdb-tls"
+      }
+    }
+
     container {
+      volume_mounts {
+        name = "server-tls"
+        path = "/run/agentdb-tls"
+      }
+      args   = ["postgres", "-c", "config_file=/etc/postgresql/postgresql-pq.conf"]
       name   = "db"
       image  = local.postgres_image
       cpu    = 1
@@ -220,10 +283,24 @@ resource "azurerm_container_app" "agentdb" {
     }
   }
 
+  identity {
+    type         = "UserAssigned"
+    identity_ids = [var.api_tls_identity_id]
+  }
+  dynamic "secret" {
+    for_each = toset(["api-cert", "api-key", "pg-ca"])
+    content {
+      name                = secret.value
+      identity            = var.api_tls_identity_id
+      key_vault_secret_id = var.tls_secret_ids[secret.value]
+    }
+  }
+
   ingress {
     external_enabled = var.external_ingress
     target_port      = 8080
-    transport        = "http"
+    exposed_port     = 8080
+    transport        = "tcp"
     traffic_weight {
       latest_revision = true
       percentage      = 100
@@ -240,6 +317,57 @@ resource "azurerm_container_app" "agentdb" {
       storage_type = "AzureFile"
       # The service image runs as agentdb (uid 10001, group node 1000); keep artifacts private to it.
       mount_options = "uid=10001,gid=1000,dir_mode=0700,file_mode=0600,nobrl"
+    }
+
+    volume {
+      name         = "server-tls"
+      storage_type = "EmptyDir"
+    }
+    volume {
+      name         = "pg-ca"
+      storage_type = "EmptyDir"
+    }
+
+    init_container {
+      # A version change must create a new revision to rerun this init container.
+      env {
+        name  = "TLS_REVISION"
+        value = sha256(jsonencode(var.tls_secret_ids))
+      }
+      name   = "install-tls"
+      image  = local.postgres_image
+      cpu    = 0.25
+      memory = "0.5Gi"
+      command = ["sh", "-ec", <<-SCRIPT
+        umask 077
+        cd /run/agentdb-tls
+        printf '%s\n' "$CERT" > server.crt
+        printf '%s\n' "$KEY" > server.key
+        chown 10001:1000 server.crt server.key
+        printf '%s\n' "$CA" > /run/pg-ca/ca.crt
+        chmod 0444 /run/pg-ca/ca.crt
+      SCRIPT
+      ]
+      env {
+        name        = "CERT"
+        secret_name = "api-cert"
+      }
+      env {
+        name        = "KEY"
+        secret_name = "api-key"
+      }
+      env {
+        name        = "CA"
+        secret_name = "pg-ca"
+      }
+      volume_mounts {
+        name = "server-tls"
+        path = "/run/agentdb-tls"
+      }
+      volume_mounts {
+        name = "pg-ca"
+        path = "/run/pg-ca"
+      }
     }
 
     init_container {
@@ -276,12 +404,28 @@ resource "azurerm_container_app" "agentdb" {
         }
       }
       volume_mounts {
+        name = "pg-ca"
+        path = "/run/pg-ca"
+      }
+      volume_mounts {
         name = "artifacts"
         path = "/var/lib/agentdb/artifacts"
       }
     }
 
     container {
+      volume_mounts {
+        name = "server-tls"
+        path = "/run/agentdb-tls"
+      }
+      env {
+        name  = "AGENTDB_TLS_CERT_FILE"
+        value = "/run/agentdb-tls/server.crt"
+      }
+      env {
+        name  = "AGENTDB_TLS_KEY_FILE"
+        value = "/run/agentdb-tls/server.key"
+      }
       name   = "api"
       image  = local.service_image
       args   = ["api"]
@@ -304,6 +448,10 @@ resource "azurerm_container_app" "agentdb" {
           name        = env.key
           secret_name = env.value
         }
+      }
+      volume_mounts {
+        name = "pg-ca"
+        path = "/run/pg-ca"
       }
       volume_mounts {
         name = "artifacts"
@@ -336,6 +484,10 @@ resource "azurerm_container_app" "agentdb" {
           name        = env.key
           secret_name = env.value
         }
+      }
+      volume_mounts {
+        name = "pg-ca"
+        path = "/run/pg-ca"
       }
       volume_mounts {
         name = "artifacts"

@@ -1,6 +1,6 @@
 # Local one-command AgentDB using the public multi-arch GHCR images.
 #   cp deploy/local/agentdb.env.example deploy/local/agentdb.env   # then fill in every value
-#   docker compose --env-file deploy/local/agentdb.env -f deploy/local/compose.yaml up -d
+#   docker compose --env-file deploy/local/agentdb.env -f deploy/local/compose.yaml -f deploy/local/compose.pq.yaml up -d
 # Works with Podman Compose too. No secret is stored in this file: every credential is
 # required from the environment and the start fails with a clear message when one is unset.
 name: agentdb

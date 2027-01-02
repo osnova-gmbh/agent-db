@@ -81,3 +81,34 @@ variable "cmk_identity_id" {
     error_message = "cmk_identity_id must be the resource ID of a user-assigned managed identity."
   }
 }
+
+variable "db_tls_identity_id" {
+  description = "Identity allowed to read only pg-cert and pg-key."
+  type        = string
+}
+
+variable "api_tls_identity_id" {
+  description = "Identity allowed to read only pg-ca, api-cert and api-key."
+  type        = string
+}
+
+variable "tls_secret_ids" {
+  description = "Versioned Key Vault secret URLs for PEM material, never the PEM values."
+  type = object({
+    pg-cert  = string
+    pg-key   = string
+    pg-ca    = string
+    api-cert = string
+    api-key  = string
+  })
+  validation {
+    condition     = alltrue([for id in values(var.tls_secret_ids) : can(regex("^https://[a-z0-9-]+[.]vault[.]azure[.]net/secrets/[a-zA-Z0-9-]+/[a-fA-F0-9]{32}$", id))])
+    error_message = "Use versioned Key Vault secret URLs."
+  }
+}
+
+variable "infrastructure_subnet_id" {
+  description = "Dedicated environment subnet required for external TCP ingress."
+  type        = string
+  default     = null
+}

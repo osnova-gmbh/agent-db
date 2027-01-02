@@ -1,0 +1,43 @@
+#!/bin/sh
+set -eu
+umask 077
+root=/srv/agentdb
+# Reject a plain filesystem, an LVM mapper and nested mounts on other devices.
+mapper=$(findmnt -rn -M "$root" -o SOURCE)
+case "$mapper" in /dev/mapper/*) ;; *) exit 1 ;; esac
+cryptsetup status "$mapper" | grep -Eq '^[[:space:]]*type:[[:space:]]+LUKS[12]$'
+for path in pgdata artifacts tls tls/db tls/api; do
+  dir="$root/$path"
+  test ! -L "$dir"
+  if test -e "$dir"; then
+    test "$(findmnt -rn -T "$dir" -o SOURCE)" = "$mapper"
+  fi
+done
+if test "$1" = check; then exit 0; fi
+install -d -m 0700 -o 999 -g 999 "$root/pgdata"
+install -d -m 0700 -o 10001 -g 1000 "$root/artifacts"
+install -d -m 0700 "$root/tls"
+# Generate keys only on the mounted volume. Never send them through user data.
+podman run --rm --network none --read-only -v "$root/tls:/tls" --entrypoint sh '${image}' -ec '
+  umask 077
+  issue() {
+    dir=/tls/$1
+    mkdir -p "$dir"
+    if test ! -e "$dir/server.key" && test ! -e "$dir/server.crt"; then
+      openssl req -x509 -newkey ML-DSA-65 -nodes -days 365 -subj "/CN=$2" \
+        -addext "subjectAltName=DNS:$2" -keyout "$dir/server.key" -out "$dir/server.crt"
+    fi
+    openssl x509 -in "$dir/server.crt" -noout -checkend 0
+    chmod 0755 "$dir"
+    chmod 0600 "$dir/server.key"
+    chmod 0644 "$dir/server.crt"
+    chown "$3" "$dir/server.key"
+  }
+  issue db agentdb-db 999:999
+  issue api ${api_dns} 10001:1000
+'
+marker=$(mktemp "$root/.unlock.XXXXXX")
+printf '{"version":1,"service":"cogit-unlock.service","mapper_device":"%s","boot_id":"%s","unlocked_at":"%s"}\n' \
+  "$mapper" "$(cat /proc/sys/kernel/random/boot_id)" "$(date -u +%FT%TZ)" > "$marker"
+chmod 0444 "$marker"
+mv -f "$marker" "$root/unlock.json"

@@ -88,3 +88,12 @@ variable "oidc_audience" {
   type    = string
   default = "agentdb-api"
 }
+
+variable "api_dns" {
+  type        = string
+  description = "Client-facing DNS name for the API certificate."
+  validation {
+    condition     = length(var.api_dns) <= 253 && alltrue([for label in split(".", var.api_dns) : can(regex("^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$", label))])
+    error_message = "Use a lowercase DNS name."
+  }
+}
