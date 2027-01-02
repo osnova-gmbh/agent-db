@@ -39,18 +39,28 @@ class MessagingWireTests(unittest.TestCase):
     def tearDown(self) -> None:
         self.client.rest_client.pool_manager.clear()
 
-    def test_submit_preserves_domain_input_and_scoped_auth(self) -> None:
+    def test_plaintext_is_refused_before_network_io(self) -> None:
+        with self.assertRaises(ValidationError):
+            MessageIntent(recipient_id="lab", message_id="message-1", operation="inspect",
+                          input={"text": "private"}, expires_at=datetime(2030, 1, 1, tzinfo=UTC))
+        self.assertEqual(len(Handler.requests), 0)
+
+    def test_submit_preserves_sealed_wire_fields_and_scoped_auth(self) -> None:
+        # Serializer-only fixture. The endpoint test exercises real key pairs and decryption.
+        sealed = {"suite": "agentdb-message-v1/X25519MLKEM768/ML-DSA-65/ChaCha20-Poly1305",
+                  "kem": "A" * 1494, "recipientKey": "A" * 43, "ciphertext": "AQ",
+                  "tag": "A" * 22, "signature": "A" * 4412}
         response(202, task("queued"))
         result = self.api.accept_message("submit-1", MessageIntent(
             recipient_id="lab", message_id="message-1", operation="lab.synthetic-invoice-summary.v1",
-            input={"nested": {"invoices": [1, 2, 3]}}, expires_at=datetime(2030, 1, 1, tzinfo=UTC)))
+            input=sealed, expires_at=datetime(2030, 1, 1, tzinfo=UTC)))
         method, path, headers, body = Handler.requests[0]
         payload = json.loads(body)
         self.assertEqual((method, path), ("POST", "/v1/messages"))
         self.assertEqual(headers["Authorization"], "Bearer synthetic-peer")
         self.assertEqual(headers["Idempotency-Key"], "submit-1")
         self.assertEqual(payload["recipientId"], "lab")
-        self.assertEqual(payload["input"], {"nested": {"invoices": [1, 2, 3]}})
+        self.assertEqual(payload["input"], sealed)
         self.assertNotIn("tenantId", payload)
         self.assertNotIn("taskId", payload)
         self.assertEqual(result.task_id, ID)

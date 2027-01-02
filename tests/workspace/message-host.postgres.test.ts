@@ -1,3 +1,4 @@
+import { sealed, opened, messageKeys } from './message-encryption.fixture.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -45,13 +46,14 @@ let installationId = '';
 beforeAll(async () => {
   const recipients = (): MessageRecipient[] => [
     {
+      messageKeys,
       id: 'research',
       get installationId() {
         return installationId;
       },
       operations: ['inspect.v1'],
       async prepare(_identity, intent) {
-        const text = JSON.stringify(intent.input);
+        const text = JSON.stringify(intent);
         return {
           command: 'queries.accept',
           input: { installationId, input: { text, sha256: sha(text) } },
@@ -74,11 +76,13 @@ beforeAll(async () => {
       // The message host's own composition (configured-message-host.ts): native recipients
       // on the queue API role, the outbox recipient on the shared outbox.
       const outbox: ExternalMessageRecipient = {
+        messageKeys,
         id: 'outbox',
         destinationId: 'a'.repeat(64),
         operations: ['notify.v1'],
         validate: (input) => input,
         async acceptOrInspect(_identity, intent) {
+          expect(opened(_identity, intent).input).toEqual({ text: intent.messageId });
           delivered.push(intent.messageId);
           return { state: 'completed', nativeWorkId: intent.messageId };
         },
@@ -121,13 +125,14 @@ const asPlatform = <T>(work: (client: pg.PoolClient) => Promise<T>) =>
     { scope: 'platform', principalId: LOCAL_ADMIN_PRINCIPAL_ID },
     work,
   );
-const intent = (messageId: string, expiresInMs = 120_000) => ({
-  recipientId: 'research',
-  messageId,
-  operation: 'inspect.v1',
-  input: { question: messageId },
-  expiresAt: new Date(Date.now() + expiresInMs).toISOString(),
-});
+const intent = (messageId: string, expiresInMs = 120_000, principal = stack.ids['ada']!) =>
+  sealed(tenantIdentity(principal), {
+    recipientId: 'research',
+    messageId,
+    operation: 'inspect.v1',
+    input: { question: messageId },
+    expiresAt: new Date(Date.now() + expiresInMs).toISOString(),
+  });
 const send = (body: unknown, key = randomUUID()) =>
   stack.post('/v1/messages', body, stack.ada(key));
 const grantRecipient = async (principalId: string) => {
@@ -164,6 +169,22 @@ describe('message host on the timestamp baseline', () => {
       ]),
     );
     const first = intent('m-1');
+    const marker = 'private body absent from admission';
+    const protectedIntent = sealed(tenantIdentity(ada), { ...first, input: { question: marker } });
+    expect(JSON.stringify(protectedIntent)).not.toContain(marker);
+    expect(opened(tenantIdentity(ada), protectedIntent).input).toEqual({ question: marker });
+    for (const input of [
+      { question: marker },
+      { ...first.input, suite: 'classical' },
+      { ...first.input, plaintext: marker },
+      { ...first.input, signature: protectedIntent.input['signature'] },
+    ]) {
+      expect((await send({ ...first, input })).status).toBe(400);
+    }
+    expect((await send({ ...first, messageId: 'substituted' })).status).toBe(400);
+    expect(
+      (await send({ ...first, expiresAt: new Date(Date.now() + 60000).toISOString() })).status,
+    ).toBe(400);
     const accepted = await send(first, 'send-1');
     expect(accepted).toMatchObject({
       status: 202,
@@ -175,7 +196,9 @@ describe('message host on the timestamp baseline', () => {
     const replay = await send(first, 'send-1b');
     expect(replay.status).toBe(202);
     expect(replay.body).toMatchObject({ taskId: task.taskId });
-    expect((await send({ ...first, input: { question: 'other' } })).status).toBe(409);
+    expect(
+      (await send(sealed(tenantIdentity(ada), { ...first, input: { question: 'other' } }))).status,
+    ).toBe(409);
 
     const listed = await stack.get('/v1/messages?recipientId=research&limit=10', stack.ada('l'));
     expect(listed).toMatchObject({
@@ -243,7 +266,7 @@ describe('message host on the timestamp baseline', () => {
     // The same message id from another principal of the tenant is a separate message.
     const other = await stack.post(
       '/v1/messages',
-      { ...intent('m-1'), input: { question: 'scanner' } },
+      intent('m-1', 120_000, scanner),
       stack.scanner('s-1'),
     );
     expect(other).toMatchObject({ status: 202, body: { state: 'queued' } });
@@ -318,13 +341,14 @@ describe('message host on the timestamp baseline', () => {
     const tenantA = stack.ids['tenantA']!;
     const ada = stack.ids['ada']!;
     const scanner = stack.ids['a2-scanner']!;
-    const body = (messageId: string) => ({
-      recipientId: 'outbox',
-      messageId,
-      operation: 'notify.v1',
-      input: { text: messageId },
-      expiresAt: new Date(Date.now() + 120_000).toISOString(),
-    });
+    const body = (messageId: string, principal = ada) =>
+      sealed(tenantIdentity(principal), {
+        recipientId: 'outbox',
+        messageId,
+        operation: 'notify.v1',
+        input: { text: messageId },
+        expiresAt: new Date(Date.now() + 120_000).toISOString(),
+      });
     // No recipient grant: the send is refused and nothing is written.
     expect(await stack.post('/v1/messages', body('o-denied'), stack.ada('o-d'))).toMatchObject({
       status: 403,
@@ -345,8 +369,13 @@ describe('message host on the timestamp baseline', () => {
     const replay = await stack.post('/v1/messages', first, stack.ada('o-send-2'));
     expect(replay).toMatchObject({ status: 202, body: { taskId } });
     expect(
-      (await stack.post('/v1/messages', { ...first, input: { text: 'other' } }, stack.ada('o-x')))
-        .status,
+      (
+        await stack.post(
+          '/v1/messages',
+          sealed(tenantIdentity(ada), { ...first, input: { text: 'other' } }),
+          stack.ada('o-x'),
+        )
+      ).status,
     ).toBe(409);
     expect(
       await stack.get('/v1/messages?recipientId=outbox&limit=10', stack.ada('o-l')),
@@ -359,9 +388,9 @@ describe('message host on the timestamp baseline', () => {
     expect(
       (await stack.get(`/v1/messages/${taskId}?recipientId=outbox`, stack.bev('o-b'))).status,
     ).toBe(403);
-    expect((await stack.post('/v1/messages', body('o-scanner'), stack.scanner('o-s'))).status).toBe(
-      403,
-    );
+    expect(
+      (await stack.post('/v1/messages', body('o-scanner', scanner), stack.scanner('o-s'))).status,
+    ).toBe(403);
     const read = await stack.post(
       `/v1/admin/tenants/${tenantA}/capability-grants`,
       { principalId: scanner, capability: 'messages.read', scope: { recipientId: 'outbox' } },

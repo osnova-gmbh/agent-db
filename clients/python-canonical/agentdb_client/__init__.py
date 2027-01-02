@@ -198,6 +198,7 @@ __all__ = [
     "LookupWorkerActionRequest",
     "MembershipResource",
     "MessageIntent",
+    "MessageIntentInput",
     "MessagePage",
     "MessageTask",
     "ModuleCatalog",
@@ -466,6 +467,7 @@ from agentdb_client.models.lookup_processing_item_request import LookupProcessin
 from agentdb_client.models.lookup_worker_action_request import LookupWorkerActionRequest as LookupWorkerActionRequest
 from agentdb_client.models.membership_resource import MembershipResource as MembershipResource
 from agentdb_client.models.message_intent import MessageIntent as MessageIntent
+from agentdb_client.models.message_intent_input import MessageIntentInput as MessageIntentInput
 from agentdb_client.models.message_page import MessagePage as MessagePage
 from agentdb_client.models.message_task import MessageTask as MessageTask
 from agentdb_client.models.module_catalog import ModuleCatalog as ModuleCatalog

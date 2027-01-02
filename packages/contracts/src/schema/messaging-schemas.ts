@@ -1,3 +1,4 @@
+import { MESSAGE_SUITE } from '../sealed-message.js';
 import { ref, responseObject, strictRequest, type ContractSchemaRegistry } from './types.js';
 const id = {
   type: 'string',
@@ -11,7 +12,17 @@ export const MESSAGING_SCHEMAS: ContractSchemaRegistry = {
       recipientId: id,
       messageId: id,
       operation: id,
-      input: { type: 'object', additionalProperties: true, maxProperties: 64 },
+      input: strictRequest(
+        {
+          suite: { type: 'string', enum: [MESSAGE_SUITE] },
+          recipientKey: { type: 'string', pattern: '^[A-Za-z0-9_-]{43}$' },
+          kem: { type: 'string', pattern: '^[A-Za-z0-9_-]{1494}$' },
+          ciphertext: { type: 'string', pattern: '^[A-Za-z0-9_-]+$' },
+          tag: { type: 'string', pattern: '^[A-Za-z0-9_-]{22}$' },
+          signature: { type: 'string', pattern: '^[A-Za-z0-9_-]{4412}$' },
+        },
+        ['suite', 'recipientKey', 'kem', 'ciphertext', 'tag', 'signature'],
+      ),
       contextId: id,
       taskId: id,
       expiresAt: { type: 'string', format: 'date-time' },

@@ -11,6 +11,18 @@ import {
 import { readFileSync } from 'node:fs';
 import { ml_kem768_x25519 as hybrid } from '@noble/post-quantum/hybrid.js';
 
+import {
+  MESSAGE_SUITE,
+  messageBinding,
+  messageKeyId,
+  parseMessageIntent,
+  signedMessageBytes,
+  verifySealedMessage,
+  type MessageIntent,
+  type MessageSender,
+  type SealedInput,
+} from '@agentdb/contracts';
+
 export interface PayloadRoute {
   tenantId: string;
   agentId: string;
@@ -252,4 +264,73 @@ export function verifyPayloadReply(keys: PayloadKeys, offer: SignedShare, reply:
     encode('accept', offer.context, offer.session, offer.share, reply.share),
     reply.signature,
   );
+}
+
+// Durable messages can be queued while the recipient is offline. Use the same hybrid
+// KEM and directional AEAD as interactive sessions, with a fresh encapsulation per send.
+export function generateMessageRecipient() {
+  return hybrid.keygen();
+}
+
+export function sealMessage(
+  sender: MessageSender,
+  intent: MessageIntent,
+  signingKey: KeyObject,
+  recipient: Uint8Array,
+): MessageIntent & { input: SealedInput } {
+  const recipientKey = messageKeyId(recipient);
+  const { cipherText, sharedSecret } = hybrid.encapsulate(recipient);
+  const kem = Buffer.from(cipherText).toString('base64url');
+  const binding = messageBinding(sender, intent, recipientKey, kem);
+  const session = channel('chacha20-poly1305', sharedSecret, binding, true);
+  try {
+    const { ciphertext, tag } = session.seal(Buffer.from(JSON.stringify(intent.input)));
+    const signature = signed(signingKey, signedMessageBytes(binding, ciphertext, tag));
+    const input: SealedInput = {
+      suite: MESSAGE_SUITE,
+      recipientKey,
+      kem,
+      ciphertext,
+      tag,
+      signature,
+    };
+    return { ...parseMessageIntent({ ...intent, input }), input };
+  } finally {
+    session.close();
+  }
+}
+
+export function openMessage(
+  sender: MessageSender,
+  wire: MessageIntent,
+  signingPublicKey: KeyObject,
+  recipientSecret: Uint8Array,
+): MessageIntent {
+  const intent = parseMessageIntent(wire);
+  const binding = verifySealedMessage(sender, intent, {
+    sender: signingPublicKey,
+    recipient: hybrid.getPublicKey(recipientSecret),
+  });
+  const input = intent.input;
+  const secret = hybrid.decapsulate(
+    Buffer.from(input['kem'] as string, 'base64url'),
+    recipientSecret,
+  );
+  const session = channel('chacha20-poly1305', secret, binding, false);
+  try {
+    const body: unknown = JSON.parse(
+      session
+        .open({
+          sequence: 0,
+          ciphertext: input['ciphertext'] as string,
+          tag: input['tag'] as string,
+        })
+        .toString(),
+    );
+    if (!body || typeof body !== 'object' || Array.isArray(body))
+      throw new Error('validation_failed');
+    return { ...intent, input: body as Record<string, unknown> };
+  } finally {
+    session.close();
+  }
 }

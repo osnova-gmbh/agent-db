@@ -150,6 +150,17 @@ function pythonPathFormat(path) {
 }
 
 export function buildPythonMethod(operation) {
+  if (operation.operationId === 'acceptMessage') {
+    return `${pythonMethodSignature(operation)}
+        import re
+        fields = body.input
+        if not isinstance(fields, dict) or set(fields) != {'suite', 'recipientKey', 'kem', 'ciphertext', 'tag', 'signature'} or fields['suite'] != 'agentdb-message-v1/X25519MLKEM768/ML-DSA-65/ChaCha20-Poly1305':
+            raise ValueError('Encrypted message required')
+        for name, size in [('recipientKey', 43), ('kem', 1494), ('ciphertext', None), ('tag', 22), ('signature', 4412)]:
+            if not isinstance(fields[name], str) or not re.fullmatch('[A-Za-z0-9_-]+', fields[name]) or (size and len(fields[name]) != size):
+                raise ValueError('Invalid encrypted message')
+        return _decode(self._request('POST', "/v1/messages", body, 'client', options), 'MessageTask')`;
+  }
   if (isMessageRead(operation)) {
     const list = operation.operationId === 'listMessages';
     const path = list

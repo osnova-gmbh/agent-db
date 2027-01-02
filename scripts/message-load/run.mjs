@@ -14,19 +14,21 @@
 //   node scripts/message-load/run.mjs --base http://127.0.0.1:8081 --tokens tokens.json \
 //     --recipient <id> --operation <op> --input '{"...":"..."}' \
 //     --admin-url postgres://... --pg-cpu docker:agentdb-db-1 --out results/pilot
-//   tokens.json: [{"token":"<AgentDB API bearer>"}, ...] one entry per caller.
+//   tokens.json: one {token, tenantId, principalId, recipientId, signingKeyFile, recipientKey} per caller.
 //
 // Through the cogit-core gateway (A2A in, cogit-core adapter and peer child out to the
 // echo-peer-fixture recipient; see cogit.mjs for the build steps):
 //   node scripts/message-load/run.mjs --cogit-core ../cogit-core --cogit-bin /tmp/cogit-bin \
-//     --ladder 4,16,64 --out .message-load/gateway
+//     --tokens tokens.json --ladder 4,16,64 --out .message-load/gateway
 // Delivered/s and end-to-end latency then come from the outbox itself: rows settled
 // 'accepted' within the window, latency from the row's admission to its settlement.
 //
 // Every message is new (random messageId) and expires 290 s after it is sent.
+import { fixtureSenders, loadSenders, sealLoadMessage } from './encryption.mjs';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { appendFile, mkdir, mkdtemp, rm, readFile, writeFile } from 'node:fs/promises';
 import http from 'node:http';
 import https from 'node:https';
 import { join } from 'node:path';
@@ -187,6 +189,9 @@ async function startLocalHost(stack, delivery = {}) {
     metricsPort,
     batching: JSON.parse(args.batching),
   };
+  const senders = fixtureSenders(stack.identities, RECIPIENT);
+  const pinsFile = join(dir, 'fixture-public-keys.json');
+  await writeFile(pinsFile, JSON.stringify(senders.pins), { mode: 0o600 });
   const configFile = join(dir, 'message-host.json');
   await writeFile(configFile, JSON.stringify(config, null, 2), { mode: 0o600 });
   const env = {
@@ -218,6 +223,7 @@ async function startLocalHost(stack, delivery = {}) {
     AGENTDB_OBJECT_STORE_BUCKET: 'unused',
     AGENTDB_OBJECT_STORE_ACCESS_KEY: 'unused',
     AGENTDB_OBJECT_STORE_SECRET_KEY: 'unused',
+    LOAD_FIXTURE_PINS: pinsFile,
     LOAD_FIXTURE_PORT: String(fixturePort),
     LOAD_FIXTURE_RECIPIENT: RECIPIENT,
     LOAD_FIXTURE_DESTINATION: DESTINATION,
@@ -268,6 +274,7 @@ async function startLocalHost(stack, delivery = {}) {
   });
   return {
     base: `http://127.0.0.1:${apiPort}`,
+    senders: senders.senders,
     fixture: delivery.adapterModule ? undefined : `http://127.0.0.1:${fixturePort}`,
     pid: child.pid,
     errors,
@@ -348,21 +355,16 @@ async function componentCpu(target) {
 }
 
 function sendOne(target, token, messageId, expiresAt, input) {
+  const wire = sealLoadMessage(target, token, messageId, expiresAt, input);
   return target.a2a
     ? post(
         target.base,
         `/agents/${encodeURIComponent(target.recipient)}/message:send`,
         token,
-        a2aSendBody({ messageId, operation: target.operation, input, expiresAt }),
+        a2aSendBody(wire),
         { 'a2a-extensions': target.a2a.profile },
       )
-    : post(target.base, '/v1/messages', token, {
-        recipientId: target.recipient,
-        messageId,
-        operation: target.operation,
-        input,
-        expiresAt,
-      });
+    : post(target.base, '/v1/messages', token, wire);
 }
 
 /** Closed loop: `concurrency` clients, spread round-robin over the callers. */
@@ -676,9 +678,11 @@ async function main() {
   if (external) {
     if (!args.tokens || !args.recipient || !args['admin-url'] || !args['pg-cpu'])
       throw new Error('--base needs --tokens, --recipient, --admin-url and --pg-cpu');
-    const tokens = JSON.parse(await readFile(args.tokens, 'utf8')).map((t) => t.token);
+    const records = JSON.parse(await readFile(args.tokens, 'utf8'));
+    const tokens = records.map((t) => t.token);
     target = {
       base: args.base,
+      senders: loadSenders(records, args.recipient),
       tokens,
       recipient: args.recipient,
       operation: args.operation,
@@ -697,6 +701,8 @@ async function main() {
     cpu = pgCpuReader(`docker:${stack.container}`);
     meta.mode = `local stack ${stack.name}, ${stack.identities.length} callers`;
     if (args['cogit-core']) {
+      if (!args.tokens)
+        throw new Error('Gateway needs --tokens with pre-enrolled sender and recipient keys');
       if (!args['cogit-bin']) throw new Error('--cogit-core needs --cogit-bin (see cogit.mjs)');
       const cogit = {
         cogitCore: args['cogit-core'],
@@ -720,6 +726,13 @@ async function main() {
       target = {
         base: gateway.base,
         tokens: gateway.tokens,
+        senders: loadSenders(
+          JSON.parse(await readFile(args.tokens, 'utf8')).map((record, i) => ({
+            ...record,
+            token: gateway.tokens[i],
+          })),
+          COGIT_RECIPIENT,
+        ),
         recipient: COGIT_RECIPIENT,
         operation: COGIT_OPERATION,
         pid: host.pid,
@@ -733,6 +746,7 @@ async function main() {
       host = await startLocalHost(stack);
       target = {
         base: host.base,
+        senders: host.senders,
         tokens: stack.identities.map((i) => i.token),
         recipient: RECIPIENT,
         operation: 'echo.v1',
@@ -754,28 +768,55 @@ async function main() {
   if (args.serve) {
     if (external) throw new Error('--serve is for the local stack');
     await mkdir(outDir, { recursive: true });
-    const tokensFile = join(outDir, 'tokens.json');
-    await writeFile(tokensFile, JSON.stringify(target.tokens.map((token) => ({ token }))), {
-      mode: 0o600,
-    });
-    const { host: h, port, user, password, database } = admin.client.connectionParameters;
-    const adminUrl = `postgres://${encodeURIComponent(user)}:${encodeURIComponent(password)}@${h}:${port}/${database}`;
-    await writeFile(
-      join(outDir, 'serve.json'),
-      JSON.stringify({
-        base: target.base,
-        ca: args.ca,
-        tokens: tokensFile,
-        recipient: target.recipient,
-        operation: target.operation,
-        a2a: Boolean(target.a2a),
-        adminUrl,
-        container: `docker:agentdb-load`,
-      }),
-      { mode: 0o600 },
-    );
-    process.stdout.write(`serving ${target.base}; details in ${join(outDir, 'serve.json')}\n`);
-    await new Promise((resolve) => process.once('SIGTERM', resolve));
+    // Keep endpoint credentials outside the report directory. Never export an
+    // operator's signing key again when reusing an existing gateway configuration.
+    const credentials = await mkdtemp(join(tmpdir(), 'load-senders-'));
+    try {
+      const tokensFile = join(credentials, 'tokens.json');
+      const records = [];
+      const originals = target.a2a ? JSON.parse(await readFile(args.tokens, 'utf8')) : [];
+      for (const [index, token] of target.tokens.entries()) {
+        const { tenantId, principalId, recipientId, signingKey, recipient } =
+          target.senders.get(token);
+        const signingKeyFile = target.a2a
+          ? originals[index].signingKeyFile
+          : join(credentials, index + '.pem');
+        if (!target.a2a)
+          await writeFile(signingKeyFile, signingKey.export({ format: 'pem', type: 'pkcs8' }), {
+            mode: 0o600,
+            flag: 'wx',
+          });
+        records.push({
+          token,
+          tenantId,
+          principalId,
+          recipientId,
+          signingKeyFile,
+          recipientKey: Buffer.from(recipient).toString('base64url'),
+        });
+      }
+      await writeFile(tokensFile, JSON.stringify(records), { mode: 0o600, flag: 'wx' });
+      const { host: h, port, user, password, database } = admin.client.connectionParameters;
+      const adminUrl = `postgres://${encodeURIComponent(user)}:${encodeURIComponent(password)}@${h}:${port}/${database}`;
+      await writeFile(
+        join(outDir, 'serve.json'),
+        JSON.stringify({
+          base: target.base,
+          ca: args.ca,
+          tokens: tokensFile,
+          recipient: target.recipient,
+          operation: target.operation,
+          a2a: Boolean(target.a2a),
+          adminUrl,
+          container: `docker:agentdb-load`,
+        }),
+        { mode: 0o600 },
+      );
+      process.stdout.write(`serving ${target.base}; details in ${join(outDir, 'serve.json')}\n`);
+      await new Promise((resolve) => process.once('SIGTERM', resolve));
+    } finally {
+      await rm(credentials, { recursive: true, force: true });
+    }
     await tlsProxy?.stop();
     await gateway?.stop();
     await host?.stop();

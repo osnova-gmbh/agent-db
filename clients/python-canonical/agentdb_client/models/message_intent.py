@@ -21,6 +21,7 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from typing import Any, ClassVar, Dict, List, Optional
 from typing_extensions import Annotated
+from agentdb_client.models.message_intent_input import MessageIntentInput
 from typing import Optional, Set
 from typing_extensions import Self
 
@@ -31,7 +32,7 @@ class MessageIntent(BaseModel):
     recipient_id: Annotated[str, Field(min_length=1, strict=True, max_length=256)] = Field(alias="recipientId")
     message_id: Annotated[str, Field(min_length=1, strict=True, max_length=256)] = Field(alias="messageId")
     operation: Annotated[str, Field(min_length=1, strict=True, max_length=256)]
-    input: Dict[str, Any]
+    input: MessageIntentInput
     context_id: Optional[Annotated[str, Field(min_length=1, strict=True, max_length=256)]] = Field(default=None, alias="contextId")
     task_id: Optional[Annotated[str, Field(min_length=1, strict=True, max_length=256)]] = Field(default=None, alias="taskId")
     expires_at: datetime = Field(alias="expiresAt")
@@ -123,6 +124,9 @@ class MessageIntent(BaseModel):
             exclude=excluded_fields,
             exclude_none=True,
         )
+        # override the default output from pydantic by calling `to_dict()` of input
+        if self.input:
+            _dict['input'] = self.input.to_dict()
         return _dict
 
     @classmethod
@@ -141,7 +145,7 @@ class MessageIntent(BaseModel):
             "recipientId": obj.get("recipientId"),
             "messageId": obj.get("messageId"),
             "operation": obj.get("operation"),
-            "input": obj.get("input"),
+            "input": MessageIntentInput.from_dict(obj["input"]) if obj.get("input") is not None else None,
             "contextId": obj.get("contextId"),
             "taskId": obj.get("taskId"),
             "expiresAt": obj.get("expiresAt"),
