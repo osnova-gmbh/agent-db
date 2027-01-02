@@ -1012,7 +1012,7 @@ export async function listSignalsPageForRole(
   const page = rows.slice(0, limit);
   const last = rows.length > limit ? page[page.length - 1] : undefined;
   const projected: ProjectedSignalRow[] = [];
-  for (const { cursor_recorded_at: _cursor, ...row } of page) {
+  for (const row of page) {
     const view = projectSignalRowForRole(mapRawSignalRow(row), query.role);
     if (view) projected.push(view);
   }
