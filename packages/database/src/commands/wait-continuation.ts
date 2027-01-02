@@ -460,6 +460,27 @@ export async function materializeWaitContinuation(
     [input.tenantId, predecessor.work_item_id, wait.wait_id],
   );
 
+  // 4b. A case that no longer waits on anything is open again, as core.sweep_due_timer_waits
+  // and core.cmd_finish_wait leave it. Without this, a signal-continued case stayed 'waiting'
+  // and core.require_case_writer refused every later run or task in it.
+  if (wait.case_id !== null) {
+    await queryOne(
+      client,
+      `UPDATE core.cases
+          SET lifecycle = 'open',
+              version = version + 1,
+              updated_at = core.now_utc()
+        WHERE tenant_id = $1::uuid
+          AND case_id = $2::uuid
+          AND lifecycle = 'waiting'
+          AND NOT EXISTS (SELECT FROM core.waits w
+                           WHERE w.tenant_id = $1::uuid
+                             AND w.case_id = $2::uuid
+                             AND w.status = 'waiting')`,
+      [input.tenantId, wait.case_id],
+    );
+  }
+
   // 5. Resume the parent run automatically (no manual /resume needed). Like every other run
   // transition out of 'waiting' (core.cmd_resume_task, core.queue_continue), the resume bumps
   // the run version, so a client holding the waiting run's version is fenced; each wait
