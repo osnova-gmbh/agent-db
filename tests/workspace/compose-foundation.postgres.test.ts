@@ -738,6 +738,8 @@ describe('pgvector 0.8.0 derived/context-search profile governance', () => {
         await client.query('BEGIN');
         try {
           await client.query('SET LOCAL enable_indexscan = off');
+          const exactPlan = await client.query(`EXPLAIN ANALYZE ${search}`);
+          expect(JSON.stringify(exactPlan.rows)).toContain('Seq Scan on context_chunks');
           const exact = await client.query<Hit>(search);
           expect(exact.rows.map((row) => row.label)).toEqual(['alpha', 'beta']);
           expect(exact.rows[0]?.distance).toBeLessThan(0.01);
