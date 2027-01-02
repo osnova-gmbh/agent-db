@@ -559,7 +559,11 @@ items, and defense-in-depth scope boundaries for `agent.db`.
 Schema version `20261231000100` (`20261231000100__claim_hot_path`) changes only
 the claim and run-admission hot path (performance; no new authority). Schema
 version `20261231000200` (`20261231000200__lease_sweep_busy_queue_row`) changes
-only `core.sweep_expired_leases` (durability; no new authority). The following
+only `core.sweep_expired_leases` (durability; no new authority). Schema version
+`20270102000100` (`20270102000100__run_cancel_settles_waits`) changes only
+`core.cmd_cancel_run`, which now also cancels the run's waiting waits, and the
+wait version bump in `core.sweep_due_timer_waits` (durability; no new
+authority). The following
 two database hardening items remain deferred to the next planned core migration
 cohort:
 

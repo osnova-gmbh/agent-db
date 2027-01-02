@@ -330,7 +330,9 @@ export async function materializeWaitContinuation(
       client,
       `UPDATE core.waits
           SET status = 'cancelled',
-              satisfied_at = core.now_utc()
+              satisfied_at = core.now_utc(),
+              version = version + 1,
+              updated_at = core.now_utc()
         WHERE tenant_id = $1::uuid
           AND wait_id = $2::uuid
           AND status = 'waiting'`,
@@ -422,7 +424,9 @@ export async function materializeWaitContinuation(
             satisfied_by_signal_id = $4::uuid,
             continuation_work_item_id = $5::uuid,
             continuation_key = $6,
-            satisfied_at = core.now_utc()
+            satisfied_at = core.now_utc(),
+            version = version + 1,
+            updated_at = core.now_utc()
       WHERE tenant_id = $1::uuid
         AND wait_id = $2::uuid
         AND status = 'waiting'
@@ -446,7 +450,9 @@ export async function materializeWaitContinuation(
     client,
     `UPDATE core.waits
         SET status = 'cancelled',
-            satisfied_at = core.now_utc()
+            satisfied_at = core.now_utc(),
+            version = version + 1,
+            updated_at = core.now_utc()
       WHERE tenant_id = $1::uuid
         AND work_item_id = $2::uuid
         AND wait_id <> $3::uuid
@@ -454,11 +460,15 @@ export async function materializeWaitContinuation(
     [input.tenantId, predecessor.work_item_id, wait.wait_id],
   );
 
-  // 5. Resume the parent run automatically (no manual /resume needed).
+  // 5. Resume the parent run automatically (no manual /resume needed). Like every other run
+  // transition out of 'waiting' (core.cmd_resume_task, core.queue_continue), the resume bumps
+  // the run version, so a client holding the waiting run's version is fenced; each wait
+  // transition above bumps the wait version the same way.
   await queryOne(
     client,
     `UPDATE core.runs
         SET lifecycle = 'queued',
+            version = version + 1,
             updated_at = core.now_utc()
       WHERE tenant_id = $1::uuid
         AND run_id = $2::uuid

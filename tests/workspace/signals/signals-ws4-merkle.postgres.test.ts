@@ -777,11 +777,21 @@ describe('PG17 core.signals, asymmetric views, evolution walls, Merkle sealer, a
               continuation_key: WAIT_CONTINUATION_KEY,
             });
 
-            const runState = await client.query<{ lifecycle: string }>(
-              `SELECT lifecycle FROM core.runs WHERE tenant_id = $1 AND run_id = $2`,
+            // The continuation is a lifecycle change of the wait and of the run: both carry a
+            // new version, as every SQL wait and run transition does (cmd_resume_task,
+            // queue_continue), so a client holding the old version is fenced.
+            const runState = await client.query<{ lifecycle: string; version: number }>(
+              `SELECT lifecycle, version::int AS version FROM core.runs
+                WHERE tenant_id = $1 AND run_id = $2`,
               [tenantA, runNotify],
             );
-            expect(runState.rows[0]?.lifecycle).toBe('queued');
+            expect(runState.rows[0]).toEqual({ lifecycle: 'queued', version: 2 });
+            const waitVersion = await client.query<{ version: number; touched: boolean }>(
+              `SELECT version::int AS version, updated_at > created_at AS touched FROM core.waits
+                WHERE tenant_id = $1 AND wait_id = $2`,
+              [tenantA, waitNotify],
+            );
+            expect(waitVersion.rows[0]).toEqual({ version: 2, touched: true });
           });
         } finally {
           await continuationController.stop();
@@ -915,6 +925,20 @@ describe('PG17 core.signals, asymmetric views, evolution walls, Merkle sealer, a
           expect(
             waitsAfter.rows.find((w) => w.continuation_work_item_id !== null)?.continuation_key,
           ).toBe(WAIT_CONTINUATION_KEY);
+          // Six racers, one continuation: the continued wait and the cancelled sibling each
+          // moved once (version 2), and the run moved once (version 2).
+          const versions = await client.query<{ wait_id: string; version: number }>(
+            `SELECT wait_id, version::int AS version FROM core.waits
+              WHERE tenant_id = $1 AND work_item_id = $2 ORDER BY wait_id`,
+            [tenantA, workRace],
+          );
+          expect(versions.rows.map((w) => w.version)).toEqual([2, 2]);
+          const raceRun = await client.query<{ lifecycle: string; version: number }>(
+            `SELECT lifecycle, version::int AS version FROM core.runs
+              WHERE tenant_id = $1 AND run_id = $2`,
+            [tenantA, runRace],
+          );
+          expect(raceRun.rows[0]).toEqual({ lifecycle: 'queued', version: 2 });
         });
       } finally {
         await seedPool.end();
