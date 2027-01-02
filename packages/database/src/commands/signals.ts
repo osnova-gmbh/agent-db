@@ -125,6 +125,14 @@ export interface ListSignalsCommandInput {
   readonly requestId?: string;
   readonly limit?: number;
   readonly cursorRecordedAt?: string;
+  readonly cursorSignalId?: string;
+}
+
+export interface ProjectedSignalPageRows {
+  readonly items: ProjectedSignalRow[];
+  /** Position of the last row read, present when more rows follow. Pass both back to resume. */
+  readonly nextCursorRecordedAt: string | null;
+  readonly nextCursorSignalId: string | null;
 }
 
 export interface WorkerSignalProjection {
@@ -890,6 +898,19 @@ export async function listSignalsForRole(
   client: SqlClient,
   query: ListSignalsCommandInput,
 ): Promise<ProjectedSignalRow[]> {
+  return (await listSignalsPageForRole(client, query)).items;
+}
+
+/**
+ * One page of {@link listSignalsForRole} with its continuation cursor. Rows are ordered by
+ * (recorded_at DESC, signal_id DESC) and a page resumes strictly after the cursor tuple, so rows
+ * that share a timestamp are neither skipped nor repeated. The cursor timestamp keeps the
+ * column's microseconds: `recordedAt` in items is rounded to milliseconds and cannot resume.
+ */
+export async function listSignalsPageForRole(
+  client: SqlClient,
+  query: ListSignalsCommandInput,
+): Promise<ProjectedSignalPageRows> {
   const limit = Math.max(1, Math.min(200, query.limit ?? 50));
   const conditions: string[] = ['tenant_id = $1::uuid'];
   const values: unknown[] = [query.tenantId];
@@ -936,19 +957,26 @@ export async function listSignalsForRole(
     values.push(query.requestId);
     conditions.push(`request_id = $${values.length}`);
   }
-  if (query.cursorRecordedAt) {
+  if (query.cursorRecordedAt && query.cursorSignalId) {
+    values.push(query.cursorRecordedAt, query.cursorSignalId);
+    conditions.push(
+      `(recorded_at, signal_id) < ($${values.length - 1}::timestamptz, $${values.length}::uuid)`,
+    );
+  } else if (query.cursorRecordedAt) {
     values.push(query.cursorRecordedAt);
     conditions.push(`recorded_at < $${values.length}::timestamptz`);
   }
 
-  values.push(limit);
+  // One row past the page tells whether another page follows.
+  values.push(limit + 1);
   const from = `FROM core.signals s
       WHERE ${conditions.join(' AND ')}
       ORDER BY recorded_at DESC, signal_id DESC
       LIMIT $${values.length}`;
+  const cursorColumn = `to_char(recorded_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS cursor_recorded_at`;
   // Bound prepared statements to the three fixed visibility predicates.
   // Optional filters keep their parameterized, unnamed plans.
-  let rows: RawSignalDbRow[];
+  let rows: (RawSignalDbRow & { cursor_recorded_at: string })[];
   try {
     if (client instanceof pg.Client && values.length === 2) {
       const visibility =
@@ -957,29 +985,44 @@ export async function listSignalsForRole(
       // field individually. Decode bytea with the same parser as SELECT *.
       const result = await client.query<{
         to_json: RawSignalDbRow<string>;
+        cursor_recorded_at: string;
       }>({
-        name: `signals-list-json-v1-${visibility}`,
-        text: `SELECT to_json(s) ${from}`,
+        name: `signals-list-json-v2-${visibility}`,
+        text: `SELECT to_json(s), ${cursorColumn} ${from}`,
         values,
       });
       const decodeHash = pg.types.getTypeParser(pg.types.builtins.BYTEA);
-      rows = result.rows.map(({ to_json }) => ({
+      rows = result.rows.map(({ to_json, cursor_recorded_at }) => ({
         ...to_json,
         output_hash: decodeHash(to_json.output_hash),
+        cursor_recorded_at,
       }));
     } else {
-      rows = (await client.query<RawSignalDbRow>(`SELECT * ${from}`, values)).rows;
+      rows = (
+        await client.query<RawSignalDbRow & { cursor_recorded_at: string }>(
+          `SELECT *, ${cursorColumn} ${from}`,
+          values,
+        )
+      ).rows;
     }
   } catch (error) {
     throwIfPostgres(error);
   }
 
+  const page = rows.slice(0, limit);
+  const last = rows.length > limit ? page[page.length - 1] : undefined;
   const projected: ProjectedSignalRow[] = [];
-  for (const row of rows) {
+  for (const row of page) {
     const view = projectSignalRowForRole(mapRawSignalRow(row), query.role);
     if (view) projected.push(view);
   }
-  return projected;
+  // The cursor names the last row read, not the last one projected, so rows the
+  // role cannot see never stall or rewind the walk.
+  return {
+    items: projected,
+    nextCursorRecordedAt: last?.cursor_recorded_at ?? null,
+    nextCursorSignalId: last?.signal_id ?? null,
+  };
 }
 
 export async function getSignalByIdForRole(

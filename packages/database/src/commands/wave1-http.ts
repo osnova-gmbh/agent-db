@@ -14,7 +14,7 @@ import {
 } from './evolution.js';
 import {
   ingestSignal,
-  listSignalsForRole,
+  listSignalsPageForRole,
   type IngestSignalCommandInput,
   type ListSignalsCommandInput,
 } from './signals.js';
@@ -149,8 +149,8 @@ export function dispatchWave1Query(
 ): Promise<unknown> | undefined {
   switch (name) {
     case 'signals.list':
-      return listSignalsForRole(client, input as unknown as ListSignalsCommandInput).then(
-        (items) => ({ role: input['role'], items }),
+      return listSignalsPageForRole(client, input as unknown as ListSignalsCommandInput).then(
+        (page) => ({ role: input['role'], ...page }),
       );
     case 'evolution.learnings.list':
       return listLearnings(client, toListLearningsQuery(input)).then((items) => ({ items }));

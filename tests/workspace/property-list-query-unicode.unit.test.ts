@@ -190,6 +190,31 @@ describe('list limits and cursors in contract parsers (property)', () => {
     }
   });
 
+  it('signals: cursorSignalId is a UUID and only travels with cursorRecordedAt', async () => {
+    const at = '2026-06-01T10:00:00.123456Z';
+    await fc.assert(
+      fc.property(fc.uuid(), (id) => {
+        expect(
+          parseListSignalsQuery({ role: 'owner', cursorRecordedAt: at, cursorSignalId: id }),
+        ).toMatchObject({ cursorRecordedAt: at, cursorSignalId: id });
+        expect(rejects(() => parseListSignalsQuery({ role: 'owner', cursorSignalId: id }))).toBe(
+          true,
+        );
+      }),
+      RUNS,
+    );
+    for (const id of ['', 'not-a-uuid', '00000000-0000-0000-0000-000000000000', 7, null]) {
+      expect(
+        rejects(() =>
+          parseListSignalsQuery({ role: 'owner', cursorRecordedAt: at, cursorSignalId: id }),
+        ),
+      ).toBe(true);
+    }
+    expect(parseListSignalsQuery({ role: 'owner', cursorRecordedAt: at })).not.toHaveProperty(
+      'cursorSignalId',
+    );
+  });
+
   it('signals: filter enums match exactly, with no case folding, padding or lookalikes', async () => {
     await fc.assert(
       fc.property(

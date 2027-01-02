@@ -9,7 +9,32 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const SURFACE = /\b\d{14}__[a-z][a-z0-9_]*\b/g;
+// Match the pinned generator's field validators, never comments or error messages.
+const models = [
+  [
+    'VersionResponse',
+    'version_response',
+    {
+      product: 'product',
+      schema: 'var_schema',
+      api: 'api',
+      queue: 'queue',
+      sdk: 'sdk',
+    },
+  ],
+  [
+    'ClaimReleaseCompatibility',
+    'claim_release_compatibility',
+    {
+      productVersion: 'product_version',
+      apiVersion: 'api_version',
+      schemaSurface: 'schema_surface',
+      queueSurface: 'queue_surface',
+      sdkSurface: 'sdk_surface',
+      claimPayloadVersion: 'claim_payload_version',
+    },
+  ],
+];
 
 export function checkPythonClientFresh(root) {
   const read = (path) => readFileSync(join(root, path));
@@ -25,16 +50,23 @@ export function checkPythonClientFresh(root) {
       problems.push(`${path}: openApiSha256 ${recorded} != sha256(docs/openapi.json) ${specSha}`);
     }
   }
-  const specSurfaces = [...new Set(spec.toString('utf8').match(SURFACE) ?? [])].sort();
-  for (const path of [
-    'clients/python-canonical/agentdb_client/models/version_response.py',
-    'clients/python-canonical/agentdb_client/models/claim_release_compatibility.py',
-  ]) {
-    const surfaces = [...new Set(read(path).toString('utf8').match(SURFACE) ?? [])].sort();
-    if (surfaces.join(',') !== specSurfaces.join(',')) {
-      problems.push(
-        `${path}: schema surfaces [${surfaces}] != docs/openapi.json [${specSurfaces}]`,
-      );
+  const schemas = JSON.parse(spec.toString('utf8')).components.schemas;
+  for (const [schema, model, fields] of models) {
+    const path = `clients/python-canonical/agentdb_client/models/${model}.py`;
+    const source = read(path).toString('utf8').replaceAll('\r\n', '\n');
+    for (const [property, field] of Object.entries(fields)) {
+      const expected = schemas[schema]?.properties?.[property]?.const;
+      const literal = typeof expected === 'string' ? `'${expected}'` : expected;
+      const validator = `    @field_validator('${field}')
+    def ${field}_validate_enum(cls, value):
+        """Validates the enum"""
+        if value not in set([${literal}]):
+            raise ValueError(`;
+      if (expected === undefined || !source.includes(validator)) {
+        problems.push(
+          `${path}: validator does not match ${schema}.${property} in docs/openapi.json`,
+        );
+      }
     }
   }
   return problems;

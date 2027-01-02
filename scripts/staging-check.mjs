@@ -53,6 +53,19 @@ export function explicitTests(paths) {
     if (/^scripts\/repair-tenant-module-ownership\.sql$/.test(path)) add('module-control.postgres');
     if (/^tests\/integration\/.*\.runtime\.test\.ts$/.test(path))
       add('publication.contract', 'publication-repairs.unit');
+    if (path.startsWith('deploy/')) add('deploy-modules.static');
+    if (
+      /\.bicep(param)?$/i.test(path) ||
+      /^(?:deploy|infra|\.github\/workflows)\//.test(path) ||
+      path === 'scripts/check-scope.mjs'
+    )
+      add('ci/infrastructure.static');
+    if (
+      ['infra/compose/pq.yaml', 'infra/compose/standalone.yaml', 'scripts/agentdb.mjs'].includes(
+        path,
+      )
+    )
+      add('agentdb-launcher.unit', 'pq-postgres.unit');
     if (/^infra\/(postgres|compose)\//.test(path)) add('compose-foundation.postgres');
     if (/^pnpm-(lock|workspace)\.yaml$/.test(path)) add('lockfile.contract');
   }

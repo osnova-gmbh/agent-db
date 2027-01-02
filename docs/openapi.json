@@ -24550,6 +24550,21 @@
                 ]
               }
             ]
+          },
+          "nextCursorSignalId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "format": "uuid",
+                "minLength": 36,
+                "maxLength": 36
+              },
+              {
+                "enum": [
+                  null
+                ]
+              }
+            ]
           }
         },
         "required": [
