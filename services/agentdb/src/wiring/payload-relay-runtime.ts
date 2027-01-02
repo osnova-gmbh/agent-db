@@ -1,18 +1,18 @@
 import { once } from 'node:events';
 import type { AddressInfo, Server, Socket } from 'node:net';
-import { Pool } from 'pg';
+import { Pool, type PoolConfig } from 'pg';
 import type { StructuredLoggingPort } from '@agentdb/application';
 import { createPayloadKeyResolver } from '@agentdb/database';
 import {
+  DEFAULT_PAYLOAD_RELAY_POOL_MAX,
   createPayloadRelay,
-  parsePoolMax,
+  payloadRelayPoolMax,
   type PayloadKeyResolver,
 } from '@agentdb/platform-runtime';
 
 /** Longest close() waits for relay connections to end before it destroys them. */
 export const PAYLOAD_RELAY_SHUTDOWN_GRACE_MS = 5_000;
-/** Connections of the relay's own key-lookup pool (AGENTDB_PAYLOAD_RELAY_POOL_MAX). */
-export const DEFAULT_PAYLOAD_RELAY_POOL_MAX = 4;
+export { DEFAULT_PAYLOAD_RELAY_POOL_MAX };
 
 /**
  * Reads AGENTDB_PAYLOAD_RELAY_PORT: undefined when the relay is off, otherwise a TCP port.
@@ -25,6 +25,15 @@ export function parsePayloadRelayPort(env: NodeJS.ProcessEnv): number | undefine
   if (!/^\d+$/.test(raw) || !Number.isInteger(port) || port < 0 || port > 65_535)
     throw new Error('AGENTDB_PAYLOAD_RELAY_PORT must be a TCP port');
   return port;
+}
+
+/**
+ * Settings of the relay's own pool: the core pool's, with `max` connections and no minimum.
+ * pg.Pool stores the password as a non-enumerable property, so a spread of its options drops
+ * it; copy it explicitly or every key lookup fails authentication.
+ */
+export function relayPoolConfig(core: PoolConfig, max: number): PoolConfig {
+  return { ...core, password: core.password, max, min: 0 };
 }
 
 export interface PayloadRelayRuntime {
@@ -54,14 +63,12 @@ export async function startPayloadRelay(
 ): Promise<PayloadRelayRuntime | undefined> {
   const port = parsePayloadRelayPort(env);
   if (port === undefined) return undefined;
-  const poolMax = parsePoolMax(
-    env['AGENTDB_PAYLOAD_RELAY_POOL_MAX'] ?? String(DEFAULT_PAYLOAD_RELAY_POOL_MAX),
-    'AGENTDB_PAYLOAD_RELAY_POOL_MAX',
-  );
+  // An empty AGENTDB_PAYLOAD_RELAY_POOL_MAX means the default, never the core pool's 48.
+  const poolMax = payloadRelayPoolMax(env);
   let relayPool: Pool | undefined;
   let resolveKeys = options.resolveKeys;
   if (!resolveKeys) {
-    relayPool = new Pool({ ...corePool.options, max: poolMax, min: 0 });
+    relayPool = new Pool(relayPoolConfig(corePool.options, poolMax));
     // An idle client's connection error must not crash the process; the query still rejects.
     relayPool.on('error', () => undefined);
     relayPool.on('connect', (client) => client.on('error', () => undefined));

@@ -10,8 +10,10 @@ const keyIdPattern = /^[A-Za-z0-9._-]{1,64}$/;
  * It runs in its own transaction and first takes a transaction-level advisory lock on the
  * principal. Without it two registrations at the same time each revoke only the keys their
  * statement snapshot sees and both insert, leaving two active keys (which the relay's lookup
- * then refuses as ambiguous). Writes core.principal_identities: call it with a provisioning
- * pool (the runtime roles may only read that table).
+ * then refuses as ambiguous). The partial unique index
+ * principal_identities_one_active_payload_key also enforces one active key per principal in the
+ * database, for writers that bypass this function. Writes core.principal_identities: call it
+ * with a provisioning pool (the runtime roles may only read that table).
  */
 export async function registerPayloadKey(
   pool: { connect(): Promise<PoolClient> },
@@ -56,6 +58,9 @@ async function insertPayloadKey(
      SELECT $1::uuid, $2, $3, $4, 'ML-DSA-65', $5
        FROM core.principals p
       WHERE p.principal_id = $1::uuid AND p.status = 'active'
+        -- Reading retired makes the revoke finish before the insert: an unreferenced WITH
+        -- runs last, and the one-active-key index would refuse the new row.
+        AND (SELECT count(*) FROM retired) >= 0
      RETURNING identity_id`,
     [
       input.principalId,

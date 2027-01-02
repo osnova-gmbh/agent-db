@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { connect as connectTcp } from 'node:net';
 import { connect, type Server, type TLSSocket } from 'node:tls';
-import type { Pool } from 'pg';
+import { Pool } from 'pg';
 import { afterEach, expect, it, vi } from 'vitest';
 import { assertValidDeploymentConfig, loadDeploymentConfig } from '@agentdb/deployment';
 import { buildApiRuntime } from '../../services/agentdb/src/wiring/api-runtime.ts';
@@ -14,6 +14,7 @@ import {
   connectPayloadRelay,
   createPayloadRelay,
   MAX_RELAY_HELLO_BYTES,
+  MAX_RELAY_PRE_JOIN_BYTES,
   type PayloadRelayConnection,
   type PayloadRelayOptions,
   type RelayMessage,
@@ -29,6 +30,7 @@ import {
 } from '../../packages/sdk/src/payload-session.ts';
 import {
   parsePayloadRelayPort,
+  relayPoolConfig,
   startPayloadRelay,
 } from '../../services/agentdb/src/wiring/payload-relay-runtime.ts';
 
@@ -619,6 +621,32 @@ it('caps open connections and reports the dropped ones', async () => {
   for (const socket of held) socket.destroy();
 });
 
+it('refuses a record over 16 KiB before the join is authenticated, then allows 1 MiB frames', async () => {
+  const relay = await startRelay();
+  const frame = (body: Buffer) => {
+    const header = Buffer.alloc(4);
+    header.writeUInt32BE(body.length);
+    return Buffer.concat([header, body]);
+  };
+  const hello = frame(
+    Buffer.from(JSON.stringify({ protocol: 'agentdb-relay-v1', role: 'agent', ...route })),
+  );
+  // A valid hello, then only the header of an oversized "join": refused on the announced
+  // size, before the relay buffers it (earlier, up to four 1 MiB records were accepted).
+  const header = Buffer.alloc(4);
+  header.writeUInt32BE(MAX_RELAY_PRE_JOIN_BYTES + 1);
+  const early = await rawTls(relay);
+  early.write(Buffer.concat([hello, header]));
+  await once(early, 'close');
+  expect(relay.refused).toEqual([{ reason: 'Relay frame size refused', role: 'agent' }]);
+  // Once joined, a paired session still carries frames far above the pre-join limit.
+  const { agentSide, clientSide, agentChannel, clientChannel } = await established(relay);
+  const big = Buffer.alloc(256 * 1024, 7);
+  clientSide.post({ type: 'frame', frame: clientChannel.seal(big) });
+  expect(agentChannel.open((await expectMessage(agentSide, 'frame')).frame)).toEqual(big);
+  expect(relay.refused).toHaveLength(1);
+});
+
 it('looks keys up through its own pool, never the core pool it is given', async () => {
   let coreUsed = 0;
   const corePool = {
@@ -663,6 +691,31 @@ it('looks keys up through its own pool, never the core pool it is given', async 
       corePool,
     ),
   ).rejects.toThrow('AGENTDB_PAYLOAD_RELAY_POOL_MAX');
+});
+
+it('keeps the core pool password in the relay pool settings', async () => {
+  // pg.Pool hides the password as a non-enumerable option: a plain spread loses it, and the
+  // relay's key lookups then fail with "client password must be a string".
+  const core = new Pool({
+    host: '127.0.0.1',
+    port: 9,
+    user: 'agentdb_api',
+    password: 'pw',
+    min: 2,
+  });
+  try {
+    expect({ ...core.options }.password).toBeUndefined();
+    expect(relayPoolConfig(core.options, 4)).toMatchObject({
+      host: '127.0.0.1',
+      port: 9,
+      user: 'agentdb_api',
+      password: 'pw',
+      max: 4,
+      min: 0,
+    });
+  } finally {
+    await core.end();
+  }
 });
 
 // A bad AGENTDB_PAYLOAD_RELAY_PORT must fail start() before the API, its probes or the

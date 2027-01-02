@@ -385,6 +385,20 @@ describe('payload relay with registered ML-DSA-65 keys on PostgreSQL', () => {
     });
   });
 
+  it('refuses a second active payload key in the database, whoever writes it', async () => {
+    await expect(
+      admin.query(
+        `INSERT INTO core.principal_identities
+           (principal_id, issuer, subject, key_id, key_algorithm, public_key_spki)
+         VALUES ($1, 'urn:agentdb:payload-key', 'direct', 'direct', 'ML-DSA-65', $2)`,
+        [clientId, spki(client.publicKey)],
+      ),
+    ).rejects.toMatchObject({
+      code: '23505',
+      constraint: 'principal_identities_one_active_payload_key',
+    });
+  });
+
   it('refuses the client once its membership is revoked', async () => {
     await admin.query(
       'UPDATE core.memberships SET revoked_at = clock_timestamp() WHERE principal_id = $1',

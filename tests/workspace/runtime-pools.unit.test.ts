@@ -2,9 +2,11 @@ import type { PoolConfig, PoolClient } from 'pg';
 import { describe, expect, it, vi } from 'vitest';
 import {
   DEFAULT_PG_POOL_MAX,
+  DEFAULT_PAYLOAD_RELAY_POOL_MAX,
   SERVICE_POOL_ROLES,
   createRuntimePools,
   parsePoolMax,
+  payloadRelayPoolMax,
   type DualPoolRoles,
   type PoolHandle,
 } from '../../packages/platform-runtime/src/index.ts';
@@ -366,5 +368,39 @@ describe('runtime dual pools', () => {
         PoolClass: fake.PoolClass,
       }),
     ).not.toThrow();
+  });
+
+  it('sizes the payload relay pool: off without a relay port, the default when unset or empty', () => {
+    expect(payloadRelayPoolMax({})).toBe(0);
+    expect(payloadRelayPoolMax({ AGENTDB_PAYLOAD_RELAY_PORT: '' })).toBe(0);
+    const on = { AGENTDB_PAYLOAD_RELAY_PORT: '7443' };
+    expect(payloadRelayPoolMax(on)).toBe(DEFAULT_PAYLOAD_RELAY_POOL_MAX);
+    // An empty value is the relay default (4), never the core pool default (48).
+    expect(payloadRelayPoolMax({ ...on, AGENTDB_PAYLOAD_RELAY_POOL_MAX: '' })).toBe(4);
+    expect(payloadRelayPoolMax({ ...on, AGENTDB_PAYLOAD_RELAY_POOL_MAX: '2' })).toBe(2);
+    for (const bad of ['0', '-1', 'x', '1025'])
+      expect(() => payloadRelayPoolMax({ ...on, AGENTDB_PAYLOAD_RELAY_POOL_MAX: bad })).toThrow(
+        /AGENTDB_PAYLOAD_RELAY_POOL_MAX/,
+      );
+  });
+
+  it('counts the payload relay pool toward the API connection budget when the relay is on', () => {
+    const fake = fakePoolFactory();
+    // 48 core + 16 queue + 6 reserved = 70; the relay pool adds 4 by default.
+    const create = (service: 'api' | 'coordinator', extra: Record<string, string>) =>
+      createRuntimePools({
+        service,
+        env: { ...passwords, AGENTDB_PG_MAX_CONNECTIONS: '73', ...extra },
+        PoolClass: fake.PoolClass,
+      });
+    expect(() => create('api', {})).not.toThrow();
+    expect(() => create('api', { AGENTDB_PAYLOAD_RELAY_PORT: '7443' })).toThrow(
+      /\(48 \+ 16 \+ 4 payload relay \+ 6 reserved\) exceed AGENTDB_PG_MAX_CONNECTIONS=73/,
+    );
+    expect(() =>
+      create('api', { AGENTDB_PAYLOAD_RELAY_PORT: '7443', AGENTDB_PAYLOAD_RELAY_POOL_MAX: '3' }),
+    ).not.toThrow();
+    // The coordinator runs no relay, whatever its environment says.
+    expect(() => create('coordinator', { AGENTDB_PAYLOAD_RELAY_PORT: '7443' })).not.toThrow();
   });
 });

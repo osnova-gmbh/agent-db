@@ -46,8 +46,8 @@ class VersionResponse(BaseModel):
     @field_validator('var_schema')
     def var_schema_validate_enum(cls, value):
         """Validates the enum"""
-        if value not in set(['20270102000300__cancel_run_pg_temp_search_path']):
-            raise ValueError("must be one of enum values ('20270102000300__cancel_run_pg_temp_search_path')")
+        if value not in set(['20270102000400__payload_key_single_active']):
+            raise ValueError("must be one of enum values ('20270102000400__payload_key_single_active')")
         return value
 
     @field_validator('api')
