@@ -215,6 +215,7 @@ function composeArgs(extra, env, path = envFile, adoption = null) {
     path,
     '-f',
     standaloneFile,
+    ...(env.AGENTDB_DEPLOYMENT_MODE === 'production' ? ['-f', join(composeDir, 'pq.yaml')] : []),
     ...testOverrides.flatMap((file) => ['-f', file]),
     ...extra,
   ];

@@ -27,7 +27,7 @@ import {
   runCommand,
   testFixtureNames,
 } from '../../scripts/compose.mjs';
-import { composeEnvironment, envExample } from '../../scripts/agentdb.mjs';
+import { composeArgs, composeEnvironment, envExample } from '../../scripts/agentdb.mjs';
 import { checkToolchainVersions } from '../../scripts/check-toolchain-versions.mjs';
 import { createProofContext } from '../../scripts/pgboss-proof/fixture.mjs';
 
@@ -743,4 +743,46 @@ describe('pgvector 0.8.0 derived/context-search profile governance', () => {
       await runCommand(docker, ['rm', '-f', '-v', container]).catch(() => undefined);
     }
   }, 180_000);
+});
+
+it('renders production PostgreSQL TLS with only the CA mounted into clients', async () => {
+  const pgDir = join(repoRoot, 'fixture-pg');
+  const env = composeEnvironment(
+    {
+      AGENTDB_DEPLOYMENT_MODE: 'production',
+      AGENTDB_PG_TLS_DIR: pgDir,
+      AGENTDB_API_TLS_DIR: join(repoRoot, 'fixture-api'),
+    },
+    envExample,
+  );
+  const result = await runCommand(
+    'docker',
+    composeArgs(['--profile', '*', 'config', '--format', 'json'], env, envExample),
+    {
+      cwd: repoRoot,
+      env: { ...process.env, ...env },
+    },
+  );
+  const { services } = JSON.parse(result.stdout) as {
+    services: Record<
+      string,
+      {
+        command: string[];
+        environment: Record<string, string>;
+        volumes: Array<{ source: string; target: string; read_only?: boolean }>;
+      }
+    >;
+  };
+  expect(services['db']!.command).toContain('config_file=/etc/postgresql/postgresql-pq.conf');
+  expect(services['db']!.volumes).toContainEqual(
+    expect.objectContaining({ source: pgDir, target: '/run/agentdb-tls', read_only: true }),
+  );
+  for (const name of ['api', 'migrator', 'module-control', 'coordinator']) {
+    const client = services[name]!;
+    const target = '/run/agentdb-pg-tls/ca.crt';
+    expect(client.environment['AGENTDB_PG_TLS_CA_FILE']).toBe(target);
+    expect(client.volumes.filter((v) => v.source?.startsWith(pgDir))).toEqual([
+      expect.objectContaining({ source: join(pgDir, 'ca.crt'), target, read_only: true }),
+    ]);
+  }
 });

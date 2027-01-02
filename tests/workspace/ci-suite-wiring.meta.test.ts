@@ -209,8 +209,13 @@ describe('verification and CI wiring contract', () => {
       ),
     ).toBe(true);
     expect(sources.join('\n')).not.toMatch(/(?:^|\n)(?:m\d|gate-slice|sprint-)/i);
+    const ciTests = (await readdir(join(workspace, 'ci'))).filter((name) =>
+      name.endsWith('.test.ts'),
+    );
+    expect(ciTests).toContain('infrastructure.static.test.ts');
+    const allTests = [...sources, ...ciTests.map((name) => join('ci', name))];
     // This scanner fixture intentionally contains literal skip/only/todo examples.
-    for (const name of sources.filter((name) => name !== 'antisuppression.meta.test.ts')) {
+    for (const name of allTests.filter((name) => name !== 'antisuppression.meta.test.ts')) {
       const text = await readFile(join(workspace, name), 'utf8');
       expect(text).not.toMatch(/\b(it|describe|test)\.(skip|todo|only)\s*\(/);
     }
