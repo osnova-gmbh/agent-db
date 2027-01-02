@@ -1,9 +1,12 @@
-# One Container App runs the database, migrator (init), API and coordinator side by side.
-# Containers of one app share localhost, so the services reach PostgreSQL on 127.0.0.1.
+# PostgreSQL runs in its own Container App with persistent storage and internal TCP ingress.
+# The migrator, API and coordinator run in a second app and reach it by hostname. The migrator
+# init container waits for the database to accept connections before it migrates.
 # Every credential is generated here and handed to the app as an Azure Container Apps secret;
 # nothing sensitive is written in this repository.
 
 locals {
+  # Internal TCP endpoint of the database app; resolves by app name inside the environment.
+  db_host = "${var.name}-db"
   secret_names = [
     "postgres-password",
     "password-agentdb-migrator",
@@ -22,7 +25,7 @@ locals {
 
   common_env = {
     AGENTDB_DEPLOYMENT_MODE          = "production"
-    AGENTDB_PG_HOST                  = "127.0.0.1"
+    AGENTDB_PG_HOST                  = local.db_host
     POSTGRES_HOST_PORT               = "5432"
     POSTGRES_DB                      = "agentdb"
     AGENTDB_OIDC_ISSUER              = var.oidc_issuer
@@ -124,12 +127,76 @@ resource "azurerm_container_app_environment_storage" "artifacts" {
   access_mode                  = "ReadWrite"
 }
 
+resource "azurerm_container_app" "db" {
+  name                         = local.db_host
+  container_app_environment_id = azurerm_container_app_environment.this.id
+  resource_group_name          = azurerm_resource_group.this.name
+  revision_mode                = "Single"
+  tags                         = var.tags
+
+  secret {
+    name  = "postgres-password"
+    value = random_password.secret["postgres-password"].result
+  }
+
+  ingress {
+    external_enabled = false
+    target_port      = 5432
+    exposed_port     = 5432
+    transport        = "tcp"
+    traffic_weight {
+      latest_revision = true
+      percentage      = 100
+    }
+  }
+
+  template {
+    min_replicas = 1
+    max_replicas = 1
+
+    volume {
+      name          = "pgdata"
+      storage_name  = azurerm_container_app_environment_storage.pgdata.name
+      storage_type  = "AzureFile"
+      mount_options = "uid=999,gid=999,dir_mode=0700,file_mode=0600,nobrl"
+    }
+
+    container {
+      name   = "db"
+      image  = local.postgres_image
+      cpu    = 1
+      memory = "2Gi"
+      env {
+        name  = "POSTGRES_USER"
+        value = "postgres"
+      }
+      env {
+        name  = "POSTGRES_DB"
+        value = "postgres"
+      }
+      env {
+        name  = "PGDATA"
+        value = "/var/lib/postgresql/data/pgdata"
+      }
+      env {
+        name        = "POSTGRES_PASSWORD"
+        secret_name = "postgres-password"
+      }
+      volume_mounts {
+        name = "pgdata"
+        path = "/var/lib/postgresql/data"
+      }
+    }
+  }
+}
+
 resource "azurerm_container_app" "agentdb" {
   name                         = var.name
   container_app_environment_id = azurerm_container_app_environment.this.id
   resource_group_name          = azurerm_resource_group.this.name
   revision_mode                = "Single"
   tags                         = var.tags
+  depends_on                   = [azurerm_container_app.db]
 
   dynamic "secret" {
     for_each = random_password.secret
@@ -154,15 +221,17 @@ resource "azurerm_container_app" "agentdb" {
     max_replicas = 1
 
     volume {
-      name          = "pgdata"
-      storage_name  = azurerm_container_app_environment_storage.pgdata.name
-      storage_type  = "AzureFile"
-      mount_options = "uid=999,gid=999,dir_mode=0700,file_mode=0600,nobrl"
-    }
-    volume {
       name         = "artifacts"
       storage_name = azurerm_container_app_environment_storage.artifacts.name
       storage_type = "AzureFile"
+    }
+
+    init_container {
+      name    = "wait-for-db"
+      image   = local.postgres_image
+      command = ["sh", "-c", "until pg_isready -h ${local.db_host} -p 5432 -U postgres; do sleep 2; done"]
+      cpu     = 0.25
+      memory  = "0.5Gi"
     }
 
     init_container {
@@ -193,33 +262,6 @@ resource "azurerm_container_app" "agentdb" {
       volume_mounts {
         name = "artifacts"
         path = "/var/lib/agentdb/artifacts"
-      }
-    }
-
-    container {
-      name   = "db"
-      image  = local.postgres_image
-      cpu    = 1
-      memory = "2Gi"
-      env {
-        name  = "POSTGRES_USER"
-        value = "postgres"
-      }
-      env {
-        name  = "POSTGRES_DB"
-        value = "postgres"
-      }
-      env {
-        name  = "PGDATA"
-        value = "/var/lib/postgresql/data/pgdata"
-      }
-      env {
-        name        = "POSTGRES_PASSWORD"
-        secret_name = "postgres-password"
-      }
-      volume_mounts {
-        name = "pgdata"
-        path = "/var/lib/postgresql/data"
       }
     }
 

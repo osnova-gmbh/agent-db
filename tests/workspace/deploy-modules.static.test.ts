@@ -54,6 +54,27 @@ describe('one-click deploy modules', () => {
     expect(compose).not.toMatch(/PASSWORD[^\n]*: [^$\s]/);
   });
 
+  it('runs PostgreSQL as its own Azure app that the migrator waits for', () => {
+    const main = read(join(root, 'opentofu/azure-container-apps/main.tf'));
+    const db = main.slice(
+      main.indexOf('resource "azurerm_container_app" "db"'),
+      main.indexOf('resource "azurerm_container_app" "agentdb"'),
+    );
+    expect(db).toContain('transport        = "tcp"');
+    expect(db).toContain('external_enabled = false');
+    expect(db).toContain('azurerm_container_app_environment_storage.pgdata');
+    const svc = main.slice(main.indexOf('resource "azurerm_container_app" "agentdb"'));
+    expect(svc).not.toMatch(/name\s+= "db"/);
+    expect(main).not.toContain('127.0.0.1');
+    expect(svc).toContain('depends_on');
+    expect(svc.indexOf('wait-for-db')).toBeGreaterThan(-1);
+    expect(svc.indexOf('wait-for-db')).toBeLessThan(
+      svc.indexOf('name    = "migrator"') === -1
+        ? svc.indexOf('"migrator"')
+        : svc.indexOf('name    = "migrator"'),
+    );
+  });
+
   it('starts the VPS module through Quadlet units', () => {
     const main = read(join(root, 'opentofu/hetzner-vps/main.tf'));
     for (const unit of ['.container', '.network', '.volume']) {
