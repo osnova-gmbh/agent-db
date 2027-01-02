@@ -207,3 +207,27 @@ describe('glob compilation (property)', () => {
     );
   });
 });
+
+it('accepts null-prototype records and distinguishes invalid JSON values', () => {
+  expect(canonicalJson(Object.assign(Object.create(null), { a: 1 }))).toBe('{"a":1}');
+  expect(() => canonicalJson([undefined])).toThrow(
+    'canonicalJson does not permit undefined array elements',
+  );
+  expect(() => canonicalJson(Infinity)).toThrow('canonicalJson does not permit non-finite numbers');
+  expect(() => canonicalJson(new Date(0))).toThrow('canonicalJson only accepts plain objects');
+  expect(() => canonicalJson(1n)).toThrow('canonicalJson does not support values of type bigint');
+});
+
+it('distinguishes rooted, embedded and terminal recursive globs', () => {
+  const root = toJs(globToPythonRegex('/**'));
+  expect(root.test('/')).toBe(true);
+  expect(root.test('')).toBe(false);
+  expect(root.test('relative')).toBe(false);
+  const nested = toJs(globToPythonRegex('src/**/a.ts'));
+  expect(nested.test('src/a.ts')).toBe(true);
+  expect(nested.test('src/lib/a.ts')).toBe(true);
+  expect(nested.test('src/lib/b.ts')).toBe(false);
+  expect(nested.test('src/aXts')).toBe(false);
+  expect(toJs(globToPythonRegex('a**z')).test('a/b/cz')).toBe(true);
+  expect(toJs(toolPatternToPythonRegex('read.v1')).test('readXv1')).toBe(false);
+});

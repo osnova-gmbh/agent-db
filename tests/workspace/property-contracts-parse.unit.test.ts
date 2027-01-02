@@ -245,3 +245,20 @@ describe('contract parse helpers (property)', () => {
     );
   });
 });
+
+it('accepts inclusive integer minima and rejects fractional numbers above them', () => {
+  expect(requireInteger({ n: 1 }, 'n')).toBe(1);
+  expect(requireNonNegativeInteger({ n: 0 }, 'n')).toBe(0);
+  for (const parse of [requireInteger, requireNonNegativeInteger]) {
+    expect(() => parse({ n: 1.5 }, 'n')).toThrow(/^validation_failed$/);
+  }
+});
+
+it('checks normalized code boundaries through both entry points', () => {
+  const longest = 'a'.repeat(128);
+  expect(parseNormalizedCodeField({ code: longest }, 'code')).toBe(longest);
+  for (const code of ['', longest + 'a', ' padded', null, 42, ['valid']]) {
+    expect(() => parseNormalizedCodeField({ code }, 'code')).toThrow(/^validation_failed$/);
+    expect(() => parseNormalizedCode(code as string)).toThrow(/^validation_failed$/);
+  }
+});

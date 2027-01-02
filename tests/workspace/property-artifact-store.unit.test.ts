@@ -177,18 +177,56 @@ describe('wrapObjectStoreError (property)', () => {
   it('non-Error inputs use the fallback message and never throw', async () => {
     await fc.assert(
       fc.property(fc.anything(), (value) => {
-        let wrapped: ArtifactStoreError | undefined;
-        try {
-          wrapped = wrapObjectStoreError(value, 'fallback text');
-        } catch {
-          // Property inputs with throwing accessors are out of scope.
-          return;
-        }
+        const wrapped = wrapObjectStoreError(value, 'fallback text');
         expect(wrapped).toBeInstanceOf(ArtifactStoreError);
         expect(wrapped.message.length).toBeLessThanOrEqual(240);
       }),
       RUNS,
     );
     expect(wrapObjectStoreError(42, 'fallback text').message).toBe('fallback text');
+  });
+});
+
+describe('artifact diagnostics', () => {
+  it('bounds fallback text even when the original error has an empty message', () => {
+    const text = 'x'.repeat(241);
+    for (const input of [new Error(), null, { $metadata: undefined }]) {
+      expect(wrapObjectStoreError(input, text)).toMatchObject({
+        name: 'ArtifactStoreError',
+        code: 'unavailable',
+        message: 'x'.repeat(240),
+      });
+    }
+  });
+
+  it('preserves context around multiple redactions', () => {
+    const error = new Error('start AccessKey = a secretkey:b token: z end');
+    expect(wrapObjectStoreError(error, 'fallback').message).toBe(
+      'start [redacted] [redacted] [redacted] end',
+    );
+  });
+
+  it('maps exact store identifiers to stable diagnostics', () => {
+    for (const [Code, message] of [
+      ['NotFound', 'object missing'],
+      ['PreconditionFailed', 'object changed before deletion'],
+      ['StorageFull', 'object store has insufficient storage'],
+      ['EntityTooLarge', 'artifact body exceeds object store limit'],
+    ] as const) {
+      expect(wrapObjectStoreError({ Code }, '').message).toBe(message);
+    }
+    expect(wrapObjectStoreError({ name: 'NoSuchKey' }, 'missing key').message).toBe('missing key');
+    for (const Code of ['StorageFullExtra', 'OtherStorageFull']) {
+      expect(wrapObjectStoreError({ Code }, 'fallback').code).toBe('unavailable');
+      expect(
+        wrapObjectStoreError({ Code, $metadata: { httpStatusCode: 507 } }, 'fallback').code,
+      ).toBe('storage_full');
+    }
+  });
+
+  it('requires a string even when a value can stringify to a UUID', () => {
+    expect(() => assertTenantId(['00000000-0000-0000-0000-000000000000'])).toThrow(
+      'tenant id must be a lowercase canonical UUID',
+    );
   });
 });

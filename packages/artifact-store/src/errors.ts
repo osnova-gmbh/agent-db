@@ -74,7 +74,7 @@ export function wrapObjectStoreError(error: unknown, fallback: string): Artifact
   if (code === 'EntityTooLarge' || name === 'EntityTooLarge') {
     return new ArtifactStoreError('size_exceeded', 'artifact body exceeds object store limit');
   }
-  return new ArtifactStoreError('unavailable', message || fallback);
+  return new ArtifactStoreError('unavailable', message || sanitizeMessage(fallback));
 }
 
 function systemErrorCode(error: unknown): string | undefined {
