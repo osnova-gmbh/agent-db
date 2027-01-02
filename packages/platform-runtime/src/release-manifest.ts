@@ -45,7 +45,7 @@ export const RELEASE_MANIFEST = {
     schema: '20261231000200__lease_sweep_busy_queue_row',
     api: '0.1.0',
     queue: '12.27.0/37',
-    openapi: 'bff869209c363a1fab1d997c255e284185e1ac3017f7ae203ca0c2c0d4b535e9',
+    openapi: 'e9b23cd23443127b2e9ce2090bf20d64299c4955564e86aabb731641b738975c',
     sdk: '1/0.1.12',
   },
   api: {
@@ -104,7 +104,7 @@ export const RELEASE_MANIFEST = {
     schema: 37,
   },
   generatedClients: {
-    typescript: 'c76cb99d57b98b9f27511b96cf80c591220e8e6e962fcd645a7b8e4f6390dfda',
-    python: '4e5da699178c139716eca1b2b4c86f7dd5bf6aa366731469fa5b1c8f1c2e741f',
+    typescript: '41fc9ad3d7b3d624a3b1290b995e5596786c6052a782c9a1796b9acb51da6935',
+    python: 'add5573a22dde07d0b259b9031137c7cd0cf2d73b56bbd83bf49af12167abb77',
   },
 } as const;
