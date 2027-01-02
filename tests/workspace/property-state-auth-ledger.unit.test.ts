@@ -23,7 +23,7 @@ describe('bounded case state', () => {
         ),
         (leaf) => {
           const input = state({ items: [{ nested: [leaf] }] });
-          expect(parseCaseBoundedStateInput(input)).toStrictEqual(input);
+          expect(parseCaseBoundedStateInput(structuredClone(input))).toStrictEqual(input);
         },
       ),
       runs,
@@ -32,7 +32,21 @@ describe('bounded case state', () => {
       ...state({ bounds: [-Number.MAX_VALUE, Number.MAX_VALUE] }),
       updatedAt: '2026-01-01T00:00:00Z',
     };
-    expect(parseCaseBoundedStateInput(input)).toStrictEqual(input);
+    expect(parseCaseBoundedStateInput(structuredClone(input))).toStrictEqual(input);
+  });
+
+  it('requires a positive 32-bit state version even when values are empty', () => {
+    for (const stateVersion of [1, 2_147_483_647]) {
+      expect(parseCaseBoundedStateInput({ stateVersion, values: {} })).toStrictEqual({
+        stateVersion,
+        values: {},
+      });
+    }
+    for (const stateVersion of [undefined, 0, 1.5, 2_147_483_648]) {
+      expect(() => parseCaseBoundedStateInput({ stateVersion, values: {} })).toThrow(
+        /^validation_failed$/,
+      );
+    }
   });
 
   it('rejects unknown state fields', () => {
@@ -51,7 +65,9 @@ describe('bounded case state', () => {
         text: 'a'.repeat(limits.maxStateStringLength),
       },
     ]) {
-      expect(parseCaseBoundedStateInput(state(values))).toStrictEqual(state(values));
+      expect(parseCaseBoundedStateInput(state(structuredClone(values)))).toStrictEqual(
+        state(values),
+      );
     }
   });
 
@@ -72,6 +88,10 @@ describe('bounded case state', () => {
 });
 
 describe('bearer authorization', () => {
+  it('accepts a single non-whitespace character after the separator', () => {
+    expect(parseBearerAuthorization('Bearer X')).toBe('X');
+  });
+
   it('preserves token case and accepts the inclusive size limit', () => {
     const token = 'Ab'.repeat(8192);
     expect(parseBearerAuthorization('  bEaReR \t' + token + '  ')).toBe(token);
@@ -81,6 +101,7 @@ describe('bearer authorization', () => {
     [undefined, 'missing authorization header'],
     ['', 'missing authorization header'],
     ['Basic abc', 'authorization header must use [redacted]'],
+    ['Bearer   ', 'authorization header must use [redacted]'],
     ['Bearer', 'authorization header must use [redacted]'],
     ['Bearerabc', 'authorization header must use [redacted]'],
     ['Bearer a b', 'authorization header must use [redacted]'],
@@ -103,27 +124,46 @@ describe('migration ledger', () => {
     return { version, slug, identity, filename, path: filename, sha256, digest: sha256 };
   });
 
+  // Applied rows come from the ledger independently of the discovered files.
+  function appliedRow({
+    version,
+    slug,
+    sha256,
+  }: Pick<(typeof migrations)[number], 'version' | 'slug' | 'sha256'>) {
+    return { version, slug, sha256, identity: version + '__' + slug, digest: sha256 };
+  }
+
   it('returns only pending migrations in timestamp order across discovery and application orders', async () => {
     const permutation = fc.shuffledSubarray(migrations, { minLength: 4 });
     await fc.assert(
       fc.property(permutation, fc.shuffledSubarray(migrations), (files, applied) => {
-        expect(verifyAppliedSet(files, applied)).toStrictEqual(
-          migrations.filter((m) => !applied.includes(m)),
-        );
+        const rows = applied.map(appliedRow);
+        const versions = new Set(rows.map((row) => row.version));
+        const expected = migrations.filter((m) => !versions.has(m.version));
+        expect(verifyAppliedSet(structuredClone(files), rows)).toStrictEqual(expected);
       }),
       runs,
     );
   });
 
-  it('identifies each independent mismatch in an applied row', () => {
+  it('keeps a later version pending even when it repeats the same slug and checksum', () => {
+    const first = migrations[0]!;
+    const version = migrations[1]!.version;
+    const identity = version + '__' + first.slug;
+    const filename = identity + '.sql';
+    const later = { ...first, version, identity, filename, path: filename };
+    expect(verifyAppliedSet([{ ...later }, first], [appliedRow(first)])).toStrictEqual([later]);
+  });
+
+  it('identifies each independent mismatch after a valid applied row', () => {
     for (const change of [
-      { version: '20250101000000' },
+      { version: '20270101000000' },
       { slug: 'renamed' },
       { sha256: 'f'.repeat(64) },
     ]) {
-      const row = { ...migrations[0]!, ...change };
+      const row = appliedRow({ ...migrations[1]!, ...change });
       const identity = row.version + '__' + row.slug;
-      expect(() => verifyAppliedSet(migrations, [row])).toThrow(
+      expect(() => verifyAppliedSet(migrations, [appliedRow(migrations[0]!), row])).toThrow(
         expect.objectContaining({
           code: 'CHECKSUM',
           exitCode: 5,
