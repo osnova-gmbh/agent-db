@@ -20,7 +20,7 @@ import { parseListSignalsQuery } from '../../../packages/contracts/src/signal-v2
 const execFileAsync = promisify(execFile);
 const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
 const CANARY = 'CANARY_signals_pagination_do_not_print';
-const testPort = process.env['AGENTDB_SIGNALS_PAGINATION_TEST_PORT'] ?? '55441';
+const testPort = process.env['AGENTDB_SIGNALS_PAGINATION_TEST_PORT'] ?? '55494';
 const dockerBin = process.env['AGENTDB_DOCKER_BIN'] ?? 'docker';
 const pgImage = process.env['AGENTDB_POSTGRES_IMAGE'] ?? 'agentdb-postgres:17';
 const SUPERUSER = { user: 'agentdb_local', password: 'replace-me-local-only' };
