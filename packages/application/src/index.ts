@@ -59,3 +59,4 @@ export { parseMessageIntent, rfc8785 } from '@agentdb/contracts';
 export type { MessageIntent, MessageTask, MessagePage } from '@agentdb/contracts';
 
 export { parseAcceptQueryRequest, parseAdmitProcessingIntakeRequest } from '@agentdb/contracts';
+export { verifySealedMessage, type MessagePins, type MessageSender } from '@agentdb/contracts';

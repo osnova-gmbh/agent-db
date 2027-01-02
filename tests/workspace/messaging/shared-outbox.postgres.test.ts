@@ -1,3 +1,4 @@
+import { messageKeys, sealed } from '../message-encryption.fixture.ts';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
@@ -236,6 +237,7 @@ describe('shared cross-caller outbox messaging, dead letter and retention (PG17)
       forbiddenQueue,
       [
         {
+          messageKeys,
           id: 'partner-peer',
           destinationId: DESTINATION_PIN,
           operations: ['notify.v1'],
@@ -266,15 +268,27 @@ describe('shared cross-caller outbox messaging, dead letter and retention (PG17)
     const expiresAt = new Date(Date.now() + 120_000).toISOString();
 
     // Wave 1: 50 concurrent callers each send 1 message simultaneously across 2 tenants.
+    const firstWire = sealed(callers[0]!, {
+      recipientId: 'partner-peer',
+      messageId: 'w1-caller-0',
+      operation: 'notify.v1',
+      input: { wave: 1, caller: 0 },
+      expiresAt,
+    });
     const wave1 = await Promise.all(
       callers.map((caller, index) =>
-        backend.accept(caller, {
-          recipientId: 'partner-peer',
-          messageId: `w1-caller-${index}`,
-          operation: 'notify.v1',
-          input: { wave: 1, caller: index },
-          expiresAt,
-        }),
+        backend.accept(
+          caller,
+          index === 0
+            ? firstWire
+            : sealed(caller, {
+                recipientId: 'partner-peer',
+                messageId: `w1-caller-${index}`,
+                operation: 'notify.v1',
+                input: { wave: 1, caller: index },
+                expiresAt,
+              }),
+        ),
       ),
     );
     expect(wave1).toHaveLength(50);
@@ -290,13 +304,16 @@ describe('shared cross-caller outbox messaging, dead letter and retention (PG17)
     const wave2 = await Promise.all(
       callers.flatMap((caller, c) =>
         Array.from({ length: 4 }, (_, m) =>
-          backend.accept(caller, {
-            recipientId: 'partner-peer',
-            messageId: `w2-caller-${c}-msg-${m}`,
-            operation: 'notify.v1',
-            input: { wave: 2, caller: c, msg: m },
-            expiresAt,
-          }),
+          backend.accept(
+            caller,
+            sealed(caller, {
+              recipientId: 'partner-peer',
+              messageId: `w2-caller-${c}-msg-${m}`,
+              operation: 'notify.v1',
+              input: { wave: 2, caller: c, msg: m },
+              expiresAt,
+            }),
+          ),
         ),
       ),
     );
@@ -308,27 +325,20 @@ describe('shared cross-caller outbox messaging, dead letter and retention (PG17)
 
     // Idempotent replay returns same taskId with replay=true; conflicting payload fails cleanly.
     const replayContext: { replay?: boolean } = {};
-    const replayed = await backend.accept(
-      callers[0]!,
-      {
-        recipientId: 'partner-peer',
-        messageId: 'w1-caller-0',
-        operation: 'notify.v1',
-        input: { wave: 1, caller: 0 },
-        expiresAt,
-      },
-      replayContext,
-    );
+    const replayed = await backend.accept(callers[0]!, firstWire, replayContext);
     expect(replayed.taskId).toBe(wave1[0]!.taskId);
     expect(replayContext.replay).toBe(true);
     await expect(
-      backend.accept(callers[0]!, {
-        recipientId: 'partner-peer',
-        messageId: 'w1-caller-0',
-        operation: 'notify.v1',
-        input: { wave: 1, caller: 999 },
-        expiresAt,
-      }),
+      backend.accept(
+        callers[0]!,
+        sealed(callers[0]!, {
+          recipientId: 'partner-peer',
+          messageId: 'w1-caller-0',
+          operation: 'notify.v1',
+          input: { wave: 1, caller: 999 },
+          expiresAt,
+        }),
+      ),
     ).rejects.toMatchObject({ code: 'idempotency_conflict' });
 
     // Verify EXPLAIN uses the partial pending index + LockRows (FOR UPDATE SKIP LOCKED)
@@ -437,13 +447,16 @@ describe('shared cross-caller outbox messaging, dead letter and retention (PG17)
     }
 
     // Verify lease reconciliation and stale settlement fencing.
-    const leaseTask = await backend.accept(callers[0]!, {
-      recipientId: 'partner-peer',
-      messageId: 'lease-reclaim-1',
-      operation: 'notify.v1',
-      input: { lease: true },
-      expiresAt,
-    });
+    const leaseTask = await backend.accept(
+      callers[0]!,
+      sealed(callers[0]!, {
+        recipientId: 'partner-peer',
+        messageId: 'lease-reclaim-1',
+        operation: 'notify.v1',
+        input: { lease: true },
+        expiresAt,
+      }),
+    );
     const firstClaim = await backend.claimBatch(platformWorker, 4, {
       workerId: 'stale-worker',
       leaseSeconds: 60,

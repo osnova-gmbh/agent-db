@@ -1,3 +1,4 @@
+import { sealed, messageKeys } from './message-encryption.fixture.ts';
 import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
 import { describe, expect, it } from 'vitest';
@@ -42,6 +43,7 @@ const limits: MessagingLimits = {
   maxPageSize: 10,
 };
 const recipient: MessageRecipient = {
+  messageKeys,
   id: 'research',
   installationId: INSTALLATION,
   operations: ['inspect.v1'],
@@ -57,14 +59,15 @@ const recipient: MessageRecipient = {
   },
   continue: (identity, intent) => recipient.prepare(identity, intent),
 };
-const intent = (messageId: string, extra: Record<string, unknown> = {}) => ({
-  recipientId: 'research',
-  messageId,
-  operation: 'inspect.v1',
-  input: { question: messageId },
-  expiresAt: new Date(Date.now() + 60_000).toISOString(),
-  ...extra,
-});
+const intent = (messageId: string, extra: Record<string, unknown> = {}) =>
+  sealed(identity, {
+    recipientId: 'research',
+    messageId,
+    operation: 'inspect.v1',
+    input: { question: messageId },
+    expiresAt: new Date(Date.now() + 60_000).toISOString(),
+    ...extra,
+  });
 const hashOf = (raw: Record<string, unknown>) =>
   createHash('sha256')
     .update(rfc8785({ ...raw, expiresAt: new Date(raw['expiresAt'] as string).toISOString() }))

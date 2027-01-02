@@ -1,3 +1,4 @@
+import { checkMessage, type MessageKeySource } from './encryption.js';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
 import type { ApiTransactionalQueuePort, RequestIdentity } from '@agentdb/application';
@@ -32,7 +33,7 @@ import type { QueueTransaction } from '../queue-delivery/transaction.js';
 
 type DeliveryAttemptResult = DeliveryAttempt['result'];
 
-export interface MessagePeer {
+export interface MessagePeer extends MessageKeySource {
   recipientId: string;
   /** SHA-256 of the enrolled destination configuration, never a secret value. */
   destinationId: string;
@@ -203,7 +204,7 @@ function mapBatchRowToSettled(row: BatchAdmissionRow): Settled<BatchAdmissionRow
 }
 
 function prepareAdmissionInputs(
-  destinations: ReadonlyMap<string, string>,
+  destinations: ReadonlyMap<string, MessageKeySource & { destinationId: string }>,
   limits: OutboundLimits,
   entries: readonly BatchAdmissionEntry[],
   fallbackIdentity?: RequestIdentity,
@@ -223,7 +224,9 @@ function prepareAdmissionInputs(
         throw new CommandError('permission_denied', 'outbound tenant identity required');
       }
       const intent = parseMessageIntent(entry.intent);
-      const destinationPin = destinations.get(intent.recipientId);
+      const peer = destinations.get(intent.recipientId);
+      checkMessage(caller, intent, peer);
+      const destinationPin = peer?.destinationId;
       if (!destinationPin) throw new CommandError('permission_denied', 'outbound recipient');
       const encoded = rfc8785(intent);
       if (Buffer.byteLength(encoded) > limits.maxPayloadBytes) {
@@ -259,7 +262,7 @@ function prepareAdmissionInputs(
  */
 export async function admitCrossCallerOutboxEntries(
   pool: Pool,
-  destinations: ReadonlyMap<string, string>,
+  destinations: ReadonlyMap<string, MessageKeySource & { destinationId: string }>,
   limits: OutboundLimits,
   entries: readonly ({ identity: RequestIdentity } & BatchAdmissionEntry)[],
 ): Promise<Settled<BatchAdmissionRow>[]> {
@@ -352,7 +355,7 @@ export function createMessageOutbox(
     entries: readonly BatchAdmissionEntry[],
   ): Promise<Settled<BatchAdmissionRow>[]> {
     const { results, validInputs, positions } = prepareAdmissionInputs(
-      destinationMap,
+      registry,
       limits,
       entries,
       identity,
@@ -448,6 +451,23 @@ export function createMessageOutbox(
     if (peer) {
       const signal = AbortSignal.timeout(limits.timeoutMs);
       try {
+        if (
+          !claim.tenantId ||
+          !claim.principalId ||
+          claim.intent.recipientId !== claim.recipientId ||
+          claim.intent.messageId !== claim.messageId
+        )
+          throw new CommandError('validation_failed', 'invalid delivery binding');
+        checkMessage(
+          {
+            ...identity,
+            scope: 'tenant',
+            tenantId: claim.tenantId,
+            principalId: claim.principalId,
+          },
+          parseMessageIntent(claim.intent),
+          peer,
+        );
         result = await Promise.race([
           peer.deliver(claim.intent, signal, claim.receipt, {
             priorAttempt: claim.priorAttempt,

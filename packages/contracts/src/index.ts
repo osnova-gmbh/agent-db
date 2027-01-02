@@ -484,3 +484,4 @@ export {
   type QueueCleanupRequest,
   type GovernanceCoverageRequest,
 } from './queue-cleanup.js';
+export * from './sealed-message.js';

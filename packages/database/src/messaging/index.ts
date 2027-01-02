@@ -1,3 +1,4 @@
+import { checkMessage, type MessageKeySource } from './encryption.js';
 import { parseAcceptQueryRequest, parseAdmitProcessingIntakeRequest } from '@agentdb/application';
 import { messageTransactions, boundAdmissions, type AdmissionLimits } from './limits.js';
 import {
@@ -42,7 +43,7 @@ export interface NativeMessageAdmission {
   command: 'queries.accept' | 'processing.admit';
   input: Readonly<Record<string, unknown>>;
 }
-export interface MessageRecipient {
+export interface MessageRecipient extends MessageKeySource {
   id: string;
   installationId: string;
   operations: readonly string[];
@@ -138,6 +139,7 @@ export function createApiMessaging(
       async accept(identity, raw, messageContext) {
         requireTenant(identity);
         const intent = parseMessageIntent(raw);
+        checkMessage(identity, intent, registry.get(intent.recipientId));
         const encoded = rfc8785(intent);
         if (Buffer.byteLength(encoded) > limits.maxPayloadBytes)
           throw new CommandError('validation_failed', 'message too large');

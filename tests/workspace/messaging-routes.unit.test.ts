@@ -1,3 +1,4 @@
+import { sealed } from './message-encryption.fixture.ts';
 import { describe, expect, it, vi } from 'vitest';
 import type { ApiMessagingPort } from '@agentdb/application';
 import type { RequestIdentity } from '@agentdb/contracts';
@@ -81,13 +82,13 @@ describe('messaging HTTP routes reject malformed input as validation failures', 
 
 describe('messaging HTTP response headers', () => {
   const inbound = `00-${'1a'.repeat(16)}-${'2b'.repeat(8)}-01`;
-  const message = {
+  const message = sealed(identity, {
     recipientId: 'r',
     messageId: 'm',
     operation: 'op.v1',
     input: {},
     expiresAt: '2030-01-01T00:00:00.000Z',
-  };
+  });
 
   it('answers an accept with the replay signal and continues the inbound trace', async () => {
     for (const replay of [false, true]) {

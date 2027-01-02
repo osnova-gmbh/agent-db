@@ -1,3 +1,4 @@
+import { checkMessage, type MessageKeySource } from './encryption.js';
 import { boundAdmissions } from './limits.js';
 import type { Pool } from 'pg';
 import type {
@@ -43,11 +44,12 @@ export const DEFAULT_SHARED_OUTBOX_ADMIT_BATCH = 128;
 /** Single shared coalescer lane key grouping concurrent admissions across all callers. */
 export const SHARED_OUTBOX_COALESCER_KEY = 'shared-outbox';
 
-export interface ExternalMessageRecipient {
+export interface ExternalMessageRecipient extends MessageKeySource {
   id: string;
   destinationId: string;
   operations: readonly string[];
-  validate(input: Record<string, unknown>, operation: string): Record<string, unknown>;
+  /** @deprecated Domain validation now runs after decryption at the endpoint. */
+  validate?(input: Record<string, unknown>, operation: string): Record<string, unknown>;
   /**
    * Must return the same native identity for a retried message, and inspect its current state.
    * Throw an error with `rejected: true` and a known `code` to refuse a new message finally.
@@ -185,9 +187,6 @@ export function createExternalMessageBackend(
   if (registry.size !== recipients.length) throw new Error('duplicate external recipient');
   if (recipients.some((r) => !/^[a-f0-9]{64}$/.test(r.destinationId ?? '')))
     throw new Error('external destination fingerprint required');
-  if (recipients.some((r) => typeof r.validate !== 'function'))
-    throw new Error('external domain validator required');
-  const destinationMap = new Map(recipients.map((r) => [r.id, r.destinationId]));
 
   const outbox = (identity: RequestIdentity) =>
     createMessageOutbox(
@@ -196,6 +195,7 @@ export function createExternalMessageBackend(
       identity,
       recipients.map((r) => ({
         recipientId: r.id,
+        ...(r.messageKeys ? { messageKeys: r.messageKeys.bind(r) } : {}),
         destinationId: r.destinationId,
         waitForResult: true,
         deliver: externalDelivery(r, identity, options.receiptSigner),
@@ -277,7 +277,7 @@ export function createExternalMessageBackend(
     maxBatch: admitBatch,
     retryAlone: entryScopedFailure,
     async run(_key, entries) {
-      const results = await admitCrossCallerOutboxEntries(pool, destinationMap, limits, entries);
+      const results = await admitCrossCallerOutboxEntries(pool, registry, limits, entries);
       let anyAccepted = false;
       const notified = new Set<string>();
       results.forEach((result, i) => {
@@ -319,11 +319,12 @@ export function createExternalMessageBackend(
     {
       capability: 'api-messaging',
       async accept(identity, raw, context) {
-        let intent = parseMessageIntent(raw);
+        const intent = parseMessageIntent(raw);
         const recipient = registry.get(intent.recipientId);
         if (!recipient || !recipient.operations.includes(intent.operation))
           throw new CommandError('route_not_found', 'external operation');
-        intent = { ...intent, input: recipient.validate(intent.input, intent.operation) };
+        // Domain validation belongs at the decrypting endpoint. Never transform signed bytes.
+        checkMessage(identity, intent, recipient);
         if (intent.taskId)
           throw new CommandError('invalid_transition', 'external continuation unavailable');
         const admitted = await coalescer.submit(SHARED_OUTBOX_COALESCER_KEY, {

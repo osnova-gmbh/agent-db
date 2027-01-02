@@ -1,3 +1,4 @@
+import { requireSealedInput } from './sealed-message.js';
 /** Caller identity is supplied by the authenticated request, never this envelope. */
 export interface MessageIntent {
   recipientId: string;
@@ -59,6 +60,7 @@ export function parseMessageIntent(value: unknown): MessageIntent {
     (!Number.isSafeInteger(r['expectedVersion']) || (r['expectedVersion'] as number) < 1)
   )
     throw new Error('validation_failed');
+  requireSealedInput(r['input'] as Record<string, unknown>);
   return {
     ...r,
     expiresAt: new Date(r['expiresAt'] as string).toISOString(),

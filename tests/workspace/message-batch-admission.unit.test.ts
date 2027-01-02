@@ -1,3 +1,4 @@
+import { messageKeys, sealed } from './message-encryption.fixture.ts';
 import type { Pool } from 'pg';
 import { describe, expect, it, vi } from 'vitest';
 import type { ApiTransactionalQueuePort, RequestIdentity } from '@agentdb/application';
@@ -256,6 +257,7 @@ describe('cross-caller shared outbox coalescing defaults', () => {
       forbiddenQueue,
       [
         {
+          messageKeys,
           id: 'peer-a',
           destinationId: 'a'.repeat(64),
           operations: ['op.v1'],
@@ -289,13 +291,16 @@ describe('cross-caller shared outbox coalescing defaults', () => {
     const tasks = await Promise.all(
       callers.flatMap((caller, c) =>
         Array.from({ length: 4 }, (_, m) =>
-          backend.accept(caller, {
-            recipientId: 'peer-a',
-            messageId: `msg-${c}-${m}`,
-            operation: 'op.v1',
-            input: { caller: c, msg: m },
-            expiresAt,
-          }),
+          backend.accept(
+            caller,
+            sealed(caller, {
+              recipientId: 'peer-a',
+              messageId: `msg-${c}-${m}`,
+              operation: 'op.v1',
+              input: { caller: c, msg: m },
+              expiresAt,
+            }),
+          ),
         ),
       ),
     );

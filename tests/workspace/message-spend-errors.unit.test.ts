@@ -1,3 +1,4 @@
+import { sealed } from './message-encryption.fixture.ts';
 import { describe, expect, it } from 'vitest';
 import type { ApiMessagingPort } from '@agentdb/application';
 import type { RequestIdentity } from '@agentdb/contracts';
@@ -61,13 +62,15 @@ async function admit(refusal: CommandError) {
         'x-agentdb-correlation-id': identity.correlationId,
         'content-type': 'application/json',
       },
-      body: JSON.stringify({
-        recipientId: 'fixture',
-        messageId: 'm-1',
-        operation: 'inspect.v1',
-        input: {},
-        expiresAt: '2030-01-01T00:00:00.000Z',
-      }),
+      body: JSON.stringify(
+        sealed(identity, {
+          recipientId: 'fixture',
+          messageId: 'm-1',
+          operation: 'inspect.v1',
+          input: {},
+          expiresAt: '2030-01-01T00:00:00.000Z',
+        }),
+      ),
     });
     return {
       status: response.status,
