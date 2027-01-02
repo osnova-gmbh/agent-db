@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { format, resolveConfig } from 'prettier';
 
@@ -31,6 +31,7 @@ async function renderManifest(manifest, parser, prettierConfig) {
 export async function updateReleaseManifests(
   root,
   { catalog, openapiDigest, pythonDigest, sdkDigest },
+  outputRoot = root,
 ) {
   const docsPath = join(root, MANIFEST_PATHS[0]);
   const prettierConfig = (await resolveConfig(join(root, '.prettierrc.json'))) ?? {};
@@ -53,9 +54,13 @@ export async function updateReleaseManifests(
     typescript: sdkDigest,
     python: pythonDigest,
   };
-  writeFileSync(docsPath, await renderManifest(manifest, 'json', prettierConfig));
+  mkdirSync(join(outputRoot, 'packages/platform-runtime/src'), { recursive: true });
   writeFileSync(
-    join(root, MANIFEST_PATHS[1]),
+    join(outputRoot, MANIFEST_PATHS[0]),
+    await renderManifest(manifest, 'json', prettierConfig),
+  );
+  writeFileSync(
+    join(outputRoot, MANIFEST_PATHS[1]),
     await renderManifest(manifest, 'typescript', prettierConfig),
   );
   return manifest;

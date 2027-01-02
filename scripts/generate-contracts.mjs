@@ -53,10 +53,11 @@ export async function generateContractArtifacts(root = repoRoot, outputRoot = ro
   const openapiDigest = digest(openapiEncoded);
   const sdkDigest = digest(sdk);
   const pythonDigest = digest(python);
-  const manifest =
-    outputRoot === root
-      ? await updateReleaseManifests(root, { catalog, openapiDigest, pythonDigest, sdkDigest })
-      : undefined;
+  const manifest = await updateReleaseManifests(
+    root,
+    { catalog, openapiDigest, pythonDigest, sdkDigest },
+    outputRoot,
+  );
 
   return {
     digest: openapiDigest,
