@@ -441,12 +441,8 @@ function findDataProperty(node: ts.Node): ts.Expression | undefined {
   return found;
 }
 
-/** Files whose `.send(` calls write relay records to a TLS socket, never to pg-boss. */
-const TLS_RELAY_FILES = new Set(['packages/platform-runtime/src/payload-relay.ts']);
-
-function payloadOf(call: ts.CallExpression, method: string, file: string, rel: string): Payload {
+function payloadOf(call: ts.CallExpression, method: string, file: string): Payload {
   if (/\bfrom '@aws-sdk\/client-s3'/.test(file)) return 'not-pgboss';
-  if (TLS_RELAY_FILES.has(rel) && !/pg-boss/.test(file)) return 'not-pgboss';
   let argument = call.arguments[PAYLOAD_ARGUMENT[method]!];
   if (!argument) return 'pass-through';
   if (method === 'sendMany' || method === 'insert') argument = findDataProperty(argument);
@@ -479,7 +475,7 @@ function scanSites(): Site[] {
         const method = node.expression.name.text;
         sites.push({
           site: `${rel}#${node.expression.expression.getText()}.${method}`,
-          payload: payloadOf(node, method, text, rel),
+          payload: payloadOf(node, method, text),
         });
       }
       ts.forEachChild(node, visit);
@@ -500,11 +496,6 @@ const PINNED_SITES: ReadonlyArray<Site & { families?: readonly string[] }> = [
     site: 'packages/artifact-store/src/s3-store.ts#client.send',
     payload: 'not-pgboss' as const,
   })),
-  // The payload relay forwards sealed records between TLS endpoints.
-  { site: 'packages/platform-runtime/src/payload-relay.ts#client.send', payload: 'not-pgboss' },
-  { site: 'packages/platform-runtime/src/payload-relay.ts#agent.send', payload: 'not-pgboss' },
-  { site: 'packages/platform-runtime/src/payload-relay.ts#agent.send', payload: 'not-pgboss' },
-  { site: 'packages/platform-runtime/src/payload-relay.ts#connection.send', payload: 'not-pgboss' },
   // Outbound messaging writes directly to core.message_outbound (bypassing pg-boss).
   // Work, action and timer dispatch no longer go through pg-boss: they are core.queue rows.
   {
