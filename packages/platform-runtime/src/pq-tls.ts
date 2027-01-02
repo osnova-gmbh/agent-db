@@ -12,13 +12,14 @@ import {
 export const PQ_TLS_POLICY = {
   minVersion: 'TLSv1.3',
   maxVersion: 'TLSv1.3',
+  ciphers: 'TLS_AES_256_GCM_SHA384',
   ecdhCurve: 'X25519MLKEM768',
 } as const;
 
 function assertPqCertificate(raw: Buffer | string): void {
   const keyType: string | undefined = new X509Certificate(raw).publicKey.asymmetricKeyType;
-  if (keyType !== 'ml-dsa-65' && keyType !== 'ml-dsa-87') {
-    throw new Error('ML-DSA-65/87 TLS certificate required');
+  if (keyType !== 'ml-dsa-65') {
+    throw new Error('ML-DSA-65 TLS certificate required');
   }
 }
 
@@ -37,8 +38,7 @@ export function pqServerTls(env: NodeJS.ProcessEnv): TlsOptions | undefined {
   }
   assertPqCertificate(cert);
   const keyType: string | undefined = createPrivateKey(key).asymmetricKeyType;
-  if (keyType !== 'ml-dsa-65' && keyType !== 'ml-dsa-87')
-    throw new Error('ML-DSA TLS private key required');
+  if (keyType !== 'ml-dsa-65') throw new Error('ML-DSA-65 TLS private key required');
   const options = { ...PQ_TLS_POLICY, cert, key };
   createSecureContext(options); // Reject unsupported OpenSSL/groups and mismatched keys at startup.
   return options;
@@ -70,7 +70,7 @@ export function pqPostgresTls(env: NodeJS.ProcessEnv): ConnectionOptions | undef
             .issuerCertificate;
         }
       } catch {
-        return new Error('PostgreSQL peer must use ML-DSA-65/87');
+        return new Error('PostgreSQL peer must use ML-DSA-65');
       }
       return undefined;
     },
