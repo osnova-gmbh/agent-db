@@ -5,13 +5,15 @@ import { CASE_TYPE_LIMITS as limits } from '../../packages/contracts/src/case-ty
 import { verifyAppliedSet } from '../../packages/db-core/src/migration/runner.ts';
 import { parseBearerAuthorization } from '../../packages/deployment/src/auth/bearer.ts';
 
+const runs = { seed: 20260101, numRuns: 100 };
+
 describe('bounded case state', () => {
   const state = (values: unknown) => ({ stateVersion: 2, values });
   const fields = (n: number) =>
     Object.fromEntries(Array.from({ length: n }, (_, i) => ['k' + i, i]));
 
-  it('preserves scalars at the final depth and optional timestamp presence', () => {
-    fc.assert(
+  it('preserves scalars at the final depth and optional timestamp presence', async () => {
+    await fc.assert(
       fc.property(
         fc.oneof(
           fc.boolean(),
@@ -24,13 +26,19 @@ describe('bounded case state', () => {
           expect(parseCaseBoundedStateInput(input)).toStrictEqual(input);
         },
       ),
-      { seed: 20260101, numRuns: 100 },
+      runs,
     );
     const input = {
       ...state({ bounds: [-Number.MAX_VALUE, Number.MAX_VALUE] }),
       updatedAt: '2026-01-01T00:00:00Z',
     };
     expect(parseCaseBoundedStateInput(input)).toStrictEqual(input);
+  });
+
+  it('rejects unknown state fields', () => {
+    expect(() => parseCaseBoundedStateInput({ ...state({}), extra: true })).toThrow(
+      /^validation_failed$/,
+    );
   });
 
   it('accepts inclusive size limits at the root and within values', () => {
@@ -95,15 +103,15 @@ describe('migration ledger', () => {
     return { version, slug, identity, filename, path: filename, sha256, digest: sha256 };
   });
 
-  it('returns only pending migrations in timestamp order across discovery and application orders', () => {
+  it('returns only pending migrations in timestamp order across discovery and application orders', async () => {
     const permutation = fc.shuffledSubarray(migrations, { minLength: 4 });
-    fc.assert(
+    await fc.assert(
       fc.property(permutation, fc.shuffledSubarray(migrations), (files, applied) => {
         expect(verifyAppliedSet(files, applied)).toStrictEqual(
           migrations.filter((m) => !applied.includes(m)),
         );
       }),
-      { seed: 20260101, numRuns: 100 },
+      runs,
     );
   });
 
