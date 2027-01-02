@@ -66,6 +66,9 @@ describe('verification and CI wiring contract', () => {
       expect(ci).toContain(`pnpm test:${project}`);
       expect(ci).toContain(`- ${check}`);
     }
+    const database = ci.split('\n  database-integration:')[1]?.split(/\n  [\w-]+:/)[0];
+    expect(database).toContain('run: node tests/transport/pq.integration.mjs');
+    expect(database).toContain('AGENTDB_PQ_TEST_IMAGE: agentdb-postgres:17');
     expect(ci).toContain('name: backup-restore');
     expect(ci).toContain('backup-restore.postgres.test.ts');
     expect(ci).toContain('- backup-restore');
@@ -146,7 +149,7 @@ describe('verification and CI wiring contract', () => {
   it('does not suppress tests with skip, todo, or only', async () => {
     const workspace = join(repoRoot, 'tests', 'workspace');
     const sources = (await readdir(workspace)).filter((name) => name.endsWith('.test.ts')).sort();
-    expect(sources).toHaveLength(186);
+    expect(sources).toHaveLength(187);
     for (const foundation of [
       'business-rules.postgres.test.ts',
       'compose-foundation.postgres.test.ts',
@@ -173,6 +176,7 @@ describe('verification and CI wiring contract', () => {
       'queue-payload-contract.unit.test.ts',
       'queue-payload-adapter.unit.test.ts',
       'database-unique-conflicts.unit.test.ts',
+      'pq-postgres.unit.test.ts',
       'jwt-mldsa.unit.test.ts',
       'migration-slots.unit.test.ts',
       'migration-input.contract.test.ts',

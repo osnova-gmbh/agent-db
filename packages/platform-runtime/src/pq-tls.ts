@@ -17,9 +17,19 @@ export const PQ_TLS_POLICY = {
 
 function assertPqCertificate(raw: Buffer | string): void {
   const keyType: string | undefined = new X509Certificate(raw).publicKey.asymmetricKeyType;
-  if (keyType !== 'ml-dsa-65' && keyType !== 'ml-dsa-87') {
-    throw new Error('ML-DSA-65/87 TLS certificate required');
+  if (keyType !== 'ml-dsa-65') {
+    throw new Error('ML-DSA-65 TLS certificate required');
   }
+}
+
+function assertPqBundle(data: Buffer): void {
+  const pem = data.toString();
+  const blocks = /-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g;
+  const certs = pem.match(blocks);
+  if (!certs || pem.replace(blocks, '').trim()) {
+    throw new Error('Expected a complete PEM certificate bundle');
+  }
+  for (const cert of certs) assertPqCertificate(cert);
 }
 
 export function pqServerTls(env: NodeJS.ProcessEnv): TlsOptions | undefined {
@@ -30,15 +40,9 @@ export function pqServerTls(env: NodeJS.ProcessEnv): TlsOptions | undefined {
     throw new Error('AGENTDB_TLS_CERT_FILE and AGENTDB_TLS_KEY_FILE required');
   const cert = readFileSync(certFile);
   const key = readFileSync(keyFile);
-  for (const pem of cert
-    .toString()
-    .match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g) ?? []) {
-    assertPqCertificate(pem);
-  }
-  assertPqCertificate(cert);
+  assertPqBundle(cert);
   const keyType: string | undefined = createPrivateKey(key).asymmetricKeyType;
-  if (keyType !== 'ml-dsa-65' && keyType !== 'ml-dsa-87')
-    throw new Error('ML-DSA TLS private key required');
+  if (keyType !== 'ml-dsa-65') throw new Error('ML-DSA-65 TLS private key required');
   const options = { ...PQ_TLS_POLICY, cert, key };
   createSecureContext(options); // Reject unsupported OpenSSL/groups and mismatched keys at startup.
   return options;
@@ -49,10 +53,7 @@ export function pqPostgresTls(env: NodeJS.ProcessEnv): ConnectionOptions | undef
   if (env['AGENTDB_DEPLOYMENT_MODE'] === 'test' && !caFile) return undefined;
   if (!caFile) throw new Error('AGENTDB_PG_TLS_CA_FILE required');
   const ca = readFileSync(caFile);
-  const certs =
-    ca.toString().match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g) ?? [];
-  if (certs.length === 0) throw new Error('ML-DSA PostgreSQL trust roots required');
-  for (const cert of certs) assertPqCertificate(cert);
+  assertPqBundle(ca);
   const options: ConnectionOptions = {
     ...PQ_TLS_POLICY,
     ca,
@@ -70,7 +71,7 @@ export function pqPostgresTls(env: NodeJS.ProcessEnv): ConnectionOptions | undef
             .issuerCertificate;
         }
       } catch {
-        return new Error('PostgreSQL peer must use ML-DSA-65/87');
+        return new Error('PostgreSQL peer must use ML-DSA-65');
       }
       return undefined;
     },
