@@ -8,10 +8,10 @@ import { withTenantGucTransaction } from './signals.js';
  */
 export const PAYLOAD_KEY_ISSUER = 'urn:agentdb:payload-key';
 
-const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const keyIdPattern = /^[A-Za-z0-9._-]{1,64}$/;
+export const PAYLOAD_PRINCIPAL_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-function mlDsa65(spki: Buffer): KeyObject {
+export function mlDsa65PayloadKey(spki: Buffer): KeyObject {
   let key: KeyObject;
   try {
     key = createPublicKey({ key: spki, format: 'der', type: 'spki' });
@@ -25,44 +25,6 @@ function mlDsa65(spki: Buffer): KeyObject {
   )
     throw new Error('Invalid payload key');
   return key;
-}
-
-/**
- * Registers a principal's ML-DSA-65 payload-signing key and revokes its earlier payload keys
- * in the same statement, so a route always resolves to exactly one key per principal.
- * Writes core.principal_identities: call it with a provisioning connection (the runtime roles
- * may only read that table).
- */
-export async function registerPayloadKey(
-  db: Pick<PoolClient, 'query'>,
-  input: { principalId: string; keyId: string; publicKeySpki: Buffer },
-): Promise<{ identityId: string }> {
-  if (!uuid.test(input.principalId) || !keyIdPattern.test(input.keyId))
-    throw new Error('Invalid payload key registration');
-  mlDsa65(input.publicKeySpki);
-  const result = await db.query<{ identity_id: string }>(
-    // PostgreSQL runs a data-modifying WITH exactly once, referenced or not.
-    `WITH retired AS (
-       UPDATE core.principal_identities SET revoked_at = clock_timestamp()
-        WHERE principal_id = $1::uuid AND issuer = $2 AND revoked_at IS NULL
-        RETURNING identity_id)
-     INSERT INTO core.principal_identities
-       (principal_id, issuer, subject, key_id, key_algorithm, public_key_spki)
-     SELECT $1::uuid, $2, $3, $4, 'ML-DSA-65', $5
-       FROM core.principals p
-      WHERE p.principal_id = $1::uuid AND p.status = 'active'
-     RETURNING identity_id`,
-    [
-      input.principalId,
-      PAYLOAD_KEY_ISSUER,
-      `${input.principalId.toLowerCase()}:${input.keyId}`,
-      `payload:${input.principalId.toLowerCase()}:${input.keyId}`,
-      input.publicKeySpki,
-    ],
-  );
-  const row = result.rows[0];
-  if (!row) throw new Error('Active principal required');
-  return { identityId: row.identity_id };
 }
 
 // Call inside the authenticated tenant transaction. The ephemeral hybrid
@@ -92,7 +54,7 @@ export async function resolvePayloadKeys(
     const rows = result.rows.filter((row) => row.role === role);
     const row = rows[0];
     if (rows.length !== 1 || !row) throw new Error('Missing or ambiguous payload identity');
-    return mlDsa65(Buffer.from(row.public_key_spki));
+    return mlDsa65PayloadKey(Buffer.from(row.public_key_spki));
   }
   return { client: resolve('client'), agent: resolve('agent') };
 }
@@ -103,7 +65,9 @@ export async function resolvePayloadKeys(
  */
 export function createPayloadKeyResolver(pool: Pool) {
   return (route: { tenantId: string; clientId: string; agentId: string }) => {
-    if (![route.tenantId, route.clientId, route.agentId].every((id) => uuid.test(id)))
+    if (
+      ![route.tenantId, route.clientId, route.agentId].every((id) => PAYLOAD_PRINCIPAL_ID.test(id))
+    )
       return Promise.reject(new Error('Missing or ambiguous payload identity'));
     return withTenantGucTransaction(
       pool,

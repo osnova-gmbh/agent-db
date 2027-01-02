@@ -57,6 +57,8 @@ export interface PayloadRelayOptions {
   maxFrameBytes?: number;
   helloTimeoutMs?: number;
   pairTimeoutMs?: number;
+  /** Called once an authenticated agent waits for its client on a route. */
+  onAgentWaiting?: (route: PayloadRoute) => void;
   /** Receives the reason each refused connection was closed. Never receives key material. */
   onRefused?: (error: Error, role: RelayRole | undefined) => void;
 }
@@ -210,7 +212,7 @@ interface Endpoint {
   readonly keys: PayloadKeys;
   readonly session: EnvelopeSession;
   onMessage: (message: RelayMessage) => void;
-  send(message: RelayMessage): void;
+  post(message: RelayMessage): void;
   paired?: () => void;
 }
 
@@ -247,7 +249,7 @@ export function createPayloadRelay(options: PayloadRelayOptions): Server {
         offer = message.offer;
       } else if (message.type === 'frame') frame('agent', message);
       else unexpected();
-      client.send(message);
+      client.post(message);
     };
     client.onMessage = (message) => {
       if (message.type === 'reply' && offer && !replied) {
@@ -255,9 +257,9 @@ export function createPayloadRelay(options: PayloadRelayOptions): Server {
         replied = true;
       } else if (message.type === 'frame') frame('client', message);
       else unexpected();
-      agent.send(message);
+      agent.post(message);
     };
-    agent.send({ type: 'open' });
+    agent.post({ type: 'open' });
   }
 
   function authenticated(endpoint: Endpoint, role: RelayRole): void {
@@ -265,6 +267,7 @@ export function createPayloadRelay(options: PayloadRelayOptions): Server {
     if (role === 'agent') {
       if (waiting.has(key)) throw new Error('Agent already waiting on this route');
       waiting.set(key, endpoint);
+      options.onAgentWaiting?.(endpoint.route);
       const timer = setTimeout(
         () => endpoint.socket.destroy(),
         options.pairTimeoutMs ?? DEFAULT_PAIR_TIMEOUT_MS,
@@ -327,7 +330,7 @@ export function createPayloadRelay(options: PayloadRelayOptions): Server {
           self.onMessage = unexpected;
           authenticated(self, hello.role);
         },
-        send(message) {
+        post(message) {
           writeFrame(
             socket,
             encodeRelayRecord(session.seal(Buffer.from(JSON.stringify(message)), AAD)),
@@ -372,7 +375,7 @@ export interface PayloadRelayConnectOptions {
 
 export interface PayloadRelayConnection {
   readonly socket: TLSSocket;
-  send(message: RelayMessage): void;
+  post(message: RelayMessage): void;
   /** The next message from the relay; rejects once the relay closed the connection. */
   next(): Promise<RelayMessage>;
   close(): void;
@@ -436,7 +439,7 @@ export async function connectPayloadRelay(
   );
   const connection: PayloadRelayConnection = {
     socket,
-    send(message) {
+    post(message) {
       writeFrame(
         socket,
         encodeRelayRecord(session.seal(Buffer.from(JSON.stringify(message)), AAD)),
@@ -462,6 +465,6 @@ export async function connectPayloadRelay(
       }),
     ),
   );
-  connection.send({ type: 'join' });
+  connection.post({ type: 'join' });
   return connection;
 }

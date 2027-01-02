@@ -145,6 +145,6 @@ export { bootstrapLocalTestAdmin } from './commands/local-test-admin.js';
 export {
   PAYLOAD_KEY_ISSUER,
   createPayloadKeyResolver,
-  registerPayloadKey,
   resolvePayloadKeys,
 } from './payload-keys.js';
+export { registerPayloadKey } from './commands/payload-key-registration.js';

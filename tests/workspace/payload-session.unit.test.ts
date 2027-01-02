@@ -1,6 +1,11 @@
 import { generateKeyPairSync } from 'node:crypto';
 import { expect, it } from 'vitest';
-import { offerPayloadSession, joinPayloadSession } from '../../packages/sdk/src/payload-session.js';
+import {
+  offerPayloadSession,
+  joinPayloadSession,
+  verifyPayloadOffer,
+  verifyPayloadReply,
+} from '../../packages/sdk/src/payload-session.js';
 
 const route = { tenantId: 'tenant', agentId: 'agent', clientId: 'client' };
 const agent = generateKeyPairSync('ml-dsa-65' as never);
@@ -91,4 +96,31 @@ it('refuses AES-GCM when OpenSSL CPU capability overrides could disable hardware
     if (previous === undefined) delete process.env['OPENSSL_ia32cap'];
     else process.env['OPENSSL_ia32cap'] = previous;
   }
+});
+it('lets a relay verify offers and replies without keys of its own, refusing downgrades', () => {
+  const { receiver, sender } = setup();
+  const { offer } = receiver;
+  expect(verifyPayloadOffer(route, keys, offer)).toBe(algorithm);
+  expect(() => verifyPayloadOffer(route, keys, offer, ['aes-256-gcm'])).toThrow(
+    'Payload session downgrade refused',
+  );
+  expect(() => verifyPayloadOffer({ ...route, clientId: 'other' }, keys, offer)).toThrow(
+    'Payload session downgrade refused',
+  );
+  const truncated = offer.share.slice(0, -4);
+  expect(() => verifyPayloadOffer(route, keys, { ...offer, share: truncated })).toThrow(
+    'Malformed payload handshake',
+  );
+  expect(() =>
+    joinPayloadSession(route, keys, client.privateKey, algorithm, { ...offer, share: truncated }),
+  ).toThrow('Malformed payload handshake');
+  const swapped = { ...offer, signature: sender.reply.signature };
+  expect(() => verifyPayloadOffer(route, keys, swapped)).toThrow('Invalid handshake signature');
+  verifyPayloadReply(keys, offer, sender.reply);
+  expect(() =>
+    verifyPayloadReply(keys, offer, { ...sender.reply, session: offer.share.slice(0, 43) }),
+  ).toThrow();
+  expect(() =>
+    verifyPayloadReply({ ...keys, client: agent.publicKey }, offer, sender.reply),
+  ).toThrow('Invalid handshake signature');
 });
