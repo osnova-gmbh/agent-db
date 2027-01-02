@@ -76,11 +76,49 @@ try {
     connectionTimeoutMillis: 1000,
     ssl: pqPostgresTls(env),
   };
+  const other = docker(
+    'run',
+    '--rm',
+    image,
+    'openssl',
+    'req',
+    '-x509',
+    '-newkey',
+    'ML-DSA-87',
+    '-nodes',
+    '-keyout',
+    '/dev/null',
+    '-subj',
+    '/CN=localhost',
+  );
+  const mixed = join(dir, 'mixed.pem');
+  writeFileSync(mixed, config.ssl.ca.toString() + '\n' + other + '\n');
+  assert.throws(() => pqPostgresTls({ AGENTDB_PG_TLS_CA_FILE: mixed }), /ML-DSA-65/);
   let ready = false;
   for (let attempt = 0; attempt < 100; attempt++) {
     const client = new pg.Client(config);
     try {
       await client.connect();
+    } catch (error) {
+      await client.end().catch(() => {});
+      if (attempt === 99) throw error;
+      await setTimeout(100);
+      continue;
+    }
+    try {
+      const stream = client.connection.stream;
+      assert.equal(stream.authorized, true);
+      assert.equal(stream.getPeerX509Certificate()?.publicKey.asymmetricKeyType, 'ml-dsa-65');
+      const peer = stream.getPeerCertificate(true);
+      assert.equal(config.ssl.checkServerIdentity('localhost', peer), undefined);
+      assert.equal(
+        config.ssl.checkServerIdentity('wrong.example.com', peer)?.code,
+        'ERR_TLS_CERT_ALTNAME_INVALID',
+      );
+      assert.match(
+        config.ssl.checkServerIdentity('localhost', { ...peer, raw: Buffer.from(other) })?.message,
+        /ML-DSA-65/,
+      );
       const { rows } = await client.query(
         'SELECT version FROM pg_stat_ssl WHERE pid = pg_backend_pid()',
       );
@@ -93,7 +131,7 @@ try {
       ).rows[0];
       assert.equal(features.xml, '<pq/>');
       assert.equal(features.jit, true);
-      assert.equal(client.connection.stream.getEphemeralKeyInfo().name, 'X25519MLKEM768');
+      assert.equal(stream.getEphemeralKeyInfo().name, 'X25519MLKEM768');
       const availableVector = (
         await client.query(
           "SELECT name, default_version, installed_version FROM pg_available_extensions WHERE name = 'vector'",
@@ -124,9 +162,6 @@ try {
       await client.query('DROP EXTENSION vector');
       ready = true;
       break;
-    } catch (error) {
-      if (attempt === 99) throw error;
-      await setTimeout(100);
     } finally {
       await client.end().catch(() => {});
     }
