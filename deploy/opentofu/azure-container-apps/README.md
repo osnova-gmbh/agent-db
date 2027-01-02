@@ -16,7 +16,8 @@ the state in an encrypted remote backend. Database and artifacts persist on Azur
 The storage account holding both shares is encrypted with the customer-managed key `cmk_key_ref`
 through the user-assigned identity `cmk_identity_id`. Create both first and grant the identity
 the Key Vault Crypto Service Encryption User role on the key (the vault needs soft delete and
-purge protection); the services start in `managed-cloud-cmk` mode and name the same key.
+purge protection). The module sets `managed-cloud-cmk` and passes the same key reference.
+The published 0.2.3 image predates the startup check. Verify encryption on the storage account.
 
 **Production startup limitation** — This module does not provision the ML-DSA-65
 certificates or configure PostgreSQL TLS. Production migration requires
