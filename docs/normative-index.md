@@ -565,7 +565,9 @@ only `core.sweep_expired_leases` (durability; no new authority). Schema version
 wait version bump in `core.sweep_due_timer_waits` (durability; no new
 authority). Schema version `20270102000200`
 (`20270102000200__run_cancel_lock_order`) changes only the lock order of
-`core.cmd_cancel_run` (durability; no new authority). The following
+`core.cmd_cancel_run` (durability; no new authority). Schema version
+`20270102000300` (`20270102000300__cancel_run_pg_temp_search_path`) changes only
+the `search_path` of `core.cmd_cancel_run` (hardening; no new authority). The following
 two database hardening items remain deferred to the next planned core migration
 cohort:
 

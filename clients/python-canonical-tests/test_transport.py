@@ -76,7 +76,7 @@ class CanonicalTransportTests(unittest.TestCase):
         self.assertEqual(version.to_dict()["schema"], version_payload()["schema"])
         self.assertEqual(
             version.to_dict()["schema"],
-            "20270102000200__run_cancel_lock_order",
+            "20270102000300__cancel_run_pg_temp_search_path",
         )
         self.assertEqual(version.sdk, "1/0.1.12")
         self.assertEqual(Handler.requests[0][2]["X-AgentDb-Api-Version"], "0.1.0")
@@ -91,6 +91,7 @@ class CanonicalTransportTests(unittest.TestCase):
 
     def test_rejects_other_timestamp_schema_heads(self) -> None:
         for schema in (
+            "20270102000200__run_cancel_lock_order",
             "20270102000100__run_cancel_settles_waits",
             "20261231000200__lease_sweep_busy_queue_row",
             "20261231000100__claim_hot_path",
