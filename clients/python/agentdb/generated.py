@@ -416,7 +416,7 @@ class ClaimInputCommitment:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['20270102000100__run_cancel_settles_waits']
+    schemaSurface: Literal['20270102000200__run_cancel_lock_order']
     queueSurface: Literal['12.27.0/37']
     sdkSurface: Literal['1/0.1.12']
     claimPayloadVersion: Literal[2]
@@ -1556,7 +1556,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['20270102000100__run_cancel_settles_waits']
+    schema: Literal['20270102000200__run_cancel_lock_order']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str
