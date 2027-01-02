@@ -23,6 +23,16 @@ function assertPqCertificate(raw: Buffer | string): void {
   }
 }
 
+function assertPqBundle(data: Buffer): void {
+  const pem = data.toString();
+  const blocks = /-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g;
+  const certs = pem.match(blocks);
+  if (!certs || pem.replace(blocks, '').trim()) {
+    throw new Error('Expected a complete PEM certificate bundle');
+  }
+  for (const cert of certs) assertPqCertificate(cert);
+}
+
 export function pqServerTls(env: NodeJS.ProcessEnv): TlsOptions | undefined {
   const certFile = env['AGENTDB_TLS_CERT_FILE'];
   const keyFile = env['AGENTDB_TLS_KEY_FILE'];
@@ -31,12 +41,7 @@ export function pqServerTls(env: NodeJS.ProcessEnv): TlsOptions | undefined {
     throw new Error('AGENTDB_TLS_CERT_FILE and AGENTDB_TLS_KEY_FILE required');
   const cert = readFileSync(certFile);
   const key = readFileSync(keyFile);
-  for (const pem of cert
-    .toString()
-    .match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g) ?? []) {
-    assertPqCertificate(pem);
-  }
-  assertPqCertificate(cert);
+  assertPqBundle(cert);
   const keyType: string | undefined = createPrivateKey(key).asymmetricKeyType;
   if (keyType !== 'ml-dsa-65') throw new Error('ML-DSA-65 TLS private key required');
   const options = { ...PQ_TLS_POLICY, cert, key };
@@ -49,10 +54,7 @@ export function pqPostgresTls(env: NodeJS.ProcessEnv): ConnectionOptions | undef
   if (env['AGENTDB_DEPLOYMENT_MODE'] === 'test' && !caFile) return undefined;
   if (!caFile) throw new Error('AGENTDB_PG_TLS_CA_FILE required');
   const ca = readFileSync(caFile);
-  const certs =
-    ca.toString().match(/-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g) ?? [];
-  if (certs.length === 0) throw new Error('ML-DSA PostgreSQL trust roots required');
-  for (const cert of certs) assertPqCertificate(cert);
+  assertPqBundle(ca);
   const options: ConnectionOptions = {
     ...PQ_TLS_POLICY,
     ca,
