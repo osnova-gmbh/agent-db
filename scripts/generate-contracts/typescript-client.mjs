@@ -60,7 +60,12 @@ ${list ? "    if (query.limit !== undefined) queryParams.set('limit', String(que
     args.push('query: { installationId: string }');
   }
   if (operation.auth !== 'public') args.push('options?: AgentDbRequestOptions');
-  const bodyArg = operation.request ? 'input' : 'undefined';
+  const bodyArg =
+    operation.operationId === 'acceptMessage'
+      ? 'parseMessageIntent(input)'
+      : operation.request
+        ? 'input'
+        : 'undefined';
   if (isPaginated(operation)) {
     return `  async ${operation.operationId}(${args.join(', ')}): Promise<${operation.response}> {
     const resolvedPath = \`${pathTemplate(operation.path)}\`;
@@ -93,7 +98,7 @@ export function buildTypeScriptClient({ catalog, schemaRegistry, catalogSchemaNa
   const authClasses =
     "'public' | 'platformAdmin' | 'tenantAdmin' | 'client' | 'clientOrAttempt' | 'poolWorker' | 'attempt' | 'providerCallback' | 'providerDispatch'";
 
-  return `import type { AgentDbError, ErrorCode } from '@agentdb/contracts';
+  return `import { parseMessageIntent, type AgentDbError, type ErrorCode } from '@agentdb/contracts';
 
 export const SDK_SURFACE = '${catalog.sdk}' as const;
 export const SDK_PACKAGE_VERSION = '${catalog.sdk.split('/')[1] ?? catalog.sdk}' as const;

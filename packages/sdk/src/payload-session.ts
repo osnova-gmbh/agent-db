@@ -265,6 +265,7 @@ import {
   verifySealedMessage,
   type MessageIntent,
   type MessageSender,
+  type SealedInput,
 } from '@agentdb/contracts';
 
 export function generateMessageRecipient() {
@@ -276,7 +277,7 @@ export function sealMessage(
   intent: MessageIntent,
   signingKey: KeyObject,
   recipient: Uint8Array,
-): MessageIntent {
+): MessageIntent & { input: SealedInput } {
   const recipientKey = messageKeyId(recipient);
   const { cipherText, sharedSecret } = hybrid.encapsulate(recipient);
   const kem = Buffer.from(cipherText).toString('base64url');
@@ -285,10 +286,15 @@ export function sealMessage(
   try {
     const { ciphertext, tag } = session.seal(Buffer.from(JSON.stringify(intent.input)));
     const signature = signed(signingKey, signedMessageBytes(binding, ciphertext, tag));
-    return parseMessageIntent({
-      ...intent,
-      input: { suite: MESSAGE_SUITE, recipientKey, kem, ciphertext, tag, signature },
-    });
+    const input: SealedInput = {
+      suite: MESSAGE_SUITE,
+      recipientKey,
+      kem,
+      ciphertext,
+      tag,
+      signature,
+    };
+    return { ...parseMessageIntent({ ...intent, input }), input };
   } finally {
     session.close();
   }

@@ -23236,8 +23236,43 @@
           },
           "input": {
             "type": "object",
-            "additionalProperties": true,
-            "maxProperties": 64
+            "additionalProperties": false,
+            "properties": {
+              "suite": {
+                "type": "string",
+                "enum": [
+                  "agentdb-message-v1/X25519MLKEM768/ML-DSA-65/ChaCha20-Poly1305"
+                ]
+              },
+              "recipientKey": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{43}$"
+              },
+              "kem": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{1494}$"
+              },
+              "ciphertext": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]+$"
+              },
+              "tag": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{22}$"
+              },
+              "signature": {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9_-]{4412}$"
+              }
+            },
+            "required": [
+              "suite",
+              "recipientKey",
+              "kem",
+              "ciphertext",
+              "tag",
+              "signature"
+            ]
           },
           "contextId": {
             "type": "string",

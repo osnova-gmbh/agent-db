@@ -2296,6 +2296,13 @@ class AgentDbClient:
         return _decode(self._request('POST', "/v1/admin/registration/readback", body, 'platformAdmin', options), 'RegistrationReadback')
 
     def acceptMessage(self, body: MessageIntent, options: AgentDbRequestOptions | None = None) -> MessageTask:
+        import re
+        fields = body.input
+        if not isinstance(fields, dict) or set(fields) != {'suite', 'recipientKey', 'kem', 'ciphertext', 'tag', 'signature'} or fields['suite'] != 'agentdb-message-v1/X25519MLKEM768/ML-DSA-65/ChaCha20-Poly1305':
+            raise ValueError('Encrypted message required')
+        for name, size in [('recipientKey', 43), ('kem', 1494), ('ciphertext', None), ('tag', 22), ('signature', 4412)]:
+            if not isinstance(fields[name], str) or not re.fullmatch('[A-Za-z0-9_-]+', fields[name]) or (size and len(fields[name]) != size):
+                raise ValueError('Invalid encrypted message')
         return _decode(self._request('POST', "/v1/messages", body, 'client', options), 'MessageTask')
 
     def listMessages(self, recipientId: str, limit: int | None = None, after: str | None = None, options: AgentDbRequestOptions | None = None) -> MessagePage:

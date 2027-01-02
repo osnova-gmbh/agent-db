@@ -176,6 +176,7 @@ from agentdb_client.models.lookup_processing_item_request import LookupProcessin
 from agentdb_client.models.lookup_worker_action_request import LookupWorkerActionRequest
 from agentdb_client.models.membership_resource import MembershipResource
 from agentdb_client.models.message_intent import MessageIntent
+from agentdb_client.models.message_intent_input import MessageIntentInput
 from agentdb_client.models.message_page import MessagePage
 from agentdb_client.models.message_task import MessageTask
 from agentdb_client.models.module_catalog import ModuleCatalog

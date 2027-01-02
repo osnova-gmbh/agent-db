@@ -24,6 +24,7 @@
 // 'accepted' within the window, latency from the row's admission to its settlement.
 //
 // Every message is new (random messageId) and expires 290 s after it is sent.
+import { fixtureSenders, loadSenders, sealLoadMessage } from './encryption.mjs';
 import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { appendFile, mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -187,6 +188,9 @@ async function startLocalHost(stack, delivery = {}) {
     metricsPort,
     batching: JSON.parse(args.batching),
   };
+  const senders = fixtureSenders(stack.identities, RECIPIENT);
+  const pinsFile = join(dir, 'fixture-public-keys.json');
+  await writeFile(pinsFile, JSON.stringify(senders.pins), { mode: 0o600 });
   const configFile = join(dir, 'message-host.json');
   await writeFile(configFile, JSON.stringify(config, null, 2), { mode: 0o600 });
   const env = {
@@ -218,6 +222,7 @@ async function startLocalHost(stack, delivery = {}) {
     AGENTDB_OBJECT_STORE_BUCKET: 'unused',
     AGENTDB_OBJECT_STORE_ACCESS_KEY: 'unused',
     AGENTDB_OBJECT_STORE_SECRET_KEY: 'unused',
+    LOAD_FIXTURE_PINS: pinsFile,
     LOAD_FIXTURE_PORT: String(fixturePort),
     LOAD_FIXTURE_RECIPIENT: RECIPIENT,
     LOAD_FIXTURE_DESTINATION: DESTINATION,
@@ -268,6 +273,7 @@ async function startLocalHost(stack, delivery = {}) {
   });
   return {
     base: `http://127.0.0.1:${apiPort}`,
+    senders: senders.senders,
     fixture: delivery.adapterModule ? undefined : `http://127.0.0.1:${fixturePort}`,
     pid: child.pid,
     errors,
@@ -348,21 +354,16 @@ async function componentCpu(target) {
 }
 
 function sendOne(target, token, messageId, expiresAt, input) {
+  const wire = sealLoadMessage(target, token, messageId, expiresAt, input);
   return target.a2a
     ? post(
         target.base,
         `/agents/${encodeURIComponent(target.recipient)}/message:send`,
         token,
-        a2aSendBody({ messageId, operation: target.operation, input, expiresAt }),
+        a2aSendBody(wire),
         { 'a2a-extensions': target.a2a.profile },
       )
-    : post(target.base, '/v1/messages', token, {
-        recipientId: target.recipient,
-        messageId,
-        operation: target.operation,
-        input,
-        expiresAt,
-      });
+    : post(target.base, '/v1/messages', token, wire);
 }
 
 /** Closed loop: `concurrency` clients, spread round-robin over the callers. */
@@ -676,9 +677,11 @@ async function main() {
   if (external) {
     if (!args.tokens || !args.recipient || !args['admin-url'] || !args['pg-cpu'])
       throw new Error('--base needs --tokens, --recipient, --admin-url and --pg-cpu');
-    const tokens = JSON.parse(await readFile(args.tokens, 'utf8')).map((t) => t.token);
+    const records = JSON.parse(await readFile(args.tokens, 'utf8'));
+    const tokens = records.map((t) => t.token);
     target = {
       base: args.base,
+      senders: loadSenders(records, args.recipient),
       tokens,
       recipient: args.recipient,
       operation: args.operation,
@@ -697,6 +700,8 @@ async function main() {
     cpu = pgCpuReader(`docker:${stack.container}`);
     meta.mode = `local stack ${stack.name}, ${stack.identities.length} callers`;
     if (args['cogit-core']) {
+      if (!args.tokens)
+        throw new Error('Gateway needs --tokens with pre-enrolled sender and recipient keys');
       if (!args['cogit-bin']) throw new Error('--cogit-core needs --cogit-bin (see cogit.mjs)');
       const cogit = {
         cogitCore: args['cogit-core'],
@@ -720,6 +725,13 @@ async function main() {
       target = {
         base: gateway.base,
         tokens: gateway.tokens,
+        senders: loadSenders(
+          JSON.parse(await readFile(args.tokens, 'utf8')).map((record, i) => ({
+            ...record,
+            token: gateway.tokens[i],
+          })),
+          COGIT_RECIPIENT,
+        ),
         recipient: COGIT_RECIPIENT,
         operation: COGIT_OPERATION,
         pid: host.pid,
@@ -733,6 +745,7 @@ async function main() {
       host = await startLocalHost(stack);
       target = {
         base: host.base,
+        senders: host.senders,
         tokens: stack.identities.map((i) => i.token),
         recipient: RECIPIENT,
         operation: 'echo.v1',

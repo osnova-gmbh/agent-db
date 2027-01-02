@@ -1,4 +1,4 @@
-import type { AgentDbError, ErrorCode } from '@agentdb/contracts';
+import { parseMessageIntent, type AgentDbError, type ErrorCode } from '@agentdb/contracts';
 
 export const SDK_SURFACE = '1/0.1.12' as const;
 export const SDK_PACKAGE_VERSION = '0.1.12' as const;
@@ -103,7 +103,7 @@ export type LookupCaseIntakeRequest = { source: string; externalEventId: string 
 export type LookupProcessingItemRequest = { namespace: string; contentSha256: string };
 export type LookupWorkerActionRequest = { provider: string; credentialAccount: string; operation: string; idempotencyKey: string };
 export type MembershipResource = { membershipId: string; principalId: string; role: 'tenant_admin' | 'member' | 'viewer'; version: number };
-export type MessageIntent = { recipientId: string; messageId: string; operation: string; input: Record<string, unknown>; contextId?: string; taskId?: string; expiresAt: string; expectedVersion?: number };
+export type MessageIntent = { recipientId: string; messageId: string; operation: string; input: { suite: 'agentdb-message-v1/X25519MLKEM768/ML-DSA-65/ChaCha20-Poly1305'; recipientKey: string; kem: string; ciphertext: string; tag: string; signature: string }; contextId?: string; taskId?: string; expiresAt: string; expectedVersion?: number };
 export type MessagePage = { totalSize: number; tasks: ReadonlyArray<MessageTask>; nextCursor?: string };
 export type MessageTask = { taskId: string; contextId: string; state: 'queued' | 'running' | 'waiting' | 'completed' | 'failed' | 'cancelled'; version: number; nativeWorkId?: string; result?: Record<string, unknown>; reason?: string };
 export type ModuleCatalog = { formatVersion: 1; resources: ReadonlyArray<Record<string, unknown>>; packageContracts: ReadonlyArray<{ moduleKey: string; moduleVersion: string; artifactSha256: string; contractKind: 'package_semantic_v1'; structuralDialect: 'agentdb-assertion-v1'; semanticContract: { formatVersion: 1; source: { modelKey: string; modelVersion: string; sha256: string }; constraints: ReadonlyArray<{ id: string; kind: 'enum' | 'nullability' | 'required' | 'bound' | 'arithmetic' | 'date' | 'pattern' | 'cross_field'; sourcePointer: string }>; structural: ReadonlyArray<Record<string, unknown>>; omissions: ReadonlyArray<{ constraintId: string; reason: 'runtime_rule' | 'validation_query'; enforcementExportKey: string; ruleId: string }>; validationQuery?: { exportKey: string } } }> };
@@ -814,7 +814,7 @@ export class AgentDbClient {
   }
 
   async acceptMessage(input: MessageIntent, options?: AgentDbRequestOptions): Promise<MessageTask> {
-    return this.request('POST', '/v1/messages', input, 'client', options);
+    return this.request('POST', '/v1/messages', parseMessageIntent(input), 'client', options);
   }
 
   async listMessages(query: { recipientId: string; limit?: number; after?: string }, options?: AgentDbRequestOptions): Promise<MessagePage> {
