@@ -27,12 +27,15 @@ import {
   parseAllocateExecutionArtifactUploadRequest,
   parseFinalizeExecutionArtifactUploadRequest,
   MAX_WORKER_ARTIFACT_BYTES,
+  assertStorableJsonText,
   isErrorCode,
+  isStorableText,
 } from '@agentdb/contracts';
 import { readClaimArtifact, storeExecutionArtifact } from './worker-artifacts.js';
 import { authenticateHttpRequest, type HttpAuthPorts } from './auth-edge.js';
 import { resolveHttpAuthClass } from './auth-catalog.js';
 import { errorBody, HttpCommandError, statusFor } from './errors.js';
+import { parseDecimalLimit } from './query-params.js';
 import { dispatchHttp } from './routes.js';
 import { parseModuleQuery } from './module-routes.js';
 import { handleModuleEvidence } from './module-evidence.js';
@@ -77,10 +80,26 @@ async function readBoundedBody(request: IncomingMessage, maxBytes: number): Prom
 }
 
 function parseJsonBody(bytes: Uint8Array): unknown {
+  let parsed: unknown;
   try {
-    return JSON.parse(Buffer.from(bytes).toString('utf8')) as unknown;
+    parsed = JSON.parse(Buffer.from(bytes).toString('utf8')) as unknown;
   } catch {
     throw new HttpCommandError('validation_failed', 'invalid json');
+  }
+  try {
+    assertStorableJsonText(parsed);
+  } catch {
+    throw new HttpCommandError('validation_failed', 'unstorable json text');
+  }
+  return parsed;
+}
+
+/** Query parameters carry no U+0000: PostgreSQL text refuses it (URL decoding yields no lone surrogate). */
+function assertStorableQuery(url: URL): void {
+  for (const [key, value] of url.searchParams) {
+    if (!isStorableText(key) || !isStorableText(value)) {
+      throw new HttpCommandError('validation_failed', 'unstorable query text');
+    }
   }
 }
 
@@ -119,13 +138,7 @@ export function parseListQuery(url: URL): {
     purpose?: string;
   } = {};
   const limitRaw = url.searchParams.get('limit');
-  if (limitRaw !== null) {
-    const limit = Number(limitRaw);
-    if (!Number.isInteger(limit) || limit < 1 || limit > 4096) {
-      throw new HttpCommandError('validation_failed', 'limit');
-    }
-    listQuery.limit = limit;
-  }
+  if (limitRaw !== null) listQuery.limit = parseDecimalLimit(limitRaw, 4096, 'limit');
   const after = url.searchParams.get('after');
   if (after !== null) {
     if (after.length === 0 || after.length > 512) {
@@ -135,11 +148,7 @@ export function parseListQuery(url: URL): {
   }
   const edgeLimitRaw = url.searchParams.get('edgeLimit');
   if (edgeLimitRaw !== null) {
-    const edgeLimit = Number(edgeLimitRaw);
-    if (!Number.isInteger(edgeLimit) || edgeLimit < 1 || edgeLimit > 4096) {
-      throw new HttpCommandError('validation_failed', 'edgeLimit');
-    }
-    listQuery.edgeLimit = edgeLimit;
+    listQuery.edgeLimit = parseDecimalLimit(edgeLimitRaw, 4096, 'edgeLimit');
   }
   const edgeAfter = url.searchParams.get('edgeAfter');
   if (edgeAfter !== null) {
@@ -273,6 +282,7 @@ export function createAdminHttpServer(options: {
         sendJson(response, 401, errorBody('authentication_required', correlationId));
         return;
       }
+      assertStorableQuery(url);
       const idempotencyKey = header(request, 'idempotency-key');
       const executionArtifact =
         method === 'POST'

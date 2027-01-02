@@ -362,6 +362,7 @@ export interface ArtifactDescriptor {
   classification: string;
 }
 export { VERSION_INT_MAX } from './event-parse-primitives.js';
+export { assertStorableJsonText, isStorableText } from './storable-text.js';
 
 export * from './processing.js';
 export * from './processing-batch.js';

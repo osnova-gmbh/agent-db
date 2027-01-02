@@ -9,6 +9,7 @@ import {
   type RequestIdentity,
 } from '@agentdb/contracts';
 import { HttpCommandError } from './errors.js';
+import { parseDecimalLimit } from './query-params.js';
 
 type Result = Promise<{ status: number; body: unknown }>;
 type Command = (name: string, input: object, status: number) => Result;
@@ -20,9 +21,8 @@ const ID = '[0-9a-f-]{36}';
 function queryRecord(raw: Readonly<Record<string, string>> | undefined): Record<string, unknown> {
   const record: Record<string, unknown> = { ...(raw ?? {}) };
   if (typeof record['limit'] === 'string') {
-    const limit = Number(record['limit']);
-    if (!Number.isInteger(limit)) throw new HttpCommandError('validation_failed', 'limit');
-    record['limit'] = limit;
+    // The contract parser applies each list's own upper bound.
+    record['limit'] = parseDecimalLimit(record['limit'], Number.MAX_SAFE_INTEGER);
   }
   return record;
 }

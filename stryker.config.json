@@ -11,6 +11,7 @@
     "packages/contracts/src/parse.ts",
     "packages/contracts/src/normalized-code.ts",
     "packages/contracts/src/errors.ts",
+    "packages/contracts/src/storable-text.ts",
     "packages/hook-compiler/src/canonical.ts",
     "packages/artifact-store/src/errors.ts:1-80",
     "packages/artifact-store/src/tenant-prefix.ts:1-21"
