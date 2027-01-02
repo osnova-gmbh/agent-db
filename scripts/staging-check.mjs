@@ -54,7 +54,12 @@ export function explicitTests(paths) {
     if (/^tests\/integration\/.*\.runtime\.test\.ts$/.test(path))
       add('publication.contract', 'publication-repairs.unit');
     if (path.startsWith('deploy/')) add('deploy-modules.static');
-    if (/\.bicep(param)?$/i.test(path)) add('infrastructure.static');
+    if (
+      /\.bicep(param)?$/i.test(path) ||
+      /^(?:deploy|infra|\.github\/workflows)\//.test(path) ||
+      path === 'scripts/check-scope.mjs'
+    )
+      add('infrastructure.static');
     if (
       ['infra/compose/pq.yaml', 'infra/compose/standalone.yaml', 'scripts/agentdb.mjs'].includes(
         path,

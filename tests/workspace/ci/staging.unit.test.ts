@@ -53,6 +53,7 @@ describe('staging and batch promotion checks', () => {
   it('selects file-loaded deployment checks for configuration-only changes', () => {
     for (const path of ['deploy/opentofu/example/main.tf', 'deploy/local/compose.yaml']) {
       expect(selection([path], [])).toContain('tests/workspace/deploy-modules.static.test.ts');
+      expect(selection([path], [])).toContain('tests/workspace/infrastructure.static.test.ts');
     }
     expect(selection(['infra/example.BICEP'], [])).toContain(
       'tests/workspace/infrastructure.static.test.ts',
