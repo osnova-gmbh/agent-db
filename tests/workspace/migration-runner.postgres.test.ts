@@ -80,6 +80,7 @@ const FOLLOW_UP_IDENTITIES = [
   '20261223001300__module_event_protection_contract',
   '20261231000100__claim_hot_path',
   '20261231000200__lease_sweep_busy_queue_row',
+  '20270102000100__run_cancel_settles_waits',
 ];
 // The hot-path split file lands with the worker claim slice; until then it may be absent.
 // CONTEXT 3.1 forbidden list, enforced on the reconciled corpus.
@@ -233,6 +234,8 @@ describe('core timestamp migration runner and v2 baseline schema', () => {
           expect(lines).toBeLessThanOrEqual(526);
         } else if (migration.identity === '20261231000200__lease_sweep_busy_queue_row') {
           expect(lines).toBeLessThanOrEqual(65);
+        } else if (migration.identity === '20270102000100__run_cancel_settles_waits') {
+          expect(lines).toBeLessThanOrEqual(85);
         } else totalLoc += lines;
         expect(sql).not.toMatch(/pg_catalog\.(nullif|coalesce)\s*\(/i);
         expect(sql).not.toMatch(/\brl_signals\b/i);

@@ -51,8 +51,8 @@ class ClaimReleaseCompatibility(BaseModel):
     @field_validator('schema_surface')
     def schema_surface_validate_enum(cls, value):
         """Validates the enum"""
-        if value not in set(['20261231000200__lease_sweep_busy_queue_row']):
-            raise ValueError("must be one of enum values ('20261231000200__lease_sweep_busy_queue_row')")
+        if value not in set(['20270102000100__run_cancel_settles_waits']):
+            raise ValueError("must be one of enum values ('20270102000100__run_cancel_settles_waits')")
         return value
 
     @field_validator('queue_surface')
