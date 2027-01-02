@@ -1,0 +1,24 @@
+[Unit]
+Description=AgentDB PostgreSQL
+After=network-online.target
+
+[Container]
+Image=${image}
+ContainerName=agentdb-db
+Network=agentdb.network
+Volume=agentdb-pgdata.volume:/var/lib/postgresql/data
+EnvironmentFile=/etc/agentdb/agentdb.env
+Environment=POSTGRES_USER=postgres
+Environment=POSTGRES_DB=postgres
+HealthCmd=pg_isready -h 127.0.0.1 -U postgres
+HealthInterval=2s
+HealthRetries=30
+DropCapability=ALL
+AddCapability=CHOWN DAC_OVERRIDE FOWNER SETGID SETUID
+NoNewPrivileges=true
+
+[Service]
+Restart=always
+
+[Install]
+WantedBy=multi-user.target

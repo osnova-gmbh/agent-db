@@ -1,0 +1,19 @@
+#cloud-config
+package_update: true
+packages:
+  - podman
+write_files:
+  - path: /etc/agentdb/agentdb.env
+    permissions: '0600'
+    owner: root:root
+    encoding: b64
+    content: ${env_b64}
+%{ for file, body in units ~}
+  - path: /etc/containers/systemd/${file}
+    permissions: '0644'
+    encoding: b64
+    content: ${body}
+%{ endfor ~}
+runcmd:
+  - systemctl daemon-reload
+  - systemctl start agentdb-coordinator.service

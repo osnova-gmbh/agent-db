@@ -60,3 +60,8 @@ scripts/tmp-*.mjs
 # Stryker mutation run output
 .stryker-tmp/
 reports/
+/deploy/local/agentdb.env
+**/.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
