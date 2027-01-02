@@ -121,6 +121,7 @@ it('keeps every PostgreSQL file runnable and migration/lifecycle proofs cold', a
     'roles-provision',
     'routes-wave1',
     'run-durability-chaos',
+    'run-pause-resume-durability',
     'runtime-pools',
     'signals-attempt-auth',
     'universal-policy-four-plane',
