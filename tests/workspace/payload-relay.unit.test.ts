@@ -4,12 +4,15 @@ import { once } from 'node:events';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { connect as connectTcp } from 'node:net';
 import { connect, type Server } from 'node:tls';
+import type { Pool } from 'pg';
 import { afterEach, expect, it } from 'vitest';
 import {
   connectPayloadRelay,
   createPayloadRelay,
   type PayloadRelayConnection,
+  type PayloadRelayOptions,
   type RelayMessage,
   type RelayRole,
 } from '../../packages/platform-runtime/src/payload-relay.ts';
@@ -20,6 +23,7 @@ import {
   type PayloadKeys,
   type SignedShare,
 } from '../../packages/sdk/src/payload-session.ts';
+import { startPayloadRelay } from '../../services/agentdb/src/wiring/payload-relay-runtime.ts';
 
 // End to end through the relay over real loopback TLS: hybrid TLS hops, envelope sessions
 // signed with the endpoints' ML-DSA-65 keys, and the end-to-end payload session inside.
@@ -72,7 +76,7 @@ interface Relay {
   agentWaiting(): Promise<void>;
 }
 
-async function startRelay(allowedAlgorithms?: readonly PayloadAlgorithm[]): Promise<Relay> {
+async function startRelay(extra: Partial<PayloadRelayOptions> = {}): Promise<Relay> {
   const refused: Relay['refused'] = [];
   let waiting = Promise.withResolvers<void>();
   const server: Server = createPayloadRelay({
@@ -81,7 +85,7 @@ async function startRelay(allowedAlgorithms?: readonly PayloadAlgorithm[]): Prom
       if (JSON.stringify(candidate) !== JSON.stringify(route)) throw new Error('Unknown route');
       return keys;
     },
-    ...(allowedAlgorithms ? { allowedAlgorithms } : {}),
+    ...extra,
     onAgentWaiting: () => waiting.resolve(),
     onRefused: (error, role) => refused.push({ reason: error.message, role }),
   });
@@ -182,7 +186,7 @@ it('refuses an offer with a forged agent signature before it reaches the client'
 
 it('refuses downgraded offers even when the agent signed them', async () => {
   // A cipher the relay does not allow.
-  const aesOnly = await startRelay(['aes-256-gcm']);
+  const aesOnly = await startRelay({ allowedAlgorithms: ['aes-256-gcm'] });
   const first = await paired(aesOnly);
   first.agentSide.post({
     type: 'offer',
@@ -337,4 +341,103 @@ it('refuses classical, AES-128 and TLS 1.2 clients at the TLS handshake', async 
     const [error] = (await once(socket, 'error')) as [Error];
     expect(error).toBeInstanceOf(Error);
   }
+});
+
+/** Runs the handshake through the relay and returns both ends of the payload channel. */
+async function established(relay: Relay) {
+  const { agentSide, clientSide } = await paired(relay);
+  const offerer = offerPayloadSession(route, keys, agent.privateKey, cipher);
+  agentSide.post({ type: 'offer', offer: offerer.offer });
+  const joined = joinPayloadSession(
+    route,
+    keys,
+    client.privateKey,
+    cipher,
+    (await expectMessage(clientSide, 'offer')).offer,
+  );
+  clientSide.post({ type: 'reply', reply: joined.reply });
+  const channel = offerer.accept((await expectMessage(agentSide, 'reply')).reply);
+  return { agentSide, clientSide, agentChannel: channel, clientChannel: joined.channel };
+}
+
+it('stops reading a sender behind a stalled receiver and closes the pair, holding a bounded buffer', async () => {
+  const relay = await startRelay({ maxPendingBytes: 1 << 20, stallTimeoutMs: 1_000 });
+  const { agentSide, clientSide, agentChannel } = await established(relay);
+  clientSide.socket.pause(); // The client stops reading.
+  const started = Date.now();
+  const chunk = Buffer.alloc(256 * 1024, 7);
+  for (let i = 0; i < 48; i++) agentSide.post({ type: 'frame', frame: agentChannel.seal(chunk) });
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  // The relay stopped reading the agent, so the backlog stays with the agent, not the relay.
+  expect(agentSide.socket.writableLength).toBeGreaterThan(4 << 20);
+  // The relay destroys the pair with the agent's backlog unread, so the agent sees a reset.
+  await expect(agentSide.next()).rejects.toThrow(/Relay connection closed|ECONNRESET|EPIPE/);
+  expect(Date.now() - started).toBeLessThan(10_000);
+  expect(relay.refused).toEqual([{ reason: 'Relay receiver stalled', role: 'agent' }]);
+  clientSide.socket.resume();
+  if (!clientSide.socket.destroyed) await once(clientSide.socket, 'close');
+});
+
+it('keeps forwarding once a slow receiver drains', async () => {
+  const relay = await startRelay({ maxPendingBytes: 8 << 20, stallTimeoutMs: 5_000 });
+  const { agentSide, clientSide, agentChannel, clientChannel } = await established(relay);
+  clientSide.socket.pause();
+  const chunk = Buffer.alloc(256 * 1024, 3);
+  for (let i = 0; i < 12; i++) agentSide.post({ type: 'frame', frame: agentChannel.seal(chunk) });
+  await new Promise((resolve) => setTimeout(resolve, 300));
+  clientSide.socket.resume();
+  for (let i = 0; i < 12; i++)
+    expect(clientChannel.open((await expectMessage(clientSide, 'frame')).frame)).toEqual(chunk);
+  expect(relay.refused).toEqual([]);
+});
+
+it('ends idle authenticated pairs and unresponsive sockets when the API runtime stops the relay', async () => {
+  const runtime = await startPayloadRelay(
+    {
+      AGENTDB_PAYLOAD_RELAY_PORT: '0',
+      AGENTDB_API_HOST: '127.0.0.1',
+      AGENTDB_TLS_CERT_FILE: certFile,
+      AGENTDB_TLS_KEY_FILE: keyFile,
+    },
+    {} as Pool,
+    undefined,
+    { resolveKeys: async () => keys, shutdownGraceMs: 1_000 },
+  );
+  if (!runtime) throw new Error('relay not started');
+  const relay = { port: runtime.address().port } as Relay;
+  const agentSide = await enter(relay, 'agent', agent.privateKey);
+  const opened = agentSide.next();
+  let clientSide: PayloadRelayConnection | undefined;
+  for (let attempt = 0; !clientSide; attempt++) {
+    const candidate = await enter(relay, 'client', client.privateKey);
+    const outcome = await Promise.race([
+      opened.then(() => 'paired'),
+      candidate.next().then(
+        () => 'message',
+        () => 'closed',
+      ),
+    ]);
+    if (outcome === 'paired') clientSide = candidate;
+    else if (attempt > 20) throw new Error('client never paired');
+    else await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  // A peer that never closes its side: only the grace period ends it.
+  const stubborn = connectTcp({ host: '127.0.0.1', port: relay.port, allowHalfOpen: true });
+  cleanup.push(() => stubborn.destroy());
+  await once(stubborn, 'connect');
+
+  const started = Date.now();
+  const peersClosed = Promise.all(
+    [agentSide, clientSide].map((side) =>
+      once(side.socket, 'close').then(() => Date.now() - started),
+    ),
+  );
+  await runtime.close();
+  const elapsed = Date.now() - started;
+  // Cooperative peers are ended at once; only the stubborn socket waits for the grace period.
+  for (const closedAfter of await peersClosed) expect(closedAfter).toBeLessThan(500);
+  expect(elapsed).toBeGreaterThanOrEqual(900);
+  expect(elapsed).toBeLessThan(3_000);
+  await expect(agentSide.next()).rejects.toThrow('Relay connection closed');
+  await expect(clientSide.next()).rejects.toThrow('Relay connection closed');
 });
