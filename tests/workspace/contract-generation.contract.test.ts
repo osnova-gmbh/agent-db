@@ -1,11 +1,13 @@
 import { createHash } from 'node:crypto';
 import { execFileSync, execSync } from 'node:child_process';
-import { readFileSync, writeFileSync, unlinkSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync, writeFileSync, unlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import {
   API_VERSION,
+  HTTP_OPERATIONS,
   PRODUCT_VERSION,
   QUEUE_SURFACE,
   SCHEMA_SURFACE,
@@ -16,7 +18,11 @@ import {
   AgentDbClient,
   SDK_SURFACE as GENERATED_SDK_SURFACE,
 } from '../../packages/sdk/src/index.ts';
-import { checkGeneratedContracts } from '../../scripts/check-generated-contracts.mjs';
+import { generateContractArtifacts } from '../../scripts/generate-contracts.mjs';
+import {
+  assertGeneratedFiles,
+  checkGeneratedContracts,
+} from '../../scripts/check-generated-contracts.mjs';
 import { assertManifestMigrations } from '../../scripts/generate-contracts/manifest.mjs';
 import { discoverCoreMigrations } from '../../packages/db-core/src/migration/index.ts';
 
@@ -141,6 +147,52 @@ describe('contract generation', () => {
         (param: { name?: string; schema?: { format?: string } }) => param.name === 'provider',
       )?.schema?.format,
     ).not.toBe('uuid');
+  });
+
+  it('exposes every catalog operation in OpenAPI and both client classes', () => {
+    const doc = JSON.parse(readFileSync(join(repoRoot, 'docs/openapi.json'), 'utf8'));
+    const pythonMethods = new Set<string>(
+      JSON.parse(
+        runPythonProbe(
+          'client-methods',
+          `
+import json
+from clients.python.agentdb import AgentDbClient
+print(json.dumps([name for name, value in vars(AgentDbClient).items() if callable(value)]))
+`,
+        ),
+      ),
+    );
+    const ids = HTTP_OPERATIONS.map((op) => op.operationId);
+    expect(new Set(ids).size).toBe(ids.length);
+    const documented = Object.values<Record<string, { operationId?: string }>>(doc.paths).flatMap(
+      (path) =>
+        Object.values(path)
+          .map((item) => item.operationId)
+          .filter(Boolean),
+    );
+    expect(documented.sort()).toEqual(ids.sort());
+    for (const op of HTTP_OPERATIONS) {
+      expect(Reflect.get(AgentDbClient.prototype, op.operationId)).toBeTypeOf('function');
+      expect(pythonMethods.has(op.operationId), op.operationId).toBe(true);
+      const item = doc.paths[op.path][op.method.toLowerCase()];
+      expect(item.operationId).toBe(op.operationId);
+      const media = op.responseContentType ?? 'application/json';
+      expect(item.responses[op.status].content[media].schema.$ref).toBe(
+        '#/components/schemas/' + op.response,
+      );
+      if (op.emptyStatus) expect(item.responses[op.emptyStatus]).not.toHaveProperty('content');
+      if (op.requestContentType === 'application/octet-stream') {
+        expect(item.requestBody.content[op.requestContentType].schema).toEqual({
+          type: 'string',
+          format: 'binary',
+        });
+      } else if (op.request) {
+        expect(item.requestBody.content['application/json'].schema.$ref).toBe(
+          '#/components/schemas/' + op.request,
+        );
+      } else expect(item).not.toHaveProperty('requestBody');
+    }
   });
 
   it('preserves typed SDK surface and AgentDbClientError semantics', async () => {
@@ -358,7 +410,7 @@ print('inboxId' in serialized, serialized['source'])
     expect(sha256(python)).toBe(result.pythonDigest);
   });
 
-  it('regenerates deterministically without dirty output', () => {
+  it('regenerates deterministically and rejects drift in each published file', async () => {
     const generatedPaths = [
       'docs/openapi.json',
       'docs/release-manifest.json',
@@ -368,13 +420,23 @@ print('inboxId' in serialized, serialized['source'])
       'clients/python/agentdb/generated.py',
       'clients/python/agentdb/__init__.py',
     ];
-    const before = generatedPaths.map((path) => readFileSync(join(repoRoot, path), 'utf8'));
-    execSync('node scripts/generate-contracts.mjs', { cwd: repoRoot, stdio: 'pipe' });
-    execSync('node scripts/generate-contracts.mjs', { cwd: repoRoot, stdio: 'pipe' });
-    const after = generatedPaths.map((path) => readFileSync(join(repoRoot, path), 'utf8'));
-    expect(after).toEqual(before);
-    expect(() =>
-      execSync('node scripts/check-generated-contracts.mjs', { cwd: repoRoot, stdio: 'pipe' }),
-    ).not.toThrow();
+    const scratch = mkdtempSync(join(tmpdir(), 'contract-regeneration-'));
+    try {
+      const first = join(scratch, 'first');
+      const second = join(scratch, 'second');
+      await generateContractArtifacts(repoRoot, first);
+      await generateContractArtifacts(repoRoot, second);
+      assertGeneratedFiles(repoRoot, first);
+      assertGeneratedFiles(first, second);
+      for (const path of generatedPaths) {
+        const file = join(first, path);
+        const original = readFileSync(file);
+        writeFileSync(file, 'stale');
+        expect(() => assertGeneratedFiles(first, second)).toThrow(path);
+        writeFileSync(file, original);
+      }
+    } finally {
+      rmSync(scratch, { recursive: true, force: true });
+    }
   });
 });
