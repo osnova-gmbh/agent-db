@@ -1,5 +1,7 @@
 import type { RequestIdentity } from '@agentdb/contracts';
+import { assertStorableJsonText } from '@agentdb/contracts';
 import { HttpCommandError } from './errors.js';
+import { parseDecimalLimit } from './query-params.js';
 type Result = Promise<{ status: number; body: unknown }>;
 type Command = (name: string, input: object, status: number) => Result;
 type Query = (name: string, input: Record<string, unknown>) => Result;
@@ -112,8 +114,10 @@ export function parseModuleQuery(url: URL): Record<string, unknown> {
       p[key] = ['select', 'filters', 'sort'].includes(key)
         ? JSON.parse(value)
         : key === 'limit'
-          ? Number(value)
+          ? parseDecimalLimit(value, Number.MAX_SAFE_INTEGER, 'module query')
           : value;
+      // JSON escapes can spell U+0000 or a lone surrogate the raw query text did not hold.
+      assertStorableJsonText(p[key]);
     } catch {
       throw new HttpCommandError('validation_failed', 'module query');
     }
