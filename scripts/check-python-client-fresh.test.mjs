@@ -1,59 +1,66 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { checkPythonClientFresh } from './check-python-client-fresh.mjs';
 
-function fixture({ specSurface, clientSurface, recordedSha }) {
+function fixture(
+  t,
+  { staleHash = false, changeModel = (text) => text, changeSpec = () => {} } = {},
+) {
   const root = mkdtempSync(join(tmpdir(), 'client-fresh-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
   const write = (path, text) => {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     writeFileSync(join(root, path), text);
   };
-  const spec = JSON.stringify({ schemaSurface: { enum: [specSurface] } });
+  const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+  const doc = JSON.parse(read('docs/openapi.json'));
+  changeSpec(doc.components.schemas);
+  const spec = JSON.stringify(doc);
   write('docs/openapi.json', spec);
-  const sha = recordedSha ?? createHash('sha256').update(spec).digest('hex');
+  const sha = staleHash ? 'b'.repeat(64) : createHash('sha256').update(spec).digest('hex');
   const candidate = JSON.stringify({ openApiSha256: sha });
   write('clients/python-canonical/AGENTDB_CLIENT_CANDIDATE.json', candidate);
   write('clients/python-canonical/agentdb_client/candidate.json', candidate);
-  const model = `if value not in set(['${clientSurface}']):\n`;
-  write('clients/python-canonical/agentdb_client/models/version_response.py', model);
-  write('clients/python-canonical/agentdb_client/models/claim_release_compatibility.py', model);
-  return root;
+  for (const model of ['version_response', 'claim_release_compatibility']) {
+    const path = `clients/python-canonical/agentdb_client/models/${model}.py`;
+    write(path, changeModel(read(path)));
+  }
+  return checkPythonClientFresh(root);
 }
 
-const NEW = '20261223000900__queue_and_dispatch_plumbing';
-const OLD = '20261223000700__mailbox_queue_delivery';
-
-test('a regenerated client passes', () => {
-  const root = fixture({ specSurface: NEW, clientSurface: NEW });
-  try {
-    assert.deepEqual(checkPythonClientFresh(root), []);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
+test('a regenerated client passes', (t) => {
+  assert.deepEqual(fixture(t), []);
 });
 
-test('a stale OpenAPI hash fails', () => {
-  const root = fixture({ specSurface: NEW, clientSurface: NEW, recordedSha: 'b'.repeat(64) });
-  try {
-    const problems = checkPythonClientFresh(root);
-    assert.equal(problems.length, 2);
-    assert.match(problems[0], /openApiSha256/);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
+test('both stale OpenAPI hashes fail', (t) => {
+  const problems = fixture(t, { staleHash: true });
+  assert.equal(problems.length, 2);
+  for (const problem of problems) assert.match(problem, /openApiSha256/);
 });
 
-test('a stale schema surface enum fails', () => {
-  const root = fixture({ specSurface: NEW, clientSurface: OLD });
-  try {
-    const problems = checkPythonClientFresh(root);
-    assert.equal(problems.length, 2);
-    assert.match(problems[0], /schema surfaces/);
-  } finally {
-    rmSync(root, { recursive: true, force: true });
-  }
+test('a current migration name in an error message cannot mask a disabled check', (t) => {
+  const problems = fixture(t, {
+    changeModel: (text) => text.replace(/if value not in set\(\['\d{14}__[^']+'\]\):/, 'if False:'),
+  });
+  assert.equal(problems.length, 2);
+  assert.match(problems[0], /VersionResponse.schema /);
+  assert.match(problems[1], /ClaimReleaseCompatibility.schemaSurface /);
+});
+
+test('checks each release field independently even with fresh candidate hashes', (t) => {
+  const problems = fixture(t, {
+    changeSpec(schemas) {
+      schemas.VersionResponse.properties.sdk.const = '1/9.9.9';
+      schemas.ClaimReleaseCompatibility.properties.claimPayloadVersion.const++;
+      delete schemas.ClaimReleaseCompatibility.properties.queueSurface.const;
+    },
+  });
+  assert.equal(problems.length, 3);
+  assert.match(problems[0], /VersionResponse.sdk /);
+  assert.match(problems[1], /ClaimReleaseCompatibility.queueSurface /);
+  assert.match(problems[2], /ClaimReleaseCompatibility.claimPayloadVersion /);
 });
