@@ -4,6 +4,7 @@ import { parseCaseBoundedStateInput } from '../../packages/contracts/src/case-bo
 import { CASE_TYPE_LIMITS as limits } from '../../packages/contracts/src/case-type-types.ts';
 import { verifyAppliedSet } from '../../packages/db-core/src/migration/runner.ts';
 import { parseBearerAuthorization } from '../../packages/deployment/src/auth/bearer.ts';
+import { redactAuthMessage } from '../../packages/deployment/src/auth/errors.ts';
 
 const runs = { seed: 20260101, numRuns: 100 };
 
@@ -88,6 +89,11 @@ describe('bounded case state', () => {
 });
 
 describe('bearer authorization', () => {
+  it('redacts opaque credentials even when their values are ordinary words', () => {
+    expect(redactAuthMessage('Bearer abc123')).toBe('[redacted]');
+    expect(redactAuthMessage('Bearer scheme and bearer token')).toBe('[redacted] and [redacted]');
+  });
+
   it('accepts a single non-whitespace character after the separator', () => {
     expect(parseBearerAuthorization('Bearer X')).toBe('X');
   });
@@ -100,13 +106,13 @@ describe('bearer authorization', () => {
   it.each([
     [undefined, 'missing authorization header'],
     ['', 'missing authorization header'],
-    ['Basic abc', 'authorization header must use [redacted]'],
-    ['Bearer   ', 'authorization header must use [redacted]'],
-    ['Bearer', 'authorization header must use [redacted]'],
-    ['Bearerabc', 'authorization header must use [redacted]'],
-    ['Bearer a b', 'authorization header must use [redacted]'],
-    ['Other Bearer abc', 'authorization header must use [redacted]'],
-    ['Bearer ' + 'a'.repeat(16385), '[redacted] exceeds size limit'],
+    ['Basic abc', 'authorization scheme must be Bearer'],
+    ['Bearer   ', 'authorization scheme must be Bearer'],
+    ['Bearer', 'authorization scheme must be Bearer'],
+    ['Bearerabc', 'authorization scheme must be Bearer'],
+    ['Bearer a b', 'authorization scheme must be Bearer'],
+    ['Other Bearer abc', 'authorization scheme must be Bearer'],
+    ['Bearer ' + 'a'.repeat(16385), 'access token exceeds size limit'],
   ] as const)('reports the expected authentication error for case %#', (header, message) => {
     expect(() => parseBearerAuthorization(header)).toThrow(
       expect.objectContaining({ name: 'AuthError', code: 'authentication_required', message }),
