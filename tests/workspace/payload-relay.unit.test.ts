@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { connect as connectTcp } from 'node:net';
-import { connect, type Server } from 'node:tls';
+import { connect, type Server, type TLSSocket } from 'node:tls';
 import type { Pool } from 'pg';
 import { afterEach, expect, it } from 'vitest';
 import {
@@ -72,6 +72,8 @@ process.once('exit', () => rmSync(dir, { recursive: true, force: true }));
 
 interface Relay {
   port: number;
+  /** The relay's server-side sockets, in the order their TLS handshakes completed. */
+  accepted: TLSSocket[];
   refused: { reason: string; role: RelayRole | undefined }[];
   agentWaiting(): Promise<void>;
 }
@@ -92,10 +94,13 @@ async function startRelay(extra: Partial<PayloadRelayOptions> = {}): Promise<Rel
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   cleanup.push(() => server.close());
+  const accepted: TLSSocket[] = [];
+  server.on('secureConnection', (socket: TLSSocket) => accepted.push(socket));
   const address = server.address();
   if (!address || typeof address === 'string') throw new Error('no relay address');
   return {
     port: address.port,
+    accepted,
     refused,
     async agentWaiting() {
       await waiting.promise;
@@ -440,4 +445,64 @@ it('ends idle authenticated pairs and unresponsive sockets when the API runtime 
   expect(elapsed).toBeLessThan(3_000);
   await expect(agentSide.next()).rejects.toThrow('Relay connection closed');
   await expect(clientSide.next()).rejects.toThrow('Relay connection closed');
+});
+
+it('leaves no listeners behind across repeated pause and drain cycles', async () => {
+  const relay = await startRelay();
+  const { agentSide, clientSide, agentChannel, clientChannel } = await established(relay);
+  const agentRelaySocket = relay.accepted[0]!; // The agent joined first.
+  const baseline = agentRelaySocket.listenerCount('close');
+  let pauses = 0;
+  const pause = agentRelaySocket.pause.bind(agentRelaySocket);
+  agentRelaySocket.pause = () => {
+    pauses++;
+    return pause();
+  };
+  // A 64 KiB frame exceeds the socket's high-water mark, so every forward pauses the agent
+  // until the client drains it.
+  const chunk = Buffer.alloc(64 * 1024, 5);
+  for (let cycle = 0; cycle < 25; cycle++) {
+    agentSide.post({ type: 'frame', frame: agentChannel.seal(chunk) });
+    expect(clientChannel.open((await expectMessage(clientSide, 'frame')).frame)).toEqual(chunk);
+  }
+  expect(pauses).toBeGreaterThanOrEqual(20);
+  expect(agentRelaySocket.listenerCount('close')).toBeLessThanOrEqual(baseline);
+  expect(relay.refused).toEqual([]);
+});
+
+it('refuses connections over the handshake cap and bounds the key lookups they start', async () => {
+  let lookups = 0;
+  const blocked: (() => void)[] = [];
+  const relay = await startRelay({
+    maxPendingHandshakes: 2,
+    resolveKeys: () => {
+      lookups++;
+      return new Promise((_, reject) => blocked.push(() => reject(new Error('Unknown route'))));
+    },
+  });
+  const until = async (condition: () => boolean) => {
+    for (let i = 0; i < 200 && !condition(); i++)
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(condition()).toBe(true);
+  };
+  const open = async () => {
+    try {
+      return await enter(relay, 'client', client.privateKey);
+    } catch {
+      return undefined; // Refused before the TLS handshake completed.
+    }
+  };
+  const held = [await open(), await open()];
+  await until(() => lookups === 2);
+  for (let i = 0; i < 3; i++) await open();
+  await until(() => relay.refused.length === 3);
+  expect(relay.refused).toEqual(
+    Array(3).fill({ reason: 'Relay handshake limit reached', role: undefined }),
+  );
+  expect(lookups).toBe(2);
+  // Once the pending lookups end, their connections close and free the slots.
+  for (const release of blocked.splice(0)) release();
+  for (const connection of held) if (connection) await closedWithin(connection);
+  await open();
+  await until(() => lookups === 3);
 });

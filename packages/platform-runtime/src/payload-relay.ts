@@ -38,6 +38,7 @@ const DEFAULT_HELLO_TIMEOUT_MS = 10_000;
 const DEFAULT_PAIR_TIMEOUT_MS = 60_000;
 const DEFAULT_MAX_PENDING_BYTES = 4 << 20;
 const DEFAULT_STALL_TIMEOUT_MS = 30_000;
+const DEFAULT_MAX_PENDING_HANDSHAKES = 64;
 const base64url = /^[A-Za-z0-9_-]+$/;
 
 export type RelayRole = 'client' | 'agent';
@@ -66,6 +67,11 @@ export interface PayloadRelayOptions {
   maxPendingBytes?: number;
   /** How long a sender may stay paused behind a receiver that does not read. */
   stallTimeoutMs?: number;
+  /**
+   * Most connections that may be between TLS accept and their authenticated join at once.
+   * Each one can start a key lookup, so this bounds the lookups unauthenticated peers cause.
+   */
+  maxPendingHandshakes?: number;
   /** Called once an authenticated agent waits for its client on a route. */
   onAgentWaiting?: (route: PayloadRoute) => void;
   /** Receives the reason each refused connection was closed. Never receives key material. */
@@ -243,6 +249,10 @@ export function createPayloadRelay(options: PayloadRelayOptions): Server {
   const maxPending = options.maxPendingBytes ?? DEFAULT_MAX_PENDING_BYTES;
   const stallTimeoutMs = options.stallTimeoutMs ?? DEFAULT_STALL_TIMEOUT_MS;
   if (!(maxPending > 0) || !(stallTimeoutMs > 0)) throw new Error('Invalid relay buffer limits');
+  const maxHandshakes = options.maxPendingHandshakes ?? DEFAULT_MAX_PENDING_HANDSHAKES;
+  if (!Number.isInteger(maxHandshakes) || maxHandshakes < 1)
+    throw new Error('Invalid relay handshake limit');
+  let handshaking = 0;
   const waiting = new Map<string, Endpoint>();
   const routeKey = (route: PayloadRoute) =>
     JSON.stringify([route.tenantId, route.agentId, route.clientId]);
@@ -265,15 +275,23 @@ export function createPayloadRelay(options: PayloadRelayOptions): Server {
       if (to.socket.writableLength > maxPending) throw new Error('Relay receiver stalled');
       if (flushed || from.socket.isPaused()) return;
       from.socket.pause();
+      // One timer and one pair of listeners per pause, all removed when the pause ends, so
+      // repeated pause/drain cycles leave no listeners behind.
       const timer = setTimeout(
         () => from.fail(new Error('Relay receiver stalled')),
         stallTimeoutMs,
       );
-      from.socket.once('close', () => clearTimeout(timer));
-      to.socket.once('drain', () => {
+      const settle = () => {
         clearTimeout(timer);
+        from.socket.off('close', settle);
+        to.socket.off('drain', drained);
+      };
+      const drained = () => {
+        settle();
         if (!from.socket.destroyed) from.socket.resume();
-      });
+      };
+      from.socket.once('close', settle);
+      to.socket.once('drain', drained);
     };
     agent.onMessage = (message) => {
       if (message.type === 'offer' && !offer) {
@@ -321,6 +339,19 @@ export function createPayloadRelay(options: PayloadRelayOptions): Server {
   }
 
   return createServer(tls, (socket) => {
+    if (handshaking >= maxHandshakes) {
+      socket.destroy();
+      options.onRefused?.(new Error('Relay handshake limit reached'), undefined);
+      return;
+    }
+    handshaking++;
+    let counted = true;
+    const handshakeDone = () => {
+      if (!counted) return;
+      counted = false;
+      handshaking--;
+    };
+    socket.once('close', handshakeDone);
     let role: RelayRole | undefined;
     let endpoint: Endpoint | undefined;
     let stage: 'hello' | 'pending' | 'ready' = 'hello';
@@ -359,6 +390,7 @@ export function createPayloadRelay(options: PayloadRelayOptions): Server {
         onMessage(message) {
           if (message.type !== 'join') unexpected();
           clearTimeout(helloTimer);
+          handshakeDone();
           self.onMessage = unexpected;
           authenticated(self, hello.role);
         },
