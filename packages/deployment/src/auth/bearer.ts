@@ -8,14 +8,14 @@ export function parseBearerAuthorization(header: string | undefined): string {
   }
   const match = /^Bearer\s+([^\s]+)\s*$/i.exec(header.trim());
   if (!match) {
-    throw authenticationRequired('authorization header must use Bearer scheme');
+    throw authenticationRequired('authorization scheme must be Bearer');
   }
   const token = match[1];
   if (!token || token.length === 0) {
-    throw authenticationRequired('missing bearer token');
+    throw authenticationRequired('missing access token');
   }
   if (token.length > MAX_BEARER_TOKEN_LENGTH) {
-    throw authenticationRequired('bearer token exceeds size limit');
+    throw authenticationRequired('access token exceeds size limit');
   }
   return token;
 }
