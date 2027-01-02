@@ -5,6 +5,9 @@
   "vitest": { "configFile": "vitest.mutation.config.ts" },
   "coverageAnalysis": "perTest",
   "mutate": [
+    "packages/contracts/src/case-bounded-state-parse.ts",
+    "packages/deployment/src/auth/bearer.ts",
+    "packages/db-core/src/migration/runner.ts:91-119",
     "packages/contracts/src/parse.ts",
     "packages/contracts/src/normalized-code.ts",
     "packages/contracts/src/errors.ts",
