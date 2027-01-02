@@ -2,6 +2,13 @@ variable "name" {
   description = "Name prefix for every resource."
   type        = string
   default     = "agentdb"
+
+  # The storage account name (prefix without hyphens + "st" + 6 characters) allows 3-24
+  # lowercase letters and digits; Container App names allow lowercase letters, digits and hyphens.
+  validation {
+    condition     = can(regex("^[a-z][a-z0-9-]{0,14}[a-z0-9]$", var.name))
+    error_message = "name must be 2-16 lowercase letters, digits or hyphens, starting with a letter and not ending with a hyphen."
+  }
 }
 
 variable "location" {
@@ -24,11 +31,19 @@ variable "image_tag" {
 variable "oidc_issuer" {
   description = "OIDC issuer the API trusts."
   type        = string
+  validation {
+    condition     = can(regex("^https://[^\\s]+$", var.oidc_issuer))
+    error_message = "oidc_issuer must be an https:// URL without whitespace."
+  }
 }
 
 variable "oidc_jwks_uri" {
   description = "JWKS URI of the OIDC issuer."
   type        = string
+  validation {
+    condition     = can(regex("^https://[^\\s]+$", var.oidc_jwks_uri))
+    error_message = "oidc_jwks_uri must be an https:// URL without whitespace."
+  }
 }
 
 variable "oidc_audience" {
@@ -48,6 +63,21 @@ variable "tags" {
 }
 
 variable "cmk_key_ref" {
-  description = "Customer-managed key reference the AgentDB storage-encryption startup gate requires."
+  description = "Key Vault key ID (https://<vault>.vault.azure.net/keys/<name>[/<version>]) that encrypts the storage account; the AgentDB storage-encryption startup gate requires it."
   type        = string
+
+  validation {
+    condition     = can(regex("^https://[a-z0-9-]+\\.vault\\.azure\\.net/keys/[A-Za-z0-9-]+(/[A-Za-z0-9]+)?$", var.cmk_key_ref))
+    error_message = "cmk_key_ref must be a Key Vault key ID: https://<vault>.vault.azure.net/keys/<name>[/<version>]."
+  }
+}
+
+variable "cmk_identity_id" {
+  description = "Resource ID of a user-assigned managed identity allowed to wrap and unwrap with cmk_key_ref (for example the Key Vault Crypto Service Encryption User role)."
+  type        = string
+
+  validation {
+    condition     = can(regex("(?i)^/subscriptions/[^/]+/resourceGroups/[^/]+/providers/Microsoft\\.ManagedIdentity/userAssignedIdentities/[^/]+$", var.cmk_identity_id))
+    error_message = "cmk_identity_id must be the resource ID of a user-assigned managed identity."
+  }
 }
