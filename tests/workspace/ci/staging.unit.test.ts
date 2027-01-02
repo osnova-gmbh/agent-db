@@ -50,6 +50,18 @@ describe('staging and batch promotion checks', () => {
     expect(run('gh pr create -B main -H topic')).toBe(2);
   });
 
+  it('selects file-loaded deployment checks for configuration-only changes', () => {
+    for (const path of ['deploy/opentofu/example/main.tf', 'deploy/local/compose.yaml']) {
+      expect(selection([path], [])).toContain('tests/workspace/deploy-modules.static.test.ts');
+    }
+    expect(selection(['infra/example.BICEP'], [])).toContain(
+      'tests/workspace/infrastructure.static.test.ts',
+    );
+    expect(selection(['infra/compose/pq.yaml'], [])).toContain(
+      'tests/workspace/agentdb-launcher.unit.test.ts',
+    );
+  });
+
   it('includes changed tests and file-loaded contracts without selecting unrelated storage', () => {
     const test = 'tests/workspace/module-control.unit.test.ts';
     expect(selection([test], [])).toEqual([test]);

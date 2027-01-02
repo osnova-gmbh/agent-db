@@ -1,4 +1,12 @@
 # Required production transport overlay; operator-owned PEM keys are never baked in.
+x-postgres-ca: &postgres-ca
+  type: bind
+  source: ${AGENTDB_PG_TLS_DIR:?ML-DSA PostgreSQL certificate directory required}/ca.crt
+  target: /run/agentdb-pg-tls/ca.crt
+  read_only: true
+  bind:
+    create_host_path: false
+
 services:
   db:
     command: ['postgres', '-c', 'config_file=/etc/postgresql/postgresql-pq.conf']
@@ -11,19 +19,19 @@ services:
       AGENTDB_PG_TLS_CA_FILE: /run/agentdb-pg-tls/ca.crt
     volumes:
       - ${AGENTDB_API_TLS_DIR:?ML-DSA API certificate directory required}:/run/agentdb-tls:ro
-      - ${AGENTDB_PG_TLS_DIR:?ML-DSA PostgreSQL certificate directory required}:/run/agentdb-pg-tls:ro
+      - *postgres-ca
   coordinator:
     environment:
       AGENTDB_PG_TLS_CA_FILE: /run/agentdb-pg-tls/ca.crt
     volumes:
-      - ${AGENTDB_PG_TLS_DIR:?ML-DSA PostgreSQL certificate directory required}:/run/agentdb-pg-tls:ro
+      - *postgres-ca
   migrator:
     environment:
       AGENTDB_PG_TLS_CA_FILE: /run/agentdb-pg-tls/ca.crt
     volumes:
-      - ${AGENTDB_PG_TLS_DIR:?ML-DSA PostgreSQL certificate directory required}:/run/agentdb-pg-tls:ro
+      - *postgres-ca
   module-control:
     environment:
       AGENTDB_PG_TLS_CA_FILE: /run/agentdb-pg-tls/ca.crt
     volumes:
-      - ${AGENTDB_PG_TLS_DIR:?ML-DSA PostgreSQL certificate directory required}:/run/agentdb-pg-tls:ro
+      - *postgres-ca
