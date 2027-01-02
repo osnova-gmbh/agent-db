@@ -265,15 +265,23 @@ export function createPayloadRelay(options: PayloadRelayOptions): Server {
       if (to.socket.writableLength > maxPending) throw new Error('Relay receiver stalled');
       if (flushed || from.socket.isPaused()) return;
       from.socket.pause();
-      const timer = setTimeout(
-        () => from.fail(new Error('Relay receiver stalled')),
-        stallTimeoutMs,
-      );
-      from.socket.once('close', () => clearTimeout(timer));
-      to.socket.once('drain', () => {
+      const cleanup = () => {
         clearTimeout(timer);
+        from.socket.removeListener('close', cleanup);
+        to.socket.removeListener('close', cleanup);
+        to.socket.removeListener('drain', resume);
+      };
+      const resume = () => {
+        cleanup();
         if (!from.socket.destroyed) from.socket.resume();
-      });
+      };
+      const timer = setTimeout(() => {
+        cleanup();
+        from.fail(new Error('Relay receiver stalled'));
+      }, stallTimeoutMs);
+      from.socket.once('close', cleanup);
+      to.socket.once('close', cleanup);
+      to.socket.once('drain', resume);
     };
     agent.onMessage = (message) => {
       if (message.type === 'offer' && !offer) {

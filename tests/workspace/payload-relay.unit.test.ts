@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { connect as connectTcp } from 'node:net';
-import { connect, type Server } from 'node:tls';
+import { connect, type Server, type TLSSocket } from 'node:tls';
 import type { Pool } from 'pg';
 import { afterEach, expect, it } from 'vitest';
 import {
@@ -72,6 +72,7 @@ process.once('exit', () => rmSync(dir, { recursive: true, force: true }));
 
 interface Relay {
   port: number;
+  sockets: TLSSocket[];
   refused: { reason: string; role: RelayRole | undefined }[];
   agentWaiting(): Promise<void>;
 }
@@ -89,6 +90,8 @@ async function startRelay(extra: Partial<PayloadRelayOptions> = {}): Promise<Rel
     onAgentWaiting: () => waiting.resolve(),
     onRefused: (error, role) => refused.push({ reason: error.message, role }),
   });
+  const sockets: TLSSocket[] = [];
+  server.on('secureConnection', (socket) => sockets.push(socket));
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   cleanup.push(() => server.close());
@@ -96,6 +99,7 @@ async function startRelay(extra: Partial<PayloadRelayOptions> = {}): Promise<Rel
   if (!address || typeof address === 'string') throw new Error('no relay address');
   return {
     port: address.port,
+    sockets,
     refused,
     async agentWaiting() {
       await waiting.promise;
@@ -379,15 +383,23 @@ it('stops reading a sender behind a stalled receiver and closes the pair, holdin
 });
 
 it('keeps forwarding once a slow receiver drains', async () => {
-  const relay = await startRelay({ maxPendingBytes: 8 << 20, stallTimeoutMs: 5_000 });
+  const relay = await startRelay({ maxPendingBytes: 8 << 20 });
   const { agentSide, clientSide, agentChannel, clientChannel } = await established(relay);
+  const closeListeners = relay.sockets.map((socket) => socket.listenerCount('close'));
   clientSide.socket.pause();
   const chunk = Buffer.alloc(256 * 1024, 3);
   for (let i = 0; i < 12; i++) agentSide.post({ type: 'frame', frame: agentChannel.seal(chunk) });
   await new Promise((resolve) => setTimeout(resolve, 300));
   clientSide.socket.resume();
-  for (let i = 0; i < 12; i++)
-    expect(clientChannel.open((await expectMessage(clientSide, 'frame')).frame)).toEqual(chunk);
+  for (let i = 0; i < 12; i++) {
+    const message = await expectMessage(clientSide, 'frame').catch((error: unknown) => {
+      throw new Error(`Relay refused while draining: ${JSON.stringify(relay.refused)}`, {
+        cause: error,
+      });
+    });
+    expect(clientChannel.open(message.frame)).toEqual(chunk);
+  }
+  expect(relay.sockets.map((socket) => socket.listenerCount('close'))).toEqual(closeListeners);
   expect(relay.refused).toEqual([]);
 });
 
