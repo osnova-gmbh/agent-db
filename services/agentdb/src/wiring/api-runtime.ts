@@ -25,13 +25,14 @@ import { assertStorageEncryptionReady, type AgentDbDeploymentConfig } from '@age
 import {
   createProductionAuthAdapters,
   createTestRequestAuthenticator,
-  type PlatformAdminBinding,
+  readPlatformAdminBinding,
 } from '@agentdb/deployment/auth';
 import {
   artifactStoreReadinessCheck,
   buildArtifactStoreRuntime,
 } from './artifact-store-runtime.js';
 import { moduleControlRuntime } from './module-control.js';
+import { startPayloadRelay, type PayloadRelayRuntime } from './payload-relay-runtime.js';
 import { runtimeEnvFromConfig } from './env.js';
 import {
   buildServiceTelemetry,
@@ -63,13 +64,6 @@ function parseTestIdentityMappings(env: NodeJS.ProcessEnv) {
     if (token && issuer && subject) mappings.set(token, { issuer, subject });
   }
   return mappings;
-}
-
-function platformAdminBinding(env: NodeJS.ProcessEnv): PlatformAdminBinding | undefined {
-  const issuer = readEnv(env, 'AGENTDB_PLATFORM_ADMIN_ISSUER');
-  const subject = readEnv(env, 'AGENTDB_PLATFORM_ADMIN_SUBJECT');
-  if (!issuer || !subject) return undefined;
-  return { issuer, subject };
 }
 
 export function buildApiRuntime(
@@ -109,7 +103,7 @@ export function buildApiRuntime(
     readEnv(env, 'AGENTDB_PROVIDER_CALLBACK_PRINCIPAL_ID') ??
     '11111111-1111-1111-1111-111111111111';
   const testMappings = parseTestIdentityMappings(env);
-  const adminBinding = platformAdminBinding(env);
+  const adminBinding = readPlatformAdminBinding(env);
   const workerResolver = createWorkerResolver(pools.core as Pool, { listenRevocations: true });
   const productionAuth = createProductionAuthAdapters({
     config,
@@ -138,6 +132,7 @@ export function buildApiRuntime(
   const artifacts = artifactStore.adapters;
   let apiServer: ReturnType<typeof createApi> | undefined;
   let probes: ReturnType<typeof createProbeServer> | undefined;
+  let payloadRelay: PayloadRelayRuntime | undefined;
   return {
     async start() {
       // Refuse to serve before anything connects unless storage is proven encrypted.
@@ -198,6 +193,7 @@ export function buildApiRuntime(
         },
       });
       await apiServer.listen();
+      payloadRelay = await startPayloadRelay(env, pools.core as Pool, telemetryRuntime.logging);
       telemetryRuntime.logging.log({
         level: 'info',
         message: 'api started',
@@ -207,6 +203,7 @@ export function buildApiRuntime(
       });
     },
     async stop() {
+      await payloadRelay?.close().catch(() => undefined);
       await apiServer?.close().catch(() => undefined);
       await probes?.close().catch(() => undefined);
       await artifacts.close?.().catch(() => undefined);

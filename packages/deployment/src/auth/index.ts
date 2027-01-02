@@ -8,6 +8,9 @@ export type { AuthErrorCode } from './errors.js';
 export {
   createProductionAuthAdapters,
   assertProductionRequestAuthentication,
+  readPlatformAdminBinding,
+  PLATFORM_ADMIN_ISSUER_ENV,
+  PLATFORM_ADMIN_SUBJECT_ENV,
   type CreateProductionAuthAdaptersInput,
   type ProductionAuthAdapters,
 } from './factory.js';

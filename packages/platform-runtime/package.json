@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@agentdb/db-core": "workspace:*",
+    "@agentdb/sdk": "workspace:*",
     "pg": "^8.23.0"
   },
   "devDependencies": {

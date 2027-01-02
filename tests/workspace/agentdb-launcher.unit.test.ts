@@ -8,6 +8,7 @@ import {
   adoptedResources,
   adoptionOverride,
   cleanupByLabels,
+  composeArgs,
   composeEnvironment,
   ensureEnv,
   migrateLegacyEnvText,
@@ -27,6 +28,19 @@ function tempDir(): string {
 
 afterEach(() => {
   for (const dir of scratch.splice(0)) rmSync(dir, { recursive: true, force: true });
+});
+
+it('loads the PQ overlay after the base file for production only', () => {
+  const files = (mode: string) => {
+    const args = composeArgs(['config'], {
+      AGENTDB_STACK: 'fixture',
+      AGENTDB_DEPLOYMENT_MODE: mode,
+    });
+    return args.filter((_: string, i: number) => args[i - 1] === '-f');
+  };
+  const base = join(root, 'infra/compose/standalone.yaml');
+  expect(files('test')).toEqual([base]);
+  expect(files('production')).toEqual([base, join(root, 'infra/compose/pq.yaml')]);
 });
 
 // The shape `init --stable` wrote before T2144, with a neutral stack name.

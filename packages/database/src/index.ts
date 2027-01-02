@@ -142,3 +142,9 @@ export {
 } from './commands/module-control.js';
 export type { ModuleControlRuntime, Wave2CommandOptions } from './commands/wave2-http.js';
 export { bootstrapLocalTestAdmin } from './commands/local-test-admin.js';
+export {
+  PAYLOAD_KEY_ISSUER,
+  createPayloadKeyResolver,
+  resolvePayloadKeys,
+} from './payload-keys.js';
+export { registerPayloadKey } from './commands/payload-key-registration.js';
