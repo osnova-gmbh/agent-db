@@ -6,7 +6,7 @@
   "packageVersion": "0.3.0",
   "apiVersion": "0.1.0",
   "sourceCommit": "2932742115019e066c8f857905cb69df1afb9cf6",
-  "openApiSha256": "b2c64ccc5f19a1ab5927c0ab4a508c63adda1dc4b69797610d60a6a15287400a",
+  "openApiSha256": "8d4d259024c8a5cb35941a6bbd34e16ba384a8e6b3599dbecd04dd1b0db897fb",
   "generator": "openapitools/openapi-generator-cli:v7.16.0",
   "templatesSha256": "c6427e7093630f16b17ff90bbba43b6f709309f1d59c119360138cc580b7aebd",
   "generatorSupportSha256": "6b9790917a92686b138c77c0f713bf8f5752bfeda340be1eebd11cfdaa2e924d",

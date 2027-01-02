@@ -19297,7 +19297,7 @@
           },
           "schemaSurface": {
             "type": "string",
-            "const": "20270102000200__run_cancel_lock_order"
+            "const": "20270102000300__cancel_run_pg_temp_search_path"
           },
           "queueSurface": {
             "type": "string",
@@ -26636,7 +26636,7 @@
           },
           "schema": {
             "type": "string",
-            "const": "20270102000200__run_cancel_lock_order"
+            "const": "20270102000300__cancel_run_pg_temp_search_path"
           },
           "api": {
             "type": "string",
