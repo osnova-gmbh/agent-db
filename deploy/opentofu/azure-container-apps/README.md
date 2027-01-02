@@ -17,3 +17,9 @@ The storage account holding both shares is encrypted with the customer-managed k
 through the user-assigned identity `cmk_identity_id`. Create both first and grant the identity
 the Key Vault Crypto Service Encryption User role on the key (the vault needs soft delete and
 purge protection); the services start in `managed-cloud-cmk` mode and name the same key.
+
+**Production startup limitation** — This module does not provision the ML-DSA-65
+certificates or configure PostgreSQL TLS. Production migration requires
+`AGENTDB_PG_TLS_CA_FILE` and a TLS-enabled database. The API also requires
+`AGENTDB_TLS_CERT_FILE` and `AGENTDB_TLS_KEY_FILE`. Provision these mounts and
+settings before rollout. The local Compose transport overlay shows the required wiring.

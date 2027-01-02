@@ -14,7 +14,8 @@ function files(dir: string): string[] {
 const read = (p: string) => readFileSync(p, 'utf8');
 const composeFile = join(root, 'local/compose.yaml');
 const envExample = join(root, 'local/agentdb.env.example');
-const all = [...modules.flatMap(files), composeFile, envExample];
+const transport = join(root, 'local/compose.pq.yaml');
+const all = [transport, ...modules.flatMap(files), composeFile, envExample];
 
 describe('one-click deploy modules', () => {
   it.each(modules)('%s is plain OpenTofu with the required files', (m) => {
@@ -43,6 +44,26 @@ describe('one-click deploy modules', () => {
       expect(text, f).not.toMatch(/-----BEGIN [A-Z ]*PRIVATE KEY-----/);
       expect(text, f).not.toMatch(/\b(?:password|secret|token|access_key)\s*=\s*"(?!")[^"$]{6,}"/i);
     }
+  });
+
+  it('mounts only the database CA in production clients and enables both TLS endpoints', () => {
+    expect(read(composeFile)).toContain('-f deploy/local/compose.pq.yaml');
+    const overlay = read(transport);
+    const service = (name: string) => overlay.split('  ' + name + ':\n')[1]!.split(/\n  \w+:/)[0]!;
+    expect(service('db')).toContain('config_file=/etc/postgresql/postgresql-pq.conf');
+    expect(service('db')).toContain('}:/run/agentdb-tls:ro');
+    for (const name of ['api', 'coordinator', 'migrator']) {
+      const client = service(name);
+      expect(client).toContain('AGENTDB_PG_TLS_CA_FILE: /run/agentdb-pg-tls/ca.crt');
+      expect(client.match(/.*AGENTDB_PG_TLS_DIR.*/g)).toEqual([
+        expect.stringMatching(
+          /AGENTDB_PG_TLS_DIR:\?[^}]+\}\/ca\.crt:\/run\/agentdb-pg-tls\/ca\.crt:ro$/,
+        ),
+      ]);
+    }
+    expect(service('api')).toContain('AGENTDB_API_TLS_DIR:?');
+    expect(service('api')).toContain('AGENTDB_TLS_CERT_FILE: /run/agentdb-tls/server.crt');
+    expect(service('api')).toContain('AGENTDB_TLS_KEY_FILE: /run/agentdb-tls/server.key');
   });
 
   it('generates credentials instead of accepting literals', () => {

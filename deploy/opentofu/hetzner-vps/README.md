@@ -17,3 +17,9 @@ to run until the Podman volumes live on a LUKS (dm-crypt) mount. Before the firs
 `/var/lib/containers/storage` on an encrypted volume, then run
 `systemctl start agentdb-coordinator.service`.
 For Docker hosts use `deploy/local/compose.yaml` instead.
+
+**Production startup limitation** — This module does not provision the ML-DSA-65
+certificates or configure PostgreSQL TLS. Production migration requires
+`AGENTDB_PG_TLS_CA_FILE` and a TLS-enabled database. The API also requires
+`AGENTDB_TLS_CERT_FILE` and `AGENTDB_TLS_KEY_FILE`. Provision these mounts and
+settings before rollout. The local Compose transport overlay shows the required wiring.
