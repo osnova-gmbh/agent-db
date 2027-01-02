@@ -32,6 +32,9 @@ locals {
       "AGENTDB_COORDINATOR_PROBE_PORT=8083",
       "AGENTDB_ARTIFACT_STORE=filesystem",
       "AGENTDB_ARTIFACT_ROOT=/var/lib/agentdb/artifacts",
+      # Production refuses unencrypted storage; the provider offers no customer-managed key
+      # for a VPS, so the Podman volumes must live on a LUKS (dm-crypt) mount (see README).
+      "AGENTDB_STORAGE_ENCRYPTION_MODE=dm-crypt",
       "",
     ],
   ))

@@ -18,6 +18,7 @@ Environment=POSTGRES_USER=postgres
 PublishPort=${p}
 %{ endfor ~}
 ReadOnly=true
+Tmpfs=/tmp:rw,noexec,nosuid,nodev,size=64m
 DropCapability=ALL
 NoNewPrivileges=true
 

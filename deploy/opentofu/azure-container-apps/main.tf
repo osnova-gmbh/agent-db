@@ -85,19 +85,33 @@ resource "azurerm_storage_account" "this" {
   account_kind                    = "FileStorage"
   account_replication_type        = "ZRS"
   min_tls_version                 = "TLS1_2"
+  https_traffic_only_enabled      = true
   allow_nested_items_to_be_public = false
-  tags                            = var.tags
+  # Container Apps mounts Azure Files with the account key, so shared keys stay enabled.
+  shared_access_key_enabled = true
+  tags                      = var.tags
+
+  # The AgentDB startup gate runs in managed-cloud-cmk mode: encrypt the shares with the
+  # customer-managed key it names, through an identity that can use that key.
+  identity {
+    type         = "UserAssigned"
+    identity_ids = [var.cmk_identity_id]
+  }
+  customer_managed_key {
+    key_vault_key_id          = var.cmk_key_ref
+    user_assigned_identity_id = var.cmk_identity_id
+  }
 }
 
 resource "azurerm_storage_share" "pgdata" {
   name               = "pgdata"
-  storage_account_id = var.cmk_key_ref
+  storage_account_id = azurerm_storage_account.this.id
   quota              = 100
 }
 
 resource "azurerm_storage_share" "artifacts" {
   name               = "artifacts"
-  storage_account_id = var.cmk_key_ref
+  storage_account_id = azurerm_storage_account.this.id
   quota              = 100
 }
 
@@ -224,6 +238,8 @@ resource "azurerm_container_app" "agentdb" {
       name         = "artifacts"
       storage_name = azurerm_container_app_environment_storage.artifacts.name
       storage_type = "AzureFile"
+      # The service image runs as agentdb (uid 10001, group node 1000); keep artifacts private to it.
+      mount_options = "uid=10001,gid=1000,dir_mode=0700,file_mode=0600,nobrl"
     }
 
     init_container {
