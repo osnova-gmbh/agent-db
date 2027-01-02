@@ -567,7 +567,10 @@ authority). Schema version `20270102000200`
 (`20270102000200__run_cancel_lock_order`) changes only the lock order of
 `core.cmd_cancel_run` (durability; no new authority). Schema version
 `20270102000300` (`20270102000300__cancel_run_pg_temp_search_path`) changes only
-the `search_path` of `core.cmd_cancel_run` (hardening; no new authority). The following
+the `search_path` of `core.cmd_cancel_run` (hardening; no new authority). Schema version
+`20270102000400` (`20270102000400__payload_key_single_active`) adds only a partial unique
+index allowing one active payload-signing key per principal, after revoking any surplus
+(integrity; no new authority). The following
 two database hardening items remain deferred to the next planned core migration
 cohort:
 

@@ -68,6 +68,19 @@ export const DEFAULT_PG_IDLE_TIMEOUT_MS = 300_000;
 export const DEFAULT_PG_CORE_POOL_MIN = 2;
 export const MIN_PG_POOL_MAX = 1;
 export const MAX_PG_POOL_MAX = 1024;
+/** Connections of the payload relay's own key-lookup pool (AGENTDB_PAYLOAD_RELAY_POOL_MAX). */
+export const DEFAULT_PAYLOAD_RELAY_POOL_MAX = 4;
+
+/**
+ * Size of the payload relay's key-lookup pool: 0 when AGENTDB_PAYLOAD_RELAY_PORT leaves the
+ * relay off, the default when AGENTDB_PAYLOAD_RELAY_POOL_MAX is unset or empty.
+ */
+export function payloadRelayPoolMax(env: NodeJS.ProcessEnv): number {
+  if ((env['AGENTDB_PAYLOAD_RELAY_PORT'] ?? '') === '') return 0;
+  const raw = env['AGENTDB_PAYLOAD_RELAY_POOL_MAX'];
+  if (raw === undefined || raw === '') return DEFAULT_PAYLOAD_RELAY_POOL_MAX;
+  return parsePoolMax(raw, 'AGENTDB_PAYLOAD_RELAY_POOL_MAX');
+}
 
 function parsePort(value: string | undefined): number {
   const raw = value ?? '55432';
@@ -190,16 +203,22 @@ function parseMin(value: string | undefined, fallback: number): number {
  * including the revocation listeners and the small pg-boss pool), refuse pool sizes that
  * cannot fit instead of failing later with "too many clients".
  */
-function assertWithinServerConnections(env: NodeJS.ProcessEnv, core: number, queue: number): void {
+function assertWithinServerConnections(
+  env: NodeJS.ProcessEnv,
+  core: number,
+  queue: number,
+  relay = 0,
+): void {
   const raw = env['AGENTDB_PG_MAX_CONNECTIONS'];
   if (raw === undefined || raw === '') return;
   if (!/^\d+$/.test(raw) || Number(raw) < 1) {
     throw new Error('AGENTDB_PG_MAX_CONNECTIONS must be a positive integer');
   }
   const reserved = 6;
-  if (core + queue + reserved > Number(raw)) {
+  if (core + queue + relay + reserved > Number(raw)) {
+    const relayPart = relay ? ` + ${relay} payload relay` : '';
     throw new Error(
-      `runtime pool sizes (${core} + ${queue} + ${reserved} reserved) exceed AGENTDB_PG_MAX_CONNECTIONS=${raw}`,
+      `runtime pool sizes (${core} + ${queue}${relayPart} + ${reserved} reserved) exceed AGENTDB_PG_MAX_CONNECTIONS=${raw}`,
     );
   }
 }
@@ -221,7 +240,13 @@ export function createRuntimePools(options: {
   // Parse and validate all configuration before allocating either pool.
   const coreSetup = poolConfig(env, roles.core, 'core', options.coreMax ?? options.max);
   const queueSetup = poolConfig(env, roles.queue, 'pgboss', options.queueMax ?? options.max);
-  assertWithinServerConnections(env, coreSetup.config.max ?? 0, queueSetup.config.max ?? 0);
+  // The API's payload relay opens a pool of its own beside these two; it shares the budget.
+  assertWithinServerConnections(
+    env,
+    coreSetup.config.max ?? 0,
+    queueSetup.config.max ?? 0,
+    options.service === 'api' ? payloadRelayPoolMax(env) : 0,
+  );
   const PoolClass = options.PoolClass ?? Pool;
   const core = new PoolClass(coreSetup.config);
   const queue = new PoolClass(queueSetup.config);

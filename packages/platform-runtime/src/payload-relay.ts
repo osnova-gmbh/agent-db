@@ -41,6 +41,11 @@ const DEFAULT_STALL_TIMEOUT_MS = 30_000;
 const DEFAULT_MAX_PENDING_HANDSHAKES = 64;
 /** A hello is a small JSON object (protocol, role and three ids of at most 128 characters). */
 export const MAX_RELAY_HELLO_BYTES = 4 * 1024;
+/**
+ * Largest record read before the peer's join is authenticated. A join record (JSON with the
+ * base64url ciphertext and an ML-DSA-65 signature) is about 5 KiB; later frames may be 1 MiB.
+ */
+export const MAX_RELAY_PRE_JOIN_BYTES = 16 * 1024;
 const DEFAULT_MAX_CONCURRENT_LOOKUPS = 8;
 const DEFAULT_MAX_CONNECTIONS = 1024;
 const base64url = /^[A-Za-z0-9_-]+$/;
@@ -434,9 +439,14 @@ export function createPayloadRelay(options: PayloadRelayOptions): Server {
     };
     readFrames(
       socket,
-      // Until the hello is in, a peer is unauthenticated: it may not make the relay buffer
-      // more than a hello's worth of bytes.
-      () => (stage === 'hello' ? MAX_RELAY_HELLO_BYTES : maxBytes),
+      // Until its join is authenticated a peer may not make the relay buffer more than a
+      // hello's worth of bytes, then a join record's worth, per frame.
+      () =>
+        stage === 'hello'
+          ? MAX_RELAY_HELLO_BYTES
+          : counted
+            ? Math.min(maxBytes, MAX_RELAY_PRE_JOIN_BYTES)
+            : maxBytes,
       (body) => {
         if (stage === 'hello') {
           stage = 'pending';

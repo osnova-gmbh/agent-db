@@ -416,7 +416,7 @@ class ClaimInputCommitment:
 class ClaimReleaseCompatibility:
     productVersion: Literal['0.1.0']
     apiVersion: Literal['0.1.0']
-    schemaSurface: Literal['20270102000300__cancel_run_pg_temp_search_path']
+    schemaSurface: Literal['20270102000400__payload_key_single_active']
     queueSurface: Literal['12.27.0/37']
     sdkSurface: Literal['1/0.1.12']
     claimPayloadVersion: Literal[2]
@@ -1556,7 +1556,7 @@ class VersionResource:
 @dataclass(frozen=True)
 class VersionResponse:
     product: Literal['0.1.0']
-    schema: Literal['20270102000300__cancel_run_pg_temp_search_path']
+    schema: Literal['20270102000400__payload_key_single_active']
     api: Literal['0.1.0']
     queue: Literal['12.27.0/37']
     openapi: str

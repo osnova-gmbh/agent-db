@@ -18,6 +18,8 @@ export {
   SERVICE_POOL_ROLES,
   createRuntimePools,
   parsePoolMax,
+  payloadRelayPoolMax,
+  DEFAULT_PAYLOAD_RELAY_POOL_MAX,
   type DualPoolRoles,
   type PoolConstructor,
   type PoolHandle,
