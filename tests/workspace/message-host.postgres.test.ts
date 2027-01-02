@@ -53,7 +53,7 @@ beforeAll(async () => {
       },
       operations: ['inspect.v1'],
       async prepare(_identity, intent) {
-        const text = JSON.stringify(intent.input);
+        const text = JSON.stringify(intent);
         return {
           command: 'queries.accept',
           input: { installationId, input: { text, sha256: sha(text) } },
@@ -181,6 +181,10 @@ describe('message host on the timestamp baseline', () => {
     ]) {
       expect((await send({ ...first, input })).status).toBe(400);
     }
+    expect((await send({ ...first, messageId: 'substituted' })).status).toBe(400);
+    expect(
+      (await send({ ...first, expiresAt: new Date(Date.now() + 60000).toISOString() })).status,
+    ).toBe(400);
     const accepted = await send(first, 'send-1');
     expect(accepted).toMatchObject({
       status: 202,

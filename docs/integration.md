@@ -267,11 +267,37 @@ This change is code, contracts, database migrations and configuration. It does n
 
 ### Authority and storage
 
+### Mandatory encryption for addressed message input
+
+Provision the recipient hybrid key pair with `generateMessageRecipient()` at the endpoint.
+Distribute its authenticated public key to senders and register the sending principal's
+ML-DSA-65 public key with the recipient. Each trusted recipient adapter must resolve
+`messageKeys({tenantId, principalId})` to `{sender, recipient}` for its own route.
+Use a public KeyObject and the raw X25519MLKEM768 public bytes respectively.
+Missing pins deny admission. Keep both private keys off the host.
+
+- Call `sealMessage(sender, intent, signingKey, recipientPublicKey)` before
+  `acceptMessage`. Retry the exact returned envelope. Resealing changes the digest.
+- For either Python client, pipe the JSON intent to
+  `node scripts/seal-message.mjs config.json` after building the SDK. Validate
+  stdout as MessageIntent. The local configuration contains tenantId, principalId,
+  recipientId, signingKeyFile (PKCS#8 PEM) and recipientKey (base64url).
+  Load harness token records also require these fields. Protect them as credentials.
+- Forward the complete signed intent and authenticated sender identity unchanged
+  through native work or outbound delivery. The endpoint calls
+  `openMessage(sender, wire, signingPublicKey, recipientSecret)` before domain processing.
+  Routing fields and status remain visible. Never put sensitive content in them.
+  Size limits apply to the encrypted envelope including signatures.
+- Drain old work before switching keys or upgrading. Reissue outstanding plaintext
+  from its source under a fresh message ID if necessary. There is no plaintext
+  fallback. Static recipient keys support offline delivery and do not provide
+  forward secrecy for stored messages.
+
 Migration 219 states: "Message identity is an index over native work, not a second task lifecycle." Native bindings retain the authenticated tenant/principal, stable recipient, message ID, canonical intent digest and native run/processing reference. Same identity and intent returns the current task; changed intent conflicts. Admission and the existing pg-boss work obligation commit together.
 
 Native recipient registrations pin installation, admission command and an existing admission principal. The platform grant administrator calls core.register_message_recipient. Registration creates no native permission. The service principal must already satisfy the existing managed processing/settings safeguards. The peer receives only recipient-scoped messages.send/read/cancel capabilities through the canonical grant API. It does not receive settings authority or direct run grants. Native results default to artifact/review references; a domain-owned pure projectResult callback may further limit the projection. Raw run results are not returned. Native projections temporarily use the pinned admission identity after checking the peer binding and current message grant; request context is restored on completion or rollback. The message.accepted audit event records both caller and admission principal.
 
-External recipients use a separate immutable binding to an outbound obligation. Domain-owned validate callbacks normalize inputs before custody; acceptOrInspect callbacks use native stable identity and return bounded safe status/results. Only these configured callbacks perform native handoff. No message can choose a URL, credential, queue, SQL command or source module.
+External recipients use a separate immutable binding to an outbound obligation. Recipients validate domain content after decryption. The deprecated validate hook is skipped during custody. acceptOrInspect callbacks use native stable identity and return bounded safe status/results. Only these configured callbacks perform native handoff. No message can choose a URL, credential, queue, SQL command or source module.
 
 ### Installation and hosting
 
@@ -328,7 +354,7 @@ Use the existing AgentDB deployment configuration and environment used by the no
 1. Apply the normal migration command, including messaging migrations 219–225.
 2. In an authenticated platform-administrator database request, call core.register_message_recipient(tenant_id, recipient_id, installation_id, admission_principal_id, admission_command, true). The command accepts only queries.accept or processing.admit and verifies the existing principal/installation. Use the invoice processor's already-authorized managed admission principal for invoice work.
 3. Grant the enrolled peer messages.send and messages.read through the canonical POST /v1/admin/tenants/{tenantId}/capability-grants endpoint, with scope {"recipientId":"the-stable-recipient"}. Add messages.cancel only for a supported governed cancellation path. These grants confer no settings, financial, or direct native-run authority.
-4. Install an adapter module exporting nativeRecipients and externalRecipients. Native records implement id, installationId, operations and prepare (plus optional continue/projectResult). External records implement id, operations, validate and acceptOrInspect. The Core deployment owns concrete Storage Manager/Lab/A2A transport composition; the invoice bridge supplies pure managed-admission preparation. Adapter modules and transport secrets are operator-installed code/configuration, never request fields.
+4. Install an adapter module exporting nativeRecipients and externalRecipients. Native records implement id, installationId, operations, messageKeys and prepare (plus optional continue/projectResult). External records implement id, operations, messageKeys and acceptOrInspect. The Core deployment owns concrete Storage Manager/Lab/A2A transport composition; the invoice bridge supplies pure managed-admission preparation. Adapter modules and transport secrets are operator-installed code/configuration, never request fields.
 5. Set AGENTDB_MESSAGE_HOST_CONFIG to a JSON file with adapterModule, nativeLimits, externalLimits, deliveryPrincipals, concurrency and pollIntervalMs. Each delivery principal is an existing enrolled {tenantId,principalId}; the host only polls those principals' queues. The native/external limit interfaces define every required numeric setting, including maxConcurrentAdmissions and admissionTimeoutMs. External limits additionally require retryLimit, retryDelaySeconds, timeoutMs, maxPending, maxTtlSeconds and maxPayloadBytes. Delivered messages and their receipts are retained for `retentionDays` (optional, 1-3650, default 90); the host derives retentionSeconds for both limits from it and rejects a conflicting explicit retentionSeconds. The delivery host's poll loop is the scheduled purge job: each cycle runs `core.purge_tenant_message_retention` for finished rows past retention, covering native and external messages from every sender in the delivery principal's tenant, not only the delivery principal's own. A tenant with no configured delivery principal has no delivery host, so each committed native admission also runs the same tenant-wide, purge-only retention path (best effort, after commit); such a tenant's expired messages are purged on its next native admission. Native limits use maxPendingPerCaller and maxPageSize. Pools inherit the existing bounded runtime pool configuration.
 6. Launch the installed command with the bundled module:
 

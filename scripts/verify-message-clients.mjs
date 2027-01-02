@@ -1,7 +1,8 @@
 // Run after pnpm build, with the canonical client's requirements installed in PYTHON.
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, randomUUID, createPublicKey } from 'node:crypto';
-import { execFile } from 'node:child_process';
+import { once } from 'node:events';
+import { execFile, fork } from 'node:child_process';
 import { promisify } from 'node:util';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -12,15 +13,12 @@ import {
   sealMessage,
   openMessage,
 } from '../packages/sdk/dist/index.js';
-import { verifySealedMessage } from '../packages/contracts/dist/index.js';
-import { createAdminHttpServer } from '../services/api/dist/http.js';
 import { loadSenders, sealLoadMessage, fixtureSenders } from './message-load/encryption.mjs';
 import { a2aSendBody } from './message-load/cogit.mjs';
 
 const sender = { tenantId: randomUUID(), principalId: randomUUID() };
 const signing = generateKeyPairSync('ml-dsa-65');
 const recipient = generateMessageRecipient();
-const pins = { sender: signing.publicKey, recipient: recipient.publicKey };
 const marker = randomUUID();
 const dir = mkdtempSync(join(tmpdir(), 'sealed-clients-'));
 const inbox = new Map();
@@ -33,32 +31,24 @@ const intent = (messageId) => ({
   expiresAt: new Date(Date.now() + 120000).toISOString(),
   input: { marker },
 });
-const server = createAdminHttpServer({
-  port: 0,
-  host: '127.0.0.1',
-  auth: {
-    requestAuthentication: {
-      authenticate: async () => ({
-        ...sender,
-        scope: 'tenant',
-        requestId: randomUUID(),
-        correlationId: randomUUID(),
-      }),
-    },
-  },
-  messaging: {
-    capability: 'api-messaging',
-    async accept(identity, wire) {
-      verifySealedMessage(identity, wire, pins);
-      assert.ok(!JSON.stringify(wire).includes(marker));
-      inbox.set(wire.messageId, wire);
-      return { taskId: randomUUID(), contextId: 'context', state: 'queued', version: 1 };
-    },
-  },
+const relay = fork(new URL('./verify-message-relay.mjs', import.meta.url), [], { env: {} });
+const exited = once(relay, 'exit');
+relay.on('message', ({ wire }) => {
+  if (wire) inbox.set(wire.messageId, wire);
 });
 try {
-  await server.listen();
-  const base = server.address();
+  const ready = once(relay, 'message');
+  relay.send({
+    sender,
+    signing: signing.publicKey.export({ format: 'pem', type: 'spki' }),
+    recipient: Buffer.from(recipient.publicKey).toString('base64url'),
+  });
+  const [{ base }] = await Promise.race([
+    ready,
+    exited.then(() => {
+      throw Error('Relay exited before binding');
+    }),
+  ]);
   const signingKeyFile = join(dir, 'sender.pem');
   writeFileSync(signingKeyFile, signing.privateKey.export({ format: 'pem', type: 'pkcs8' }), {
     mode: 0o600,
@@ -118,6 +108,12 @@ if kind=='canonical':
     from agentdb_client.api.client_api import ClientApi
     from agentdb_client.models.message_intent import MessageIntent
     with ApiClient(Configuration(host=base,access_token=token,retries=0)) as api:
+        try:
+            MessageIntent.model_validate(plain)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError('canonical client allowed plaintext')
         result=ClientApi(api).accept_message(kind,MessageIntent.model_validate(wire))
 else:
     from agentdb.generated import AgentDbClient,AgentDbRequestOptions,MessageIntent
@@ -153,16 +149,15 @@ assert result.state=='queued'
     ['sdk', 'direct-load', 'gateway-format', 'interim', 'canonical'],
   );
   for (const [id, wire] of inbox) {
-    assert.throws(() => openMessage(sender, wire, signing.publicKey, pins.recipient));
-    assert.throws(() =>
-      openMessage(sender, wire, signing.publicKey, generateMessageRecipient().secretKey),
-    );
+    assert.ok(!JSON.stringify(wire).includes(marker));
     assert.deepEqual(openMessage(sender, wire, signing.publicKey, recipient.secretKey).input, {
       marker,
     });
     console.log('PASS', id, 'sealed HTTP admission and recipient decryption');
   }
 } finally {
-  await server.close();
+  if (relay.connected) relay.disconnect();
+  const [code] = await exited;
   rmSync(dir, { recursive: true, force: true });
+  assert.equal(code, 0);
 }

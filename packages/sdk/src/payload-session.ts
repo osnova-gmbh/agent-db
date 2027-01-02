@@ -11,6 +11,18 @@ import {
 import { readFileSync } from 'node:fs';
 import { ml_kem768_x25519 as hybrid } from '@noble/post-quantum/hybrid.js';
 
+import {
+  MESSAGE_SUITE,
+  messageBinding,
+  messageKeyId,
+  parseMessageIntent,
+  signedMessageBytes,
+  verifySealedMessage,
+  type MessageIntent,
+  type MessageSender,
+  type SealedInput,
+} from '@agentdb/contracts';
+
 export interface PayloadRoute {
   tenantId: string;
   agentId: string;
@@ -256,18 +268,6 @@ export function verifyPayloadReply(keys: PayloadKeys, offer: SignedShare, reply:
 
 // Durable messages can be queued while the recipient is offline. Use the same hybrid
 // KEM and directional AEAD as interactive sessions, with a fresh encapsulation per send.
-import {
-  MESSAGE_SUITE,
-  messageBinding,
-  messageKeyId,
-  parseMessageIntent,
-  signedMessageBytes,
-  verifySealedMessage,
-  type MessageIntent,
-  type MessageSender,
-  type SealedInput,
-} from '@agentdb/contracts';
-
 export function generateMessageRecipient() {
   return hybrid.keygen();
 }
