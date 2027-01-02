@@ -1,0 +1,113 @@
+# Local one-command AgentDB using the public multi-arch GHCR images.
+#   cp deploy/local/agentdb.env.example deploy/local/agentdb.env   # then fill in every value
+#   docker compose --env-file deploy/local/agentdb.env -f deploy/local/compose.yaml up -d
+# Works with Podman Compose too. No secret is stored in this file: every credential is
+# required from the environment and the start fails with a clear message when one is unset.
+name: agentdb
+
+x-env: &env
+  AGENTDB_DEPLOYMENT_MODE: ${AGENTDB_DEPLOYMENT_MODE:-production}
+  AGENTDB_PG_HOST: db
+  POSTGRES_HOST_PORT: '5432'
+  POSTGRES_DB: agentdb
+  AGENTDB_OIDC_ISSUER: ${AGENTDB_OIDC_ISSUER:?set AGENTDB_OIDC_ISSUER}
+  AGENTDB_OIDC_AUDIENCE: ${AGENTDB_OIDC_AUDIENCE:-agentdb-api}
+  AGENTDB_OIDC_ALGORITHMS: ${AGENTDB_OIDC_ALGORITHMS:-ML-DSA-65}
+  AGENTDB_OIDC_JWKS_URI: ${AGENTDB_OIDC_JWKS_URI:?set AGENTDB_OIDC_JWKS_URI}
+  AGENTDB_API_PRODUCT_PORT: '8080'
+  AGENTDB_API_PROBE_PORT: '8081'
+  AGENTDB_COORDINATOR_PRODUCT_PORT: '8082'
+  AGENTDB_COORDINATOR_PROBE_PORT: '8083'
+  AGENTDB_ARTIFACT_STORE: filesystem
+  AGENTDB_ARTIFACT_ROOT: /var/lib/agentdb/artifacts
+  AGENTDB_STORAGE_ENCRYPTION_MODE: ${AGENTDB_STORAGE_ENCRYPTION_MODE:-}
+  AGENTDB_STORAGE_ENCRYPTION_MARKER_PATH: ${AGENTDB_STORAGE_ENCRYPTION_MARKER_PATH:-}
+  AGENTDB_STORAGE_ENCRYPTION_CHECK_PATHS: ${AGENTDB_STORAGE_ENCRYPTION_CHECK_PATHS:-}
+  AGENTDB_STORAGE_CMK_KEY_REF: ${AGENTDB_STORAGE_CMK_KEY_REF:-}
+  AGENTDB_ROLE_CANARY: ${AGENTDB_ROLE_CANARY:?set AGENTDB_ROLE_CANARY}
+  AGENTDB_PASSWORD_agentdb_api: ${AGENTDB_PASSWORD_agentdb_api:?set AGENTDB_PASSWORD_agentdb_api}
+  AGENTDB_PASSWORD_agentdb_queue_api: ${AGENTDB_PASSWORD_agentdb_queue_api:?set AGENTDB_PASSWORD_agentdb_queue_api}
+  AGENTDB_PASSWORD_agentdb_coordinator: ${AGENTDB_PASSWORD_agentdb_coordinator:?set AGENTDB_PASSWORD_agentdb_coordinator}
+  AGENTDB_PASSWORD_agentdb_queue_coordinator: ${AGENTDB_PASSWORD_agentdb_queue_coordinator:?set AGENTDB_PASSWORD_agentdb_queue_coordinator}
+
+x-hardening: &hardening
+  init: true
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  tmpfs: ['/tmp:rw,noexec,nosuid,nodev,size=64m']
+
+services:
+  db:
+    <<: *hardening
+    image: ${AGENTDB_REGISTRY:-ghcr.io/osnova-gmbh}/agentdb-postgres:${AGENTDB_IMAGE_TAG:-0.2.3}
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: postgres
+      POSTGRES_INITDB_ARGS: '--encoding=UTF8 --locale=C.UTF-8'
+    volumes: [pg_data:/var/lib/postgresql/data]
+    tmpfs: ['/tmp:rw,nosuid,nodev,size=128m', '/var/run/postgresql:rw,nosuid,nodev,size=16m']
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U postgres']
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+    restart: unless-stopped
+
+  migrator:
+    <<: *hardening
+    image: ${AGENTDB_REGISTRY:-ghcr.io/osnova-gmbh}/agentdb-service:${AGENTDB_IMAGE_TAG:-0.2.3}
+    command: ['migrate']
+    environment:
+      <<: *env
+      AGENTDB_DATABASE_SETUP: manage
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      AGENTDB_PASSWORD_agentdb_migrator: ${AGENTDB_PASSWORD_agentdb_migrator:?set AGENTDB_PASSWORD_agentdb_migrator}
+      AGENTDB_PASSWORD_agentdb_queue_migrator: ${AGENTDB_PASSWORD_agentdb_queue_migrator:?set AGENTDB_PASSWORD_agentdb_queue_migrator}
+    volumes: [artifact_data:/var/lib/agentdb/artifacts]
+    depends_on:
+      db: { condition: service_healthy }
+    restart: 'no'
+
+  api:
+    <<: *hardening
+    image: ${AGENTDB_REGISTRY:-ghcr.io/osnova-gmbh}/agentdb-service:${AGENTDB_IMAGE_TAG:-0.2.3}
+    command: ['api']
+    environment:
+      <<: *env
+      AGENTDB_WORKER_CREDENTIAL: ${AGENTDB_WORKER_CREDENTIAL:?set AGENTDB_WORKER_CREDENTIAL}
+      AGENTDB_PROVIDER_CALLBACK_SECRET: ${AGENTDB_PROVIDER_CALLBACK_SECRET:?set AGENTDB_PROVIDER_CALLBACK_SECRET}
+    volumes: [artifact_data:/var/lib/agentdb/artifacts]
+    ports: ['127.0.0.1:${AGENTDB_API_HOST_PORT:-18080}:8080']
+    depends_on:
+      migrator: { condition: service_completed_successfully }
+    healthcheck:
+      test:
+        [
+          'CMD-SHELL',
+          'node -e "fetch(''http://127.0.0.1:8081/ready'').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"',
+        ]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+      start_period: 15s
+    restart: unless-stopped
+
+  coordinator:
+    <<: *hardening
+    image: ${AGENTDB_REGISTRY:-ghcr.io/osnova-gmbh}/agentdb-service:${AGENTDB_IMAGE_TAG:-0.2.3}
+    command: ['coordinator']
+    environment:
+      <<: *env
+    volumes: [artifact_data:/var/lib/agentdb/artifacts]
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+
+volumes:
+  pg_data:
+  artifact_data:
