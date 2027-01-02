@@ -328,15 +328,29 @@ describe('compose lifecycle', () => {
         { paths, env: firstEnv },
       );
       expect(vectorAvailable.stdout).toMatch(/vector\s*\|\s*0\.8\.0\s*\|\s*none/);
-      const vectorQuery = await composeQuery(
+      const nearest = `SELECT id FROM public.vector_probe
+        ORDER BY embedding OPERATOR(public.<=>) '[0.9,0.1,0]'::public.vector LIMIT 3`;
+      const queryVector = (sql: string) => composeQuery(sql, { paths, env: firstEnv });
+      await queryVector(
         `CREATE EXTENSION vector SCHEMA public VERSION '0.8.0';
          CREATE TABLE public.vector_probe (id int PRIMARY KEY, embedding public.vector(3) NOT NULL);
-         CREATE INDEX vector_probe_hnsw ON public.vector_probe USING hnsw (embedding public.vector_cosine_ops);
-         INSERT INTO public.vector_probe (id, embedding) VALUES (1, '[1,0,0]'), (2, '[0,1,0]');
-         SELECT id FROM public.vector_probe ORDER BY embedding OPERATOR(public.<=>) '[0.9,0.1,0]'::public.vector LIMIT 1;`,
-        { paths, env: firstEnv },
+         INSERT INTO public.vector_probe VALUES
+           (1, '[1,0,0]'), (2, '[0,1,0]'), (3, '[-1,0,0]'), (4, '[0,0,0]');`,
       );
-      expect(vectorQuery.stdout).toMatch(/\n\s*1\s*\n/);
+      const exactPlan = await queryVector(`EXPLAIN ANALYZE ${nearest}`);
+      expect(exactPlan.stdout).toContain('Seq Scan on vector_probe');
+      const ids = `SELECT ARRAY(${nearest}) AS hits`;
+      const exact = await queryVector(ids);
+      expect(exact.stdout).toContain('{1,2,3}');
+
+      // Force index use on the tiny fixture. Cosine indexes omit the zero vector.
+      await queryVector(
+        'CREATE INDEX vector_probe_hnsw ON public.vector_probe USING hnsw (embedding public.vector_cosine_ops)',
+      );
+      const indexedPlan = await queryVector(`SET enable_seqscan = off; EXPLAIN ANALYZE ${nearest}`);
+      expect(indexedPlan.stdout).toContain('Index Scan using vector_probe_hnsw');
+      const indexed = await queryVector(`SET enable_seqscan = off; ${ids}`);
+      expect(indexed.stdout).toContain('{1,2,3}');
 
       await composeReset({ paths, env: firstEnv });
       await composeUp({ paths, env: secondEnv });
