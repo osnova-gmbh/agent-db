@@ -6,3 +6,4 @@ export {
 } from './generated.js';
 export type { AgentDbAuthClass, AgentDbRequestOptions } from './generated.js';
 export type { AgentDbError } from '@agentdb/contracts';
+export * from './payload-session.js';

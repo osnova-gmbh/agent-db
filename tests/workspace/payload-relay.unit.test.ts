@@ -1,0 +1,340 @@
+import { execFileSync } from 'node:child_process';
+import { createPrivateKey, createPublicKey, sign, type KeyObject } from 'node:crypto';
+import { once } from 'node:events';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { connect, type Server } from 'node:tls';
+import { afterEach, expect, it } from 'vitest';
+import {
+  connectPayloadRelay,
+  createPayloadRelay,
+  type PayloadRelayConnection,
+  type RelayMessage,
+  type RelayRole,
+} from '../../packages/platform-runtime/src/payload-relay.ts';
+import {
+  joinPayloadSession,
+  offerPayloadSession,
+  type PayloadAlgorithm,
+  type PayloadKeys,
+  type SignedShare,
+} from '../../packages/sdk/src/payload-session.ts';
+
+// End to end through the relay over real loopback TLS: hybrid TLS hops, envelope sessions
+// signed with the endpoints' ML-DSA-65 keys, and the end-to-end payload session inside.
+// ChaCha20-Poly1305 keeps the payload cipher independent of the host's AES support.
+const cipher: PayloadAlgorithm = 'chacha20-poly1305';
+const cleanup: (() => void)[] = [];
+afterEach(() => {
+  for (const step of cleanup.splice(0).reverse()) step();
+});
+
+function identity() {
+  const privateKey = createPrivateKey(
+    execFileSync('openssl', ['genpkey', '-algorithm', 'ML-DSA-65']),
+  );
+  return { privateKey, publicKey: createPublicKey(privateKey) };
+}
+
+const client = identity();
+const agent = identity();
+const stranger = identity();
+const route = { tenantId: 'tenant-a', agentId: 'agent-a', clientId: 'client-a' };
+const keys: PayloadKeys = { client: client.publicKey, agent: agent.publicKey };
+
+const dir = mkdtempSync(join(tmpdir(), 'payload-relay-'));
+const certFile = join(dir, 'cert.pem');
+const keyFile = join(dir, 'key.pem');
+execFileSync('openssl', [
+  'req',
+  '-x509',
+  '-newkey',
+  'ML-DSA-65',
+  '-nodes',
+  '-days',
+  '1',
+  '-subj',
+  '/CN=example.com',
+  '-addext',
+  'subjectAltName=DNS:example.com',
+  '-keyout',
+  keyFile,
+  '-out',
+  certFile,
+]);
+const ca = readFileSync(certFile);
+process.once('exit', () => rmSync(dir, { recursive: true, force: true }));
+
+interface Relay {
+  port: number;
+  refused: { reason: string; role: RelayRole | undefined }[];
+  agentWaiting(): Promise<void>;
+}
+
+async function startRelay(allowedAlgorithms?: readonly PayloadAlgorithm[]): Promise<Relay> {
+  const refused: Relay['refused'] = [];
+  let waiting = Promise.withResolvers<void>();
+  const server: Server = createPayloadRelay({
+    env: { AGENTDB_TLS_CERT_FILE: certFile, AGENTDB_TLS_KEY_FILE: keyFile },
+    resolveKeys: async (candidate) => {
+      if (JSON.stringify(candidate) !== JSON.stringify(route)) throw new Error('Unknown route');
+      return keys;
+    },
+    ...(allowedAlgorithms ? { allowedAlgorithms } : {}),
+    onAgentWaiting: () => waiting.resolve(),
+    onRefused: (error, role) => refused.push({ reason: error.message, role }),
+  });
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  cleanup.push(() => server.close());
+  const address = server.address();
+  if (!address || typeof address === 'string') throw new Error('no relay address');
+  return {
+    port: address.port,
+    refused,
+    async agentWaiting() {
+      await waiting.promise;
+      waiting = Promise.withResolvers<void>();
+    },
+  };
+}
+
+async function enter(
+  relay: Relay,
+  role: RelayRole,
+  signingKey: KeyObject,
+  target = route,
+): Promise<PayloadRelayConnection> {
+  const connection = await connectPayloadRelay({
+    host: '127.0.0.1',
+    port: relay.port,
+    ca,
+    servername: 'example.com',
+    role,
+    route: target,
+    signingKey,
+  });
+  cleanup.push(() => connection.close());
+  return connection;
+}
+
+async function expectMessage<T extends RelayMessage['type']>(
+  connection: PayloadRelayConnection,
+  type: T,
+): Promise<Extract<RelayMessage, { type: T }>> {
+  const message = await connection.next();
+  expect(message.type).toBe(type);
+  return message as Extract<RelayMessage, { type: T }>;
+}
+
+/** Pairs an agent and a client and runs the handshake up to the agent's signed offer. */
+async function paired(relay: Relay) {
+  const agentSide = await enter(relay, 'agent', agent.privateKey);
+  await relay.agentWaiting();
+  const clientSide = await enter(relay, 'client', client.privateKey);
+  await expectMessage(agentSide, 'open');
+  return { agentSide, clientSide };
+}
+
+function closedWithin(connection: PayloadRelayConnection) {
+  return expect(connection.next()).rejects.toThrow('Relay connection closed');
+}
+
+function encode(...values: unknown[]) {
+  return Buffer.from(JSON.stringify(values));
+}
+
+it('forwards a signed payload session end to end in both directions', async () => {
+  const relay = await startRelay();
+  const { agentSide, clientSide } = await paired(relay);
+  const offerer = offerPayloadSession(route, keys, agent.privateKey, cipher);
+  agentSide.post({ type: 'offer', offer: offerer.offer });
+
+  const { offer } = await expectMessage(clientSide, 'offer');
+  expect(offer).toEqual(offerer.offer);
+  const joined = joinPayloadSession(route, keys, client.privateKey, cipher, offer);
+  clientSide.post({ type: 'reply', reply: joined.reply });
+  clientSide.post({ type: 'frame', frame: joined.channel.seal(Buffer.from('request-1')) });
+  clientSide.post({ type: 'frame', frame: joined.channel.seal(Buffer.from('request-2')) });
+
+  const { reply } = await expectMessage(agentSide, 'reply');
+  const channel = offerer.accept(reply);
+  for (const expected of ['request-1', 'request-2']) {
+    const { frame } = await expectMessage(agentSide, 'frame');
+    expect(channel.open(frame).toString()).toBe(expected);
+  }
+  agentSide.post({ type: 'frame', frame: channel.seal(Buffer.from('response-1')) });
+  const { frame } = await expectMessage(clientSide, 'frame');
+  expect(joined.channel.open(frame).toString()).toBe('response-1');
+  expect(relay.refused).toEqual([]);
+});
+
+it('refuses an offer with a forged agent signature before it reaches the client', async () => {
+  const relay = await startRelay();
+  const { agentSide, clientSide } = await paired(relay);
+  const forged = offerPayloadSession(route, keys, stranger.privateKey, cipher).offer;
+  agentSide.post({ type: 'offer', offer: forged });
+  await closedWithin(clientSide);
+  await closedWithin(agentSide);
+  expect(relay.refused).toEqual([{ reason: 'Invalid handshake signature', role: 'agent' }]);
+});
+
+it('refuses downgraded offers even when the agent signed them', async () => {
+  // A cipher the relay does not allow.
+  const aesOnly = await startRelay(['aes-256-gcm']);
+  const first = await paired(aesOnly);
+  first.agentSide.post({
+    type: 'offer',
+    offer: offerPayloadSession(route, keys, agent.privateKey, cipher).offer,
+  });
+  await closedWithin(first.clientSide);
+  expect(aesOnly.refused).toEqual([{ reason: 'Payload session downgrade refused', role: 'agent' }]);
+
+  // A weaker suite label, correctly signed by the registered agent key.
+  const relay = await startRelay();
+  const second = await paired(relay);
+  const genuine = offerPayloadSession(route, keys, agent.privateKey, cipher).offer;
+  const pins = [keys.client, keys.agent].map((key) =>
+    key.export({ type: 'spki', format: 'der' }).toString('base64url'),
+  );
+  const context = encode(
+    'agentdb/v1/X25519/ML-DSA-65',
+    cipher,
+    route.tenantId,
+    route.agentId,
+    route.clientId,
+    ...pins,
+  ).toString('base64url');
+  const downgraded: SignedShare = {
+    ...genuine,
+    context,
+    signature: sign(
+      null,
+      encode('offer', context, genuine.session, genuine.share),
+      agent.privateKey,
+    ).toString('base64url'),
+  };
+  second.agentSide.post({ type: 'offer', offer: downgraded });
+  await closedWithin(second.clientSide);
+  expect(relay.refused).toEqual([{ reason: 'Payload session downgrade refused', role: 'agent' }]);
+});
+
+it('refuses a reply with a forged client signature before it reaches the agent', async () => {
+  const relay = await startRelay();
+  const { agentSide, clientSide } = await paired(relay);
+  const offerer = offerPayloadSession(route, keys, agent.privateKey, cipher);
+  agentSide.post({ type: 'offer', offer: offerer.offer });
+  const { offer } = await expectMessage(clientSide, 'offer');
+  const forged = joinPayloadSession(route, keys, stranger.privateKey, cipher, offer);
+  clientSide.post({ type: 'reply', reply: forged.reply });
+  await closedWithin(agentSide);
+  await closedWithin(clientSide);
+  expect(relay.refused).toEqual([{ reason: 'Invalid handshake signature', role: 'client' }]);
+});
+
+it('refuses a hop signed with an unregistered key without using up the waiting agent', async () => {
+  const relay = await startRelay();
+  const agentSide = await enter(relay, 'agent', agent.privateKey);
+  await relay.agentWaiting();
+  const impostor = await enter(relay, 'client', stranger.privateKey);
+  await closedWithin(impostor);
+  expect(relay.refused).toEqual([{ reason: 'Invalid envelope signature', role: 'client' }]);
+
+  const clientSide = await enter(relay, 'client', client.privateKey);
+  await expectMessage(agentSide, 'open');
+  const offerer = offerPayloadSession(route, keys, agent.privateKey, cipher);
+  agentSide.post({ type: 'offer', offer: offerer.offer });
+  expect((await expectMessage(clientSide, 'offer')).offer).toEqual(offerer.offer);
+});
+
+it('refuses unknown routes, a second agent, and a client with no agent', async () => {
+  const relay = await startRelay();
+  const unknown = await enter(relay, 'client', client.privateKey, { ...route, tenantId: 'other' });
+  await closedWithin(unknown);
+  const lonely = await enter(relay, 'client', client.privateKey);
+  await closedWithin(lonely);
+  await enter(relay, 'agent', agent.privateKey);
+  await relay.agentWaiting();
+  const second = await enter(relay, 'agent', agent.privateKey);
+  await closedWithin(second);
+  expect(relay.refused).toEqual([
+    { reason: 'Unknown route', role: 'client' },
+    { reason: 'No agent waiting on this route', role: 'client' },
+    { reason: 'Agent already waiting on this route', role: 'agent' },
+  ]);
+});
+
+it('refuses frames before the handshake, replayed frames, and an offer out of turn', async () => {
+  const early = await startRelay();
+  const first = await paired(early);
+  const offerer = offerPayloadSession(route, keys, agent.privateKey, cipher);
+  first.agentSide.post({
+    type: 'frame',
+    frame: { sequence: 0, ciphertext: 'AA', tag: 'A'.repeat(22) },
+  });
+  await closedWithin(first.clientSide);
+  expect(early.refused).toEqual([{ reason: 'Relay frame refused', role: 'agent' }]);
+
+  const relay = await startRelay();
+  const { agentSide, clientSide } = await paired(relay);
+  agentSide.post({ type: 'offer', offer: offerer.offer });
+  const { offer } = await expectMessage(clientSide, 'offer');
+  const joined = joinPayloadSession(route, keys, client.privateKey, cipher, offer);
+  clientSide.post({ type: 'reply', reply: joined.reply });
+  const frame = joined.channel.seal(Buffer.from('once'));
+  clientSide.post({ type: 'frame', frame });
+  clientSide.post({ type: 'frame', frame });
+  const channel = offerer.accept((await expectMessage(agentSide, 'reply')).reply);
+  expect(channel.open((await expectMessage(agentSide, 'frame')).frame).toString()).toBe('once');
+  await closedWithin(agentSide);
+  expect(relay.refused).toEqual([{ reason: 'Relay frame refused', role: 'client' }]);
+
+  const turn = await startRelay();
+  const third = await paired(turn);
+  third.clientSide.post({ type: 'offer', offer: offerer.offer });
+  await closedWithin(third.agentSide);
+  expect(turn.refused).toEqual([{ reason: 'Unexpected relay message', role: 'client' }]);
+});
+
+it('delivers a frame altered in transit only as an end-to-end decryption failure', async () => {
+  const relay = await startRelay();
+  const { agentSide, clientSide } = await paired(relay);
+  const offerer = offerPayloadSession(route, keys, agent.privateKey, cipher);
+  agentSide.post({ type: 'offer', offer: offerer.offer });
+  const joined = joinPayloadSession(
+    route,
+    keys,
+    client.privateKey,
+    cipher,
+    (await expectMessage(clientSide, 'offer')).offer,
+  );
+  clientSide.post({ type: 'reply', reply: joined.reply });
+  const sealed = joined.channel.seal(Buffer.from('payload'));
+  const bytes = Buffer.from(sealed.ciphertext, 'base64url');
+  bytes[0]! ^= 1;
+  clientSide.post({ type: 'frame', frame: { ...sealed, ciphertext: bytes.toString('base64url') } });
+  const channel = offerer.accept((await expectMessage(agentSide, 'reply')).reply);
+  const { frame } = await expectMessage(agentSide, 'frame');
+  expect(() => channel.open(frame)).toThrow();
+});
+
+it('refuses classical, AES-128 and TLS 1.2 clients at the TLS handshake', async () => {
+  const relay = await startRelay();
+  for (const downgrade of [
+    { ecdhCurve: 'X25519' },
+    { ciphers: 'TLS_AES_128_GCM_SHA256' },
+    { maxVersion: 'TLSv1.2' as const, minVersion: 'TLSv1.2' as const },
+  ]) {
+    const socket = connect({
+      host: '127.0.0.1',
+      port: relay.port,
+      ca,
+      servername: 'example.com',
+      ...downgrade,
+    });
+    cleanup.push(() => socket.destroy());
+    const [error] = (await once(socket, 'error')) as [Error];
+    expect(error).toBeInstanceOf(Error);
+  }
+});
