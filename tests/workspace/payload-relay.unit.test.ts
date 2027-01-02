@@ -7,7 +7,9 @@ import { join } from 'node:path';
 import { connect as connectTcp } from 'node:net';
 import { connect, type Server, type TLSSocket } from 'node:tls';
 import type { Pool } from 'pg';
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
+import { assertValidDeploymentConfig, loadDeploymentConfig } from '@agentdb/deployment';
+import { buildApiRuntime } from '../../services/agentdb/src/wiring/api-runtime.ts';
 import {
   connectPayloadRelay,
   createPayloadRelay,
@@ -25,7 +27,10 @@ import {
   type PayloadKeys,
   type SignedShare,
 } from '../../packages/sdk/src/payload-session.ts';
-import { startPayloadRelay } from '../../services/agentdb/src/wiring/payload-relay-runtime.ts';
+import {
+  parsePayloadRelayPort,
+  startPayloadRelay,
+} from '../../services/agentdb/src/wiring/payload-relay-runtime.ts';
 
 // End to end through the relay over real loopback TLS: hybrid TLS hops, envelope sessions
 // signed with the endpoints' ML-DSA-65 keys, and the end-to-end payload session inside.
@@ -34,6 +39,7 @@ const cipher: PayloadAlgorithm = 'chacha20-poly1305';
 const cleanup: (() => void)[] = [];
 afterEach(() => {
   for (const step of cleanup.splice(0).reverse()) step();
+  vi.unstubAllEnvs();
 });
 
 function identity() {
@@ -657,4 +663,81 @@ it('looks keys up through its own pool, never the core pool it is given', async 
       corePool,
     ),
   ).rejects.toThrow('AGENTDB_PAYLOAD_RELAY_POOL_MAX');
+});
+
+// A bad AGENTDB_PAYLOAD_RELAY_PORT must fail start() before the API, its probes or the
+// database pools open anything, not after the API is already serving.
+const productPort = 18_180;
+const probePort = 18_181;
+
+function runtimeEnv(overrides: Record<string, string>): NodeJS.ProcessEnv {
+  return {
+    AGENTDB_DEPLOYMENT_MODE: 'test',
+    AGENTDB_PG_HOST: '127.0.0.1',
+    // Nothing listens here: reaching the pools would fail with another message.
+    POSTGRES_HOST_PORT: '9',
+    POSTGRES_DB: 'agentdb',
+    AGENTDB_API_HOST: '127.0.0.1',
+    AGENTDB_API_PRODUCT_PORT: String(productPort),
+    AGENTDB_API_PROBE_PORT: String(probePort),
+    AGENTDB_COORDINATOR_PRODUCT_PORT: '18182',
+    AGENTDB_COORDINATOR_PROBE_PORT: '18183',
+    AGENTDB_OIDC_ISSUER: 'agentdb.local',
+    AGENTDB_OIDC_AUDIENCE: 'agentdb-api',
+    AGENTDB_OIDC_ALGORITHMS: 'ML-DSA-65',
+    AGENTDB_OIDC_JWKS_URI: 'https://idp.example/.well-known/jwks.json',
+    AGENTDB_WORKER_CREDENTIAL: 'worker-secret',
+    AGENTDB_PROVIDER_CALLBACK_SECRET: 'callback-secret',
+    AGENTDB_OBJECT_STORE_ENDPOINT: 'http://127.0.0.1:9000',
+    AGENTDB_OBJECT_STORE_BUCKET: 'agentdb-artifacts',
+    AGENTDB_OBJECT_STORE_ACCESS_KEY: 'access-key',
+    AGENTDB_OBJECT_STORE_SECRET_KEY: 'secret-key',
+    AGENTDB_PASSWORD_agentdb_api: 'api-core',
+    AGENTDB_PASSWORD_agentdb_queue_api: 'api-queue',
+    AGENTDB_PASSWORD_agentdb_coordinator: 'coord-core',
+    AGENTDB_PASSWORD_agentdb_queue_coordinator: 'coord-queue',
+    AGENTDB_PASSWORD_agentdb_migrator: 'migrator',
+    AGENTDB_PASSWORD_agentdb_queue_migrator: 'queue-migrator',
+    AGENTDB_TELEMETRY_EXPORTER: 'none',
+    AGENTDB_RECOVERY_MODE: 'active',
+    ...overrides,
+  };
+}
+
+async function portListening(port: number): Promise<boolean> {
+  const socket = connectTcp({ host: '127.0.0.1', port });
+  try {
+    await once(socket, 'connect');
+    return true;
+  } catch {
+    return false;
+  } finally {
+    socket.destroy();
+  }
+}
+
+it('parses the relay port and refuses values that are not TCP ports', () => {
+  expect(parsePayloadRelayPort({})).toBeUndefined();
+  expect(parsePayloadRelayPort({ AGENTDB_PAYLOAD_RELAY_PORT: '' })).toBeUndefined();
+  expect(parsePayloadRelayPort({ AGENTDB_PAYLOAD_RELAY_PORT: '0' })).toBe(0);
+  expect(parsePayloadRelayPort({ AGENTDB_PAYLOAD_RELAY_PORT: '8443' })).toBe(8443);
+  for (const bad of ['65536', '-1', '1e3', ' 80', '80x', '0x50'])
+    expect(() => parsePayloadRelayPort({ AGENTDB_PAYLOAD_RELAY_PORT: bad })).toThrow(
+      'AGENTDB_PAYLOAD_RELAY_PORT must be a TCP port',
+    );
+});
+
+it('fails start on a bad relay port before anything listens', async () => {
+  for (const port of [productPort, probePort]) expect(await portListening(port)).toBe(false);
+  const values = runtimeEnv({ AGENTDB_PAYLOAD_RELAY_PORT: '70000' });
+  // The runtime reads its secrets from process.env.
+  for (const [key, value] of Object.entries(values)) vi.stubEnv(key, value);
+  const config = assertValidDeploymentConfig(loadDeploymentConfig({ env: values }));
+  const runtime = buildApiRuntime(config);
+  try {
+    await expect(runtime.start()).rejects.toThrow('AGENTDB_PAYLOAD_RELAY_PORT must be a TCP port');
+    for (const port of [productPort, probePort]) expect(await portListening(port)).toBe(false);
+  } finally {
+    await runtime.stop();
+  }
 });
