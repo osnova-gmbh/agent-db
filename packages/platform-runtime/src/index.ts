@@ -39,3 +39,9 @@ export {
 export const PLATFORM_RUNTIME_PACKAGE = '@agentdb/platform-runtime' as const;
 
 export { PQ_TLS_POLICY, pqPostgresTls, pqServerTls } from './pq-tls.js';
+export {
+  createEnvelopeServer,
+  createClientEnvelopeSession,
+  type EnvelopeIdentity,
+  type SignedEnvelope,
+} from './pq-envelope.js';
