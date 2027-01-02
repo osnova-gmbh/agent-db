@@ -39,6 +39,10 @@ const DEFAULT_PAIR_TIMEOUT_MS = 60_000;
 const DEFAULT_MAX_PENDING_BYTES = 4 << 20;
 const DEFAULT_STALL_TIMEOUT_MS = 30_000;
 const DEFAULT_MAX_PENDING_HANDSHAKES = 64;
+/** A hello is a small JSON object (protocol, role and three ids of at most 128 characters). */
+export const MAX_RELAY_HELLO_BYTES = 4 * 1024;
+const DEFAULT_MAX_CONCURRENT_LOOKUPS = 8;
+const DEFAULT_MAX_CONNECTIONS = 1024;
 const base64url = /^[A-Za-z0-9_-]+$/;
 
 export type RelayRole = 'client' | 'agent';
@@ -72,6 +76,13 @@ export interface PayloadRelayOptions {
    * Each one can start a key lookup, so this bounds the lookups unauthenticated peers cause.
    */
   maxPendingHandshakes?: number;
+  /**
+   * Most key lookups that may run at once. A hello arriving while this many lookups are in
+   * flight is refused ('Relay key lookup limit reached') instead of queueing on the database.
+   */
+  maxConcurrentLookups?: number;
+  /** Most open TCP connections (server.maxConnections); the kernel drops the rest. */
+  maxConnections?: number;
   /** Called once an authenticated agent waits for its client on a route. */
   onAgentWaiting?: (route: PayloadRoute) => void;
   /** Receives the reason each refused connection was closed. Never receives key material. */
@@ -87,7 +98,7 @@ function writeFrame(socket: TLSSocket, body: Buffer): boolean {
 
 function readFrames(
   socket: TLSSocket,
-  maxBytes: number,
+  maxBytes: number | (() => number),
   onFrame: (body: Buffer) => void,
   onError: (error: Error) => void,
 ): void {
@@ -97,7 +108,8 @@ function readFrames(
     try {
       while (buffered.length >= 4 && !socket.destroyed) {
         const size = buffered.readUInt32BE(0);
-        if (size === 0 || size > maxBytes) throw new Error('Relay frame size refused');
+        const limit = typeof maxBytes === 'number' ? maxBytes : maxBytes();
+        if (size === 0 || size > limit) throw new Error('Relay frame size refused');
         if (buffered.length < 4 + size) break;
         const body = Buffer.from(buffered.subarray(4, 4 + size));
         buffered = buffered.subarray(4 + size);
@@ -252,7 +264,14 @@ export function createPayloadRelay(options: PayloadRelayOptions): Server {
   const maxHandshakes = options.maxPendingHandshakes ?? DEFAULT_MAX_PENDING_HANDSHAKES;
   if (!Number.isInteger(maxHandshakes) || maxHandshakes < 1)
     throw new Error('Invalid relay handshake limit');
+  const maxLookups = options.maxConcurrentLookups ?? DEFAULT_MAX_CONCURRENT_LOOKUPS;
+  if (!Number.isInteger(maxLookups) || maxLookups < 1)
+    throw new Error('Invalid relay lookup limit');
+  const maxConnections = options.maxConnections ?? DEFAULT_MAX_CONNECTIONS;
+  if (!Number.isInteger(maxConnections) || maxConnections < 1)
+    throw new Error('Invalid relay connection limit');
   let handshaking = 0;
+  let lookups = 0;
   const waiting = new Map<string, Endpoint>();
   const routeKey = (route: PayloadRoute) =>
     JSON.stringify([route.tenantId, route.agentId, route.clientId]);
@@ -338,7 +357,7 @@ export function createPayloadRelay(options: PayloadRelayOptions): Server {
     bridge(endpoint, agent);
   }
 
-  return createServer(tls, (socket) => {
+  const server = createServer(tls, (socket) => {
     if (handshaking >= maxHandshakes) {
       socket.destroy();
       options.onRefused?.(new Error('Relay handshake limit reached'), undefined);
@@ -374,7 +393,14 @@ export function createPayloadRelay(options: PayloadRelayOptions): Server {
     const start = async (body: Buffer) => {
       const hello = parseHello(body);
       role = hello.role;
-      const keys = await options.resolveKeys(hello.route);
+      if (lookups >= maxLookups) throw new Error('Relay key lookup limit reached');
+      lookups++;
+      let keys: PayloadKeys;
+      try {
+        keys = await options.resolveKeys(hello.route);
+      } finally {
+        lookups--;
+      }
       if (socket.destroyed) return;
       const session = createServerEnvelopeSession(socket, {
         tenantId: hello.route.tenantId,
@@ -408,7 +434,9 @@ export function createPayloadRelay(options: PayloadRelayOptions): Server {
     };
     readFrames(
       socket,
-      maxBytes,
+      // Until the hello is in, a peer is unauthenticated: it may not make the relay buffer
+      // more than a hello's worth of bytes.
+      () => (stage === 'hello' ? MAX_RELAY_HELLO_BYTES : maxBytes),
       (body) => {
         if (stage === 'hello') {
           stage = 'pending';
@@ -423,6 +451,11 @@ export function createPayloadRelay(options: PayloadRelayOptions): Server {
       fail,
     );
   });
+  server.maxConnections = maxConnections;
+  server.on('drop', () =>
+    options.onRefused?.(new Error('Relay connection limit reached'), undefined),
+  );
+  return server;
 }
 
 export interface PayloadRelayConnectOptions {

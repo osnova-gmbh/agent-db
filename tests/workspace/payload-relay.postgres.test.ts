@@ -64,6 +64,7 @@ const agent = identity();
 const rotated = identity();
 
 let admin: pg.Pool;
+let config: pg.ClientConfig;
 let apiPool: pg.Pool;
 let relay: Server;
 let port: number;
@@ -142,7 +143,7 @@ describe('payload relay with registered ML-DSA-65 keys on PostgreSQL', () => {
       image,
     ]);
     const { stdout } = await exec(dockerBin, ['port', containerName, '5432/tcp']);
-    const config: pg.ClientConfig = {
+    config = {
       host: '127.0.0.1',
       port: Number(stdout.trim().split(':').at(-1)),
       user: 'postgres',
@@ -319,6 +320,69 @@ describe('payload relay with registered ML-DSA-65 keys on PostgreSQL', () => {
       { reason: 'Missing or ambiguous payload identity', role: 'client' },
       { reason: 'Invalid envelope signature', role: 'agent' },
     ]);
+  });
+
+  it('leaves exactly one active key when registrations of one principal race', async () => {
+    const racers = Array.from({ length: 6 }, () =>
+      createPublicKey(
+        createPrivateKey(execFileSync('openssl', ['genpkey', '-algorithm', 'ML-DSA-65'])),
+      ),
+    );
+    // Separate pool connections, started together: without per-principal serialisation each
+    // statement revokes only what its snapshot sees and several keys stay active.
+    const racePool = new pg.Pool({ ...config, max: racers.length });
+    // Hold the current key's row lock until every registration is blocked behind it, so all
+    // of them have started before any commits.
+    const gate = await admin.connect();
+    try {
+      await gate.query('BEGIN');
+      await gate.query(
+        `SELECT 1 FROM core.principal_identities
+          WHERE principal_id = $1 AND issuer = 'urn:agentdb:payload-key' AND revoked_at IS NULL
+            FOR UPDATE`,
+        [clientId],
+      );
+      const registrations = Promise.allSettled(
+        racers.map((key, i) =>
+          registerPayloadKey(racePool, {
+            principalId: clientId,
+            keyId: `client-race-${i}`,
+            publicKeySpki: spki(key),
+          }),
+        ),
+      );
+      for (let i = 0; ; i++) {
+        // Outside the gate's transaction: pg_stat_activity is read once per transaction.
+        const { rows } = await admin.query<{ n: number }>(
+          `SELECT count(*)::int AS n FROM pg_stat_activity
+            WHERE wait_event_type = 'Lock' AND pid <> pg_backend_pid()`,
+        );
+        if (rows[0]!.n >= racers.length) break;
+        if (i > 500) throw new Error('registrations never blocked');
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      await gate.query('COMMIT');
+      const outcomes = await registrations;
+      expect(outcomes.map((outcome) => outcome.status)).toEqual(racers.map(() => 'fulfilled'));
+    } finally {
+      gate.release();
+      await racePool.end();
+    }
+    const active = await admin.query<{ key_id: string }>(
+      `SELECT key_id FROM core.principal_identities
+        WHERE principal_id = $1 AND issuer = 'urn:agentdb:payload-key' AND revoked_at IS NULL`,
+      [clientId],
+    );
+    expect(active.rows).toHaveLength(1);
+    const winner = Number(active.rows[0]!.key_id.split('client-race-')[1]);
+    const keys = await createPayloadKeyResolver(apiPool)(route);
+    expect(keys.client.equals(racers[winner]!)).toBe(true);
+    // Later tests pair with the original client key: register it again.
+    await registerPayloadKey(admin, {
+      principalId: clientId,
+      keyId: 'client-1b',
+      publicKeySpki: spki(client.publicKey),
+    });
   });
 
   it('refuses the client once its membership is revoked', async () => {

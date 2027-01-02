@@ -32,7 +32,11 @@ import {
   buildArtifactStoreRuntime,
 } from './artifact-store-runtime.js';
 import { moduleControlRuntime } from './module-control.js';
-import { startPayloadRelay, type PayloadRelayRuntime } from './payload-relay-runtime.js';
+import {
+  parsePayloadRelayPort,
+  startPayloadRelay,
+  type PayloadRelayRuntime,
+} from './payload-relay-runtime.js';
 import { runtimeEnvFromConfig } from './env.js';
 import {
   buildServiceTelemetry,
@@ -137,6 +141,8 @@ export function buildApiRuntime(
     async start() {
       // Refuse to serve before anything connects unless storage is proven encrypted.
       assertStorageEncryptionReady(config);
+      // Check the relay port before anything listens, so a bad value leaves nothing bound.
+      parsePayloadRelayPort(env);
       await startServiceTelemetry(telemetryRuntime);
       await pools.connect();
       if (
@@ -193,7 +199,14 @@ export function buildApiRuntime(
         },
       });
       await apiServer.listen();
-      payloadRelay = await startPayloadRelay(env, pools.core as Pool, telemetryRuntime.logging);
+      try {
+        payloadRelay = await startPayloadRelay(env, pools.core as Pool, telemetryRuntime.logging);
+      } catch (error) {
+        // The relay could not bind (port taken, bad TLS files): do not leave the API serving.
+        await apiServer.close().catch(() => undefined);
+        apiServer = undefined;
+        throw error;
+      }
       telemetryRuntime.logging.log({
         level: 'info',
         message: 'api started',

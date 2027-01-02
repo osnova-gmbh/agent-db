@@ -1,12 +1,31 @@
 import { once } from 'node:events';
 import type { AddressInfo, Server, Socket } from 'node:net';
-import type { Pool } from 'pg';
+import { Pool } from 'pg';
 import type { StructuredLoggingPort } from '@agentdb/application';
 import { createPayloadKeyResolver } from '@agentdb/database';
-import { createPayloadRelay, type PayloadKeyResolver } from '@agentdb/platform-runtime';
+import {
+  createPayloadRelay,
+  parsePoolMax,
+  type PayloadKeyResolver,
+} from '@agentdb/platform-runtime';
 
 /** Longest close() waits for relay connections to end before it destroys them. */
 export const PAYLOAD_RELAY_SHUTDOWN_GRACE_MS = 5_000;
+/** Connections of the relay's own key-lookup pool (AGENTDB_PAYLOAD_RELAY_POOL_MAX). */
+export const DEFAULT_PAYLOAD_RELAY_POOL_MAX = 4;
+
+/**
+ * Reads AGENTDB_PAYLOAD_RELAY_PORT: undefined when the relay is off, otherwise a TCP port.
+ * The API runtime calls it before it starts listening, so a bad value leaves nothing bound.
+ */
+export function parsePayloadRelayPort(env: NodeJS.ProcessEnv): number | undefined {
+  const raw = env['AGENTDB_PAYLOAD_RELAY_PORT'];
+  if (raw === undefined || raw === '') return undefined;
+  const port = Number(raw);
+  if (!/^\d+$/.test(raw) || !Number.isInteger(port) || port < 0 || port > 65_535)
+    throw new Error('AGENTDB_PAYLOAD_RELAY_PORT must be a TCP port');
+  return port;
+}
 
 export interface PayloadRelayRuntime {
   address(): AddressInfo;
@@ -15,7 +34,7 @@ export interface PayloadRelayRuntime {
 }
 
 export interface PayloadRelayRuntimeOptions {
-  /** Replaces the core-pool key lookup (tests only). */
+  /** Replaces the key lookup and its pool (tests only). */
   resolveKeys?: PayloadKeyResolver;
   shutdownGraceMs?: number;
 }
@@ -23,7 +42,9 @@ export interface PayloadRelayRuntimeOptions {
 /**
  * Starts the end-to-end payload relay when AGENTDB_PAYLOAD_RELAY_PORT is set. It serves the
  * API's ML-DSA-65 certificate (AGENTDB_TLS_CERT_FILE and AGENTDB_TLS_KEY_FILE) and resolves
- * each route's registered payload keys through the API core pool, scoped to the route's tenant.
+ * each route's registered payload keys, scoped to the route's tenant, through a small pool of
+ * its own (the core pool's settings, AGENTDB_PAYLOAD_RELAY_POOL_MAX connections, default 4).
+ * Unauthenticated relay peers can then at most occupy that pool, never the API's core pool.
  */
 export async function startPayloadRelay(
   env: NodeJS.ProcessEnv,
@@ -31,24 +52,43 @@ export async function startPayloadRelay(
   logging?: StructuredLoggingPort,
   options: PayloadRelayRuntimeOptions = {},
 ): Promise<PayloadRelayRuntime | undefined> {
-  const raw = env['AGENTDB_PAYLOAD_RELAY_PORT'];
-  if (raw === undefined || raw === '') return undefined;
-  const port = Number(raw);
-  if (!/^\d+$/.test(raw) || !Number.isInteger(port) || port < 0 || port > 65_535)
-    throw new Error('AGENTDB_PAYLOAD_RELAY_PORT must be a TCP port');
-  const server: Server = createPayloadRelay({
-    env,
-    resolveKeys: options.resolveKeys ?? createPayloadKeyResolver(corePool),
-    onRefused: (error, role) =>
-      logging?.log({
-        level: 'warn',
-        message: 'payload relay refused a connection',
-        service: 'agentdb-api',
-        operation: 'payload-relay.refuse',
-        outcome: 'failure',
-        attributes: { reason: error.message, role: role ?? 'unknown' },
-      }),
-  });
+  const port = parsePayloadRelayPort(env);
+  if (port === undefined) return undefined;
+  const poolMax = parsePoolMax(
+    env['AGENTDB_PAYLOAD_RELAY_POOL_MAX'] ?? String(DEFAULT_PAYLOAD_RELAY_POOL_MAX),
+    'AGENTDB_PAYLOAD_RELAY_POOL_MAX',
+  );
+  let relayPool: Pool | undefined;
+  let resolveKeys = options.resolveKeys;
+  if (!resolveKeys) {
+    relayPool = new Pool({ ...corePool.options, max: poolMax, min: 0 });
+    // An idle client's connection error must not crash the process; the query still rejects.
+    relayPool.on('error', () => undefined);
+    relayPool.on('connect', (client) => client.on('error', () => undefined));
+    resolveKeys = createPayloadKeyResolver(relayPool);
+  }
+  const endPool = () => relayPool?.end().catch(() => undefined);
+  let server: Server;
+  try {
+    server = createPayloadRelay({
+      env,
+      // Never more lookups in flight than the pool has connections: the rest are refused.
+      maxConcurrentLookups: poolMax,
+      resolveKeys,
+      onRefused: (error, role) =>
+        logging?.log({
+          level: 'warn',
+          message: 'payload relay refused a connection',
+          service: 'agentdb-api',
+          operation: 'payload-relay.refuse',
+          outcome: 'failure',
+          attributes: { reason: error.message, role: role ?? 'unknown' },
+        }),
+    });
+  } catch (error) {
+    await endPool();
+    throw error;
+  }
   // server.close() only stops accepting: it waits for every open connection, and a paired
   // client and agent can stay idle indefinitely. Track them so close() can end them.
   const sockets = new Set<Socket>();
@@ -57,7 +97,12 @@ export async function startPayloadRelay(
     socket.once('close', () => sockets.delete(socket));
   });
   server.listen(port, env['AGENTDB_API_HOST'] || '0.0.0.0');
-  await once(server, 'listening');
+  try {
+    await once(server, 'listening');
+  } catch (error) {
+    await endPool();
+    throw error;
+  }
   const grace = options.shutdownGraceMs ?? PAYLOAD_RELAY_SHUTDOWN_GRACE_MS;
   return {
     address: () => server.address() as AddressInfo,
@@ -68,7 +113,7 @@ export async function startPayloadRelay(
         }, grace);
         server.close(() => {
           clearTimeout(timer);
-          resolve();
+          void Promise.resolve(endPool()).then(() => resolve());
         });
         for (const socket of sockets) socket.end();
       }),
