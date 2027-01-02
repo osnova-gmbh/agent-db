@@ -28,9 +28,13 @@ function encode(...values: unknown[]) {
 function validate(algorithm: Algorithm) {
   if (algorithm === 'chacha20-poly1305') return;
   if (algorithm !== 'aes-256-gcm') throw new Error('Unsupported payload cipher');
-  const flags = readFileSync('/proc/cpuinfo', 'utf8')
-    .split('\n')
-    .filter((line) => /^(flags|Features)\s*:/.test(line));
+  let cpuinfo = '';
+  try {
+    cpuinfo = readFileSync('/proc/cpuinfo', 'utf8');
+  } catch {
+    // No CPU feature report (non-Linux): refuse AES-GCM below, callers fall back to ChaCha20.
+  }
+  const flags = cpuinfo.split('\n').filter((line) => /^(flags|Features)\s*:/.test(line));
   const carry = process.arch === 'x64' ? 'pclmulqdq' : 'pmull';
   if (
     process.env['OPENSSL_ia32cap'] !== undefined ||

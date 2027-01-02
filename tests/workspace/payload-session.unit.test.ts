@@ -79,3 +79,16 @@ it('resolves both SPKI pins and refuses missing or ambiguous registry results', 
   rows.push(...rows);
   await expect(resolvePayloadKeys(db, route)).rejects.toThrow();
 });
+
+it('refuses AES-GCM when OpenSSL CPU capability overrides could disable hardware AES', () => {
+  const previous = process.env['OPENSSL_ia32cap'];
+  process.env['OPENSSL_ia32cap'] = '~0x200000200000000';
+  try {
+    expect(() => offerPayloadSession(route, keys, agent.privateKey, 'aes-256-gcm')).toThrow(
+      'Hardware AES-GCM required',
+    );
+  } finally {
+    if (previous === undefined) delete process.env['OPENSSL_ia32cap'];
+    else process.env['OPENSSL_ia32cap'] = previous;
+  }
+});
