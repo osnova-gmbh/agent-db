@@ -96,9 +96,49 @@ describe('one-click deploy modules', () => {
     );
   });
 
+  it('isolates managed TLS keys and preserves end-to-end TLS over TCP', () => {
+    const main = read(join(root, modules[0]!, 'main.tf'));
+    const [db, client] = main.split('resource "azurerm_container_app" "agentdb"');
+    expect(db).toContain('["pg-cert", "pg-key"]');
+    expect(db).toContain('chown 999:999 server.crt server.key');
+    expect(db).toContain('config_file=/etc/postgresql/postgresql-pq.conf');
+    expect(client).not.toContain('"pg-key"');
+    expect(client).toContain('["api-cert", "api-key", "pg-ca"]');
+    expect(client).toContain('chown 10001:1000 server.crt server.key');
+    expect(client).toMatch(/transport\s+= "tcp"/);
+    expect(client).toMatch(/exposed_port\s+= 8080/);
+    expect(main).toMatch(/AGENTDB_PG_TLS_CA_FILE\s+= "\/run\/pg-ca\/ca.crt"/);
+    expect(client!.match(/path = "\/run\/pg-ca"/g)).toHaveLength(4);
+    expect(client!.match(/path = "\/run\/agentdb-tls"/g)).toHaveLength(2);
+    expect(client).toContain('AGENTDB_TLS_KEY_FILE');
+    expect(client).toContain('AGENTDB_TLS_CERT_FILE');
+  });
+
+  it('gates both persistent binds on the encrypted mount and scopes the TLS keys', () => {
+    const dir = join(root, modules[1]!, 'templates');
+    const prep = read(join(dir, 'prepare.sh.tftpl'));
+    const db = read(join(dir, 'db.container.tftpl'));
+    const svc = read(join(dir, 'service.container.tftpl'));
+    expect(prep.indexOf('cryptsetup status')).toBeGreaterThan(0);
+    expect(prep.indexOf('cryptsetup status')).toBeLessThan(prep.indexOf('install -d'));
+    for (const token of ['LUKS[12]', 'boot_id', 'mapper_device', 'ML-DSA-65'])
+      expect(prep).toContain(token);
+    for (const unit of [db, svc]) {
+      expect(unit).toContain('RequiresMountsFor=/srv/agentdb');
+      expect(unit).toContain('ExecStartPre=/usr/local/sbin/agentdb-prepare');
+    }
+    expect(db).toContain('Volume=/srv/agentdb/pgdata:/var/lib/postgresql/data');
+    expect(db).toContain('config_file=/etc/postgresql/postgresql-pq.conf');
+    expect(svc).toContain('Volume=/srv/agentdb/artifacts:/var/lib/agentdb/artifacts');
+    expect(svc).toContain('AGENTDB_STORAGE_ENCRYPTION_MARKER_PATH=/run/unlock.json');
+    expect(svc).toContain('Volume=/srv/agentdb/tls/db/server.crt:/run/pg-ca.crt:ro');
+    expect(svc).not.toContain('Volume=/srv/agentdb/tls/db:');
+    expect(svc).toMatch(/if command == "api"[^]*AGENTDB_TLS_KEY_FILE[^]*endif/);
+  });
+
   it('starts the VPS module through Quadlet units', () => {
     const main = read(join(root, 'opentofu/hetzner-vps/main.tf'));
-    for (const unit of ['.container', '.network', '.volume']) {
+    for (const unit of ['.container', '.network']) {
       expect(main).toContain(unit);
     }
     expect(read(join(root, 'opentofu/hetzner-vps/templates/cloud-init.yaml.tftpl'))).toContain(

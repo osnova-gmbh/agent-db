@@ -40,10 +40,8 @@ locals {
   ))
 
   quadlet = {
-    "agentdb.network"          = "[Network]\nNetworkName=agentdb\n"
-    "agentdb-pgdata.volume"    = "[Volume]\nVolumeName=agentdb-pgdata\n"
-    "agentdb-artifacts.volume" = "[Volume]\nVolumeName=agentdb-artifacts\n"
-    "agentdb-db.container"     = templatefile("${path.module}/templates/db.container.tftpl", { image = "${var.registry}/agentdb-postgres:${var.image_tag}" })
+    "agentdb.network"      = "[Network]\nNetworkName=agentdb\n"
+    "agentdb-db.container" = templatefile("${path.module}/templates/db.container.tftpl", { image = "${var.registry}/agentdb-postgres:${var.image_tag}" })
     "agentdb-migrator.container" = templatefile("${path.module}/templates/service.container.tftpl", {
       image = "${var.registry}/agentdb-service:${var.image_tag}", command = "migrate", name = "migrator",
       after = "agentdb-db.service", oneshot = true, ports = []
@@ -59,6 +57,10 @@ locals {
   }
 
   cloud_init = templatefile("${path.module}/templates/cloud-init.yaml.tftpl", {
+    prepare_b64 = base64encode(templatefile("${path.module}/templates/prepare.sh.tftpl", {
+      image   = "${var.registry}/agentdb-postgres:${var.image_tag}"
+      api_dns = var.api_dns
+    }))
     env_b64 = base64encode(local.env_file)
     units   = { for k, v in local.quadlet : k => base64encode(v) }
   })

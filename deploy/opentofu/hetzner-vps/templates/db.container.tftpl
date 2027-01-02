@@ -1,5 +1,6 @@
 [Unit]
 Description=AgentDB PostgreSQL
+RequiresMountsFor=/srv/agentdb
 Wants=network-online.target
 After=network-online.target
 
@@ -7,7 +8,9 @@ After=network-online.target
 Image=${image}
 ContainerName=agentdb-db
 Network=agentdb.network
-Volume=agentdb-pgdata.volume:/var/lib/postgresql/data
+Exec=postgres -c config_file=/etc/postgresql/postgresql-pq.conf
+Volume=/srv/agentdb/tls/db:/run/agentdb-tls:ro
+Volume=/srv/agentdb/pgdata:/var/lib/postgresql/data
 EnvironmentFile=/etc/agentdb/agentdb.env
 Environment=POSTGRES_USER=postgres
 Environment=POSTGRES_DB=postgres
@@ -22,6 +25,8 @@ AddCapability=CHOWN DAC_OVERRIDE FOWNER SETGID SETUID
 NoNewPrivileges=true
 
 [Service]
+TimeoutStartSec=300
+ExecStartPre=/usr/local/sbin/agentdb-prepare init
 Restart=always
 
 [Install]
