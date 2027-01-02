@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { connect as connectTcp } from 'node:net';
 import { connect, type Server, type TLSSocket } from 'node:tls';
-import type { Pool } from 'pg';
+import { Pool } from 'pg';
 import { afterEach, expect, it, vi } from 'vitest';
 import { assertValidDeploymentConfig, loadDeploymentConfig } from '@agentdb/deployment';
 import { buildApiRuntime } from '../../services/agentdb/src/wiring/api-runtime.ts';
@@ -30,6 +30,7 @@ import {
 } from '../../packages/sdk/src/payload-session.ts';
 import {
   parsePayloadRelayPort,
+  relayPoolConfig,
   startPayloadRelay,
 } from '../../services/agentdb/src/wiring/payload-relay-runtime.ts';
 
@@ -690,6 +691,31 @@ it('looks keys up through its own pool, never the core pool it is given', async 
       corePool,
     ),
   ).rejects.toThrow('AGENTDB_PAYLOAD_RELAY_POOL_MAX');
+});
+
+it('keeps the core pool password in the relay pool settings', async () => {
+  // pg.Pool hides the password as a non-enumerable option: a plain spread loses it, and the
+  // relay's key lookups then fail with "client password must be a string".
+  const core = new Pool({
+    host: '127.0.0.1',
+    port: 9,
+    user: 'agentdb_api',
+    password: 'pw',
+    min: 2,
+  });
+  try {
+    expect({ ...core.options }.password).toBeUndefined();
+    expect(relayPoolConfig(core.options, 4)).toMatchObject({
+      host: '127.0.0.1',
+      port: 9,
+      user: 'agentdb_api',
+      password: 'pw',
+      max: 4,
+      min: 0,
+    });
+  } finally {
+    await core.end();
+  }
 });
 
 // A bad AGENTDB_PAYLOAD_RELAY_PORT must fail start() before the API, its probes or the

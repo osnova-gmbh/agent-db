@@ -1,6 +1,6 @@
 import { once } from 'node:events';
 import type { AddressInfo, Server, Socket } from 'node:net';
-import { Pool } from 'pg';
+import { Pool, type PoolConfig } from 'pg';
 import type { StructuredLoggingPort } from '@agentdb/application';
 import { createPayloadKeyResolver } from '@agentdb/database';
 import {
@@ -25,6 +25,15 @@ export function parsePayloadRelayPort(env: NodeJS.ProcessEnv): number | undefine
   if (!/^\d+$/.test(raw) || !Number.isInteger(port) || port < 0 || port > 65_535)
     throw new Error('AGENTDB_PAYLOAD_RELAY_PORT must be a TCP port');
   return port;
+}
+
+/**
+ * Settings of the relay's own pool: the core pool's, with `max` connections and no minimum.
+ * pg.Pool stores the password as a non-enumerable property, so a spread of its options drops
+ * it; copy it explicitly or every key lookup fails authentication.
+ */
+export function relayPoolConfig(core: PoolConfig, max: number): PoolConfig {
+  return { ...core, password: core.password, max, min: 0 };
 }
 
 export interface PayloadRelayRuntime {
@@ -59,7 +68,7 @@ export async function startPayloadRelay(
   let relayPool: Pool | undefined;
   let resolveKeys = options.resolveKeys;
   if (!resolveKeys) {
-    relayPool = new Pool({ ...corePool.options, max: poolMax, min: 0 });
+    relayPool = new Pool(relayPoolConfig(corePool.options, poolMax));
     // An idle client's connection error must not crash the process; the query still rejects.
     relayPool.on('error', () => undefined);
     relayPool.on('connect', (client) => client.on('error', () => undefined));
