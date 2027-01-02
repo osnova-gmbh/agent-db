@@ -108,6 +108,13 @@ export function createClientEnvelopeSession(socket: TLSSocket, identity: Envelop
   return createEnvelopeSession(socket, identity, 'client');
 }
 
+export type EnvelopeSession = ReturnType<typeof createEnvelopeSession>;
+
+/** Server side of one session, for a socket accepted by a server built with pqServerTls. */
+export function createServerEnvelopeSession(socket: TLSSocket, identity: EnvelopeIdentity) {
+  return createEnvelopeSession(socket, identity, 'server');
+}
+
 export function createEnvelopeServer(
   env: NodeJS.ProcessEnv,
   identity: EnvelopeIdentity,

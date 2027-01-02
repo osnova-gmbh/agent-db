@@ -20,7 +20,9 @@ export interface PayloadKeys {
   client: KeyObject;
   agent: KeyObject;
 }
-type Algorithm = 'aes-256-gcm' | 'chacha20-poly1305';
+export const PAYLOAD_ALGORITHMS: readonly PayloadAlgorithm[] = ['aes-256-gcm', 'chacha20-poly1305'];
+export type PayloadAlgorithm = 'aes-256-gcm' | 'chacha20-poly1305';
+type Algorithm = PayloadAlgorithm;
 const suite = 'agentdb/v1/X25519MLKEM768/ML-DSA-65';
 function encode(...values: unknown[]) {
   return Buffer.from(JSON.stringify(values));
@@ -44,8 +46,8 @@ function validate(algorithm: Algorithm) {
   )
     throw new Error('Hardware AES-GCM required');
 }
-function context(route: PayloadRoute, keys: PayloadKeys, algorithm: Algorithm) {
-  validate(algorithm);
+function binding(route: PayloadRoute, keys: PayloadKeys, algorithm: Algorithm) {
+  if (!PAYLOAD_ALGORITHMS.includes(algorithm)) throw new Error('Unsupported payload cipher');
   const pins = [keys.client, keys.agent].map((key) => {
     if (key.type !== 'public' || String(key.asymmetricKeyType) !== 'ml-dsa-65')
       throw new Error('Expected ML-DSA-65');
@@ -56,6 +58,10 @@ function context(route: PayloadRoute, keys: PayloadKeys, algorithm: Algorithm) {
   return encode(suite, algorithm, route.tenantId, route.agentId, route.clientId, ...pins).toString(
     'base64url',
   );
+}
+function context(route: PayloadRoute, keys: PayloadKeys, algorithm: Algorithm) {
+  validate(algorithm);
+  return binding(route, keys, algorithm);
 }
 export interface SignedShare {
   context: string;
@@ -162,6 +168,7 @@ export function offerPayloadSession(
     accept(reply: SignedShare) {
       if (used || reply.context !== binding || reply.session !== session)
         throw new Error('Invalid session');
+      wellFormed(reply, 'reply');
       const transcript = encode('accept', binding, session, share, reply.share);
       authenticate(keys.client, transcript, reply.signature);
       used = true;
@@ -189,6 +196,7 @@ export function joinPayloadSession(
   const binding = context(route, keys, algorithm);
   const { session, share, signature } = offer;
   if (offer.context !== binding) throw new Error('Unexpected session context');
+  wellFormed(offer, 'offer');
   authenticate(keys.agent, encode('offer', binding, session, share), signature);
   const { cipherText, sharedSecret } = hybrid.encapsulate(Buffer.from(share, 'base64url'));
   const response = Buffer.from(cipherText).toString('base64url');
@@ -197,4 +205,51 @@ export function joinPayloadSession(
     reply: { context: binding, session, share: response, signature: signed(clientKey, transcript) },
     channel: channel(algorithm, sharedSecret, transcript, true),
   };
+}
+
+const shareBytes = { offer: hybrid.lengths.publicKey, reply: hybrid.lengths.cipherText } as const;
+const base64url = /^[A-Za-z0-9_-]+$/;
+function wellFormed(share: SignedShare, kind: keyof typeof shareBytes) {
+  const fields = [share.context, share.session, share.share, share.signature];
+  if (
+    fields.some((field) => typeof field !== 'string' || !base64url.test(field)) ||
+    Buffer.from(share.session, 'base64url').length !== 32 ||
+    Buffer.from(share.share, 'base64url').length !== shareBytes[kind]
+  )
+    throw new Error('Malformed payload handshake');
+}
+
+/**
+ * For a relay between the two endpoints: checks a signed offer against the registered keys of
+ * the route without decrypting anything. The offer must bind this suite, one of the allowed
+ * ciphers, the route and both key pins; any other context (an older suite, a cipher the relay
+ * does not allow, other pins) is refused as a downgrade. Returns the bound cipher.
+ */
+export function verifyPayloadOffer(
+  route: PayloadRoute,
+  keys: PayloadKeys,
+  offer: SignedShare,
+  allowed: readonly PayloadAlgorithm[] = PAYLOAD_ALGORITHMS,
+): PayloadAlgorithm {
+  wellFormed(offer, 'offer');
+  const algorithm = allowed.find((candidate) => binding(route, keys, candidate) === offer.context);
+  if (!algorithm) throw new Error('Payload session downgrade refused');
+  authenticate(
+    keys.agent,
+    encode('offer', offer.context, offer.session, offer.share),
+    offer.signature,
+  );
+  return algorithm;
+}
+
+/** For a relay: checks the client's signed reply to an offer verifyPayloadOffer accepted. */
+export function verifyPayloadReply(keys: PayloadKeys, offer: SignedShare, reply: SignedShare) {
+  wellFormed(reply, 'reply');
+  if (reply.context !== offer.context || reply.session !== offer.session)
+    throw new Error('Invalid session');
+  authenticate(
+    keys.client,
+    encode('accept', offer.context, offer.session, offer.share, reply.share),
+    reply.signature,
+  );
 }

@@ -32,6 +32,7 @@ import {
   buildArtifactStoreRuntime,
 } from './artifact-store-runtime.js';
 import { moduleControlRuntime } from './module-control.js';
+import { startPayloadRelay, type PayloadRelayRuntime } from './payload-relay-runtime.js';
 import { runtimeEnvFromConfig } from './env.js';
 import {
   buildServiceTelemetry,
@@ -138,6 +139,7 @@ export function buildApiRuntime(
   const artifacts = artifactStore.adapters;
   let apiServer: ReturnType<typeof createApi> | undefined;
   let probes: ReturnType<typeof createProbeServer> | undefined;
+  let payloadRelay: PayloadRelayRuntime | undefined;
   return {
     async start() {
       // Refuse to serve before anything connects unless storage is proven encrypted.
@@ -198,6 +200,7 @@ export function buildApiRuntime(
         },
       });
       await apiServer.listen();
+      payloadRelay = await startPayloadRelay(env, pools.core as Pool, telemetryRuntime.logging);
       telemetryRuntime.logging.log({
         level: 'info',
         message: 'api started',
@@ -207,6 +210,7 @@ export function buildApiRuntime(
       });
     },
     async stop() {
+      await payloadRelay?.close().catch(() => undefined);
       await apiServer?.close().catch(() => undefined);
       await probes?.close().catch(() => undefined);
       await artifacts.close?.().catch(() => undefined);

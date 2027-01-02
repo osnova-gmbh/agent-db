@@ -167,6 +167,9 @@ importers:
       '@agentdb/db-core':
         specifier: workspace:*
         version: link:../db-core
+      '@agentdb/sdk':
+        specifier: workspace:*
+        version: link:../sdk
       pg:
         specifier: ^8.23.0
         version: 8.23.0
@@ -198,12 +201,12 @@ importers:
 
   packages/sdk:
     dependencies:
-      '@noble/post-quantum':
-        specifier: 0.8.0
-        version: 0.8.0
       '@agentdb/contracts':
         specifier: workspace:*
         version: link:../contracts
+      '@noble/post-quantum':
+        specifier: 0.8.0
+        version: 0.8.0
 
   packages/test-support:
     dependencies:

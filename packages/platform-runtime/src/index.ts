@@ -42,6 +42,22 @@ export { PQ_TLS_POLICY, pqPostgresTls, pqServerTls } from './pq-tls.js';
 export {
   createEnvelopeServer,
   createClientEnvelopeSession,
+  createServerEnvelopeSession,
+  type EnvelopeSession,
   type EnvelopeIdentity,
   type SignedEnvelope,
 } from './pq-envelope.js';
+export {
+  PAYLOAD_RELAY_PROTOCOL,
+  connectPayloadRelay,
+  createPayloadRelay,
+  decodeRelayRecord,
+  encodeRelayRecord,
+  parseRelayMessage,
+  type PayloadKeyResolver,
+  type PayloadRelayConnectOptions,
+  type PayloadRelayConnection,
+  type PayloadRelayOptions,
+  type RelayMessage,
+  type RelayRole,
+} from './payload-relay.js';
