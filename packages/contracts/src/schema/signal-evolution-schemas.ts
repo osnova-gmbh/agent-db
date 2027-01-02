@@ -83,6 +83,7 @@ export const SIGNAL_EVOLUTION_SCHEMAS: ContractSchemaRegistry = {
         items: { $ref: '#/components/schemas/ProjectedSignalResource' },
       },
       nextCursorRecordedAt: NULLABLE_TS,
+      nextCursorSignalId: NULLABLE_ID,
     },
     ['items'],
   ),

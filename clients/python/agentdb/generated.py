@@ -1183,6 +1183,7 @@ class ProjectedSignalPage:
     items: list[ProjectedSignalResource]
     role: Literal['worker', 'orchestrator', 'owner', 'auditor'] | None = None
     nextCursorRecordedAt: str | Literal[None] | None = None
+    nextCursorSignalId: str | Literal[None] | None = None
 
 
 @dataclass(frozen=True)

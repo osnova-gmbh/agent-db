@@ -367,6 +367,12 @@ export function parseListSignalsQuery(value: unknown): ListSignalsQuery {
     record['cursorRecordedAt'] === undefined
       ? undefined
       : requireUtcTimestamp(record, 'cursorRecordedAt');
+  const cursorSignalId =
+    record['cursorSignalId'] === undefined ? undefined : requireUuid(record, 'cursorSignalId');
+  // A signal id alone names no position in the (recordedAt, signalId) order.
+  if (cursorSignalId !== undefined && cursorRecordedAt === undefined) {
+    throw new Error('validation_failed');
+  }
 
   let limit: number = SIGNAL_V2_LIMITS.defaultListLimit;
   if (record['limit'] !== undefined) {
@@ -393,6 +399,7 @@ export function parseListSignalsQuery(value: unknown): ListSignalsQuery {
     ...(workItemId !== undefined ? { workItemId } : {}),
     ...(requestId !== undefined ? { requestId } : {}),
     ...(cursorRecordedAt !== undefined ? { cursorRecordedAt } : {}),
+    ...(cursorSignalId !== undefined ? { cursorSignalId } : {}),
   };
 }
 

@@ -35,7 +35,7 @@ import { readClaimArtifact, storeExecutionArtifact } from './worker-artifacts.js
 import { authenticateHttpRequest, type HttpAuthPorts } from './auth-edge.js';
 import { resolveHttpAuthClass } from './auth-catalog.js';
 import { errorBody, HttpCommandError, statusFor } from './errors.js';
-import { parseDecimalLimit } from './query-params.js';
+import { isWellFormedPercentEncoding, parseDecimalLimit } from './query-params.js';
 import { dispatchHttp } from './routes.js';
 import { parseModuleQuery } from './module-routes.js';
 import { handleModuleEvidence } from './module-evidence.js';
@@ -79,10 +79,14 @@ async function readBoundedBody(request: IncomingMessage, maxBytes: number): Prom
   return Buffer.concat(chunks);
 }
 
+// `fatal` refuses malformed UTF-8 that a lenient decoder would turn into U+FFFD; `ignoreBOM`
+// keeps a byte order mark in the text, where JSON.parse refuses it as before.
+const STRICT_UTF8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
+
 function parseJsonBody(bytes: Uint8Array): unknown {
   let parsed: unknown;
   try {
-    parsed = JSON.parse(Buffer.from(bytes).toString('utf8')) as unknown;
+    parsed = JSON.parse(STRICT_UTF8.decode(bytes)) as unknown;
   } catch {
     throw new HttpCommandError('validation_failed', 'invalid json');
   }
@@ -96,6 +100,9 @@ function parseJsonBody(bytes: Uint8Array): unknown {
 
 /** Query parameters carry no U+0000: PostgreSQL text refuses it (URL decoding yields no lone surrogate). */
 function assertStorableQuery(url: URL): void {
+  if (!isWellFormedPercentEncoding(url.search)) {
+    throw new HttpCommandError('validation_failed', 'malformed query encoding');
+  }
   for (const [key, value] of url.searchParams) {
     if (!isStorableText(key) || !isStorableText(value)) {
       throw new HttpCommandError('validation_failed', 'unstorable query text');

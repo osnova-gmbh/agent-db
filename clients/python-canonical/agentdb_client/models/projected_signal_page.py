@@ -21,6 +21,7 @@ from datetime import datetime
 from pydantic import BaseModel, ConfigDict, Field, StrictStr, field_validator
 from typing import Any, ClassVar, Dict, List, Optional
 from typing_extensions import Annotated
+from uuid import UUID
 from agentdb_client.models.projected_signal_resource import ProjectedSignalResource
 from typing import Optional, Set
 from typing_extensions import Self
@@ -32,8 +33,9 @@ class ProjectedSignalPage(BaseModel):
     role: Optional[StrictStr] = None
     items: Annotated[List[ProjectedSignalResource], Field(max_length=200)]
     next_cursor_recorded_at: Optional[datetime] = Field(default=None, alias="nextCursorRecordedAt")
+    next_cursor_signal_id: Optional[UUID] = Field(default=None, alias="nextCursorSignalId")
     additional_properties: Dict[str, Any] = {}
-    __properties: ClassVar[List[str]] = ["role", "items", "nextCursorRecordedAt"]
+    __properties: ClassVar[List[str]] = ["role", "items", "nextCursorRecordedAt", "nextCursorSignalId"]
 
     @field_validator('role')
     def role_validate_enum(cls, value):
@@ -102,6 +104,11 @@ class ProjectedSignalPage(BaseModel):
         if self.next_cursor_recorded_at is None and "next_cursor_recorded_at" in self.model_fields_set:
             _dict['nextCursorRecordedAt'] = None
 
+        # set to None if next_cursor_signal_id (nullable) is None
+        # and model_fields_set contains the field
+        if self.next_cursor_signal_id is None and "next_cursor_signal_id" in self.model_fields_set:
+            _dict['nextCursorSignalId'] = None
+
         return _dict
 
     @classmethod
@@ -117,7 +124,8 @@ class ProjectedSignalPage(BaseModel):
         _obj = cls.model_validate({
             "role": obj.get("role"),
             "items": [ProjectedSignalResource.from_dict(_item) for _item in obj["items"]] if obj.get("items") is not None else None,
-            "nextCursorRecordedAt": obj.get("nextCursorRecordedAt")
+            "nextCursorRecordedAt": obj.get("nextCursorRecordedAt"),
+            "nextCursorSignalId": obj.get("nextCursorSignalId")
         })
         # store additional fields in additional_properties
         for _key in obj.keys():
