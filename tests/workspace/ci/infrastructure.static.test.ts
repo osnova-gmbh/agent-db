@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { expect, it } from 'vitest';
-import { findSecretLiterals, isSecretFilename } from '../../scripts/check-scope.mjs';
+import { findSecretLiterals, isSecretFilename } from '../../../scripts/check-scope.mjs';
 
 const paths = execFileSync('git', ['ls-files', '-z'], { encoding: 'utf8' })
   .split('\0')
@@ -20,7 +20,7 @@ function checkDeploymentFile(path: string, text: string) {
   ) {
     findings.push('private-file');
   }
-  if (/(?:[a-z]:[\\/]+users[\\/]+|\/(?:home|users)\/)[^\s/\\$]+[\\/]/i.test(text)) {
+  if (/(?:[a-z]:[\\/]+users[\\/]+|\/(?:home|users)\/)[^\s/\\$]+/i.test(text)) {
     findings.push('personal-directory');
   }
   if (/-----BEGIN [A-Z0-9 -]*PRIVATE KEY-----/.test(text)) findings.push('private-key-block');
@@ -41,9 +41,11 @@ it('flags local state, private keys and machine paths without echoing their cont
   }
   for (const prefix of ['/home', '/Users', 'C:/Users', 'C:\\Users']) {
     const sep = prefix.includes('\\') ? '\\' : '/';
-    expect(checkDeploymentFile('deploy/example.tf', [prefix, 'fixture', 'file'].join(sep))).toEqual(
-      ['personal-directory'],
-    );
+    for (const suffix of [['fixture'], ['fixture', 'file']]) {
+      expect(checkDeploymentFile('deploy/example.tf', [prefix, ...suffix].join(sep))).toEqual([
+        'personal-directory',
+      ]);
+    }
   }
   const header = ['-----BEGIN', 'ENCRYPTED', 'PRIVATE', 'KEY-----'].join(' ');
   expect(checkDeploymentFile('deploy/example.tftpl', header)).toEqual(['private-key-block']);

@@ -59,7 +59,7 @@ export function explicitTests(paths) {
       /^(?:deploy|infra|\.github\/workflows)\//.test(path) ||
       path === 'scripts/check-scope.mjs'
     )
-      add('infrastructure.static');
+      add('ci/infrastructure.static');
     if (
       ['infra/compose/pq.yaml', 'infra/compose/standalone.yaml', 'scripts/agentdb.mjs'].includes(
         path,

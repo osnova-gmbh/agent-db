@@ -149,7 +149,7 @@ describe('verification and CI wiring contract', () => {
   it('does not suppress tests with skip, todo, or only', async () => {
     const workspace = join(repoRoot, 'tests', 'workspace');
     const sources = (await readdir(workspace)).filter((name) => name.endsWith('.test.ts')).sort();
-    expect(sources).toHaveLength(190);
+    expect(sources).toHaveLength(189);
     for (const foundation of [
       'business-rules.postgres.test.ts',
       'compose-foundation.postgres.test.ts',
@@ -159,7 +159,6 @@ describe('verification and CI wiring contract', () => {
       'governance-receipt.unit.test.ts',
       'hotpath-throughput.postgres.test.ts',
       'hotpath-throughput.unit.test.ts',
-      'infrastructure.static.test.ts',
       'installation-control.postgres.test.ts',
       'migration-runner.postgres.test.ts',
       'modules-generic-policy.postgres.test.ts',
@@ -210,8 +209,13 @@ describe('verification and CI wiring contract', () => {
       ),
     ).toBe(true);
     expect(sources.join('\n')).not.toMatch(/(?:^|\n)(?:m\d|gate-slice|sprint-)/i);
+    const ciTests = (await readdir(join(workspace, 'ci'))).filter((name) =>
+      name.endsWith('.test.ts'),
+    );
+    expect(ciTests).toContain('infrastructure.static.test.ts');
+    const allTests = [...sources, ...ciTests.map((name) => join('ci', name))];
     // This scanner fixture intentionally contains literal skip/only/todo examples.
-    for (const name of sources.filter((name) => name !== 'antisuppression.meta.test.ts')) {
+    for (const name of allTests.filter((name) => name !== 'antisuppression.meta.test.ts')) {
       const text = await readFile(join(workspace, name), 'utf8');
       expect(text).not.toMatch(/\b(it|describe|test)\.(skip|todo|only)\s*\(/);
     }
