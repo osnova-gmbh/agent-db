@@ -166,8 +166,7 @@ describe('wrapObjectStoreError (property)', () => {
         fc.stringMatching(/^[A-Za-z0-9]{4,20}$/),
         (label, sep, secret) => {
           const wrapped = wrapObjectStoreError(new Error(`boom ${label}${sep}${secret} end`), 'f');
-          expect(wrapped.message).not.toContain(secret);
-          expect(wrapped.message).toContain('[redacted]');
+          expect(wrapped.message).toBe('boom [redacted] end');
         },
       ),
       RUNS,
