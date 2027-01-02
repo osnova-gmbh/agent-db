@@ -95,4 +95,94 @@ describe('one-click deploy modules', () => {
       expect(example, name).toMatch(new RegExp(`^${name}=`, 'm'));
     }
   });
+
+  it('keeps the Azure shares on the module storage account, encrypted with the customer key', () => {
+    const main = read(join(root, 'opentofu/azure-container-apps/main.tf'));
+    const vars = read(join(root, 'opentofu/azure-container-apps/variables.tf'));
+    const shares = [...main.matchAll(/resource "azurerm_storage_share" "(\w+)" \{([^}]*)\}/g)];
+    expect(shares.map((m) => m[1])).toEqual(['pgdata', 'artifacts']);
+    for (const share of shares) {
+      expect(share[2]).toMatch(/storage_account_id\s*=\s*azurerm_storage_account\.this\.id\n/);
+    }
+    expect(main).not.toMatch(/storage_account_id\s*=\s*var\./);
+    const account = main.slice(
+      main.indexOf('resource "azurerm_storage_account" "this"'),
+      main.indexOf('resource "azurerm_storage_share"'),
+    );
+    expect(account).toMatch(/customer_managed_key \{[^}]*key_vault_key_id\s*=\s*var\.cmk_key_ref/);
+    expect(account).toMatch(/user_assigned_identity_id\s*=\s*var\.cmk_identity_id/);
+    expect(account).toMatch(/min_tls_version\s*=\s*"TLS1_2"/);
+    expect(account).toMatch(/https_traffic_only_enabled\s*=\s*true/);
+    expect(account).toMatch(/allow_nested_items_to_be_public\s*=\s*false/);
+    expect(main).toContain('AGENTDB_STORAGE_ENCRYPTION_MODE  = "managed-cloud-cmk"');
+    for (const v of ['cmk_key_ref', 'cmk_identity_id', 'oidc_issuer', 'oidc_jwks_uri', 'name']) {
+      const block = vars.slice(vars.indexOf(`variable "${v}"`));
+      expect(block.slice(0, block.indexOf('\n}\n')), v).toContain('validation {');
+    }
+  });
+
+  it('mounts Azure artifacts private to the non-root service user', () => {
+    const main = read(join(root, 'opentofu/azure-container-apps/main.tf'));
+    const dockerfile = read(join(root, '../infra/service/Dockerfile'));
+    expect(dockerfile).toMatch(/useradd --system --uid 10001 --gid node/);
+    expect(dockerfile).toMatch(/^USER agentdb$/m);
+    expect(main).toMatch(/mount_options = "uid=10001,gid=1000,dir_mode=0700,file_mode=0600,nobrl"/);
+    expect(main).toMatch(/mount_options = "uid=999,gid=999,dir_mode=0700,file_mode=0600,nobrl"/);
+  });
+
+  it('validates every VPS input that reaches the firewall, the env file or a unit file', () => {
+    const vars = read(join(root, 'opentofu/hetzner-vps/variables.tf'));
+    for (const v of [
+      'name',
+      'ssh_public_key',
+      'admin_cidrs',
+      'registry',
+      'image_tag',
+      'oidc_issuer',
+      'oidc_jwks_uri',
+    ]) {
+      const block = vars.slice(vars.indexOf(`variable "${v}"`));
+      expect(block.slice(0, block.indexOf('\n}\n')), v).toContain('validation {');
+    }
+    expect(vars).toMatch(/tonumber\(split\("\/", c\)\[1\]\) > 0/);
+    expect(vars).toContain('strcontains(var.ssh_public_key, "PRIVATE KEY")');
+  });
+
+  it('hardens every VPS Quadlet container and names the storage encryption mode', () => {
+    const dir = join(root, 'opentofu/hetzner-vps/templates');
+    const units = readdirSync(dir).filter((f) => f.endsWith('.container.tftpl'));
+    expect(units.sort()).toEqual(['db.container.tftpl', 'service.container.tftpl']);
+    for (const unit of units) {
+      const text = read(join(dir, unit));
+      expect(text, unit).toMatch(/^ReadOnly=true$/m);
+      expect(text, unit).toMatch(/^Tmpfs=\/tmp:rw,[^\n]*nosuid,nodev/m);
+      expect(text, unit).toMatch(/^DropCapability=ALL$/m);
+      expect(text, unit).toMatch(/^NoNewPrivileges=true$/m);
+      expect(text, unit).not.toMatch(/Privileged|PodmanArgs|SecurityLabelDisable/);
+    }
+    expect(read(join(dir, 'db.container.tftpl'))).toMatch(/^Tmpfs=\/var\/run\/postgresql:/m);
+    const main = read(join(root, 'opentofu/hetzner-vps/main.tf'));
+    expect(main).toContain('"AGENTDB_STORAGE_ENCRYPTION_MODE=dm-crypt"');
+    expect(main).toContain('"AGENTDB_DEPLOYMENT_MODE=production"');
+    expect(read(join(dir, 'cloud-init.yaml.tftpl'))).toMatch(
+      /path: \/etc\/agentdb\/agentdb\.env\n\s+permissions: '0600'\n\s+owner: root:root/,
+    );
+  });
+
+  it('hardens every local compose service and binds the API to loopback only', () => {
+    const compose = read(composeFile);
+    const services = compose.slice(
+      compose.indexOf('\nservices:\n'),
+      compose.indexOf('\nvolumes:\n'),
+    );
+    const names = [...services.matchAll(/^ {2}([a-z]+):$/gm)].map((m) => m[1]);
+    expect(names).toEqual(['db', 'migrator', 'api', 'coordinator']);
+    const blocks = services.split(/^ {2}(?=[a-z]+:$)/m).slice(1);
+    for (const block of blocks) expect(block).toContain('<<: *hardening');
+    expect(compose).toMatch(/x-hardening: &hardening\n(?: {2}[^\n]*\n)*? {2}read_only: true/);
+    expect(compose).toMatch(/ {2}cap_drop: \[ALL\]/);
+    expect(compose).toMatch(/no-new-privileges:true/);
+    const ports = [...compose.matchAll(/ports: \[([^\]]*)\]/g)].map((m) => m[1]);
+    expect(ports).toEqual(["'127.0.0.1:${AGENTDB_API_HOST_PORT:-18080}:8080'"]);
+  });
 });

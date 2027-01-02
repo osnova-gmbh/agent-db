@@ -1,5 +1,6 @@
 [Unit]
 Description=AgentDB PostgreSQL
+Wants=network-online.target
 After=network-online.target
 
 [Container]
@@ -13,6 +14,9 @@ Environment=POSTGRES_DB=postgres
 HealthCmd=pg_isready -h 127.0.0.1 -U postgres
 HealthInterval=2s
 HealthRetries=30
+ReadOnly=true
+Tmpfs=/tmp:rw,nosuid,nodev,size=128m
+Tmpfs=/var/run/postgresql:rw,nosuid,nodev,size=16m
 DropCapability=ALL
 AddCapability=CHOWN DAC_OVERRIDE FOWNER SETGID SETUID
 NoNewPrivileges=true
