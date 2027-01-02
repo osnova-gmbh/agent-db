@@ -139,7 +139,10 @@ export interface ListSignalsQuery {
   readonly workItemId?: AgentDbId;
   readonly requestId?: string;
   readonly limit: number;
+  /** Resume after this position: `recordedAt` (microsecond precision) of the last row seen. */
   readonly cursorRecordedAt?: IsoTimestamp;
+  /** Tie-breaker with `cursorRecordedAt`: the last row's `signalId`. Needs `cursorRecordedAt`. */
+  readonly cursorSignalId?: AgentDbId;
 }
 
 export interface WorkerSignalView {

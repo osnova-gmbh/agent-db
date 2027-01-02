@@ -7,7 +7,10 @@ import {
   parseListQuery,
 } from '../../services/api/src/http.ts';
 import { parseModuleQuery } from '../../services/api/src/module-routes.ts';
-import { parseDecimalLimit } from '../../services/api/src/query-params.ts';
+import {
+  isWellFormedPercentEncoding,
+  parseDecimalLimit,
+} from '../../services/api/src/query-params.ts';
 
 const RUNS = { numRuns: 300, seed: 20270102 };
 const correlationId = '55555555-5555-4555-8555-555555555555';
@@ -138,6 +141,40 @@ describe('list query parameters at the HTTP edge (property)', () => {
   });
 });
 
+describe('percent-encoded query bytes (property)', () => {
+  function percentEncode(bytes: Uint8Array): string {
+    return [...bytes].map((byte) => `%${byte.toString(16).padStart(2, '0')}`).join('');
+  }
+
+  it('accepts exactly the byte runs that are well-formed UTF-8', async () => {
+    await fc.assert(
+      fc.property(fc.uint8Array({ maxLength: 12 }), (bytes) => {
+        // Node's decoder replaces malformed input, so a round trip is the identity exactly for valid UTF-8.
+        const valid = Buffer.from(Buffer.from(bytes).toString('utf8'), 'utf8').equals(
+          Buffer.from(bytes),
+        );
+        expect(isWellFormedPercentEncoding(`?a=${percentEncode(bytes)}`)).toBe(valid);
+      }),
+      RUNS,
+    );
+  });
+
+  it('accepts every encodeURIComponent output, U+FFFD included', async () => {
+    await fc.assert(
+      fc.property(fc.string({ unit: 'binary', maxLength: 20 }), (text) => {
+        expect(isWellFormedPercentEncoding(`?k=${encodeURIComponent(text)}`)).toBe(true);
+      }),
+      RUNS,
+    );
+    expect(isWellFormedPercentEncoding('?a=%EF%BF%BD&b=%ef%bf%bd')).toBe(true);
+    expect(isWellFormedPercentEncoding('?a=100%25&b=%zz&c=%')).toBe(true);
+    for (const bad of ['%FF', '%C3', '%E2%82', '%C0%80', '%ED%A0%80', '%F4%90%80%80', '%80']) {
+      expect(isWellFormedPercentEncoding(`?a=x${bad}y`)).toBe(false);
+      expect(isWellFormedPercentEncoding(`?${bad}=1`)).toBe(false);
+    }
+  });
+});
+
 describe('unstorable text never reaches a command or query', () => {
   const calls: { name: string; input: Record<string, unknown> }[] = [];
   let server: ReturnType<typeof createAdminHttpServer>;
@@ -190,7 +227,10 @@ describe('unstorable text never reaches a command or query', () => {
     await server.close();
   });
 
-  async function send(path: string, body?: string): Promise<{ status: number; json: unknown }> {
+  async function send(
+    path: string,
+    body?: string | Uint8Array,
+  ): Promise<{ status: number; json: unknown }> {
     const response = await fetch(`${server.address()}${path}`, {
       signal: AbortSignal.timeout(5_000),
       method: body === undefined ? 'GET' : 'POST',
@@ -263,5 +303,53 @@ describe('unstorable text never reaches a command or query', () => {
     calls.length = 0;
     expect((await send('/v1/signals?role=owner&limit=201')).status).toBe(400);
     expect(calls).toEqual([]);
+  });
+
+  it.each([
+    ['a raw 0xFF byte', [0xff]],
+    ['a truncated two-byte sequence', [0xc3]],
+    ['an overlong encoding of "/"', [0xc0, 0xaf]],
+    ['an encoded surrogate', [0xed, 0xa0, 0x80]],
+  ])('rejects a JSON body with %s as validation_failed', async (_label, bad) => {
+    calls.length = 0;
+    const body = Buffer.concat([Buffer.from('{"title":"a'), Buffer.from(bad), Buffer.from('b"}')]);
+    expect(await send('/v1/cases', new Uint8Array(body))).toEqual({ status: 400, json: rejected });
+    expect(calls).toEqual([]);
+  });
+
+  it('rejects a JSON body that starts with a byte order mark, as before', async () => {
+    calls.length = 0;
+    const body = Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('{"title":"a"}')]);
+    expect(await send('/v1/cases', new Uint8Array(body))).toEqual({ status: 400, json: rejected });
+    expect(calls).toEqual([]);
+  });
+
+  it('keeps a correctly encoded U+FFFD in a body unchanged', async () => {
+    calls.length = 0;
+    const response = await send(
+      '/v1/cases',
+      new Uint8Array(Buffer.from('{"title":"a\uFFFDb"}', 'utf8')),
+    );
+    expect(response.status).toBe(400);
+    expect(calls).toHaveLength(1);
+    expect(JSON.stringify(calls[0]?.input)).toContain('a\uFFFDb');
+  });
+
+  it.each([
+    '/v1/tenant/timeline?after=a%FFb',
+    '/v1/tenant/timeline?after=%C3',
+    '/v1/tenant/timeline?after=%ED%A0%80',
+    '/v1/tenant/timeline?%FF=1',
+    '/v1/signals?role=owner&requestId=r%E2%82',
+  ])('rejects malformed percent-encoded UTF-8 in %s before any query runs', async (path) => {
+    calls.length = 0;
+    expect(await send(path)).toEqual({ status: 400, json: rejected });
+    expect(calls).toEqual([]);
+  });
+
+  it('keeps a correctly percent-encoded U+FFFD in a query unchanged', async () => {
+    calls.length = 0;
+    expect((await send('/v1/tenant/timeline?after=a%EF%BF%BDb')).status).toBe(200);
+    expect(calls).toEqual([{ name: 'tenant.timeline', input: { after: 'a\uFFFDb' } }]);
   });
 });
