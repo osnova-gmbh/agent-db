@@ -9,7 +9,9 @@ import {
   createProductionAuthAdapters,
   createProviderCallbackVerifier,
   createTestRequestAuthenticator,
+  isPlatformScopeRoute,
   JwksCache,
+  readPlatformAdminBinding,
   redactAuthMessage,
 } from '@agentdb/deployment/auth';
 import type { AgentDbDeploymentConfig, PrincipalMembershipDirectory } from '@agentdb/deployment';
@@ -507,6 +509,156 @@ describe('deployment auth adapters', () => {
         correlationId: 'corr',
       }),
     ).rejects.toMatchObject({ code: 'permission_denied' });
+  });
+
+  it('denies platform scope to every non-administrator and pins it to the bound admin', async () => {
+    const now = 1_700_000_000;
+    const header = { alg: 'ML-DSA-65', kid: KID, typ: 'JWT' };
+    const OTHER_TENANT = '99999999-9999-9999-9999-999999999999';
+    const DEAD_ROW = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+    const identityOf = (kind: string) => async () => ({
+      principalId: PRINCIPAL_ID,
+      kind,
+      status: 'active',
+    });
+    const call = (
+      auth: ReturnType<typeof createAuthenticator>,
+      path: string,
+      sub = 'user-1',
+      iss = ISSUER,
+    ) =>
+      auth.authenticator.authenticate({
+        authorizationHeader: `Bearer ${signJwt(
+          auth.keys.privateKey,
+          { ...validPayload(now), sub, iss },
+          header,
+        )}`,
+        path,
+        requestId: 'req',
+        correlationId: 'corr',
+      });
+
+    // A tenant member (any non-admin kind) never reaches the admin surface, with or without
+    // a membership, and the dead-letter operator routes stay tenant scoped for it.
+    for (const kind of ['user', 'service', 'agent', 'PLATFORM_ADMIN', 'platform_admin ']) {
+      const member = createAuthenticator({
+        now: () => now,
+        directory: mockDirectory({ lookupIdentity: identityOf(kind) }),
+      });
+      await expect(call(member, '/v1/admin/tenants')).rejects.toMatchObject({
+        code: 'permission_denied',
+      });
+      await expect(call(member, `/v1/queue/dead/${DEAD_ROW}/redrive`)).resolves.toMatchObject({
+        scope: 'tenant',
+        tenantId: TENANT_ID,
+      });
+    }
+
+    // Worker routes never accept an OIDC bearer, whatever the principal kind.
+    for (const kind of ['user', 'platform_admin']) {
+      const anyone = createAuthenticator({
+        now: () => now,
+        directory: mockDirectory({ lookupIdentity: identityOf(kind) }),
+      });
+      await expect(call(anyone, '/v1/worker/attempts/x/heartbeat')).rejects.toMatchObject({
+        code: 'authentication_required',
+      });
+    }
+
+    // Outside the platform routes an administrator acts only in the one tenant it belongs
+    // to: no membership, or memberships in two tenants, is denied, never widened to platform.
+    const memberships: { tenantId: string }[][] = [
+      [],
+      [{ tenantId: TENANT_ID }, { tenantId: OTHER_TENANT }],
+    ];
+    for (const list of memberships) {
+      const admin = createAuthenticator({
+        now: () => now,
+        directory: mockDirectory({
+          lookupIdentity: identityOf('platform_admin'),
+          listActiveMemberships: async () => list,
+        }),
+        platformAdminBinding: { issuer: ISSUER, subject: 'admin-user' },
+      });
+      await expect(call(admin, '/v1/runs', 'admin-user')).rejects.toMatchObject({
+        code: 'permission_denied',
+      });
+      await expect(call(admin, '/v1/queue/dead', 'admin-user')).rejects.toMatchObject({
+        code: 'permission_denied',
+      });
+    }
+    const memberAdmin = createAuthenticator({
+      now: () => now,
+      directory: mockDirectory({ lookupIdentity: identityOf('platform_admin') }),
+      platformAdminBinding: { issuer: ISSUER, subject: 'admin-user' },
+    });
+    const tenantContext = await call(memberAdmin, '/v1/runs', 'admin-user');
+    expect(tenantContext).toMatchObject({ scope: 'tenant', tenantId: TENANT_ID });
+    await expect(
+      call(memberAdmin, `/v1/queue/dead/${DEAD_ROW}/discard`, 'admin-user'),
+    ).resolves.toMatchObject({ scope: 'platform' });
+    expect(await call(memberAdmin, '/v1/admin/tenants', 'admin-user')).not.toHaveProperty(
+      'tenantId',
+    );
+    // A token from a differently spelled issuer fails the issuer policy before any binding.
+    await expect(
+      call(memberAdmin, '/v1/admin/tenants', 'admin-user', 'HTTPS://IDP.EXAMPLE'),
+    ).rejects.toMatchObject({ code: 'authentication_required' });
+    // A different subject holding the platform_admin kind is denied on every route,
+    // including tenant routes where it has a membership.
+    for (const path of ['/v1/admin/tenants', '/v1/runs', `/v1/queue/dead/${DEAD_ROW}/redrive`]) {
+      await expect(call(memberAdmin, path, 'Admin-User')).rejects.toMatchObject({
+        code: 'permission_denied',
+      });
+    }
+  });
+
+  it('matches only the exact platform-scope routes', () => {
+    const row = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+    expect(isPlatformScopeRoute('/v1/admin/tenants')).toBe(true);
+    expect(isPlatformScopeRoute(`/v1/queue/dead/${row}/redrive`)).toBe(true);
+    expect(isPlatformScopeRoute(`/v1/queue/dead/${row}/discard`)).toBe(true);
+    for (const path of [
+      '/v1/admin',
+      '/v1/administrators/x',
+      '/V1/admin/tenants',
+      '/v1//admin/tenants',
+      '/x/v1/admin/tenants',
+      '/v1/queue/dead',
+      `/v1/queue/dead/${row}`,
+      `/v1/queue/dead/${row.toUpperCase()}/redrive`,
+      `/v1/queue/dead/${row}/redrive/extra`,
+      `/v1/queue/dead/${row}/redrive?x=1`,
+      `/v1/queue/dead/${row}/purge`,
+      `/v1/queue/dead/${row.replace(/-/g, '')}/redrive`,
+      `/v1/queue/dead/../admin/${row}/redrive`,
+    ]) {
+      expect(isPlatformScopeRoute(path), path).toBe(false);
+    }
+  });
+
+  it('reads the platform admin binding only as a complete issuer/subject pair', () => {
+    expect(readPlatformAdminBinding({})).toBeUndefined();
+    expect(
+      readPlatformAdminBinding({
+        AGENTDB_PLATFORM_ADMIN_ISSUER: '',
+        AGENTDB_PLATFORM_ADMIN_SUBJECT: '   ',
+      }),
+    ).toBeUndefined();
+    expect(
+      readPlatformAdminBinding({
+        AGENTDB_PLATFORM_ADMIN_ISSUER: ` ${ISSUER} `,
+        AGENTDB_PLATFORM_ADMIN_SUBJECT: ' admin-user ',
+      }),
+    ).toEqual({ issuer: ISSUER, subject: 'admin-user' });
+    for (const env of [
+      { AGENTDB_PLATFORM_ADMIN_ISSUER: ISSUER },
+      { AGENTDB_PLATFORM_ADMIN_SUBJECT: 'admin-user' },
+      { AGENTDB_PLATFORM_ADMIN_ISSUER: ISSUER, AGENTDB_PLATFORM_ADMIN_SUBJECT: ' ' },
+      { AGENTDB_PLATFORM_ADMIN_ISSUER: '\t', AGENTDB_PLATFORM_ADMIN_SUBJECT: 'admin-user' },
+    ]) {
+      expect(() => readPlatformAdminBinding(env)).toThrow(/must be set together/);
+    }
   });
 
   it('verifies pool worker credentials without accepting caller tenant identity', async () => {

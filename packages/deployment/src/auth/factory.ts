@@ -106,6 +106,26 @@ export function assertProductionRequestAuthentication(
   }
 }
 
+export const PLATFORM_ADMIN_ISSUER_ENV = 'AGENTDB_PLATFORM_ADMIN_ISSUER';
+export const PLATFORM_ADMIN_SUBJECT_ENV = 'AGENTDB_PLATFORM_ADMIN_SUBJECT';
+
+/**
+ * The optional issuer/subject pin for platform administrators. Both variables or neither:
+ * a half-set pair would otherwise silently drop the pin and let any active platform_admin
+ * principal reach platform scope, so it fails startup instead.
+ */
+export function readPlatformAdminBinding(env: NodeJS.ProcessEnv): PlatformAdminBinding | undefined {
+  const issuer = readEnv(env, PLATFORM_ADMIN_ISSUER_ENV)?.trim() ?? '';
+  const subject = readEnv(env, PLATFORM_ADMIN_SUBJECT_ENV)?.trim() ?? '';
+  if (!issuer && !subject) return undefined;
+  if (!issuer || !subject) {
+    throw new Error(
+      `${PLATFORM_ADMIN_ISSUER_ENV} and ${PLATFORM_ADMIN_SUBJECT_ENV} must be set together`,
+    );
+  }
+  return { issuer, subject };
+}
+
 function requireSecret(env: NodeJS.ProcessEnv, envVar: string): string {
   const value = readEnv(env, envVar);
   if (!value) {

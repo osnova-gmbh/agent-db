@@ -25,7 +25,7 @@ import { assertStorageEncryptionReady, type AgentDbDeploymentConfig } from '@age
 import {
   createProductionAuthAdapters,
   createTestRequestAuthenticator,
-  type PlatformAdminBinding,
+  readPlatformAdminBinding,
 } from '@agentdb/deployment/auth';
 import {
   artifactStoreReadinessCheck,
@@ -66,13 +66,6 @@ function parseTestIdentityMappings(env: NodeJS.ProcessEnv) {
   return mappings;
 }
 
-function platformAdminBinding(env: NodeJS.ProcessEnv): PlatformAdminBinding | undefined {
-  const issuer = readEnv(env, 'AGENTDB_PLATFORM_ADMIN_ISSUER');
-  const subject = readEnv(env, 'AGENTDB_PLATFORM_ADMIN_SUBJECT');
-  if (!issuer || !subject) return undefined;
-  return { issuer, subject };
-}
-
 export function buildApiRuntime(
   config: AgentDbDeploymentConfig,
   options: {
@@ -110,7 +103,7 @@ export function buildApiRuntime(
     readEnv(env, 'AGENTDB_PROVIDER_CALLBACK_PRINCIPAL_ID') ??
     '11111111-1111-1111-1111-111111111111';
   const testMappings = parseTestIdentityMappings(env);
-  const adminBinding = platformAdminBinding(env);
+  const adminBinding = readPlatformAdminBinding(env);
   const workerResolver = createWorkerResolver(pools.core as Pool, { listenRevocations: true });
   const productionAuth = createProductionAuthAdapters({
     config,
