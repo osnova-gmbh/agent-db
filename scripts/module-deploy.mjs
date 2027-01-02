@@ -1,4 +1,5 @@
 import { planModule, applyModule, inspectModules } from '../packages/deployment/dist/index.js';
+import { pqPostgresTls } from '../packages/platform-runtime/dist/index.js';
 
 const safeCodes = new Set([
   'validation_failed',
@@ -58,7 +59,20 @@ try {
     )
   )
     throw new Error('validation_failed');
-  const config = { connectionString };
+  // node-postgres lets connection-string parameters override `ssl`, so the URL supplies
+  // only the endpoint and credentials and PQ TLS comes from pqPostgresTls, which fails
+  // closed without an ML-DSA-65 CA bundle outside the test fixture.
+  if ([...url.searchParams.keys()].some((key) => key.toLowerCase().startsWith('ssl')))
+    throw new Error('validation_failed');
+  const ssl = pqPostgresTls(process.env);
+  const config = {
+    ...(ssl ? { ssl } : {}),
+    host: url.hostname.replace(/^\[(.*)\]$/, '$1'),
+    port: url.port ? Number(url.port) : 5432,
+    ...(url.pathname.length > 1 ? { database: decodeURIComponent(url.pathname.slice(1)) } : {}),
+    user: decodeURIComponent(url.username),
+    password: decodeURIComponent(url.password),
+  };
   const lockOptions = {
     timeoutMs: lockTimeoutMs,
     principalId: process.env.AGENTDB_DEPLOYMENT_PRINCIPAL_ID,

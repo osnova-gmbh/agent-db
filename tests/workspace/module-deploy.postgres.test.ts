@@ -96,6 +96,7 @@ async function deploy(
 ): Promise<{ code: number; result: Record<string, unknown> }> {
   const env: NodeJS.ProcessEnv = {
     PATH: process.env['PATH'],
+    AGENTDB_DEPLOYMENT_MODE: 'test',
     AGENTDB_DEPLOYMENT_DATABASE_URL: `postgres://agentdb_migrator:${CANARY}@127.0.0.1:${testPort}/agentdb`,
     AGENTDB_DEPLOYMENT_APPROVED_ARTIFACTS: JSON.stringify(approvals),
     ...(principalId ? { AGENTDB_DEPLOYMENT_PRINCIPAL_ID: principalId } : {}),
