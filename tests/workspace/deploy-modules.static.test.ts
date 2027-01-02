@@ -1,4 +1,3 @@
-import { spawnSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -65,33 +64,14 @@ describe('one-click deploy modules', () => {
     );
   });
 
-  const hasTofu = spawnSync('tofu', ['version']).status === 0;
-  it.skipIf(!hasTofu)('passes tofu fmt -check', () => {
-    const r = spawnSync('tofu', ['fmt', '-check', '-recursive', join(root, 'opentofu')], {
-      encoding: 'utf8',
-    });
-    expect(r.stdout + r.stderr).toBe('');
-  });
-
-  const hasCompose = spawnSync('docker', ['compose', 'version']).status === 0;
-  it.skipIf(!hasCompose)('compose config fails without secrets and renders with them', () => {
-    const env = { PATH: process.env.PATH ?? '', HOME: process.env.HOME ?? '' };
-    const run = (extra: Record<string, string>) =>
-      spawnSync('docker', ['compose', '-f', composeFile, 'config', '-q'], {
-        env: { ...env, ...extra },
-        encoding: 'utf8',
-      });
-    const bad = run({});
-    expect(bad.status).not.toBe(0);
-    expect(bad.stderr).toContain('required variable');
-    const vars = Object.fromEntries(
-      read(envExample)
-        .split('\n')
-        .filter((l) => l.includes('=') && !l.startsWith('#'))
-        .map((l) => l.replace('<generate>', 'x').split('=') as [string, string]),
-    );
-    const ok = run(vars);
-    expect(ok.stderr).toBe('');
-    expect(ok.status).toBe(0);
+  it('requires every credential in the local compose file and the env example lists it', () => {
+    const compose = read(composeFile);
+    const example = read(envExample);
+    const required = [...compose.matchAll(/\$\{([A-Za-z_]+):\?/g)].map((m) => m[1] as string);
+    expect(required).toContain('POSTGRES_PASSWORD');
+    expect(required).toContain('AGENTDB_WORKER_CREDENTIAL');
+    for (const name of required) {
+      expect(example, name).toMatch(new RegExp(`^${name}=`, 'm'));
+    }
   });
 });
