@@ -36,6 +36,8 @@ const AAD = Buffer.from(PAYLOAD_RELAY_PROTOCOL);
 const DEFAULT_MAX_FRAME_BYTES = 1 << 20;
 const DEFAULT_HELLO_TIMEOUT_MS = 10_000;
 const DEFAULT_PAIR_TIMEOUT_MS = 60_000;
+const DEFAULT_MAX_PENDING_BYTES = 4 << 20;
+const DEFAULT_STALL_TIMEOUT_MS = 30_000;
 const base64url = /^[A-Za-z0-9_-]+$/;
 
 export type RelayRole = 'client' | 'agent';
@@ -57,16 +59,24 @@ export interface PayloadRelayOptions {
   maxFrameBytes?: number;
   helloTimeoutMs?: number;
   pairTimeoutMs?: number;
+  /**
+   * Most bytes the relay holds unsent for one receiver. When a receiver does not read, the relay
+   * stops reading its sender (backpressure); a receiver past this budget closes the pair.
+   */
+  maxPendingBytes?: number;
+  /** How long a sender may stay paused behind a receiver that does not read. */
+  stallTimeoutMs?: number;
   /** Called once an authenticated agent waits for its client on a route. */
   onAgentWaiting?: (route: PayloadRoute) => void;
   /** Receives the reason each refused connection was closed. Never receives key material. */
   onRefused?: (error: Error, role: RelayRole | undefined) => void;
 }
 
-function writeFrame(socket: TLSSocket, body: Buffer): void {
+/** Returns false when the socket's buffer is full: the caller should wait for 'drain'. */
+function writeFrame(socket: TLSSocket, body: Buffer): boolean {
   const header = Buffer.alloc(4);
   header.writeUInt32BE(body.length);
-  socket.write(Buffer.concat([header, body]));
+  return socket.write(Buffer.concat([header, body]));
 }
 
 function readFrames(
@@ -212,7 +222,9 @@ interface Endpoint {
   readonly keys: PayloadKeys;
   readonly session: EnvelopeSession;
   onMessage: (message: RelayMessage) => void;
-  post(message: RelayMessage): void;
+  /** Returns false when the receiver's buffer is full. */
+  post(message: RelayMessage): boolean;
+  fail(error: Error): void;
   paired?: () => void;
 }
 
@@ -228,6 +240,9 @@ export function createPayloadRelay(options: PayloadRelayOptions): Server {
   if (!allowed.length || allowed.some((algorithm) => !PAYLOAD_ALGORITHMS.includes(algorithm)))
     throw new Error('Unsupported payload cipher');
   const maxBytes = options.maxFrameBytes ?? DEFAULT_MAX_FRAME_BYTES;
+  const maxPending = options.maxPendingBytes ?? DEFAULT_MAX_PENDING_BYTES;
+  const stallTimeoutMs = options.stallTimeoutMs ?? DEFAULT_STALL_TIMEOUT_MS;
+  if (!(maxPending > 0) || !(stallTimeoutMs > 0)) throw new Error('Invalid relay buffer limits');
   const waiting = new Map<string, Endpoint>();
   const routeKey = (route: PayloadRoute) =>
     JSON.stringify([route.tenantId, route.agentId, route.clientId]);
@@ -243,13 +258,30 @@ export function createPayloadRelay(options: PayloadRelayOptions): Server {
     };
     client.socket.once('close', () => agent.socket.destroy());
     agent.socket.once('close', () => client.socket.destroy());
+    // Forward with backpressure: stop reading the sender while the receiver's buffer is full,
+    // close the pair when the receiver stays stalled or its buffer passes the budget.
+    const forward = (from: Endpoint, to: Endpoint, message: RelayMessage) => {
+      const flushed = to.post(message);
+      if (to.socket.writableLength > maxPending) throw new Error('Relay receiver stalled');
+      if (flushed || from.socket.isPaused()) return;
+      from.socket.pause();
+      const timer = setTimeout(
+        () => from.fail(new Error('Relay receiver stalled')),
+        stallTimeoutMs,
+      );
+      from.socket.once('close', () => clearTimeout(timer));
+      to.socket.once('drain', () => {
+        clearTimeout(timer);
+        if (!from.socket.destroyed) from.socket.resume();
+      });
+    };
     agent.onMessage = (message) => {
       if (message.type === 'offer' && !offer) {
         verifyPayloadOffer(route, keys, message.offer, allowed);
         offer = message.offer;
       } else if (message.type === 'frame') frame('agent', message);
       else unexpected();
-      client.post(message);
+      forward(agent, client, message);
     };
     client.onMessage = (message) => {
       if (message.type === 'reply' && offer && !replied) {
@@ -257,7 +289,7 @@ export function createPayloadRelay(options: PayloadRelayOptions): Server {
         replied = true;
       } else if (message.type === 'frame') frame('client', message);
       else unexpected();
-      agent.post(message);
+      forward(client, agent, message);
     };
     agent.post({ type: 'open' });
   }
@@ -331,11 +363,12 @@ export function createPayloadRelay(options: PayloadRelayOptions): Server {
           authenticated(self, hello.role);
         },
         post(message) {
-          writeFrame(
+          return writeFrame(
             socket,
             encodeRelayRecord(session.seal(Buffer.from(JSON.stringify(message)), AAD)),
           );
         },
+        fail,
       };
       endpoint = self;
       stage = 'ready';
