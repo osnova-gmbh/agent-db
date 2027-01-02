@@ -730,14 +730,31 @@ describe('pgvector 0.8.0 derived/context-search profile governance', () => {
            VALUES ($1, $2, 'alpha', '[1,0,0]'), ($1, $3, 'beta', '[0,1,0]')`,
           [tenantId, randomUUID(), randomUUID()],
         );
-        const result = await client.query<{ label: string; distance: number }>(
-          `SELECT label, (embedding OPERATOR(public.<=>) '[0.95,0.05,0]'::public.vector)::float8 AS distance
+        const search = `SELECT label, (embedding OPERATOR(public.<=>) '[0.95,0.05,0]'::public.vector)::float8 AS distance
              FROM "${applied.schemaName}".context_chunks
             ORDER BY embedding OPERATOR(public.<=>) '[0.95,0.05,0]'::public.vector
-            LIMIT 1`,
-        );
-        expect(result.rows[0]?.label).toBe('alpha');
-        expect(result.rows[0]?.distance).toBeLessThan(0.01);
+            LIMIT 2`;
+        type Hit = { label: string; distance: number };
+        await client.query('BEGIN');
+        try {
+          await client.query('SET LOCAL enable_indexscan = off');
+          const exactPlan = await client.query(`EXPLAIN ANALYZE ${search}`);
+          expect(JSON.stringify(exactPlan.rows)).toContain('Seq Scan on context_chunks');
+          const exact = await client.query<Hit>(search);
+          expect(exact.rows.map((row) => row.label)).toEqual(['alpha', 'beta']);
+          expect(exact.rows[0]?.distance).toBeLessThan(0.01);
+
+          await client.query('SET LOCAL enable_indexscan = on');
+          await client.query('SET LOCAL enable_seqscan = off');
+          const plan = await client.query(`EXPLAIN ANALYZE ${search}`);
+          expect(JSON.stringify(plan.rows)).toContain(
+            'Index Scan using context_chunks_embedding_hnsw',
+          );
+          const indexed = await client.query<Hit>(search);
+          expect(indexed.rows).toEqual(exact.rows);
+        } finally {
+          await client.query('ROLLBACK');
+        }
       });
     } finally {
       await runCommand(docker, ['rm', '-f', '-v', container]).catch(() => undefined);
